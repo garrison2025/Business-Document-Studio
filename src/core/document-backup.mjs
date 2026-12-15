@@ -1,3 +1,4 @@
+import {validateOperations} from "./operation-workflow.mjs";
 import {canonicalIndustry,industryTargets} from "./industry-workflow.mjs";
 import {cleanDocument,calculate,conversionTargets,cleanHistory} from "./documents.mjs";
 import {parseBackup,mergeBackup} from "./backup.mjs";
@@ -43,21 +44,24 @@ function validateGraph(documents,invoices){
 function parseDocumentBackup(raw,asOf){
  if(typeof raw!=="string"||new TextEncoder().encode(raw).byteLength>MAX_BYTES)throw Error("Document backup exceeds 10 MB");
  const data=obj(JSON.parse(raw));
- if(data.schemaVersion!==1||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
+ if(![1,2].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
  const documents=data.documents.map(canonical),invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf);
- return {documents,invoices,detached:validateGraph(documents,invoices)};
+ const operations=data.schemaVersion===2?validateOperations(data.operations,asOf):[];
+ if(data.schemaVersion===1&&data.operations!==undefined)throw Error("Operations require backup version 2");
+ return {documents,invoices,operations,detached:validateGraph(documents,invoices)};
 }
-function makeDocumentBackup(documents,invoices,asOf){
- const raw=JSON.stringify({type:"bds-document-library",schemaVersion:1,documents,invoices});
+function makeDocumentBackup(documents,invoices,asOf,operations=[]){
+ const raw=JSON.stringify({type:"bds-document-library",schemaVersion:2,documents,invoices,operations});
  parseDocumentBackup(raw,asOf);return raw;
 }
-function mergeDocumentBackup(existingDocuments,existingInvoices,incoming){
+function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existingOperations=[],asOf){
  const existingIds=new Set(existingDocuments.map(r=>r.id)),existingRoots=new Set([...existingDocuments.map(r=>r.rootId),...existingInvoices.map(r=>r.sourceRoot).filter(Boolean)]);
  const incomingRoots=new Set([...incoming.documents.map(r=>r.rootId),...incoming.invoices.map(r=>r.sourceRoot).filter(Boolean)]);
  if(incoming.documents.some(r=>existingIds.has(r.id))||[...incomingRoots].some(r=>existingRoots.has(r)))throw Error("Backup conflicts with an existing document or workflow. No records imported.");
  mergeBackup(existingInvoices,incoming.invoices);
  if(existingDocuments.length+incoming.documents.length>MAX_RECORDS||existingInvoices.length+incoming.invoices.length>MAX_RECORDS)throw Error("Combined record limit exceeded. No records imported.");
  validateGraph([...existingDocuments,...incoming.documents],[...existingInvoices,...incoming.invoices]);
+ if(existingOperations.length||incoming.operations?.length){const ids=new Set(existingOperations.map(r=>r.id)),incomingIds=new Set((incoming.operations||[]).map(r=>r.id));if((incoming.operations||[]).some(r=>ids.has(r.id)||r.sourceId&&!incomingIds.has(r.sourceId)))throw Error("Operation backup conflicts with existing records");validateOperations([...existingOperations,...(incoming.operations||[])],asOf)}
  return incoming;
 }
 export {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup};

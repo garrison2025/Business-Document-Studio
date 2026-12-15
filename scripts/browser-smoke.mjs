@@ -190,6 +190,23 @@ try{
  }
  await page.setViewportSize({width:320,height:844});await page.goto(base+"/invoice-templates/");assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/templates-mobile.png",fullPage:true});
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+ const ops=await browser.newContext({viewport:{width:390,height:844}}),o=await ops.newPage(),oe=[];o.on("dialog",d=>d.accept());o.on("pageerror",e=>oe.push(String(e)));
+ await o.goto(base+"/operations.html");await o.locator("#opLibrary summary").click();
+ for(const [id,v] of [["opNumber","PO-LINK"],["opFrom","Buyer"],["opTo","Supplier"],["opAddress","Warehouse"],["opApprover","Manager"],["opTerms","Freight prepaid"]])await o.locator("#"+id).fill(v);
+ await o.locator('#opLines [data-key="description"]').fill("Parts");await o.locator('#opLines [data-key="quantity"]').fill("10");await o.locator('#opLines [data-key="price"]').fill("10");
+ await o.locator("#opSave").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Operation draft saved"));
+ const poId=await o.locator("#opSaved").inputValue();await o.locator("#opFinalize").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Purchase order approved"));
+ await o.locator("#opLink").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Linked delivery draft created"));
+ assert.equal(await o.locator("#opFrom").inputValue(),"Supplier");assert.equal(await o.locator("#opTo").inputValue(),"Buyer");assert.equal(await o.locator("#opConfirmed").isChecked(),false);assert.equal(await o.locator("#opWord").isDisabled(),true);
+ await o.locator("#opNumber").fill("SHIP-1");await o.locator('#opLines [data-key="delivered"]').fill("6");await o.locator("#opSave").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Operation draft saved"));
+ await o.locator("#opFinalize").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Actual dispatch confirmed"));assert.equal(await o.locator("#opWord").isDisabled(),false);assert.equal(await o.locator("#opPaper tbody tr td").last().textContent(),"4");
+ await o.locator("#opSaved").selectOption(poId);await o.locator("#opOpen").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Operation opened"));
+ await o.locator("#opLink").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Linked delivery draft created"));assert.equal(await o.locator('#opLines [data-key="prior"]').inputValue(),"6");
+ await o.locator("#opNumber").fill("SHIP-2");await o.locator('#opLines [data-key="delivered"]').fill("5");await o.locator("#opSave").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("exceeds"));
+ await o.locator('#opLines [data-key="delivered"]').fill("4");await o.locator("#opSave").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Operation draft saved"));
+ await o.locator("#opFinalize").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Actual dispatch confirmed"));
+ assert.equal(await o.locator("#opPaper tbody tr td").last().textContent(),"0");assert.equal(await o.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await o.goto(base+"/");await o.locator("#documentPanel summary").click();const [ob]=await Promise.all([o.waitForEvent("download"),o.locator("#exportDocumentBackup").click()]);const obData=JSON.parse((await readFile(await ob.path())).toString());assert.equal(obData.operations.length,3);assert.equal(obData.invoices.length,0);assert.deepEqual(oe,[]);await ops.close();
  const industrial=await browser.newContext({viewport:{width:390,height:844}}),ip=await industrial.newPage(),ie=[];
  ip.on("dialog",d=>d.accept());ip.on("pageerror",e=>ie.push(String(e)));
  await ip.goto(base+"/industry.html");await ip.locator("#indLibrary summary").click();await ip.locator("#indPath").selectOption("/estimate/auto-repair/");

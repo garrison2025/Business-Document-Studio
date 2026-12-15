@@ -98,7 +98,7 @@ $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
  const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today());
  const url=URL.createObjectURL(new Blob([raw],{type:"application/json"})),a=document.createElement("a");
  a.href=url;a.download="document-library-backup.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
- docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices. Store it securely."+ (parsed.detached?" Some tracker invoices have no saved source document.":""));
+ docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations. Store it securely."+ (parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
 $("importDocumentBackup").onclick=()=>$("documentBackupFile").click();
 $("documentBackupFile").onchange=()=>{
@@ -106,11 +106,11 @@ $("documentBackupFile").onchange=()=>{
  documentAction(async()=>{
   if(file.size>10*1024*1024)throw Error("Document backup exceeds 10 MB");
   const raw=await file.text(),rows=parseDocumentBackup(raw,today());
-  if(!rows.documents.length&&!rows.invoices.length)throw Error("Backup is empty.");
-  if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices? Conflicts abort the entire import. Existing data and unsaved editor contents are not overwritten."+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":"")))return;
+  if(!rows.documents.length&&!rows.invoices.length&&!rows.operations.length)throw Error("Backup is empty.");
+  if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices and "+rows.operations.length+" operations? Conflicts abort the entire import. Existing data and unsaved editor contents are not overwritten."+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":"")))return;
   const result=await importDocumentBackup(raw,today());
   try{await refreshDocuments()}catch(e){docMessage("Backup imported; list refresh failed: "+e.message);return}
-  docMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices.");
+  docMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices, "+result.operations+" operations.");
  });
 };
 

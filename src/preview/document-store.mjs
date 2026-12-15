@@ -3,7 +3,7 @@ import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup} from "./core
 import {open} from "./tracker-store.mjs";
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
-async function tx(names,mode,work){
+export async function tx(names,mode,work){
  const db=await open();try{return await new Promise((resolve,reject)=>{
   const t=db.transaction(names,mode);let result,error;
   const fail=e=>{error=e;try{t.abort()}catch{reject(e)}};
@@ -44,16 +44,17 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
 export {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument};
 
 function snapshotStores(t,q,done){
- q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>done(documents,invoices)));
+ q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>done(documents,invoices,operations))));
 }
-function exportDocumentBackup(asOf){return tx(["documents","invoices"],"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices)=>done(makeDocumentBackup(documents,invoices,asOf))))}
+function exportDocumentBackup(asOf){return tx(["documents","invoices","operations"],"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations)=>done(makeDocumentBackup(documents,invoices,asOf,operations))))}
 function importDocumentBackup(raw,asOf){
  const incoming=parseDocumentBackup(raw,asOf);
- return tx(["documents","invoices"],"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices)=>{
-  const rows=mergeDocumentBackup(documents,invoices,incoming);
+ return tx(["documents","invoices","operations"],"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations)=>{
+  const rows=mergeDocumentBackup(documents,invoices,incoming,operations,asOf);
   for(const r of rows.documents)q(t.objectStore("documents").add(r),()=>{});
   for(const r of rows.invoices)q(t.objectStore("invoices").add(r),()=>{});
-  done({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached});
+  for(const r of rows.operations||[])q(t.objectStore("operations").add(r),()=>{});
+  done({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations?.length||0});
  }));
 }
 export {exportDocumentBackup,importDocumentBackup};
