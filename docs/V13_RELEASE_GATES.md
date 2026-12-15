@@ -49,3 +49,5 @@ V0.39: V0.38 full CI 49512883307 passed (564 viewport checks), artifact screensh
 V0.40: P12 directory and P16 completed fictional PDF examples address identified format/directory intent. Reproducible offline keyword audit accepts private V13 Markdown; exact text, format presence, semantic and current SERP columns remain separate. The script needs the private source to execute; CI does not assert 917 rows without that source. No canonical/sitemap activation or index approvals.
 
 V0.41: public page evidence export and planned internal-link contract implemented; audit with original source must verify actual 70-page links and 917 rows. Open Graph title/description only, not domain-dependent metadata. Production canonical, index/sitemap, live SERP and semantic assessment remain open.
+
+V0.42: P43/P49/P51/P68 functional/content intent fixes submitted; unit and browser regression required. Google application import/recalculation, 44 missing representative samples (including directory), and full semantic review remain open. No formal release approval.

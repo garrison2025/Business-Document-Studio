@@ -59,6 +59,7 @@ try{
    await checkWidths("expanded template directory","public");
    assert.ok(await page.locator(".industry-directory a[download]").first().isVisible());
   }
+  const specialistTotals={"/invoice/rental/":"USD 1200.00","/invoice/web-development/":"USD 900.00","/estimate/cleaning/":"USD 200.00"};if(specialistTotals[r.path]){assert.equal(await page.locator(".specialist-example").count(),1);assert.ok((await page.locator(".specialist-example").textContent()).includes(specialistTotals[r.path]));}
   const files=[];
   if(priorityContent[r.path]){
    assert.equal(await page.locator(".questions details").count(),priorityContent[r.path].faq.length);

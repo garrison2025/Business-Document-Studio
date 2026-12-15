@@ -129,7 +129,7 @@ export const corePages={
     "Invoice due date calculator",
     null,
     null,
-    "Find a payment due date using Net 15, Net 30, Net 60 or custom calendar days.",
+    "Use the Net 30 calculator or Net 60 calculator to find an invoice due date. Net 15, Net 45 and custom calendar-day terms are also supported.",
     "The invoice date plus the number of calendar days determines the due date. Weekends and holidays are not automatically shifted."
   ],
   "/markup-calculator/": [

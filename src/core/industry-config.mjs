@@ -1408,6 +1408,11 @@ export const profiles={
         "asset-day"
       ],
       [
+        "rent-period",
+        "Agreed rent per billing period",
+        "period"
+      ],
+      [
         "delivery",
         "Delivery",
         "trip"

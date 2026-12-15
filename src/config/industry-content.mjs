@@ -1,3 +1,4 @@
+import {intentContent} from "./intent-content.mjs";
 import {remainingSamples} from "./industry-content-remaining.mjs";
 import {profiles,industryRoutes} from "../core/industry-config.mjs";
 import {compileIndustry,industryRows} from "../core/industry.mjs";
@@ -25,7 +26,7 @@ function title(r){const name=profiles[r.industry].name;return r.path==="/invoice
 export const industryContent=Object.fromEntries(routes.map(r=>{
  const s=samples[r.industry],name=profiles[r.industry].name,kind=r.kind,k=kindInfo[kind],links=industryRoutes.filter(x=>x.industry===r.industry&&x.path!==r.path).map(x=>[capital(name)+" "+x.kind,x.path]);links.push([kind==="invoice"?"Invoice tracker":kind==="estimate"?"Estimate maker":"Quotation maker",kind==="invoice"?"/invoice-tracker/":kind==="estimate"?"/estimate-generator/":"/quote-generator/"]);
  const faq=[[s.question,s.answer],[kind==="invoice"?"What should I check before issuing this invoice?":kind==="estimate"?"What should I check before sharing this estimate?":"What should be included in the proposed quotation?",s[kind]+" "+s.check],[capital(name)+" "+kind+" in Word: what can I edit?","The blank DOCX includes the industry fields, editable line-item rows and totals. Complete the relevant fields and calculate and verify amounts before issuing. Use the local editor for automatic calculations."]];
- return [r.path,{title:title(r),steps:[s[kind],s.rule+" "+s.check,k.final],faq,links}];
+ const focused=intentContent[r.path];return [r.path,focused?{title:focused.title,steps:[...focused.steps,k.final],faq:[...focused.faq,...faq],links:[...new Map([...links,...focused.links].map(x=>[x[1],x])).values()]}:{title:title(r),steps:[s[kind],s.rule+" "+s.check,k.final],faq,links}];
 }));
 function inputFor(r){
  const s=samples[r.industry];const mode=r.path==="/invoice/construction/"?"progress":"items";
