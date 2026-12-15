@@ -29,3 +29,6 @@ V0.11: three standalone development-only calculator routes (invoice totals and b
 
 
 V0.11 also unifies operational, settlement and industry Word exports (real table and repeatable header) and adds Excel snapshot exports for those workbenches. It uses existing validated preview row data; Excel numeric item values are explicit, identifiers and text are literal. No formulas in these new snapshots. Dedicated PDF and Office application compatibility, original template family, five format-specific pages and full route/keyword deployment remain pending.
+
+
+V0.12 adds original template gallery (12 approved names), five format-specific development routes, blank downloads and fictional previews. Word and browser print have selected design variation; Excel and direct PDF use a shared functional layout, not 12 styled variants. Google formats are importable DOCX/XLSX, not native Google documents. Formula template excludes allocated discounts. Direct PDF is printable ASCII, not fillable, and uses nonembedded fonts. Individual format compatibility and final visual review remain outstanding. noindex remains in force.
