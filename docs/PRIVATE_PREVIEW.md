@@ -5,3 +5,6 @@ V0.3: separate editable XLSX export supports per-line quantity/price, tax, shipp
 
 
 V0.4: standalone selectable-text PDF download, repeated page headers, wrapping, letter/A4 engine support (UI letter only), validated xref offsets. ASCII only; unsupported characters explicitly fail and users can use browser print. Standard non-embedded Courier fonts, no form fields or logo, no final template fidelity. Visual renderer and real browser evidence still required. This is an incremental implementation, not the final PDF acceptance.
+
+
+V0.5: issued invoice tracker with one IndexedDB record per invoice, unique normalized business/number, revision-safe ledger writes, confirmed payment/credit/refund/reversal, currency-separated summary, search/filter, linked receipt print view and JSON export (restore not yet implemented). No automatic sends or payment processing. Not the final full customer/catalog database, ledger import or downloadable formula tracker. Browser verification required. 

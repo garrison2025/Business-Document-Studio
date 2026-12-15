@@ -64,6 +64,23 @@ try{
  await page.locator("#editTab").click();
  }
  await page.locator("#clear").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Saved draft deleted"));
+ await page.setViewportSize({width:1440,height:1000});
+ await page.locator("#issue").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Issued invoice added"));
+ await page.locator("#issue").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("already exists"));
+ await page.goto(base+"/tracker.html");
+ await page.getByRole("button",{name:"View ledger"}).click();
+ await page.locator("#amount").fill("20.00");await page.locator("#confirmed").check();await page.locator("#record").click();
+ await page.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("44.92"));
+ await page.locator("#eventKind").selectOption("refund");await page.locator("#amount").fill("5.00");await page.locator("#confirmed").check();await page.locator("#record").click();
+ await page.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("49.92"));
+ await page.getByRole("button",{name:"Receipt",exact:true}).click();
+ assert.match(await page.locator("#receipt").textContent(),/Original payment: USD 20.00/);
+ assert.match(await page.locator("#receipt").textContent(),/Refunds recorded: USD 5.00/);
+ await page.screenshot({path:"artifacts/browser/tracker-desktop.png",fullPage:true});
+ await page.reload();await page.getByRole("button",{name:"View ledger"}).click();
+ assert.match(await page.locator("#detailBalance").textContent(),/49.92/);
+ await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await page.screenshot({path:"artifacts/browser/tracker-mobile-320.png",fullPage:true});
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");
  await ctx.close();
