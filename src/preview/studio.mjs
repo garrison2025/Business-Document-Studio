@@ -1,3 +1,5 @@
+import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
+import {changeQuoteState} from "./document-store.mjs";
 import {parseDocumentBackup} from "./core/document-backup.mjs";
 import {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,importDocumentBackup,restoreRevision} from "./document-store.mjs";
 import {cleanDocument,conversionTargets} from "./core/documents.mjs";
@@ -52,7 +54,7 @@ $("currency").addEventListener("change",fillLibrary);$("libraryPanel").addEventL
 
 function docDirty(){try{return !!activeDocument&&JSON.stringify(cleanDocument(read()))!==JSON.stringify(activeDocument.document)}catch{return true}}
 function updateDocumentControls(){
- const issued=activeDocument?.status==="issued",dirty=docDirty(),locked=issued||(documentBusy&&!autoSaving);
+ const issued=activeDocument?.status==="issued"||quoteLocked(activeDocument),dirty=docDirty(),locked=issued||(documentBusy&&!autoSaving);
  $("kind").disabled=!!activeDocument||documentBusy;
  for(const id of ids.filter(x=>x!=="kind"))$(id).disabled=locked;
  $("inclusive").disabled=locked;$("add").disabled=locked;
@@ -63,18 +65,18 @@ function updateDocumentControls(){
  $("saveDocument").disabled=example||issued||documentBusy;
  $("copyDocument").disabled=!activeDocument||dirty||documentBusy;
  $("deleteDocument").disabled=!activeDocument||issued||documentBusy||!!activeDocument?.sourceDocumentId;
- const targets=activeDocument?conversionTargets(activeDocument.kind):[];
+ const targets=activeDocument&&(!quoteLocked(activeDocument)||quoteState(activeDocument)==="accepted")?conversionTargets(activeDocument.kind):[];
  $("convertDocument").disabled=!targets.length||dirty||documentBusy;
  $("convertTarget").disabled=!targets.length||dirty||documentBusy;
- if($("convertTarget").dataset.kind!==(activeDocument?.kind||"")){
+ if($("convertTarget").dataset.kind!==targets.join(",")){
   $("convertTarget").replaceChildren(...targets.map(t=>new Option(t[0].toUpperCase()+t.slice(1),t)));
-  $("convertTarget").dataset.kind=activeDocument?.kind||"";
+  $("convertTarget").dataset.kind=targets.join(",");
  }
- $("documentInfo").textContent=activeDocument?(activeDocument.status==="issued"?"Issued · Read-only":("Draft · Revision "+activeDocument.revision+(dirty?" · Unsaved changes":"")))+(activeDocument.sourceDocumentId?" · Converted from saved document":""):"No saved document open";
+ $("documentInfo").textContent=activeDocument?(quoteLocked(activeDocument)?("Quote · "+quoteState(activeDocument)+" · Read-only"):activeDocument.status==="issued"?"Issued · Read-only":("Draft · Revision "+activeDocument.revision+(dirty?" · Unsaved changes":"")))+(activeDocument.sourceDocumentId?" · Converted from saved document":""):"No saved document open";
  for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=locked;
  $("autoSave").disabled=!activeDocument||issued||documentBusy;
  if(issued&&$("autoSave").checked){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off for issued documents."}
- updateHistory(dirty);
+ updateHistory(dirty);updateQuoteControls();
 }
 let documents=[];
 async function refreshDocuments(){
@@ -123,7 +125,7 @@ function updateHistory(dirty){
   showHistory();
  }
  select.disabled=!history.length||documentBusy;
- $("restoreRevision").disabled=!activeDocument||activeDocument.status!=="draft"||dirty||documentBusy||select.value==="";
+ $("restoreRevision").disabled=!activeDocument||activeDocument.status!=="draft"||quoteLocked(activeDocument)||dirty||documentBusy||select.value==="";
 }
 function showHistory(){
  const selected=$("historyVersion").value;
@@ -140,14 +142,14 @@ $("restoreRevision").onclick=()=>documentAction(async()=>{
 });
 function scheduleAutosave(){
  clearTimeout(autoTimer);autoTimer=null;
- if(!$("autoSave").checked||!activeDocument||activeDocument.status!=="draft"||example||documentBusy||!docDirty())return;
+ if(!$("autoSave").checked||!activeDocument||activeDocument.status!=="draft"||quoteLocked(activeDocument)||example||documentBusy||!docDirty())return;
  if(!snapshot){$("autoSaveStatus").textContent="Automatic save paused: correct invalid fields. Changes are not saved.";return}
  $("autoSaveStatus").textContent="Unsaved changes; automatic save pending.";
  autoTimer=setTimeout(runAutosave,2000);
 }
 async function runAutosave(){
  autoTimer=null;
- if(documentBusy||!$("autoSave").checked||!activeDocument||activeDocument.status!=="draft"||!docDirty())return;
+ if(documentBusy||!$("autoSave").checked||!activeDocument||activeDocument.status!=="draft"||quoteLocked(activeDocument)||!docDirty())return;
  let input;
  try{input=cleanDocument(read())}catch(e){$("autoSaveStatus").textContent="Automatic save paused: "+e.message;return}
  const before=activeDocument;documentBusy=true;autoSaving=true;render();
@@ -167,3 +169,18 @@ $("autoSave").addEventListener("change",()=>{
  scheduleAutosave();
 });
 window.addEventListener("beforeunload",e=>{if($("autoSave").checked&&(autoSaving||docDirty())){e.preventDefault();e.returnValue=""}});
+
+function updateQuoteControls(){
+ const r=activeDocument,visible=r?.kind==="quote",targets=quoteTargets(r,today()),s=$("docQuoteTarget"),key=targets.join(",");
+ $("docQuotePanel").hidden=!visible;
+ if(s.dataset.key!==key){s.dataset.key=key;s.replaceChildren(...targets.map(x=>new Option(x,x)));$("docQuoteDate").value=today();$("docQuoteBy").value="";$("docQuoteReference").value=""}
+ const locked=!visible||documentBusy||docDirty()||!targets.length;
+ for(const id of ["docQuoteTarget","docQuoteDate","docQuoteBy","docQuoteReference","docQuoteConfirm"])$(id).disabled=locked;
+ $("docQuoteEvents").textContent=r?.quoteLifecycle?.events.map(e=>e.state+" · "+e.date+" · "+e.by+" · "+e.reference).join(" | ")||"No confirmed quote events.";
+}
+$("docQuoteConfirm").onclick=()=>documentAction(async()=>{
+ if(!activeDocument||docDirty())throw Error("Save quote changes first.");
+ const next=$("docQuoteTarget").value;
+ if(!confirm("Confirm this quote status was actually recorded? No message or payment will be sent."))return;
+ const r=await changeQuoteState(activeDocument,next,{date:$("docQuoteDate").value,by:$("docQuoteBy").value,reference:$("docQuoteReference").value},today());openDocument(r);await refreshDocuments();docMessage("Quote status recorded: "+next+".");
+});

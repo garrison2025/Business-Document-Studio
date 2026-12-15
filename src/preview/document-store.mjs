@@ -1,3 +1,4 @@
+import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
 import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup} from "./core/document-backup.mjs";
 import {open} from "./tracker-store.mjs";
@@ -28,7 +29,7 @@ function deriveDocument(active,target,date){return tx(["documents"],"readwrite",
 function deleteDocument(active){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  if(old.status!=="draft"||old.sourceDocumentId)throw Error("Issued or linked documents cannot be deleted.");
+  if(old.status!=="draft"||quoteLocked(old)||old.sourceDocumentId)throw Error("Issued or linked documents cannot be deleted.");
   q(s.index("sourceDocumentId").count(old.id),count=>{if(count)throw Error("Document is a conversion source and cannot be deleted.");q(s.delete(old.id),()=>done(true))});
  });
 })}
@@ -81,3 +82,12 @@ function deriveIndustryDocument(active,target,date){return tx(["documents"],"rea
 })}
 function issueIndustry(active,input,asOf){const x=canonicalIndustry(input);return issueDocument(active,x.projection,asOf,x.input)}
 export {saveIndustry,deriveIndustryDocument,issueIndustry};
+
+function changeQuoteState(active,next,details,asOf){
+ return tx(["documents"],"readwrite",(t,q,done)=>{
+  const s=t.objectStore("documents");q(s.get(active.id),old=>{
+   const r=transitionQuote(old,active.revision,next,details,asOf);q(s.put(r),()=>done(r));
+  });
+ });
+}
+export {changeQuoteState};

@@ -1,3 +1,4 @@
+import {quoteLocked,assertQuoteConversion} from "./quote-lifecycle.mjs";
 import {compileIndustry} from "./industry.mjs";
 import {profiles,industryRoutes} from "./industry-config.mjs";
 import {newDocument,cleanDocument,calculate,conversionTargets} from "./documents.mjs";
@@ -30,7 +31,7 @@ function canonicalIndustry(input){
 function newIndustry(input,id){const x=canonicalIndustry(input);return {...newDocument(x.projection,id),industryInput:x.input}}
 function reviseIndustry(old,revision,input){
  if(!old?.industryInput||old.revision!==revision)throw Error("Document changed in another tab. Reopen it first.");
- if(old.status!=="draft")throw Error("Issued documents are read-only.");
+ if(old.status!=="draft"||quoteLocked(old))throw Error("Issued documents are read-only.");
  const x=canonicalIndustry(input);if(x.input.path!==old.industryInput.path)throw Error("Start a new draft or use linked conversion to change type.");
  if(JSON.stringify(x.input)===JSON.stringify(old.industryInput))return old;
  return {...old,revision:old.revision+1,document:x.projection,industryInput:x.input};
@@ -43,7 +44,7 @@ function deriveIndustry(old,target,id,date){
  if(!old?.industryInput)throw Error("Not an industry document");
  const d=old.industryInput;
  if(target==="copy")return newIndustry({...d,number:"",date,target:dueDate({date,net_days:30})},id);
- const route=industryTargets(d.path).find(r=>r.path===target);
+ assertQuoteConversion(old,date);const route=industryTargets(d.path).find(r=>r.path===target);
  if(!route||!old.document.number.trim())throw Error("Choose an available conversion and save a source document number.");
  const n=newIndustry({...d,path:route.path,number:"",date,target:dueDate({date,net_days:30})},id);
  return {...n,rootId:old.rootId,workflowKey:JSON.stringify([old.rootId,n.kind]),sourceDocumentId:old.id,sourceRevision:old.revision};

@@ -190,6 +190,18 @@ try{
  }
  await page.setViewportSize({width:320,height:844});await page.goto(base+"/invoice-templates/");assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/templates-mobile.png",fullPage:true});
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+ const qc=await browser.newContext({viewport:{width:390,height:844}}),qp=await qc.newPage(),qe=[];qp.on("dialog",d=>d.accept());qp.on("pageerror",e=>qe.push(String(e)));
+ await qp.goto(base+"/");await qp.locator("#documentPanel summary").click();await qp.locator("#kind").selectOption("quote");
+ for(const [id,v] of [["business","Quote business"],["customer","Quote customer"],["number","Q-LIFE"]])await qp.locator("#"+id).fill(v);
+ await qp.locator('[data-key="description"]').fill("Service");await qp.locator('[data-key="price"]').fill("100");
+ await qp.locator("#saveDocument").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
+ const qid=await qp.locator("#savedDocument").inputValue();
+ await qp.locator("#docQuoteBy").fill("Manager");await qp.locator("#docQuoteReference").fill("Sent copy");await qp.locator("#docQuoteConfirm").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Quote status recorded: issued"));
+ assert.equal(await qp.locator("#number").isDisabled(),true);assert.equal(await qp.locator("#convertDocument").isDisabled(),true);
+ await qp.locator("#docQuoteTarget").selectOption("accepted");await qp.locator("#docQuoteBy").fill("Customer");await qp.locator("#docQuoteReference").fill("Customer approval email");await qp.locator("#docQuoteConfirm").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Quote status recorded: accepted"));
+ assert.equal(await qp.locator("#convertDocument").isDisabled(),false);await qp.locator("#convertDocument").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Linked invoice created"));
+ await qp.locator("#savedDocument").selectOption(qid);await qp.locator("#openDocument").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.match(await qp.locator("#docQuoteEvents").textContent(),/accepted/);assert.equal(await qp.locator("#number").isDisabled(),true);
+ await qp.goto(base+"/tracker.html");assert.equal(await qp.getByRole("button",{name:"View ledger"}).count(),0);assert.deepEqual(qe,[]);await qc.close();
  const ops=await browser.newContext({viewport:{width:390,height:844}}),o=await ops.newPage(),oe=[];o.on("dialog",d=>d.accept());o.on("pageerror",e=>oe.push(String(e)));
  await o.goto(base+"/operations.html");await o.locator("#opLibrary summary").click();
  for(const [id,v] of [["opNumber","PO-LINK"],["opFrom","Buyer"],["opTo","Supplier"],["opAddress","Warehouse"],["opApprover","Manager"],["opTerms","Freight prepaid"]])await o.locator("#"+id).fill(v);

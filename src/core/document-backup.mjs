@@ -1,3 +1,4 @@
+import {validateQuoteLifecycle} from "./quote-lifecycle.mjs";
 import {validateOperations} from "./operation-workflow.mjs";
 import {canonicalIndustry,industryTargets} from "./industry-workflow.mjs";
 import {cleanDocument,calculate,conversionTargets,cleanHistory} from "./documents.mjs";
@@ -6,7 +7,7 @@ const MAX_BYTES=10*1024*1024,MAX_RECORDS=5000;
 function obj(v){if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).some(k=>["__proto__","constructor","prototype"].includes(k)))throw Error("Invalid or unsafe backup object");return v}
 function id(v){if(typeof v!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))throw Error("Invalid document identity");return v}
 function rev(v){if(!Number.isSafeInteger(v)||v<0||v>=Number.MAX_SAFE_INTEGER)throw Error("Invalid document revision");return v}
-function canonical(v){
+function canonical(v,asOf){
  obj(v);const document=cleanDocument(obj(v.document)),rootId=id(v.rootId),recordId=id(v.id);
  if(v.kind!==document.kind||!["draft","issued"].includes(v.status))throw Error("Invalid document state");
  const sourceDocumentId=v.sourceDocumentId===null?null:id(v.sourceDocumentId),sourceRevision=sourceDocumentId===null?null:rev(v.sourceRevision),revision=rev(v.revision);
@@ -14,6 +15,7 @@ function canonical(v){
  const r={id:recordId,rootId,kind:document.kind,workflowKey:JSON.stringify([rootId,document.kind]),sourceDocumentId,sourceRevision,status:v.status,revision,document};
  if(v.history!==undefined)r.history=cleanHistory({...r,history:v.history});
  if(v.industryInput!==undefined){const x=canonicalIndustry(v.industryInput);if(JSON.stringify(x.projection)!==JSON.stringify(r.document)||r.history?.length)throw Error("Industry input and calculated document do not match");r.industryInput=x.input}
+ if(v.quoteLifecycle!==undefined)r.quoteLifecycle=validateQuoteLifecycle({...r,quoteLifecycle:v.quoteLifecycle},asOf);
  if(v.status==="issued"){
   if(r.kind!=="invoice"||revision===0||!document.business.trim()||!document.customer.trim()||!document.number.trim()||document.lines.some(l=>!l.description.trim()))throw Error("Invalid issued document");
   r.trackerId=id(v.trackerId);
@@ -45,7 +47,7 @@ function parseDocumentBackup(raw,asOf){
  if(typeof raw!=="string"||new TextEncoder().encode(raw).byteLength>MAX_BYTES)throw Error("Document backup exceeds 10 MB");
  const data=obj(JSON.parse(raw));
  if(![1,2].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
- const documents=data.documents.map(canonical),invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf);
+ const documents=data.documents.map(v=>canonical(v,asOf)),invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf);
  const operations=data.schemaVersion===2?validateOperations(data.operations,asOf):[];
  if(data.schemaVersion===1&&data.operations!==undefined)throw Error("Operations require backup version 2");
  return {documents,invoices,operations,detached:validateGraph(documents,invoices)};

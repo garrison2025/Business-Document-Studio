@@ -1,3 +1,4 @@
+import {quoteLocked,assertQuoteConversion} from "./quote-lifecycle.mjs";
 import {invoice,dueDate} from "./calculations.mjs";
 const kinds=["estimate","quote","invoice"],prec={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};
 const fields={kind:12,currency:3,style:16,business:160,customer:160,number:64,issueDate:10,dueDate:10,discount:25,shipping:25,shippingRate:25,notes:5000};
@@ -35,7 +36,7 @@ function archiveRevision(record){
 }
 function checkRevision(record,revision){
  if(!record||record.revision!==revision)throw Error("Document changed in another tab. Reopen it before saving.");
- if(record.status!=="draft")throw Error("Issued documents are read-only.");
+ if(record.status!=="draft"||quoteLocked(record))throw Error("Issued documents are read-only.");
 }
 function nextRevision(record,d){return {...record,revision:record.revision+1,document:d,history:archiveRevision(record)}}
 function newDocument(input,newId){const d=cleanDocument(input);id(newId);return {id:newId,rootId:newId,kind:d.kind,workflowKey:key(newId,d.kind),sourceDocumentId:null,sourceRevision:null,status:"draft",revision:0,document:d,history:[]}}
@@ -52,7 +53,7 @@ function restoreDocumentRevision(record,revision,oldRevision){
  return nextRevision(record,old.document);
 }
 function conversionTargets(kind){return kind==="estimate"?["quote","invoice"]:kind==="quote"?["invoice"]:[]}
-function convertDocument(source,target,newId,date){if(!source||!conversionTargets(source.kind).includes(target))throw Error("Unsupported document conversion");const d=complete(cleanDocument(source.document));const next=newDocument({...d,kind:target,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId);return {...next,rootId:id(source.rootId),workflowKey:key(source.rootId,target),sourceDocumentId:id(source.id),sourceRevision:source.revision}}
+function convertDocument(source,target,newId,date){if(!source||!conversionTargets(source.kind).includes(target))throw Error("Unsupported document conversion");assertQuoteConversion(source,date);const d=complete(cleanDocument(source.document));const next=newDocument({...d,kind:target,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId);return {...next,rootId:id(source.rootId),workflowKey:key(source.rootId,target),sourceDocumentId:id(source.id),sourceRevision:source.revision}}
 function duplicateDocument(source,newId,date){const d=cleanDocument(source.document);return newDocument({...d,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId)}
 function prepareIssue(record,revision,input){
  if(!record||record.revision!==revision||record.status!=="draft"||record.kind!=="invoice")throw Error("Reopen the current invoice draft before issuing.");
