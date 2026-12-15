@@ -23,8 +23,8 @@ function saveDocument(input,active=null){return tx(["documents"],"readwrite",(t,
 function deriveDocument(active,target,date){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  if(old.industryInput)throw Error("Use industry workspace.");const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date);
-  q(s.add(r),()=>done(r));
+  if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date);q(s.add(r),()=>done(r))};
+  if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");add()});else add();
  });
 })}
 function deleteDocument(active){return tx(["documents"],"readwrite",(t,q,done)=>{
