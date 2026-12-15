@@ -13,3 +13,28 @@ const d={"kind":"invoice","number":"INV-001","business":"A & B (Services)","cust
 test("PDF exact totals and valid object offsets",()=>{const p=pdfCheck(makePdf(d,s));assert.equal(p.pages,1);assert.match(p.text,/USD 64\.92/);assert.match(p.text,/Tax: 4\.95/);assert.ok(p.text.includes("A & B \\(Services\\)"));});
 test("PDF multi-page long rows and notes",()=>{const doc={...d,lines:Array(90).fill({...d.lines[0],description:"Long description ".repeat(40)}),notes:"A".repeat(5000)};const p=pdfCheck(makePdf(doc,{...s,gross:Array(90).fill("59.97")}));assert.ok(p.pages>2);assert.ok(p.text.includes("USD 64.92"));assert.ok(p.text.includes("CONTINUED"));});
 test("PDF A4 and unsupported character handling",()=>{assert.match(pdfCheck(makePdf(d,s,{paper:"a4"})).text,/MediaBox \[0 0 595 842\]/);assert.throws(()=>makePdf({...d,business:"中文"},s));assert.throws(()=>makePdf({...d,example:true},s));});
+
+test("PDF paginates long party details and document identifiers without off-page text",()=>{
+ const doc={...d,number:"LONG-ID-"+ "A".repeat(4000),business:"Business address ".repeat(350)+"BUSINESS-END",customer:"Customer address ".repeat(350)+"CUSTOMER-END",notes:"Final notes"};
+ for(const paper of ["letter","a4"]){
+  const p=pdfCheck(makePdf(doc,s,{paper}));
+  assert.ok(p.pages>3);
+  assert.ok(p.text.includes("BUSINESS-END"));
+  assert.ok(p.text.includes("CUSTOMER-END"));
+  assert.ok(p.text.includes("Document number: see first page"));
+  assert.ok(p.text.includes("USD 64.92"));
+  assert.ok(p.text.includes("Final notes"));
+  let baselines=0;
+  for(const m of p.text.matchAll(/1 0 0 1 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?) Tm/g)){
+   const y=Number(m[2]);assert.ok(y>=58||y===30,"text baseline outside safe page bounds: "+y);baselines++;
+  }
+  assert.ok(baselines>100);
+ }
+});
+test("PDF does not strand the table heading after a long first-page header",()=>{
+ const doc={...d,business:Array(37).fill("Business address").join("\n")};
+ const p=pdfCheck(makePdf(doc,s));assert.ok(p.pages>=2);
+ for(const m of p.text.matchAll(/1 0 0 1 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?) Tm/g))
+  assert.ok(Number(m[2])>=58||Number(m[2])===30);
+ assert.ok(p.text.includes("ITEM / DESCRIPTION"));
+});
