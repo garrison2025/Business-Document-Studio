@@ -35,3 +35,6 @@ V0.12 adds original template gallery (12 approved names), five format-specific d
 
 
 V0.13: separate public and private preview build directories, 70 frozen page paths plus homepage. Public pages provide route-specific guidance and link to the private tool at an explicitly configured separate origin. Private entry pages select only an allowlisted static preset. No document data in URLs. All pages remain noindex; no sitemap or production host yet. Local dev public server port 4173, private 4174. Route metadata preserves primary intent; secondary keyword coverage is NOT claimed. Static content is an initial scaffold; downloads, SEO content, individual browser acceptance and actual deployment/isolation tests remain release gates. Do not deploy the two directories on one origin with third-party scripts.
+
+
+V0.14: ten high-priority pages gain route-specific instructions, FAQ, fictional samples and actual blank DOCX downloads on the public preview. No private data or public JS. Itemized fictional totals are computed by the shared engine. The keyword metrics and full commercial keyword map remain outside the public repo. This is intent-oriented content, not proof of all 387 candidate keywords or ranking. Word compatibility, professional exports, conversion and other release gates remain open; all previews stay noindex.

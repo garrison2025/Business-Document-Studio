@@ -9,3 +9,5 @@ assert.match(publicPage,/name="robots" content="noindex,nofollow"/);assert.match
 for(const m of publicPage.matchAll(/href="(\/[^"]*)"/g)){const p=m[1];await stat("dist/public-preview"+p+(p.endsWith("/")?"index.html":""));}
 }
 assert.equal(titles.size,70);console.log("70 public + 70 private routes, unique titles, all links resolve, no public editor inputs or scripts; all noindex.");
+
+assert.equal(a.filter(x=>x.priorityContent).length,10);for(const r of a.filter(x=>x.priorityContent)){const html=await readFile("dist/public-preview"+r.path+"index.html","utf8"),bytes=await readFile("dist/public-preview"+r.path+"blank-template.docx");assert.match(html,/FICTIONAL EXAMPLE/);assert.match(html,/Download blank Word/);assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(!bytes.includes(Buffer.from("EXAMPLE-00")));}console.log("10 priority pages: fictional examples, blank DOCX and content sections.");

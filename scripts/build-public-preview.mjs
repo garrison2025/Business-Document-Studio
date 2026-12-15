@@ -1,6 +1,8 @@
 import {readFile,writeFile,mkdir,copyFile,rm} from "node:fs/promises";
 import {resolve,join} from "node:path";
 import {profiles,industryRoutes} from "../src/core/industry-config.mjs";
+import {priorityContent,priorityDocument} from "../src/config/priority-content.mjs";
+import {structuredDocx} from "../src/preview/structured-export.mjs";
 import {corePages,industryGuidance} from "../src/config/page-content.mjs";
 const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
 const root="dist/public-preview",priv="dist/private-preview";
@@ -28,8 +30,17 @@ for(const p of pages){
  const title=p.name.charAt(0).toUpperCase()+p.name.slice(1);
  const fields=p.fields.length?'<section><h2>Industry details</h2><ul>'+p.fields.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul></section>':'';
  const charges=p.charges.length?'<section><h2>Available charge types</h2><ul>'+p.charges.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul></section>':'';
- const body='<p class="crumb"><a href="/">All tools</a> / '+esc(p.group)+'</p><section class="hero"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(title)+'</h1><p>'+esc(p.description)+'</p><a class="primary" rel="noreferrer" href="'+esc(origin+p.path)+'">Open private tool</a><p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section><div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div><section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
- await writeFile(out+"/index.html",shell(title,p.description,body));
+ const extra=priorityContent[p.path];
+ let extraHTML="";
+ if(extra){
+  const data=priorityDocument(p.path,true),blank=priorityDocument(p.path,false);
+  await writeFile(out+"/blank-template.docx",structuredDocx(blank));
+  const detailRows=data.rows.slice(1).map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join("");
+  const table=data.items.length?'<table><thead><tr>'+data.items[0].map(v=>'<th scope="col">'+esc(v)+'</th>').join("")+'</tr></thead><tbody>'+data.items.slice(1).map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table>':"";
+  extraHTML='<section class="priority"><div class="sample"><p class="eyebrow">FICTIONAL EXAMPLE</p><h2>'+esc(data.rows[0][1])+'</h2><dl>'+detailRows+'</dl>'+table+'<dl>'+data.totals.map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join("")+'</dl><p class="small">'+esc(data.notice)+'</p></div><div class="sample"><h2>Download a blank Word template</h2><p>Editable DOCX with blank fields. No account or personal data required.</p><a class="primary" download href="'+esc(p.path+'blank-template.docx')+'">Download blank Word</a><h2 class="section-space">How to complete the document</h2><ol>'+extra.steps.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ol></div></section><section class="questions"><h2>Common questions</h2>'+extra.faq.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join("")+(extra.links?'<p>'+extra.links.map(([name,path])=>'<a href="'+esc(path)+'">'+esc(name)+'</a>').join(" · ")+'</p>':"")+'</section>';
+ }
+ const body='<p class="crumb"><a href="/">All tools</a> / '+esc(p.group)+'</p><section class="hero"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||title)+'</h1><p>'+esc(p.description)+'</p><a class="primary" rel="noreferrer" href="'+esc(origin+p.path)+'">Open private tool</a><p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section><div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
+ await writeFile(out+"/index.html",shell(extra?.title||title,p.description,body));
  if(p.source){
   const dir=priv+p.path;await mkdir(dir,{recursive:true});let h=await readFile(priv+"/"+p.source,"utf8");
   const prefix="../".repeat(p.path.split("/").filter(Boolean).length);
@@ -38,5 +49,5 @@ for(const p of pages){
   await writeFile(dir+"/index.html",h);
  }
 }
-await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false})),null,2));
+await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path]})),null,2));
 console.log("Built "+pages.length+" separate public and private preview routes. All non-indexable.");

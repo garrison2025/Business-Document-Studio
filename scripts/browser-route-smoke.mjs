@@ -5,6 +5,7 @@ import {resolve,extname} from "node:path";
 import {chromium} from "playwright";
 import {corePages} from "../src/config/page-content.mjs";
 import {industryRoutes} from "../src/core/industry-config.mjs";
+import {priorityContent} from "../src/config/priority-content.mjs";
 const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
 const mime={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".txt":"text/plain; charset=utf-8"};
 function start(dir,port){
@@ -25,6 +26,12 @@ try{
  await page.goto("http://localhost:4173/");assert.equal(await page.locator(".tool").count(),70);await page.screenshot({path:"artifacts/browser/public-home-mobile.png",fullPage:true});
  for(const r of routes){
   await page.goto("http://localhost:4173"+r.path);assert.equal(await page.locator("h1").count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"public overflow "+r.path);
+  if(priorityContent[r.path]){
+   assert.equal(await page.locator(".questions details").count(),priorityContent[r.path].faq.length);
+   const [download]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name:"Download blank Word",exact:true}).click()]);
+   assert.equal((await readFile(await download.path())).readUInt32LE(0),0x04034b50);
+   assert.match(await page.locator(".priority").textContent(),/FICTIONAL EXAMPLE/);
+  }
   const link=page.getByRole("link",{name:"Open private tool",exact:true});assert.equal(await link.getAttribute("href"),"http://localhost:4174"+r.path);
   await link.click();await page.waitForURL("http://localhost:4174"+r.path);await page.waitForLoadState("load");
   const industry=industryRoutes.find(x=>x.path===r.path),core=corePages[r.path];
