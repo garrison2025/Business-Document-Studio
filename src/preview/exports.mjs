@@ -13,4 +13,29 @@ function rowsOf(d,s){return [[d.kind.toUpperCase(),d.number],["From",d.business]
 function makeDocx(d,s){const p=packageParts("word/document.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml");const rows=rowsOf(d,s),para=t=>'<w:p><w:r><w:t xml:space="preserve">'+xml(t)+'</w:t></w:r></w:p>';p["word/document.xml"]='<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+rows.slice(0,6).map(r=>para(r.join(": "))).join("")+'<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid>'+[3600,1400,1400,1400,1400].map(w=>'<w:gridCol w:w="'+w+'"/>').join("")+'</w:tblGrid>'+rows.slice(6,-1).map(r=>'<w:tr>'+Array.from({length:5},(_,i)=>'<w:tc>'+para(r[i]??"")+'</w:tc>').join("")+'</w:tr>').join("")+'</w:tbl>'+para("Notes: "+d.notes)+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="900" w:right="900" w:bottom="900" w:left="900"/></w:sectPr></w:body></w:document>';return zip(p);}
 
 function makeXlsx(d,s){const p=packageParts("xl/workbook.xml","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",true);p["xl/workbook.xml"]='<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Document" sheetId="1" r:id="rId1"/></sheets></workbook>';p["xl/_rels/workbook.xml.rels"]='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';p["xl/worksheets/sheet1.xml"]='<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="42" customWidth="1"/><col min="2" max="5" width="18" customWidth="1"/></cols><sheetData>'+rowsOf(d,s).map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{const ref=String.fromCharCode(65+j)+(i+1);return i>=7&&j>0&&/^\d+(?:\.\d+)?$/.test(v)?'<c r="'+ref+'"><v>'+xml(v)+'</v></c>':'<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';}).join("")+'</row>').join("")+'</sheetData></worksheet>';return zip(p);}
-export {utf8,xml,crc32,zip,makeDocx,makeXlsx};
+function formulaCompatible(d){return /^(?:0+(?:\.0{0,6})?|\.0{1,6})$/.test(d.discount)&&d.lines.length>0&&d.lines.length<=1000;}
+
+function makeFormulaXlsx(d,s){
+ if(!formulaCompatible(d))throw Error("Editable formula export requires zero document discount. Use Excel snapshot for allocated discounts.");
+ const dp=d.currency==="JPY"?0:d.currency==="KWD"?3:2, last=7+d.lines.length, sub=last+1, ship=sub+1, shipTax=ship+1, tax=shipTax+1, total=tax+1;
+ const p=packageParts("xl/workbook.xml","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",true);
+ p["xl/workbook.xml"]='<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Editable document" sheetId="1" r:id="rId1"/></sheets><calcPr calcMode="auto" fullCalcOnLoad="1"/></workbook>';
+ p["xl/_rels/workbook.xml.rels"]='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
+ const str=v=>({t:"s",v}), num=v=>({t:"n",v}), f=(v,cache)=>({t:"f",v,cache});
+ const taxFormula=(base,rate)=>"ROUND("+base+"*"+rate+(d.inclusive?"/(100+"+rate+")":"/100")+","+dp+")";
+ // Cached formula values are optional. Recalculation is enabled; total/subtotal cache from exact engine.
+ const rows=[
+  [str(d.kind.toUpperCase()),str(d.number)],[str("From"),str(d.business)],[str("To"),str(d.customer)],[str("Issued"),str(d.issueDate)],[str(d.kind==="invoice"?"Due":"Valid until"),str(d.dueDate)],[str("Currency"),str(d.currency)],
+  [str("Description"),str("Quantity"),str("Unit price"),str("Tax %"),str("Gross"),str(d.inclusive?"Tax included":"Tax")],
+  ...d.lines.map((l,i)=>{const n=8+i;return [str(l.description),num(l.quantity),num(l.price),num(l.taxRate),f("ROUND(B"+n+"*C"+n+","+dp+")",s.gross[i]),f(taxFormula("E"+n,"D"+n))];}),
+  [str("Subtotal"),null,null,null,f("SUM(E8:E"+last+")",s.subtotal)],
+  [str("Shipping input"),null,null,num(d.shippingRate),num(d.shipping)],
+  [str("Shipping rounded"),null,null,null,f("ROUND(E"+ship+","+dp+")") ,f(taxFormula("E"+shipTax,"D"+ship))],
+  [str("Total tax"),null,null,null,null,f("SUM(F8:F"+last+")+F"+shipTax,s.tax)],
+  [str("Total"),null,null,null,f("ROUND(E"+sub+"+E"+shipTax+(d.inclusive?"":"+F"+tax)+","+dp+")",s.total)],
+  [str("Notes"),str(d.notes)],[str("Edit quantities, prices, tax rates and shipping. Document discount is not supported in this formula version.")],[str("Use nonnegative inputs and tax rates 0–100%. Recheck calculated totals before issuing.")]];
+ const data=rows.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{if(!v)return "";const ref=String.fromCharCode(65+j)+(i+1);if(v.t==="f")return '<c r="'+ref+'"><f>'+xml(v.v)+'</f>'+(v.cache!==undefined?'<v>'+xml(v.cache)+'</v>':'')+'</c>';if(v.t==="n")return '<c r="'+ref+'"><v>'+xml(String(v.v).replace(/^\./,'0.').replace(/\.$/,'').replace(/^0+(?=\d)/,''))+'</v></c>';return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v.v)+'</t></is></c>';}).join("")+'</row>').join("");
+ p["xl/worksheets/sheet1.xml"]='<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="45" customWidth="1"/><col min="2" max="6" width="18" customWidth="1"/></cols><sheetData>'+data+'</sheetData></worksheet>';
+ return zip(p);
+}
+export {utf8,xml,crc32,zip,makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx};

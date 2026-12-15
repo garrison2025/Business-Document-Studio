@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {utf8,crc32,makeDocx,makeXlsx} from "../src/preview/exports.mjs";
+import {utf8,crc32,makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx} from "../src/preview/exports.mjs";
 function inspect(buf){let pos=0,entries={};const v=new DataView(buf.buffer);const ascii=b=>Array.from(b,n=>String.fromCharCode(n)).join("");while(v.getUint32(pos,true)===0x04034b50){let n=v.getUint16(pos+26,true),len=v.getUint32(pos+18,true),start=pos+30+n,name=ascii(buf.slice(pos+30,start)),data=buf.slice(start,start+len);if(crc32(data)!==v.getUint32(pos+14,true))throw Error("CRC mismatch");entries[name]=ascii(data);pos=start+len;}if(v.getUint32(pos,true)!==0x02014b50)throw Error("Central directory missing");return entries;}
 const d={"kind":"invoice","number":"INV-1","business":"A & B","customer":"Example","issueDate":"2026-12-15","dueDate":"2027-01-14","currency":"USD","lines":[{"description":"=1+2 <test>","quantity":"3","price":"19.99","taxRate":"8.25"}],"discount":"0","shipping":"0","shippingRate":"0","inclusive":false,"notes":"sample"},s={"gross":["59.97"],"subtotal":"59.97","tax":"4.95","total":"64.92"};
 test("UTF-8 encoding",()=>assert.deepEqual(utf8("A中😀"),new TextEncoder().encode("A中😀")));
 test("Word OOXML package",()=>{const p=inspect(makeDocx(d,s));assert.ok(p["[Content_Types].xml"]);assert.match(p["word/document.xml"],/A &amp; B/);assert.match(p["word/document.xml"],/64\.92/);});
 test("Excel OOXML snapshot and escaped text",()=>{const p=inspect(makeXlsx(d,s));assert.match(p["xl/worksheets/sheet1.xml"],/=1\+2 &lt;test&gt;/);assert.match(p["xl/worksheets/sheet1.xml"],/64\.92/);assert.doesNotMatch(p["xl/worksheets/sheet1.xml"],/<f>/);});
+
+test("editable Excel contains fixed formulas and cached exact total",()=>{const p=inspect(makeFormulaXlsx(d,s));const sh=p["xl/worksheets/sheet1.xml"];assert.ok(sh.includes("<f>ROUND(B8*C8,2)</f>"));assert.ok(sh.includes("<f>ROUND(E8*D8/100,2)</f>"));assert.ok(sh.includes("<f>ROUND(E9+E11+F12,2)</f><v>64.92</v>"));assert.ok(sh.includes("=1+2 &lt;test&gt;"));assert.match(p["xl/workbook.xml"],/fullCalcOnLoad="1"/);});
+test("editable Excel inclusive and currency precision",()=>{const sh=inspect(makeFormulaXlsx({...d,currency:"JPY",inclusive:true},s))["xl/worksheets/sheet1.xml"];assert.ok(sh.includes("ROUND(E8*D8/(100+D8),0)"));assert.ok(sh.includes("ROUND(E9+E11,0)"));});
+test("editable Excel rejects unsupported discount allocation",()=>{assert.equal(formulaCompatible({...d,discount:"0.01"}),false);assert.throws(()=>makeFormulaXlsx({...d,discount:"0.01"},s));});
