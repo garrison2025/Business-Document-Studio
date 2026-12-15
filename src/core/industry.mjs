@@ -1,0 +1,41 @@
+import {invoice,progress,dueDate} from "./calculations.mjs";
+import {profiles,industryRoutes} from "./industry-config.mjs";
+const currencyDP={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};
+function text(v,max,required=false){if(typeof v!=="string"||v.length>max||(required&&!v.trim()))throw Error("Complete required document details.");return v.trim()}
+function units(v){if(typeof v!=="string"||!/^\d{1,9}(?:\.\d{1,6})?$/.test(v))throw Error("Enter a nonnegative decimal (up to six decimal places).");const [a,b=""]=v.split(".");return BigInt(a)*1000000n+BigInt(b.padEnd(6,"0"))}
+function unitString(n){return String(n/1000000n)+(n%1000000n?"."+String(n%1000000n).padStart(6,"0").replace(/0+$/,""):"")}
+function roofArea(area,waste){const a=units(area),w=units(waste);if(w>100000000n)throw Error("Waste allowance cannot exceed 100%.");return unitString((a*(100000000n+w)+99999999n)/100000000n)}
+function compileIndustry(d){
+ const route=industryRoutes.find(r=>r.path===d.path);if(!route)throw Error("Unsupported industry tool");
+ const profile=profiles[route.industry],kind=route.kind;
+ if(!Object.hasOwn(currencyDP,d.currency))throw Error("Unsupported currency");
+ const dp=currencyDP[d.currency],date=dueDate({date:d.date,net_days:0}),target=dueDate({date:d.target,net_days:0});if(target<date)throw Error("Due date or validity cannot precede issue date.");
+ const fields={};for(const [key,label,type] of profile.fields){const v=text(d.fields?.[key]??"",500);if(v&&(type==="number"||type==="percent")){const n=units(v);if(type==="percent"&&n>100000000n)throw Error(label+" cannot exceed 100%.");}fields[key]=v}
+ const scope=text(d.scope??"",5000,kind!=="invoice");
+ const base={path:d.path,kind,industry:route.industry,title:profile.name+" "+kind,number:text(d.number,64,true),business:text(d.business,160,true),customer:text(d.customer,160,true),date,target,currency:d.currency,fields,scope,status:kind==="quote"?"proposed":kind==="estimate"?"estimated":"draft",notes:text(d.notes??"",5000)};
+ let lines=[],progressResult=null;
+ if(d.mode==="progress"){
+  if(route.industry!=="construction"||kind!=="invoice")throw Error("Progress billing is restricted to construction invoices.");
+  progressResult=progress({...d.progress,dp});
+  if(progressResult.net.startsWith("-"))throw Error("Negative net billing must be handled as a credit note.");
+  lines=[{description:"Current progress billing (net of retainage and releases)",quantity:"1",price:progressResult.net,taxRate:d.progressTax??"0",category:"progress",unit:"job"}];
+ }else{
+  if(!Array.isArray(d.lines)||d.lines.length<1||d.lines.length>500)throw Error("Enter line items.");
+  lines=d.lines.map(l=>{
+   const spec=profile.charges.find(c=>c[0]===l.category);if(!spec)throw Error("Invalid industry charge.");
+   let q=l.quantity;if(l.source==="roof-area"){if(route.industry!=="roofing"||l.category!=="material")throw Error("Invalid roof quantity source");q=roofArea(fields.area,fields.waste||"0");}
+   if(units(q)<=0n)throw Error("Quantity must be positive.");
+   return {description:text(l.description,500,true),quantity:q,price:l.price,taxRate:l.taxRate,category:l.category,unit:spec[2],source:l.source==="roof-area"?"roof-area":"manual"};
+  });
+ }
+ const totals=invoice({lines,discount:d.mode==="progress"?"0":d.discount,shipping:"0",shipping_rate:"0",inclusive:d.inclusive,dp});
+ const gross=lines.map(l=>invoice({lines:[[l.quantity,l.price,"0"]],dp}).total);
+ return {...base,lines:lines.map((l,i)=>({...l,gross:gross[i]})),totals,progress:progressResult,discount:d.mode==="progress"?"0":d.discount,inclusive:d.inclusive,notice:kind==="invoice"?"Draft billing document. No payment recorded.":kind==="estimate"?"Estimate only; amounts may change. Not an invoice.":"Proposed quotation; no acceptance or payment is implied."};
+}
+function industryRows(d){
+ const p=profiles[d.industry];const rows=[["Document",d.title],["Number",d.number],["From",d.business],["To",d.customer],["Date",d.date],[d.kind==="invoice"?"Due date":"Valid until",d.target],["Currency",d.currency],["Status",d.status],...p.fields.filter(([k])=>d.fields[k]).map(([k,l])=>[l,d.fields[k]])];
+ if(d.scope)rows.push([d.kind==="estimate"?"Assumptions / exclusions":"Scope / terms",d.scope]);
+ if(d.progress)for(const [k,l] of [["gross","Current gross billing"],["new_retainage","New retainage"],["net","Current net billing"],["held","Remaining retainage"]])rows.push([l,d.progress[k]]);
+ return {rows,items:[["Item / charge","Qty","Unit","Unit price","Tax %","Gross"],...d.lines.map(l=>[l.description,l.quantity,l.unit,l.price,l.taxRate,l.gross])],totals:[["Subtotal",d.totals.subtotal],["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
+}
+export {compileIndustry,industryRows,roofArea};
