@@ -61,3 +61,21 @@ for paper in ["letter", "a4"]:
             assert len(refs) == 2
             for ref in refs:
                 assert d.extract_font(ref)[3], "blank template font not embedded"
+
+# Independently open and render every new structured printable PDF from actual downloads.
+files = sorted(p.glob("structured-*.pdf"))
+assert len(files) == 20, len(files)
+for file in files:
+    with fitz.open(file) as d:
+        assert not d.is_repaired and 1 <= len(d) <= 4, file
+        for page in d:
+            assert not list(page.widgets()), file
+            assert tuple(page.rect)[2:] == ((612, 792) if file.stem.endswith("-letter") else (595, 842)), file
+            txt = page.get_text()
+            assert "BLANK PRINTABLE TEMPLATE" in txt and "EXAMPLE-" not in txt, file
+            for ref in {f[0] for f in page.get_fonts()}:
+                assert d.extract_font(ref)[3], file
+            for block in page.get_text("blocks"):
+                assert block[0] >= 0 and block[1] >= 0 and block[2] <= page.rect.width + 0.1 and block[3] <= page.rect.height + 0.1, (file, block)
+        d[0].get_pixmap(matrix=fitz.Matrix(1, 1)).save(p / (file.stem + ".png"))
+print("20/20 structured printable PDFs opened, text and page bounds verified, first pages rendered.")

@@ -1,3 +1,4 @@
+import {makeTrackerXlsx} from "../src/preview/tracker-xlsx.mjs";
 import {pdfPaths,xlsxPaths} from "../src/config/format-demand.mjs";
 import {makeStructuredBlankPdf} from "../src/preview/structured-pdf.mjs";
 import {structuredXlsx} from "../src/preview/structured-export.mjs";
@@ -60,6 +61,10 @@ for(const p of pages){
   extraHTML+='<section class="group"><h2>Free blank PDF invoice downloads</h2><p>Choose a standard paper size. Fillable PDFs have 37 editable text fields, including business and customer details, five line items, totals and payment terms. Enter totals manually; no account, upload or automatic calculation is required.</p><div class="tools">'+["letter","a4"].flatMap(paper=>[true,false].map(interactive=>'<a class="tool" download href="'+esc(p.path+(interactive?"fillable":"printable")+"-"+paper+".pdf")+'"><strong>Download '+(interactive?"fillable":"printable")+' '+(paper==="letter"?"US Letter":"A4")+' PDF</strong><span>Blank invoice · '+(interactive?"Type in a compatible PDF reader":"Print and fill by hand")+'</span></a>')).join("")+'</div><p class="small">Save your completed copy locally and verify amounts and print preview. This is a standard shared layout.</p></section>';
  }
  if(task){
+  if(p.path==="/invoice-tracker/"){
+   await writeFile(out+"/invoice-tracker-template.xlsx",makeTrackerXlsx());
+   extraHTML+='<section class="group"><h2>Free Excel invoice tracker template</h2><p>Download an editable USD workbook for up to 100 invoices, with automatic outstanding, overpayment and due-date status calculations. Enter actual net credits, partial payments and refunds; formulas flag invalid inputs. Import into Google Sheets and verify recalculation. This separate manual tracker does not synchronize with the private ledger.</p><a class="primary" download href="/invoice-tracker/invoice-tracker-template.xlsx">Download invoice tracker XLSX</a></section>';
+  }
   if(p.path==="/invoice-templates/word/"){
    for(const t of templates)await writeFile(out+"/invoice-"+t.id+".docx",structuredDocx(templateRows(t.id,false),t));
    extraHTML+='<section class="group"><h2>Download twelve editable Word designs</h2><div class="tools">'+templates.map(t=>'<a class="tool" download href="'+esc(p.path+"invoice-"+t.id+".docx")+'"><strong>Download '+esc(t.name)+' Word</strong><span>'+esc(t.description)+'</span></a>').join("")+'</div></section>';

@@ -29,33 +29,39 @@ try{
  await page.goto("http://localhost:4173/");assert.equal(await page.locator(".tool").count(),70);await page.screenshot({path:"artifacts/browser/public-home-mobile.png",fullPage:true});
  for(const r of routes){
   await page.goto("http://localhost:4173"+r.path);assert.equal(await page.locator("h1").count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"public overflow "+r.path);
+  const files=[];
   if(priorityContent[r.path]){
    assert.equal(await page.locator(".questions details").count(),priorityContent[r.path].faq.length);
-   const [download]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name:"Download blank Word",exact:true}).click()]);
-   assert.equal((await readFile(await download.path())).readUInt32LE(0),0x04034b50);
-   assert.match(await page.locator(".priority").textContent(),/FICTIONAL EXAMPLE/);
+   assert.match(await page.locator(".priority").textContent(),/FICTIONAL EXAMPLE/);files.push(["blank-template.docx","word"]);
   }
   if(taskContent[r.path]){
    assert.equal(await page.locator(".questions details").count(),taskContent[r.path].faq.length);
    assert.match(await page.locator(".priority").textContent(),/ILLUSTRATIVE EXAMPLE/);
-   if(r.path==="/invoice-templates/word/"){for(const t of templates){const [dl]=await Promise.all([page.waitForEvent("download"),page.locator('a[download][href="'+r.path+"invoice-"+t.id+'.docx"]').click()]);assert.equal(dl.suggestedFilename(),"invoice-"+t.id+".docx");assert.equal((await readFile(await dl.path())).readUInt32LE(0),0x04034b50)}}
-   if(["/invoice-templates/excel/","/invoice-templates/google-sheets/"].includes(r.path)){const [dl]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name:"Download blank XLSX",exact:true}).click()]);assert.equal(dl.suggestedFilename(),"invoice-template.xlsx");const b=await readFile(await dl.path());assert.equal(b.readUInt32LE(0),0x04034b50);assert.ok(b.includes(Buffer.from("<f>")))}
+   if(r.path==="/invoice-templates/word/")for(const t of templates)files.push(["invoice-"+t.id+".docx","word"]);
+   if(["/invoice-templates/excel/","/invoice-templates/google-sheets/"].includes(r.path))files.push(["invoice-template.xlsx","formula"]);
+   if(r.path==="/invoice-tracker/")files.push(["invoice-tracker-template.xlsx","formula"]);
   }
-  if(pdfPaths.includes(r.path))for(const paper of ["letter","a4"]){
-   const file="blank-"+paper+".pdf",link=page.locator('a[download][href="'+r.path+file+'"]');assert.equal(await link.count(),1);
-   const [dl]=await Promise.all([page.waitForEvent("download"),link.click()]);assert.equal(dl.suggestedFilename(),file);assert.equal((await readFile(await dl.path())).subarray(0,8).toString(),"%PDF-1.4");await dl.saveAs("artifacts/browser/structured-"+r.path.split("/").filter(Boolean).join("-")+"-"+paper+".pdf");
-  }
-  if(xlsxPaths.includes(r.path)){
-   const [dl]=await Promise.all([page.waitForEvent("download"),page.locator('a[download][href="'+r.path+'blank-template.xlsx"]').click()]);assert.equal((await readFile(await dl.path())).readUInt32LE(0),0x04034b50);
-  }
-  if(r.path==="/invoice-templates/pdf/"){
-   for(const paper of ["letter","a4"])for(const kind of ["fillable","printable"]){
-    const name="Download "+kind+" "+(paper==="letter"?"US Letter":"A4")+" PDF";
-    const [dl]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name,exact:false}).click()]);
-    const bytes=await readFile(await dl.path());assert.equal(bytes.subarray(0,8).toString(),"%PDF-1.4");
-    assert.equal(bytes.includes(Buffer.from("/AcroForm")),kind==="fillable");
-    await dl.saveAs("artifacts/browser/public-"+kind+"-"+paper+".pdf");
-   }
+  if(pdfPaths.includes(r.path))for(const paper of ["letter","a4"])files.push(["blank-"+paper+".pdf","printable","structured-"+r.path.split("/").filter(Boolean).join("-")+"-"+paper+".pdf"]);
+  if(xlsxPaths.includes(r.path))files.push(["blank-template.xlsx","manual"]);
+  if(r.path==="/invoice-templates/pdf/")for(const paper of ["letter","a4"])for(const kind of ["fillable","printable"])files.push([kind+"-"+paper+".pdf",kind,"public-"+kind+"-"+paper+".pdf"]);
+  for(const [filename,type,artifact] of files){
+   const href=r.path+filename;assert.equal(await page.locator('a[download][href="'+href+'"]').count(),1,"Missing download "+href);
+   // Each independent file gets a fresh browsing context: do not depend on permission/throttling state
+   // accumulated by a long sequence of automatic downloads on one origin.
+   const dc=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+   try{
+    const dp=await dc.newPage();dp.on("pageerror",e=>errors.push(String(e)));dp.on("response",x=>{if(x.status()>=400&&!x.url().endsWith("/favicon.ico"))bad.push(x.status()+" "+x.url())});
+    dp.on("request",x=>{if(!x.url().startsWith("http://localhost:4173/")&&!x.url().startsWith("blob:"))external.push(x.url())});
+    await dp.goto("http://localhost:4173"+r.path);
+    const link=dp.locator('a[download][href="'+href+'"]');await link.scrollIntoViewIfNeeded();
+    console.log("Clicking public download: "+href);
+    const [dl]=await Promise.all([dp.waitForEvent("download",{timeout:15000}),link.click()]);assert.equal(dl.suggestedFilename(),filename,href);assert.equal(await dl.failure(),null,href);
+    const bytes=await readFile(await dl.path()),disk=await readFile("dist/public-preview"+href);assert.deepEqual(bytes,disk,href);
+    if(filename.endsWith(".pdf")){assert.equal(bytes.subarray(0,8).toString(),"%PDF-1.4");assert.equal(bytes.includes(Buffer.from("/AcroForm")),type==="fillable")}
+    else {assert.equal(bytes.readUInt32LE(0),0x04034b50);if(type==="formula")assert.ok(bytes.includes(Buffer.from("<f>")))}
+    if(artifact)await dl.saveAs("artifacts/browser/"+artifact);
+    console.log("Verified actual download: "+href);
+   }finally{await dc.close()}
   }
   const link=page.getByRole("link",{name:"Open private tool",exact:true});assert.equal(await link.getAttribute("href"),"http://localhost:4174"+r.path);
   await link.click();await page.waitForURL("http://localhost:4174"+r.path);await page.waitForLoadState("load");

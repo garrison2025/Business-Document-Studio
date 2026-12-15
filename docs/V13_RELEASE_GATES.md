@@ -27,3 +27,5 @@ V0.28 content update: 62 enriched routes (49 industry, 11 core, 2 template). The
 V0.29 content update: 62 document/template routes and eight format/calculator/tracker routes cover all 70 paths. Additional direct downloads: twelve styled DOCX files, two instances of the shared fixed USD formula XLSX. This is content presence and artifact generation, not complete keyword coverage or application compatibility.
 
 V0.30: identified format-specific intent gaps from all 917 original candidates. Ten PDF routes and four manual Excel routes addressed in code. Invoice tracker formula workbook, file compatibility and all semantic/SERP evidence remain open. V0.29 browser download failure is not a pass; final CI evidence required.
+
+V0.31: P70 formula tracker direct download implemented, not full CSV/XLSX import/export or Office application acceptance. V0.30 failure retained; require fresh full CI. All 20 structured PDFs now included in independent renderer test.
