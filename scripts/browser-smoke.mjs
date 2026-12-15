@@ -46,6 +46,10 @@ try{
  assert.equal(dl.suggestedFilename(),name);const file=await dl.path(), bytes=await readFile(file);if(id==="pdf")assert.equal(bytes.subarray(0,8).toString(),"%PDF-1.4");else assert.equal(bytes.readUInt32LE(0),0x04034b50);
  await dl.saveAs("artifacts/browser/"+id+"-"+name);
  }
+ for(const [style,ink,fill] of [["classic","203449","E8EDF2"],["modern","0E766E","E7F4F0"],["minimal","334155","FFFFFF"]]){
+  await page.locator("#style").selectOption(style);const [dl]=await Promise.all([page.waitForEvent("download"),page.locator("#docx").click()]);const bytes=await readFile(await dl.path());assert.ok(bytes.includes(Buffer.from('w:color w:val="'+ink+'"')));assert.ok(bytes.includes(Buffer.from('w:fill="'+fill+'"')));assert.ok(bytes.includes(Buffer.from("64.92")));assert.ok(bytes.includes(Buffer.from("w:tblHeader")));await dl.saveAs("artifacts/browser/docx-style-"+style+".docx");
+ }
+ await page.locator("#style").selectOption("classic");
  await page.locator("#business").fill("Café Müller – € £");
  await page.locator("#customer").fill("François / José");
  const [accentPdf]=await Promise.all([page.waitForEvent("download"),page.locator("#pdf").click()]);

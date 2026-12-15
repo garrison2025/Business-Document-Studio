@@ -41,3 +41,5 @@ test("formula range rejects excess discount, unsafe values and unsupported preci
  assert.equal(formulaCompatible({...d,discount:"1"}),true);
  assert.throws(()=>makeFormulaXlsx(d,{...s,total:"1.00"}),/cache differs/);
 });
+
+test("all three Quick Create Word styles retain exact amounts and repeatable table header",()=>{for(const [style,ink,fill] of [["classic","203449","E8EDF2"],["modern","0E766E","E7F4F0"],["minimal","334155","FFFFFF"]]){const sh=inspect(makeDocx({...d,style},s))["word/document.xml"];assert.match(sh,new RegExp('w:color w:val="'+ink+'"'));assert.match(sh,new RegExp('w:fill="'+fill+'"'));assert.match(sh,/w:tblHeader/);assert.match(sh,/w:tblLayout w:type="fixed"/);assert.match(sh,/w:gridSpan w:val="4"/);assert.match(sh,/64\.92/);assert.match(sh,/A &amp; B/);assert.equal((sh.match(/<w:tbl>/g)||[]).length,2);}});
