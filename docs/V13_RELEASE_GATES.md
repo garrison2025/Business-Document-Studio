@@ -31,3 +31,5 @@ V0.30: identified format-specific intent gaps from all 917 original candidates. 
 V0.31: P70 formula tracker direct download implemented, not full CSV/XLSX import/export or Office application acceptance. V0.30 failure retained; require fresh full CI. All 20 structured PDFs now included in independent renderer test.
 
 V0.32: P09/P10 receipt intent review and new printable templates, example arithmetic, early download links, 360px receipt public route checks. Both still need representative US SERP verification; restaurant/itemized receipt intent relies on existing sales receipt, electronic delivery means manual file sharing. Exact keyword rankings and mixed intent are not verified. V0.31 complete CI passed.
+
+V0.33: P04/P05/P08 core content and format gaps addressed in code, with unchanged 70-route scope. Source V13 representative SERP sample for P08 is not a row in its 40-candidate table; preserve 917 frozen candidates, no additional volume. Niche service intent and pre-issue deposits remain open; Office recalculation and browser/PDF regression required.

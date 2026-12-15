@@ -24,14 +24,14 @@ export const corePages={
     "Estimate generator",
     "index.html",
     "estimate",
-    "Prepare itemized estimates with pricing, taxes, scope and validity dates.",
+    "Create a free itemized work estimate online or download Word and printable PDF templates. Include estimated rates, scope, assumptions and validity.",
     "An estimate is provisional. State assumptions and exclusions in the notes; review the scope before quoting."
   ],
   "/invoice-generator/": [
     "Invoice generator",
     "index.html",
     "invoice",
-    "Create itemized invoices with discounts, taxes, shipping and due dates.",
+    "Create a free itemized service or product invoice online with discounts, taxes, shipping and due dates. Download Word or printable PDF templates.",
     "Enter the supplier, customer, item quantities and prices. Once actually issued, add the invoice to the local tracker."
   ],
   "/proforma-invoice/": [
@@ -52,7 +52,7 @@ export const corePages={
     "Quote generator",
     "index.html",
     "quote",
-    "Prepare an itemized quotation with validity and terms.",
+    "Create a free business quotation online or download a blank quote template in Word or printable PDF. Set prices, scope, terms and validity.",
     "A quotation describes the proposed price and scope. No customer acceptance or payment is implied."
   ],
   "/receipt-generator/": [

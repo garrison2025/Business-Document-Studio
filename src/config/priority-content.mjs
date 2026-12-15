@@ -1,3 +1,4 @@
+import {coreDocumentContent,coreDocumentExample} from "./core-document-content.mjs";
 import {receiptContent,receiptDocument} from "./receipt-content.mjs";
 import {industryContent,industryContentDocument} from "./industry-content.mjs";
 import {additionalContent,additionalDocument} from "./additional-content.mjs";
@@ -151,188 +152,7 @@ export const priorityContent={
       ]
     ]
   },
-  "/estimate-generator/": {
-    "title": "Free estimate template and estimate maker",
-    "fields": [
-      "Estimate number",
-      "Date",
-      "Valid until",
-      "Business",
-      "Customer",
-      "Work scope",
-      "Assumptions / exclusions"
-    ],
-    "example": [
-      "EXAMPLE-005",
-      "2026-12-01",
-      "2026-12-31",
-      "Example contractor",
-      "Example client",
-      "Proposed installation",
-      "Excludes additional repairs"
-    ],
-    "charges": [
-      [
-        "Estimated labor (hours)",
-        "4",
-        "75",
-        "0"
-      ],
-      [
-        "Estimated materials",
-        "1",
-        "180",
-        "0"
-      ]
-    ],
-    "steps": [
-      "Describe proposed work, quantities and assumptions.",
-      "Enter estimated rates, discounts and taxes as applicable.",
-      "Set the validity date and review the estimate before discussing it with the customer."
-    ],
-    "faq": [
-      [
-        "What is a work estimate?",
-        "A work estimate gives an anticipated cost based on current information. State assumptions and exclusions; it is not proof of an agreed final price."
-      ],
-      [
-        "Can I convert an estimate into a quotation?",
-        "Use the quotation tool for the agreed scope and proposed price. Save the estimate and create a linked quotation draft in the local document library."
-      ],
-      [
-        "Can I download an editable estimate?",
-        "The blank Word template is editable; the local estimate maker also exports Word and Excel snapshots."
-      ]
-    ],
-    "links": [
-      [
-        "Quotation maker",
-        "/quote-generator/"
-      ]
-    ]
-  },
-  "/quote-generator/": {
-    "title": "Quotation maker and quote template",
-    "fields": [
-      "Quote number",
-      "Date",
-      "Valid until",
-      "Business",
-      "Customer",
-      "Scope of work",
-      "Terms / excluded alternatives"
-    ],
-    "example": [
-      "EXAMPLE-006",
-      "2026-12-01",
-      "2026-12-31",
-      "Example supplier",
-      "Example client",
-      "Proposed installation",
-      "Alternatives excluded"
-    ],
-    "charges": [
-      [
-        "Proposed service",
-        "1",
-        "450",
-        "0"
-      ],
-      [
-        "Materials",
-        "2",
-        "85",
-        "0"
-      ]
-    ],
-    "steps": [
-      "Define the proposed scope, customer and validity period.",
-      "Enter the agreed proposed rates and any exclusions. Do not include unselected optional items in the total.",
-      "Review the quote and seek acceptance separately. In the local library, record the actual issuance and acceptance only after they occur."
-    ],
-    "faq": [
-      [
-        "What is the difference between a quote and an estimate?",
-        "A quote sets out a proposed price and scope, while an estimate is an approximation. Neither document alone records payment."
-      ],
-      [
-        "Can I make a company quotation in Word?",
-        "Use the blank DOCX or generate an itemized quotation in the editor."
-      ],
-      [
-        "Does exporting a quote mean it was accepted?",
-        "No. Acceptance must be obtained separately."
-      ]
-    ],
-    "links": [
-      [
-        "Estimate maker",
-        "/estimate-generator/"
-      ]
-    ]
-  },
-  "/invoice-generator/": {
-    "title": "Online invoice generator and itemized invoice template",
-    "fields": [
-      "Invoice number",
-      "Issue date",
-      "Due date",
-      "Business",
-      "Customer",
-      "Payment terms / reference"
-    ],
-    "example": [
-      "EXAMPLE-007",
-      "2026-12-01",
-      "2026-12-31",
-      "Example Studio",
-      "Example client",
-      "Net 30"
-    ],
-    "charges": [
-      [
-        "Consulting (hours)",
-        "3",
-        "60",
-        "0"
-      ],
-      [
-        "Project materials",
-        "1",
-        "40",
-        "0"
-      ]
-    ],
-    "steps": [
-      "Enter your business, customer and invoice dates.",
-      "Add each service or product, quantities, prices, tax and applicable discounts or shipping.",
-      "Check the total and export. Add a genuinely issued invoice to the tracker if you want to record payments."
-    ],
-    "faq": [
-      [
-        "How do I make an itemized invoice?",
-        "Separate each product or service into its own line with quantity, unit price and applicable tax."
-      ],
-      [
-        "Can I make an invoice without signing up?",
-        "Yes. The editor and blank downloads do not require an account."
-      ],
-      [
-        "How do I track partial payments?",
-        "After issuing an invoice, add it to the tracker and record confirmed payments, credits and refunds."
-      ]
-    ],
-    "links": [
-      [
-        "Invoice calculator",
-        "/invoice-calculator/"
-      ],
-      [
-        "Invoice tracker",
-        "/invoice-tracker/"
-      ]
-    ]
-  },
+ ...coreDocumentContent,
   "/invoice-templates/google-docs/": {
     "title": "Invoice template for Google Docs",
     "template": true,
@@ -480,6 +300,7 @@ export const priorityContent={
 };
 export function priorityDocument(path,example=false){
  const p=priorityContent[path];if(!p)throw Error("Unknown priority page");
+ if(coreDocumentContent[path])return coreDocumentExample(path,example);
  if(receiptContent[path])return receiptDocument(path,example);
  if(additionalContent[path])return additionalDocument(path,example);
  if(industryContent[path])return industryContentDocument(path,example);

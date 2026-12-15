@@ -1,3 +1,4 @@
+import {coreDocumentPaths} from "../src/config/core-document-content.mjs";
 import {receiptPaths} from "../src/config/receipt-content.mjs";
 import {makeTrackerXlsx} from "../src/preview/tracker-xlsx.mjs";
 import {pdfPaths,xlsxPaths} from "../src/config/format-demand.mjs";
@@ -76,8 +77,9 @@ for(const p of pages){
   }
   extraHTML+='<section class="priority"><div class="sample"><p class="eyebrow">ILLUSTRATIVE EXAMPLE / FORMAT DETAILS</p><h2>'+esc(task.title)+'</h2><dl>'+taskExample(p.path).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl><p class="small">Illustrative information only; no real transaction is created.</p></div><div class="sample"><h2>How to use it</h2><ol>'+task.steps.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ol></div></section><section class="questions"><h2>Common questions</h2>'+task.faq.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join("")+'<p>'+task.links.map(([n,url])=>'<a href="'+esc(url)+'">'+esc(n)+'</a>').join(" · ")+'</p></section>';
  }
- const receiptActions=receiptPaths.includes(p.path)?'<div class="receipt-actions"><a class="secondary" href="#blank-word">Blank Word template</a><a class="secondary" href="#blank-pdf">Printable PDF templates</a><a class="secondary" href="#receipt-example">View example</a></div>':"";
- if(receiptPaths.includes(p.path))extraHTML=extraHTML.replace('<section class="priority">','<section class="priority" id="receipt-example">').replace('<h2>Download a blank Word template</h2>','<h2 id="blank-word">Download a blank Word template</h2>').replace('<h2>Download a blank '+esc(p.name)+' PDF template</h2>','<h2 id="blank-pdf">Download a blank '+esc(p.name)+' PDF template</h2>');
+ const fastEntry=[...receiptPaths,...coreDocumentPaths].includes(p.path);
+ const receiptActions=fastEntry?'<div class="receipt-actions"><a class="secondary" href="#blank-word">Blank Word template</a><a class="secondary" href="#blank-pdf">Printable PDF templates</a><a class="secondary" href="#receipt-example">View example</a></div>':"";
+ if(fastEntry)extraHTML=extraHTML.replace('<section class="priority">','<section class="priority" id="receipt-example">').replace('<h2>Download a blank Word template</h2>','<h2 id="blank-word">Download a blank Word template</h2>').replace('<h2>Download a blank '+esc(p.name)+' PDF template</h2>','<h2 id="blank-pdf">Download a blank '+esc(p.name)+' PDF template</h2>');
  const body='<p class="crumb"><a href="/">All tools</a> / '+esc(p.group)+'</p><section class="hero"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(p.description)+'</p><a class="primary" rel="noreferrer" href="'+esc(origin+p.path)+'">Open private tool</a>'+receiptActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section><div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
  await writeFile(out+"/index.html",shell(extra?.title||task?.title||title,p.description,body));
  if(p.source){
