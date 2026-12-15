@@ -1,3 +1,4 @@
+import {mergeBackup,parseBackup} from "./core/backup.mjs";
 import {createTrackedInvoice,addTrackedEvent} from "./core/tracker.mjs";
 // Store one record per invoice. Unique business+number index rejects duplicate invoices;
 // update within a single readwrite transaction, with revision checks across tabs.
@@ -6,4 +7,5 @@ async function tx(mode,operation){const db=await open();try{return await new Pro
 function allInvoices(){return tx("readonly",(s,done,fail)=>{const r=s.getAll();r.onsuccess=()=>done(r.result);r.onerror=()=>fail(r.error)})}
 function saveIssued(input,asOf){const record=createTrackedInvoice(input,crypto.randomUUID(),asOf);record.businessKey=record.business.normalize("NFKC").toLowerCase();record.numberKey=record.number.normalize("NFKC").toLowerCase();return tx("readwrite",(s,done,fail)=>{const r=s.add(record);r.onsuccess=()=>done(record);r.onerror=()=>fail(Error(r.error?.name==="ConstraintError"?"Invoice number already exists for this business.":"Invoice could not be saved."))})}
 function recordEvent(id,revision,event,asOf){return tx("readwrite",(s,done,fail)=>{const r=s.get(id);r.onerror=()=>fail(r.error);r.onsuccess=()=>{try{const v=r.result;if(!v||v.revision!==revision)throw Error("Invoice changed in another tab. Refresh and retry.");const next=addTrackedEvent(v,{...event,id:crypto.randomUUID()},asOf);const w=s.put(next);w.onsuccess=()=>done(next);w.onerror=()=>fail(w.error)}catch(e){fail(e)}}})}
-export {allInvoices,saveIssued,recordEvent};
+function importBackup(raw,asOf){const incoming=parseBackup(raw,asOf);return tx("readwrite",(s,done,fail)=>{const q=s.getAll();q.onerror=()=>fail(q.error);q.onsuccess=()=>{try{const rows=mergeBackup(q.result,incoming);for(const row of rows){const w=s.add(row);w.onerror=()=>fail(w.error)}done(rows.length)}catch(e){fail(e)}}})}
+export {allInvoices,saveIssued,recordEvent,importBackup};

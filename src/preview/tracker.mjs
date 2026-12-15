@@ -1,6 +1,7 @@
 import {projectLedger} from "./core/ledger.mjs";
 import {trackerSummary,receiptFor} from "./core/tracker.mjs";
-import {allInvoices,recordEvent} from "./tracker-store.mjs";
+import {parseBackup} from "./core/backup.mjs";
+import {allInvoices,recordEvent,importBackup} from "./tracker-store.mjs";
 const $=id=>document.getElementById(id), today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 let records=[],selected=null;
 function el(tag,value,cls){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e}
@@ -29,5 +30,7 @@ async function load(){try{records=await allInvoices();render()}catch(e){message(
 for(const id of ["search","filter","currencyFilter"])$(id).addEventListener(id==="search"?"input":"change",render);
 $("refresh").onclick=()=>{hideReceipt();load()};$("eventKind").onchange=originalChoices;$("printReceipt").onclick=()=>window.print();
 $("record").onclick=async()=>{const r=records.find(x=>x.id===selected);if(!r)return;const b=$("record");b.disabled=true;try{if(!$("confirmed").checked)throw Error("Confirm the actual transaction first.");const event={kind:$("eventKind").value,amount:$("amount").value,date:$("eventDate").value,confirmed:true,reversesId:$("original").value,method:$("method").value,reference:$("reference").value};await recordEvent(r.id,r.revision,event,today());$("amount").value="";$("confirmed").checked=false;$("reference").value="";hideReceipt();await load();message("Transaction recorded locally.")}catch(e){message(e.message,true)}finally{b.disabled=false}};
-$("backup").onclick=async()=>{try{const fresh=await allInvoices(),url=URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,exportedAt:new Date().toISOString(),invoices:fresh},null,2)],{type:"application/json"}));const a=el("a");a.href=url;a.download="invoice-tracker-backup.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);message("Export generated. Store it securely; restore is not implemented yet.")}catch(e){message(e.message,true)}};
+$("backup").onclick=async()=>{try{const fresh=await allInvoices(),url=URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,exportedAt:new Date().toISOString(),invoices:fresh},null,2)],{type:"application/json"}));const a=el("a");a.href=url;a.download="invoice-tracker-backup.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);message("Export generated. Store it securely.")}catch(e){message(e.message,true)}};
+$("restoreBackup").onclick=()=>$("backupFile").click();
+$("backupFile").onchange=async()=>{const file=$("backupFile").files[0];$("backupFile").value="";if(!file)return;const b=$("restoreBackup");b.disabled=true;try{if(file.size>10*1024*1024)throw Error("Backup exceeds 10 MB");const raw=await file.text(),rows=parseBackup(raw,today());if(!rows.length)throw Error("Backup contains no invoices");if(!confirm("Import "+rows.length+" validated invoices? Existing records are not overwritten. Conflicts abort the entire import."))return;const count=await importBackup(raw,today());hideReceipt();selected=null;await load();message("Imported "+count+" invoices.")}catch(e){message(e.message,true)}finally{b.disabled=false}};
 $("eventDate").value=today();$("eventDate").max=today();load();
