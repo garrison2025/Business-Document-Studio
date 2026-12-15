@@ -41,9 +41,9 @@ try{
  await page.locator("#save").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft saved"));
  await page.reload();await page.locator("#restore").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft restored"));
  assert.equal(await page.locator("#number").inputValue(),"QA-001");
- for(const [id,name] of [["docx","QA-001.docx"],["xlsx","QA-001.xlsx"],["xlsxFormula","QA-001.xlsx"]]){
+ for(const [id,name] of [["docx","QA-001.docx"],["xlsx","QA-001.xlsx"],["xlsxFormula","QA-001.xlsx"],["pdf","QA-001.pdf"]]){
  const [dl]=await Promise.all([page.waitForEvent("download"),page.locator("#"+id).click()]);
- assert.equal(dl.suggestedFilename(),name);const file=await dl.path(), bytes=await readFile(file);assert.equal(bytes.readUInt32LE(0),0x04034b50);
+ assert.equal(dl.suggestedFilename(),name);const file=await dl.path(), bytes=await readFile(file);if(id==="pdf")assert.equal(bytes.subarray(0,8).toString(),"%PDF-1.4");else assert.equal(bytes.readUInt32LE(0),0x04034b50);
  await dl.saveAs("artifacts/browser/"+id+"-"+name);
  }
  await page.locator("#discount").fill("1");
@@ -65,6 +65,6 @@ try{
  }
  await page.locator("#clear").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("Saved draft deleted"));
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
- console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 3 downloads, invalid input, theme, 390/320px and no external requests.");
+ console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");
  await ctx.close();
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
