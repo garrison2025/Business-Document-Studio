@@ -208,14 +208,31 @@ try{
  const w2=await workflow.newPage();w2.on("dialog",d=>d.accept());await w2.goto(base+"/");await w2.locator("#documentPanel summary").click();await w2.locator("#savedDocument").selectOption(rootId);await w2.locator("#openDocument").click();await w2.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
  await w.locator("#notes").fill("first revision");await w.locator("#saveDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
  await w2.locator("#notes").fill("stale revision");await w2.locator("#saveDocument").click();await w2.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("another tab"));
- await w.reload();await w.locator("#documentPanel summary").click();await w.locator("#savedDocument").selectOption(invoiceId);await w.locator("#openDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await w.locator("#number").inputValue(),"I-1");assert.equal(await w.locator("#number").isDisabled(),true);
+ // Automatic save, invalid fields, recovery and stale-tab protection.
+ await w.locator("#autoSave").check();await w.locator("#notes").fill("automatic revision");
+ await w.waitForFunction(()=>document.querySelector("#autoSaveStatus").textContent.includes("Automatically saved revision"));
+ await w.locator('[data-key="price"]').fill("invalid");
+ await w.waitForFunction(()=>document.querySelector("#autoSaveStatus").textContent.includes("paused"));
+ assert.equal(await w.locator("#convertDocument").isDisabled(),true);
+ await w.locator('[data-key="price"]').fill("100");
+ await w.locator("#autoSave").uncheck();
+ await w.locator("#historyVersion").selectOption("0");
+ assert.match(await w.locator("#historySummary").textContent(),/Revision 0/);
+ await w.locator("#restoreRevision").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Historical version restored"));
+ assert.equal(await w.locator("#notes").inputValue(),"");
+ assert.match(await w.locator("#documentInfo").textContent(),/Revision 3/);
+ await w2.locator("#autoSave").check();await w2.waitForFunction(()=>document.querySelector("#autoSaveStatus").textContent.includes("another tab"));
+ assert.equal(await w2.locator("#autoSave").isChecked(),false);assert.equal(await w2.locator("#notes").inputValue(),"stale revision");
+ await w.reload();await w.locator("#documentPanel summary").click();await w.locator("#savedDocument").selectOption(rootId);await w.locator("#openDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
+ assert.equal(await w.locator("#notes").inputValue(),"");assert.equal(await w.locator("#historyVersion option").count(),4);
+ await w.locator("#savedDocument").selectOption(invoiceId);await w.locator("#openDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await w.locator("#number").inputValue(),"I-1");assert.equal(await w.locator("#number").isDisabled(),true);
  assert.equal(await w.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await w.screenshot({path:"artifacts/browser/document-library-mobile.png",fullPage:true});
  await w.goto(base+"/tracker.html");assert.equal(await w.getByRole("button",{name:"View ledger"}).count(),1);
  await w.getByRole("button",{name:"View ledger"}).click();await w.locator("#amount").fill("20");await w.locator("#confirmed").check();await w.locator("#record").click();await w.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("80.00"));
  await w.goto(base+"/");await w.locator("#documentPanel summary").click();
  const [fullBackup]=await Promise.all([w.waitForEvent("download"),w.locator("#exportDocumentBackup").click()]);
  const fullBytes=await readFile(await fullBackup.path()),full=JSON.parse(fullBytes.toString());
- assert.equal(full.documents.length,3);assert.equal(full.invoices.length,1);assert.equal(full.invoices[0].events.length,1);
+ assert.equal(full.documents.length,3);assert.equal(full.documents.find(r=>r.id===rootId).history.length,3);assert.equal(full.invoices.length,1);assert.equal(full.invoices[0].events.length,1);
  // Use a fresh browser profile to simulate a different device.
  const recovered=await browser.newContext({viewport:{width:390,height:844}}),u=await recovered.newPage();u.on("dialog",d=>d.accept());u.on("pageerror",e=>we.push(String(e)));
  await u.goto(base+"/");await u.locator("#documentPanel summary").click();
@@ -223,6 +240,7 @@ try{
  const bad=JSON.parse(fullBytes.toString());bad.invoices[0].total="101.00";await upload(Buffer.from(JSON.stringify(bad)));await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("do not match"));assert.equal(await u.locator("#savedDocument option").count(),1);
  await upload(fullBytes);await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Backup imported: 3 documents, 1 tracker invoices"));assert.equal(await u.locator("#savedDocument option").count(),4);
  await upload(fullBytes);await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("conflicts"));assert.equal(await u.locator("#savedDocument option").count(),4);
+ await u.locator("#savedDocument").selectOption(rootId);await u.locator("#openDocument").click();await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await u.locator("#historyVersion option").count(),4);
  await u.locator("#savedDocument").selectOption(invoiceId);await u.locator("#openDocument").click();await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await u.locator("#number").inputValue(),"I-1");assert.equal(await u.locator("#number").isDisabled(),true);
  await u.goto(base+"/tracker.html");assert.equal(await u.getByRole("button",{name:"View ledger"}).count(),1);await u.getByRole("button",{name:"View ledger"}).click();assert.match(await u.locator("#detailBalance").textContent(),/80\.00/);
  assert.deepEqual(we,[]);await recovered.close();await workflow.close();

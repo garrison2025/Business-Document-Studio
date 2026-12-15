@@ -1,6 +1,6 @@
 import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup} from "./core/document-backup.mjs";
 import {open} from "./tracker-store.mjs";
-import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue} from "./core/documents.mjs";
+import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
 async function tx(names,mode,work){
  const db=await open();try{return await new Promise((resolve,reject)=>{
@@ -35,7 +35,7 @@ function issueDocument(active,input,asOf){return tx(["documents","invoices"],"re
  const s=t.objectStore("documents"),invoices=t.objectStore("invoices");q(s.get(active.id),old=>{
   const d=prepareIssue(old,active.revision,input),r=createTrackedInvoice(d,crypto.randomUUID(),asOf);
   Object.assign(r,{businessKey:r.business.normalize("NFKC").toLowerCase(),numberKey:r.number.normalize("NFKC").toLowerCase(),sourceDocumentId:d.sourceDocumentId,sourceRoot:d.sourceRoot});
-  const issued={...old,status:"issued",revision:old.revision+1,trackerId:r.id};
+  const issued={...old,status:"issued",revision:old.revision+1,trackerId:r.id,history:archiveRevision(old)};
   q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
  });
 })}
@@ -55,3 +55,12 @@ function importDocumentBackup(raw,asOf){
  }));
 }
 export {exportDocumentBackup,importDocumentBackup};
+
+function restoreRevision(active,revision){
+ return tx(["documents"],"readwrite",(t,q,done)=>{
+  const s=t.objectStore("documents");q(s.get(active.id),old=>{
+   const r=restoreDocumentRevision(old,active.revision,revision);q(s.put(r),()=>done(r));
+  });
+ });
+}
+export {restoreRevision};

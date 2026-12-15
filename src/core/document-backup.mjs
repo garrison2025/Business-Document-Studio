@@ -1,4 +1,4 @@
-import {cleanDocument,calculate,conversionTargets} from "./documents.mjs";
+import {cleanDocument,calculate,conversionTargets,cleanHistory} from "./documents.mjs";
 import {parseBackup,mergeBackup} from "./backup.mjs";
 const MAX_BYTES=10*1024*1024,MAX_RECORDS=5000;
 function obj(v){if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).some(k=>["__proto__","constructor","prototype"].includes(k)))throw Error("Invalid or unsafe backup object");return v}
@@ -10,6 +10,7 @@ function canonical(v){
  const sourceDocumentId=v.sourceDocumentId===null?null:id(v.sourceDocumentId),sourceRevision=sourceDocumentId===null?null:rev(v.sourceRevision),revision=rev(v.revision);
  if(sourceDocumentId===null&&(rootId!==recordId||v.sourceRevision!==null)||sourceDocumentId!==null&&(rootId===recordId||sourceDocumentId===recordId))throw Error("Invalid conversion identity");
  const r={id:recordId,rootId,kind:document.kind,workflowKey:JSON.stringify([rootId,document.kind]),sourceDocumentId,sourceRevision,status:v.status,revision,document};
+ if(v.history!==undefined)r.history=cleanHistory({...r,history:v.history});
  if(v.status==="issued"){
   if(r.kind!=="invoice"||revision===0||!document.business.trim()||!document.customer.trim()||!document.number.trim()||document.lines.some(l=>!l.description.trim()))throw Error("Invalid issued document");
   r.trackerId=id(v.trackerId);

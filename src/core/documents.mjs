@@ -14,8 +14,43 @@ function cleanDocument(input){
 function calculate(d){return invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp:prec[d.currency]})}
 function complete(d){if(!d.business.trim()||!d.customer.trim()||!d.number.trim()||d.lines.some(l=>!l.description.trim()))throw Error("Enter both parties, a document number and every line description.");return d}
 const key=(root,kind)=>JSON.stringify([root,kind]);
-function newDocument(input,newId){const d=cleanDocument(input);id(newId);return {id:newId,rootId:newId,kind:d.kind,workflowKey:key(newId,d.kind),sourceDocumentId:null,sourceRevision:null,status:"draft",revision:0,document:d}}
-function reviseDocument(record,revision,input){if(!record||record.revision!==revision)throw Error("Document changed in another tab. Reopen it before saving.");if(record.status!=="draft")throw Error("Issued documents are read-only.");const d=cleanDocument(input);if(d.kind!==record.kind)throw Error("Use conversion or a new document to change type.");return {...record,revision:revision+1,document:d}}
+const HISTORY_LIMIT=10,HISTORY_BYTES=512*1024;
+const historySize=rows=>new TextEncoder().encode(JSON.stringify(rows)).byteLength;
+function cleanHistory(record){
+ if(record.history===undefined)return [];
+ if(!Array.isArray(record.history)||record.history.length>HISTORY_LIMIT||historySize(record.history)>HISTORY_BYTES)throw Error("Invalid or excessive version history");
+ let previous=-1;
+ return record.history.map(v=>{
+  if(!v||!Number.isSafeInteger(v.revision)||v.revision<=previous||v.revision>=record.revision)throw Error("Invalid historical revision");
+  const document=cleanDocument(v.document);
+  if(document.kind!==record.kind)throw Error("History document type differs");
+  previous=v.revision;return {revision:v.revision,document};
+ });
+}
+function archiveRevision(record){
+ if(!Number.isSafeInteger(record.revision)||record.revision<0||record.revision>=Number.MAX_SAFE_INTEGER-1)throw Error("Document revision limit reached");
+ const history=[...cleanHistory(record),{revision:record.revision,document:cleanDocument(record.document)}].slice(-HISTORY_LIMIT);
+ while(historySize(history)>HISTORY_BYTES&&history.length)history.shift();
+ return history;
+}
+function checkRevision(record,revision){
+ if(!record||record.revision!==revision)throw Error("Document changed in another tab. Reopen it before saving.");
+ if(record.status!=="draft")throw Error("Issued documents are read-only.");
+}
+function nextRevision(record,d){return {...record,revision:record.revision+1,document:d,history:archiveRevision(record)}}
+function newDocument(input,newId){const d=cleanDocument(input);id(newId);return {id:newId,rootId:newId,kind:d.kind,workflowKey:key(newId,d.kind),sourceDocumentId:null,sourceRevision:null,status:"draft",revision:0,document:d,history:[]}}
+function reviseDocument(record,revision,input){
+ checkRevision(record,revision);const d=cleanDocument(input);
+ if(d.kind!==record.kind)throw Error("Use conversion or a new document to change type.");
+ if(JSON.stringify(d)===JSON.stringify(record.document))return record;
+ return nextRevision(record,d);
+}
+function restoreDocumentRevision(record,revision,oldRevision){
+ checkRevision(record,revision);
+ const old=cleanHistory(record).find(v=>v.revision===oldRevision);
+ if(!old)throw Error("Historical version is no longer available.");
+ return nextRevision(record,old.document);
+}
 function conversionTargets(kind){return kind==="estimate"?["quote","invoice"]:kind==="quote"?["invoice"]:[]}
 function convertDocument(source,target,newId,date){if(!source||!conversionTargets(source.kind).includes(target))throw Error("Unsupported document conversion");const d=complete(cleanDocument(source.document));const next=newDocument({...d,kind:target,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId);return {...next,rootId:id(source.rootId),workflowKey:key(source.rootId,target),sourceDocumentId:id(source.id),sourceRevision:source.revision}}
 function duplicateDocument(source,newId,date){const d=cleanDocument(source.document);return newDocument({...d,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId)}
@@ -24,4 +59,4 @@ function prepareIssue(record,revision,input){
  const d=complete(cleanDocument(input));if(JSON.stringify(d)!==JSON.stringify(record.document))throw Error("Save changes to the invoice in the document library before issuing.");
  return {...d,total:calculate(d).total,confirmed:true,sourceDocumentId:record.id,sourceRoot:record.rootId};
 }
-export {cleanDocument,calculate,newDocument,reviseDocument,convertDocument,duplicateDocument,conversionTargets,prepareIssue};
+export {cleanDocument,calculate,newDocument,reviseDocument,convertDocument,duplicateDocument,conversionTargets,prepareIssue,restoreDocumentRevision,archiveRevision,cleanHistory,HISTORY_LIMIT,HISTORY_BYTES};

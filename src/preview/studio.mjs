@@ -1,5 +1,5 @@
 import {parseDocumentBackup} from "./core/document-backup.mjs";
-import {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,importDocumentBackup} from "./document-store.mjs";
+import {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,importDocumentBackup,restoreRevision} from "./document-store.mjs";
 import {cleanDocument,conversionTargets} from "./core/documents.mjs";
 import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
@@ -8,13 +8,13 @@ import {invoice,dueDate} from "./core/calculations.mjs";
 import {makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx} from "./exports.mjs";
 const $=id=>document.getElementById(id), ids=["kind","currency","style","business","customer","number","issueDate","dueDate","discount","shipping","shippingRate","notes"];
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
-let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false;
+let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null;
 const status=s=>$("status").textContent=s, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
 function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
 function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){if($("items").children.length>=1000)return;const r=document.createElement("div");r.className="item";for(const [label,k] of [["Description","description"],["Qty","quantity"],["Rate","price"],["Tax %","taxRate"]])r.append(field(label,k,d[k]));const b=document.createElement("button");b.type="button";b.textContent="×";b.setAttribute("aria-label","Remove line item");b.onclick=()=>{r.remove();if(!$("items").children.length)addLine();render()};r.append(b);$("items").append(r)}
 function read(){return {...Object.fromEntries(ids.map(id=>[id,$(id).value])),inclusive:$("inclusive").checked,example,lines:Array.from($("items").children,r=>Object.fromEntries(Array.from(r.querySelectorAll("input"),i=>[i.dataset.key,i.value])))}}
 function calc(d){if(!["invoice","estimate","quote"].includes(d.kind)||!["USD","EUR","GBP","CAD","AUD","JPY","KWD"].includes(d.currency))throw Error("Invalid document type or currency.");dueDate({date:d.issueDate,net_days:0});dueDate({date:d.dueDate,net_days:0});if(d.dueDate<d.issueDate)throw Error("Due date / validity cannot precede issue date.");const dp=precision(d.currency),s=invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp});return {...s,gross:d.lines.map(l=>invoice({lines:[[l.quantity,l.price,"0"]],dp}).total)}}
-function render(){const d=current=read();$("paper").className="paper "+d.style;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [l.description||"Item",l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Discount",d.discount],["Shipping",d.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=e.message||"Check amounts and dates."}for(const id of ["print","pdf","docx","xlsx"])$(id).disabled=!snapshot||example;$("xlsxFormula").disabled=!snapshot||example||!formulaCompatible(d);$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;updateDocumentControls()}
+function render(){const d=current=read();$("paper").className="paper "+d.style;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [l.description||"Item",l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Discount",d.discount],["Shipping",d.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=e.message||"Check amounts and dates."}for(const id of ["print","pdf","docx","xlsx"])$(id).disabled=!snapshot||example;$("xlsxFormula").disabled=!snapshot||example||!formulaCompatible(d);$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;updateDocumentControls();scheduleAutosave()}
 function blank(){return {kind:"invoice",currency:"USD",style:"classic",business:"",customer:"",number:"",issueDate:today(),dueDate:dueDate({date:today(),net_days:30}),discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"",quantity:"1",price:"0",taxRate:"0"}]}}
 function apply(d){for(const id of ids)$(id).value=d[id];$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
 function validate(d){if(!d||!ids.every(k=>typeof d[k]==="string"&&d[k].length<=5000)||!["classic","modern","minimal"].includes(d.style)||typeof d.inclusive!=="boolean"||!Array.isArray(d.lines)||!d.lines.length||d.lines.length>1000||!d.lines.every(l=>l&&["description","quantity","price","taxRate"].every(k=>typeof l[k]==="string"&&l[k].length<=500)))throw Error("Invalid draft.");calc(d);return d}
@@ -52,7 +52,7 @@ $("currency").addEventListener("change",fillLibrary);$("libraryPanel").addEventL
 
 function docDirty(){try{return !!activeDocument&&JSON.stringify(cleanDocument(read()))!==JSON.stringify(activeDocument.document)}catch{return true}}
 function updateDocumentControls(){
- const issued=activeDocument?.status==="issued",dirty=docDirty(),locked=issued||documentBusy;
+ const issued=activeDocument?.status==="issued",dirty=docDirty(),locked=issued||(documentBusy&&!autoSaving);
  $("kind").disabled=!!activeDocument||documentBusy;
  for(const id of ids.filter(x=>x!=="kind"))$(id).disabled=locked;
  $("inclusive").disabled=locked;$("add").disabled=locked;
@@ -60,9 +60,9 @@ function updateDocumentControls(){
  $("sample").disabled=!!activeDocument||documentBusy;$("save").disabled=!!activeDocument||documentBusy;$("restore").disabled=!!activeDocument||documentBusy;
  $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;
  $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;
- $("saveDocument").disabled=example||locked;
+ $("saveDocument").disabled=example||issued||documentBusy;
  $("copyDocument").disabled=!activeDocument||dirty||documentBusy;
- $("deleteDocument").disabled=!activeDocument||locked||!!activeDocument?.sourceDocumentId;
+ $("deleteDocument").disabled=!activeDocument||issued||documentBusy||!!activeDocument?.sourceDocumentId;
  const targets=activeDocument?conversionTargets(activeDocument.kind):[];
  $("convertDocument").disabled=!targets.length||dirty||documentBusy;
  $("convertTarget").disabled=!targets.length||dirty||documentBusy;
@@ -72,6 +72,9 @@ function updateDocumentControls(){
  }
  $("documentInfo").textContent=activeDocument?(activeDocument.status==="issued"?"Issued · Read-only":("Draft · Revision "+activeDocument.revision+(dirty?" · Unsaved changes":"")))+(activeDocument.sourceDocumentId?" · Converted from saved document":""):"No saved document open";
  for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=locked;
+ $("autoSave").disabled=!activeDocument||issued||documentBusy;
+ if(issued&&$("autoSave").checked){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off for issued documents."}
+ updateHistory(dirty);
 }
 let documents=[];
 async function refreshDocuments(){
@@ -80,16 +83,16 @@ async function refreshDocuments(){
  for(const r of documents)select.append(new Option(r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.document.customer||"No customer")+" · "+r.status,r.id));
  if(documents.some(r=>r.id===previous))select.value=previous;
 }
-function openDocument(r){activeDocument=r;apply(r.document);$("savedDocument").value=r.id}
+function openDocument(r){if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;apply(r.document);$("savedDocument").value=r.id}
 const docMessage=v=>$("documentStatus").textContent=v;
 async function documentAction(fn){if(documentBusy)return;documentBusy=true;docMessage("");render();try{await fn()}catch(e){docMessage(e.message)}finally{documentBusy=false;render()}}
 $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)documentAction(refreshDocuments)});
 $("saveDocument").onclick=()=>documentAction(async()=>{activeDocument=await saveDocument(read(),activeDocument);await refreshDocuments();openDocument(activeDocument);docMessage("Document saved on this device.")});
 $("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
-$("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."))return;activeDocument=null;apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});docMessage("New unsaved document.")};
+$("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});docMessage("New unsaved document.")};
 $("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");if(!confirm("Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage("Independent copy created. Assign a new number.")});
 $("convertDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const kind=$("convertTarget").value;if(!confirm("Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded."))return;const r=await deriveDocument(activeDocument,kind,today());await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")});
-$("deleteDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||!confirm("Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;apply(blank());await refreshDocuments();docMessage("Saved document deleted.")});
+$("deleteDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||!confirm("Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")});
 
 $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
  const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today());
@@ -110,3 +113,57 @@ $("documentBackupFile").onchange=()=>{
   docMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices.");
  });
 };
+
+function updateHistory(dirty){
+ const select=$("historyVersion"),history=activeDocument?.history||[];
+ const key=activeDocument?activeDocument.id+":"+activeDocument.revision:"none";
+ if(select.dataset.key!==key){
+  select.dataset.key=key;select.replaceChildren(new Option("Choose a previous revision",""));
+  for(const v of [...history].reverse())select.append(new Option("Revision "+v.revision+" · "+(v.document.number||"Unnumbered"),String(v.revision)));
+  showHistory();
+ }
+ select.disabled=!history.length||documentBusy;
+ $("restoreRevision").disabled=!activeDocument||activeDocument.status!=="draft"||dirty||documentBusy||select.value==="";
+}
+function showHistory(){
+ const selected=$("historyVersion").value;
+ const h=selected===""?null:(activeDocument?.history||[]).find(x=>String(x.revision)===selected);
+ $("historySummary").textContent=h?("Revision "+h.revision+" · "+(h.document.customer||"No customer")+" · "+h.document.currency+" "+calc(h.document).total+" · "+h.document.lines.length+" line(s) · "+h.document.issueDate+(h.document.notes?" · Notes: "+h.document.notes.slice(0,120):"")):"No historical version selected.";
+}
+$("historyVersion").onchange=()=>{showHistory();updateHistory(docDirty())};
+$("restoreRevision").onclick=()=>documentAction(async()=>{
+ if(!activeDocument||docDirty()||$("historyVersion").value==="")throw Error("Save or discard current edits and choose a previous revision.");
+ const revision=Number($("historyVersion").value);
+ if(!confirm("Restore the contents of revision "+revision+" as a new revision? The document identity and source links stay unchanged."))return;
+ const r=await restoreRevision(activeDocument,revision);openDocument(r);await refreshDocuments();
+ docMessage("Historical version restored as revision "+r.revision+".");
+});
+function scheduleAutosave(){
+ clearTimeout(autoTimer);autoTimer=null;
+ if(!$("autoSave").checked||!activeDocument||activeDocument.status!=="draft"||example||documentBusy||!docDirty())return;
+ if(!snapshot){$("autoSaveStatus").textContent="Automatic save paused: correct invalid fields. Changes are not saved.";return}
+ $("autoSaveStatus").textContent="Unsaved changes; automatic save pending.";
+ autoTimer=setTimeout(runAutosave,2000);
+}
+async function runAutosave(){
+ autoTimer=null;
+ if(documentBusy||!$("autoSave").checked||!activeDocument||activeDocument.status!=="draft"||!docDirty())return;
+ let input;
+ try{input=cleanDocument(read())}catch(e){$("autoSaveStatus").textContent="Automatic save paused: "+e.message;return}
+ const before=activeDocument;documentBusy=true;autoSaving=true;render();
+ $("autoSaveStatus").textContent="Saving locally...";
+ try{
+  const r=await saveDocument(input,before);
+  activeDocument=r;
+  try{await refreshDocuments()}catch(e){/* saved snapshot is still authoritative */}
+  $("autoSaveStatus").textContent="Automatically saved revision "+r.revision+".";
+ }catch(e){
+  $("autoSave").checked=false;
+  $("autoSaveStatus").textContent="Automatic save stopped: "+e.message+" Your current edits are still in the editor.";
+ }finally{autoSaving=false;documentBusy=false;render()}
+}
+$("autoSave").addEventListener("change",()=>{
+ $("autoSaveStatus").textContent=$("autoSave").checked?"Automatic saving enabled for this open draft.":"Automatic saving is off.";
+ scheduleAutosave();
+});
+window.addEventListener("beforeunload",e=>{if($("autoSave").checked&&(autoSaving||docDirty())){e.preventDefault();e.returnValue=""}});
