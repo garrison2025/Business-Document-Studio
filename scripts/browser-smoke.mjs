@@ -206,7 +206,13 @@ try{
  await o.locator('#opLines [data-key="delivered"]').fill("4");await o.locator("#opSave").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Operation draft saved"));
  await o.locator("#opFinalize").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Actual dispatch confirmed"));
  assert.equal(await o.locator("#opPaper tbody tr td").last().textContent(),"0");assert.equal(await o.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- await o.goto(base+"/");await o.locator("#documentPanel summary").click();const [ob]=await Promise.all([o.waitForEvent("download"),o.locator("#exportDocumentBackup").click()]);const obData=JSON.parse((await readFile(await ob.path())).toString());assert.equal(obData.operations.length,3);assert.equal(obData.invoices.length,0);assert.deepEqual(oe,[]);await ops.close();
+ await o.goto(base+"/");await o.locator("#documentPanel summary").click();const [ob]=await Promise.all([o.waitForEvent("download"),o.locator("#exportDocumentBackup").click()]);const obData=JSON.parse((await readFile(await ob.path())).toString());assert.equal(obData.operations.length,3);assert.equal(obData.invoices.length,0);
+ const opRestored=await browser.newContext({viewport:{width:390,height:844}}),or=await opRestored.newPage();or.on("dialog",d=>d.accept());or.on("pageerror",e=>oe.push(String(e)));
+ await or.goto(base+"/");await or.locator("#documentPanel summary").click();await or.locator("#documentBackupFile").setInputFiles({name:"operations.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(obData))});
+ await or.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("3 operations"));
+ await or.goto(base+"/operations.html");await or.locator("#opLibrary summary").click();await or.locator("#opSaved").selectOption(poId);await or.locator("#opOpen").click();await or.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Operation opened"));
+ await or.locator("#opLink").click();await or.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("already dispatched"));assert.equal(await or.locator("#opSaved option").count(),4);
+ await or.goto(base+"/tracker.html");assert.equal(await or.getByRole("button",{name:"View ledger"}).count(),0);assert.deepEqual(oe,[]);await opRestored.close();await ops.close();
  const industrial=await browser.newContext({viewport:{width:390,height:844}}),ip=await industrial.newPage(),ie=[];
  ip.on("dialog",d=>d.accept());ip.on("pageerror",e=>ie.push(String(e)));
  await ip.goto(base+"/industry.html");await ip.locator("#indLibrary summary").click();await ip.locator("#indPath").selectOption("/estimate/auto-repair/");

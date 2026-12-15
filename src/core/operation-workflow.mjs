@@ -62,7 +62,7 @@ function saveOperationRecord(records,active,input,asOf,newId){
   if(old.status!=="draft")throw Error("Confirmed operations are read-only.");
   const d=canonicalInput(input,asOf).input;if(d.kind!==old.input.kind)throw Error("Start a new document to change type.");
   next={...old,input:d,revision:old.revision+1};
- }else next={id:id(newId),status:"draft",revision:0,input:canonicalInput(input,asOf).input,sourceId:null,sequence:null};
+ }else{if(rows.some(r=>r.id===newId))throw Error("Operation ID already exists");next={id:id(newId),status:"draft",revision:0,input:canonicalInput(input,asOf).input,sourceId:null,sequence:null}}
  validateOperations([...rows.filter(r=>r.id!==next.id),next],asOf);return next;
 }
 function confirmOperation(records,active,asOf){
