@@ -1,3 +1,6 @@
+import {pdfPaths,xlsxPaths} from "../src/config/format-demand.mjs";
+import {makeStructuredBlankPdf} from "../src/preview/structured-pdf.mjs";
+import {structuredXlsx} from "../src/preview/structured-export.mjs";
 import {taskContent,taskExample} from "../src/config/task-content.mjs";
 import {templates,templateRows,blankInvoice,blankSnapshot} from "../src/core/templates.mjs";
 import {makeFormulaXlsx} from "../src/preview/exports.mjs";
@@ -42,6 +45,15 @@ for(const p of pages){
   const detailRows=data.rows.slice(1).map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join("");
   const table=data.items.length?'<table><thead><tr>'+data.items[0].map(v=>'<th scope="col">'+esc(v)+'</th>').join("")+'</tr></thead><tbody>'+data.items.slice(1).map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table>':"";
   extraHTML='<section class="priority"><div class="sample"><p class="eyebrow">FICTIONAL EXAMPLE</p><h2>'+esc(data.rows[0][1])+'</h2><dl>'+detailRows+'</dl>'+table+'<dl>'+data.totals.map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join("")+'</dl><p class="small">'+esc(data.notice)+'</p></div><div class="sample"><h2>Download a blank Word template</h2><p>Editable DOCX with blank fields. No account or personal data required.</p><a class="primary" download href="'+esc(p.path+'blank-template.docx')+'">Download blank Word</a><h2 class="section-space">How to complete the document</h2><ol>'+extra.steps.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ol></div></section><section class="questions"><h2>Common questions</h2>'+extra.faq.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join("")+(extra.links?'<p>'+extra.links.map(([name,path])=>'<a href="'+esc(path)+'">'+esc(name)+'</a>').join(" · ")+'</p>':"")+'</section>';
+ }
+ if(pdfPaths.includes(p.path)){
+  const blank=priorityDocument(p.path,false);
+  for(const paper of ["letter","a4"])await writeFile(out+"/blank-"+paper+".pdf",makeStructuredBlankPdf(blank,{paper}));
+  extraHTML+='<section class="group"><h2>Download a blank '+esc(p.name)+' PDF template</h2><p>Printable, industry-specific fields and blank item rows. Amounts are manual; this is not a fillable form. Use the editor to calculate and print a completed document.</p><div class="tools">'+["letter","a4"].map(paper=>'<a class="tool" download href="'+esc(p.path+"blank-"+paper+".pdf")+'"><strong>Download blank '+(paper==="letter"?"US Letter":"A4")+' PDF</strong><span>Print and complete by hand</span></a>').join("")+'</div></section>';
+ }
+ if(xlsxPaths.includes(p.path)){
+  await writeFile(out+"/blank-template.xlsx",structuredXlsx(priorityDocument(p.path,false)));
+  extraHTML+='<section class="group"><h2>Download a blank '+esc(p.name)+' Excel template</h2><p>Editable XLSX with task-specific fields and item rows. This is a manual worksheet, not an automatic calculation workbook. Use the private editor for precise totals.</p><a class="primary" download href="'+esc(p.path+"blank-template.xlsx")+'">Download blank Excel template</a></section>';
  }
  if(p.path==="/invoice-templates/pdf/"){
   for(const paper of ["letter","a4"])for(const interactive of [true,false])await writeFile(out+"/"+(interactive?"fillable":"printable")+"-"+paper+".pdf",makeBlankInvoicePdf({paper,interactive}));

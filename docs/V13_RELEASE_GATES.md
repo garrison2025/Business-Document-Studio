@@ -25,3 +25,5 @@ V0.27 content update: 38 enriched pages including 22 additional industry routes.
 V0.28 content update: 62 enriched routes (49 industry, 11 core, 2 template). The remaining eight routes require task-appropriate content, not generic Word files. Browser/download regression and keyword/intent verification remain separate gates.
 
 V0.29 content update: 62 document/template routes and eight format/calculator/tracker routes cover all 70 paths. Additional direct downloads: twelve styled DOCX files, two instances of the shared fixed USD formula XLSX. This is content presence and artifact generation, not complete keyword coverage or application compatibility.
+
+V0.30: identified format-specific intent gaps from all 917 original candidates. Ten PDF routes and four manual Excel routes addressed in code. Invoice tracker formula workbook, file compatibility and all semantic/SERP evidence remain open. V0.29 browser download failure is not a pass; final CI evidence required.

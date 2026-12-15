@@ -1,3 +1,4 @@
+import {pdfPaths,xlsxPaths} from "../src/config/format-demand.mjs";
 import {taskContent} from "../src/config/task-content.mjs";
 import {templates} from "../src/core/templates.mjs";
 import assert from "node:assert/strict";
@@ -9,11 +10,11 @@ import {corePages} from "../src/config/page-content.mjs";
 import {industryRoutes} from "../src/core/industry-config.mjs";
 import {priorityContent} from "../src/config/priority-content.mjs";
 const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
-const mime={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".txt":"text/plain; charset=utf-8"};
+const mime={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".txt":"text/plain; charset=utf-8",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
 function start(dir,port){
  const root=resolve(dir),server=createServer(async(req,res)=>{try{
  const p=new URL(req.url,"http://localhost").pathname,path=resolve(root,"."+p+(p.endsWith("/")?"index.html":""));if(!path.startsWith(root+"/"))throw Error("path");
- const bytes=await readFile(path);res.writeHead(200,{"Content-Type":mime[extname(path)]||"application/octet-stream","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"});res.end(bytes);
+ const bytes=await readFile(path),file=extname(path),attachment=[".docx",".xlsx",".pdf"].includes(file)?{"Content-Disposition":'attachment; filename="'+path.split("/").at(-1)+'"'}:{};res.writeHead(200,{...attachment,"Content-Type":mime[extname(path)]||"application/octet-stream","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"});res.end(bytes);
  }catch{res.writeHead(404);res.end()}});
  return new Promise((resolve,reject)=>{server.once("error",reject);server.listen(port,()=>resolve(server))});
 }
@@ -37,8 +38,15 @@ try{
   if(taskContent[r.path]){
    assert.equal(await page.locator(".questions details").count(),taskContent[r.path].faq.length);
    assert.match(await page.locator(".priority").textContent(),/ILLUSTRATIVE EXAMPLE/);
-   if(r.path==="/invoice-templates/word/"){for(const t of templates){const [dl]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name:"Download "+t.name+" Word",exact:false}).click()]);assert.equal(dl.suggestedFilename(),"invoice-"+t.id+".docx");assert.equal((await readFile(await dl.path())).readUInt32LE(0),0x04034b50)}}
+   if(r.path==="/invoice-templates/word/"){for(const t of templates){const [dl]=await Promise.all([page.waitForEvent("download"),page.locator('a[download][href="'+r.path+"invoice-"+t.id+'.docx"]').click()]);assert.equal(dl.suggestedFilename(),"invoice-"+t.id+".docx");assert.equal((await readFile(await dl.path())).readUInt32LE(0),0x04034b50)}}
    if(["/invoice-templates/excel/","/invoice-templates/google-sheets/"].includes(r.path)){const [dl]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name:"Download blank XLSX",exact:true}).click()]);assert.equal(dl.suggestedFilename(),"invoice-template.xlsx");const b=await readFile(await dl.path());assert.equal(b.readUInt32LE(0),0x04034b50);assert.ok(b.includes(Buffer.from("<f>")))}
+  }
+  if(pdfPaths.includes(r.path))for(const paper of ["letter","a4"]){
+   const file="blank-"+paper+".pdf",link=page.locator('a[download][href="'+r.path+file+'"]');assert.equal(await link.count(),1);
+   const [dl]=await Promise.all([page.waitForEvent("download"),link.click()]);assert.equal(dl.suggestedFilename(),file);assert.equal((await readFile(await dl.path())).subarray(0,8).toString(),"%PDF-1.4");await dl.saveAs("artifacts/browser/structured-"+r.path.split("/").filter(Boolean).join("-")+"-"+paper+".pdf");
+  }
+  if(xlsxPaths.includes(r.path)){
+   const [dl]=await Promise.all([page.waitForEvent("download"),page.locator('a[download][href="'+r.path+'blank-template.xlsx"]').click()]);assert.equal((await readFile(await dl.path())).readUInt32LE(0),0x04034b50);
   }
   if(r.path==="/invoice-templates/pdf/"){
    for(const paper of ["letter","a4"])for(const kind of ["fillable","printable"]){

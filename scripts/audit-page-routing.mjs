@@ -1,3 +1,4 @@
+import {pdfPaths,xlsxPaths} from "../src/config/format-demand.mjs";
 import {templates} from "../src/core/templates.mjs";
 import {readFile,stat} from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -22,3 +23,7 @@ for(const r of a.filter(x=>x.taskContent)){
 for(const t of templates){const b=await readFile("dist/public-preview/invoice-templates/word/invoice-"+t.id+".docx");assert.equal(b.readUInt32LE(0),0x04034b50);assert.ok(!b.includes(Buffer.from("EXAMPLE-001")));}
 for(const p of ["excel","google-sheets"]){const b=await readFile("dist/public-preview/invoice-templates/"+p+"/invoice-template.xlsx");assert.equal(b.readUInt32LE(0),0x04034b50);assert.ok(b.includes(Buffer.from("<f>")));}
 console.log("70/70 content tiers; 12 direct styled DOCX files and 2 formula workbook downloads in addition to previous files.");
+
+for(const p of pdfPaths)for(const paper of ["letter","a4"]){const b=await readFile("dist/public-preview"+p+"blank-"+paper+".pdf");assert.equal(b.subarray(0,8).toString(),"%PDF-1.4");assert.ok(!b.includes(Buffer.from("/AcroForm")));assert.ok(!b.includes(Buffer.from("EXAMPLE-")));}
+for(const p of xlsxPaths){const b=await readFile("dist/public-preview"+p+"blank-template.xlsx");assert.equal(b.readUInt32LE(0),0x04034b50);assert.ok(!b.includes(Buffer.from("EXAMPLE-")));}
+console.log("10 routes: printable PDF Letter/A4; 4 routes: manual task-specific XLSX.");
