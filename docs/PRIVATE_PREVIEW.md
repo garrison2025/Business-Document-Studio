@@ -23,3 +23,6 @@ V0.9: initial private industry workbench for 21 approved route variants across 1
 
 
 V0.10: 34 industry profiles cover all 49 approved invoice/estimate/quote route variants in the private workbench. Optional quantity sources include rooms, area, visits, hours, guest count, mileage, room-nights and asset-days. Hotel uses check-out minus check-in; rental billable days remain explicitly user-specified. User enters rates and applicable taxes; no local tax or legal policy is inferred. Individual public pages, industry persistence/conversion, full template/export fidelity, full browser coverage and SEO release gates remain open.
+
+
+V0.11: three standalone development-only calculator routes (invoice totals and balances, calendar-day payment terms, markup/margin). Use the existing exact decimal engine. No third-party data or ledger mutation. noindex retained. Format tools, templates, public SEO content and production gates remain outstanding.
