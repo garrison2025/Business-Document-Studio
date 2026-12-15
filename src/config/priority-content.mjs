@@ -1,6 +1,8 @@
+import {additionalContent,additionalDocument} from "./additional-content.mjs";
 import {invoice} from "../core/calculations.mjs";
 import {templateRows} from "../core/templates.mjs";
 export const priorityContent={
+ ...additionalContent,
   "/rent-receipt/": {
     "title": "Rent receipt template and generator",
     "fields": [
@@ -151,7 +153,7 @@ export const priorityContent={
       ],
       [
         "Can I use this for a repair estimate?",
-        "Use the auto repair estimate tool for work that has not yet been agreed or billed. Automatic estimate-to-invoice conversion is not yet available."
+        "Use the auto repair estimate tool for work that has not yet been agreed or billed. Save a valid estimate, then use its linked conversion when the corresponding invoice tool is available."
       ]
     ],
     "links": [
@@ -283,7 +285,7 @@ export const priorityContent={
       ],
       [
         "Can I convert an estimate into a quotation?",
-        "Use the quotation tool for the agreed scope and proposed price. Automatic conversion is not yet available."
+        "Use the quotation tool for the agreed scope and proposed price. Save the estimate and create a linked quotation draft in the local document library."
       ],
       [
         "Can I download an editable estimate?",
@@ -334,7 +336,7 @@ export const priorityContent={
     "steps": [
       "Define the proposed scope, customer and validity period.",
       "Enter the agreed proposed rates and any exclusions. Do not include unselected optional items in the total.",
-      "Review the quote and seek acceptance separately; the tool does not record customer acceptance."
+      "Review the quote and seek acceptance separately. In the local library, record the actual issuance and acceptance only after they occur."
     ],
     "faq": [
       [
@@ -566,6 +568,7 @@ export const priorityContent={
 };
 export function priorityDocument(path,example=false){
  const p=priorityContent[path];if(!p)throw Error("Unknown priority page");
+ if(additionalContent[path])return additionalDocument(path,example);
  if(p.template)return templateRows("classic",example);
  const rows=[["Document",p.title.replace(/ template and generator| maker and blank template| template and estimate maker| and quote template| and itemized invoice template/g,"")],...p.fields.map((field,i)=>[field,example?p.example[i]:""])];
  let items=[],totals=[];

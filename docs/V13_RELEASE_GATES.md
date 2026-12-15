@@ -1,0 +1,21 @@
+# V13 release-gate audit — V0.26
+Baseline: user-approved V13 / V2.2 plan, sections 03–05, 09–11, 13–18. Scope stays 69 tools + one template directory + three merged presets, 917 candidate keywords. Source metrics and full keyword research remain outside this public repository. This is a gap ledger, not production acceptance.
+
+| Gate | Evidence to date | Outstanding / release blocker |
+|---|---|---|
+| G01 Amounts | Exact integer engine; reference fixtures; invoice and ledger tests | Line discount support exists in engine but is not exposed consistently in editors/export; deposit transfer and cross-period progress workflow incomplete. |
+| G02 Workflow | V0.24 CI 49502883309 passed; V0.25 CI 49503320493 pending final result at audit start | Verify V0.25 browser and full regression; generic work orders only; positive changes only; formal amendments and industry history gaps. |
+| G03 Storage | Revision checks; combined documents, invoices and operations backups | Separate party/service shortcut database and quick draft excluded; no full assets/settings backup; quota/migration/clear-data and complete recovery tests. |
+| G04 Files | PDF pagination, embedded Western European fonts, four blank form/print variants; DOCX/XLSX package tests | Actual Word/Excel/Docs/Sheets editing and print; full 12-design format coverage; logos, Unicode; CSV mapping and ZIP export. |
+| G05 Accessibility | Chromium desktop and 390px route checks | 320/360/430px, Edge/Firefox/Safari, keyboard, zoom, focus, touch, contrast. |
+| G06 Security | Separate preview build roots, CSP, no public inputs/scripts; local route tests | Real deployed isolated origins, production response headers and private sentinel network/IndexedDB isolation; unsafe import, assets and dependency audit. |
+| G07 SEO/GEO | 70 route pairs, noindex, unique titles and internal links | 917 candidate mappings verified against content and intent; 43 unsampled function pages + directory; 14 conditional index pages; support pages, canonical/sitemap/robots/404/OG and structured data as applicable. |
+| G08 Performance | Static public pages, no client JS | Real LCP/CLS, interaction response, private JS budget; field INP after release. |
+| G09 UI | Development layouts and some screenshots | Approved desktop/mobile visual design, navigation, editor/preview switch, theme, typography and content review. |
+| G10 Release | Preview only; main unchanged; no ads | All approved scope gates, production browser tests, free hosting quotas, canonical redirects, GSC, ad policy, actual isolation and deployment. |
+
+## Immediate public content work
+V0.26 extends original 10 enriched pages to 16 (all 11 core document pages, three industry invoices, two directory/format pages). Each enriched page gets a blank DOCX, clearly fictional example, steps, FAQ and relevant internal links. PDF-specific page separately has four blank PDF files. Remaining 54 pages do not yet have the same enriched content tier; some have existing format-specific or calculator features. Do not infer commercial keyword coverage from routing or word counts.
+
+## Release policy
+No new SEO paths, languages or paid runtime dependencies. No recommendation to purchase a domain, deploy production, enable ads or indexing while P0/P1 approved requirements are unresolved. Work in development branch; retain unknown/not tested as open. Real office software and actual SERP evidence must not be replaced by simulated checks. Explicit design choices and limitations are documented in PRIVATE_PREVIEW.md.
