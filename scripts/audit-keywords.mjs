@@ -11,7 +11,7 @@ for(const line of (await readFile(plan,"utf8")).split(/\r?\n/)){
  if(!current||cells.length!==6||!/^[\d,]+$/.test(cells[1])||!/^\d+$/.test(cells[2])||!/^\$\d+(\.\d+)?$/.test(cells[3]))continue;
  rows.push({pageId:current.id,path:current.path,keyword:cells[0],volume:Number(cells[1].replaceAll(",","")),kd:Number(cells[2]),cpc:Number(cells[3].slice(1)),role:cells[4],source:cells[5],historicalRepresentativeSample:current.serpSample,indexPlan:current.indexPlan});
 }
-assert.equal(rows.length,917);assert.equal(new Set(rows.map(x=>normalize(x.keyword))).size,917);assert.equal(rows.reduce((s,r)=>s+r.volume,0),207260);assert.ok(rows.every(x=>x.kd<=29&&x.cpc>=1));
+assert.equal(rows.length,917);assert.equal(new Set(rows.map(x=>x.keyword)).size,917);const variants=new Map();for(const r of rows){const k=normalize(r.keyword);if(!variants.has(k))variants.set(k,[]);variants.get(k).push(r)}const normalizedVariants=[...variants].filter(([,v])=>v.length>1).map(([key,v])=>({key,keywords:v.map(x=>x.keyword),paths:[...new Set(v.map(x=>x.path))]}));assert.equal(variants.size,916);assert.ok(normalizedVariants.every(v=>v.paths.length===1),"Normalized variants assigned to different pages");assert.equal(rows.reduce((s,r)=>s+r.volume,0),207260);assert.ok(rows.every(x=>x.kd<=29&&x.cpc>=1));
 const all=new Map();
 for(const r of routes){
  const dir="dist/public-preview"+r.path,html=await readFile(join(dir,"index.html"),"utf8"),main=html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1]||"";
@@ -28,6 +28,6 @@ const out=rows.map(r=>{
  const formatEvidence=fmt===null?"not_explicit":matching.length===0?"no_direct_file":samplePDF&&!matching.some(x=>/example-.*\.pdf$/.test(x))?"no_completed_pdf_example":fillable&&!matching.some(x=>/fillable-.*\.pdf$/.test(x))?"no_fillable_pdf":fmt.startsWith("google-")?"importable_file_only":"direct_file_present";
  return {...r,title:p.title,h1:p.h1,exactTitle:matches(text(p.title),q),exactH1:matches(text(p.h1),q),exactDescription:matches(text(p.desc),q),exactMainText:matches(p.body,q),explicitFormat:fmt,formatEvidence,formatLinks:matching,semanticStatus:"review_required",currentSERPStatus:"not_verified",indexApproved:false};
 });
-const report={source:"V13 frozen historical/mixed US keyword candidates; no live rankings",summary:{rows:out.length,volume:out.reduce((s,x)=>s+x.volume,0),pages:all.size,exactMainText:out.filter(x=>x.exactMainText).length,formatEvidence:Object.fromEntries([...new Set(out.map(x=>x.formatEvidence))].map(k=>[k,out.filter(x=>x.formatEvidence===k).length]))},rows:out};
+const report={source:"V13 frozen historical/mixed US keyword candidates; no live rankings",normalizedVariants,summary:{rows:out.length,normalizedUnique:variants.size,volume:out.reduce((s,x)=>s+x.volume,0),pages:all.size,exactMainText:out.filter(x=>x.exactMainText).length,formatEvidence:Object.fromEntries([...new Set(out.map(x=>x.formatEvidence))].map(k=>[k,out.filter(x=>x.formatEvidence===k).length]))},rows:out};
 await writeFile(process.argv[3]||"dist/private-keyword-audit.json",JSON.stringify(report,null,2));
 console.log(JSON.stringify(report.summary,null,2));console.log("Literal coverage and direct-file evidence only. No semantic or SERP pass inferred. Do not deploy the private audit report.");
