@@ -255,12 +255,34 @@ try{
  await or.goto(base+"/operations.html");await or.locator("#opLibrary summary").click();await or.locator("#opSaved").selectOption(poId);await or.locator("#opOpen").click();await or.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Operation opened"));
  await or.locator("#opLink").click();await or.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("already dispatched"));assert.equal(await or.locator("#opSaved option").count(),4);
  await or.goto(base+"/tracker.html");assert.equal(await or.getByRole("button",{name:"View ledger"}).count(),0);assert.deepEqual(oe,[]);await opRestored.close();await ops.close();
+ const migrationContext=await browser.newContext({viewport:{width:390,height:844}}),mp=await migrationContext.newPage(),me=[];
+ mp.on("dialog",d=>d.accept());mp.on("pageerror",e=>me.push(String(e)));
+ await mp.goto(base+"/robots.txt");
+ const legacyDraft={kind:"invoice",currency:"USD",style:"classic",business:"Legacy shop",customer:"Legacy client",number:"LEGACY-QA",issueDate:"2026-12-01",dueDate:"2026-12-31",discount:"0",shipping:"0",shippingRate:"0",notes:"Legacy quick draft",inclusive:false,example:false,lines:[{description:"Legacy service",quantity:"1",price:"50",taxRate:"0"}]};
+ await mp.evaluate(async draft=>{
+  const seed=(name,store,entries)=>new Promise((resolve,reject)=>{const q=indexedDB.open(name,1);q.onupgradeneeded=()=>{if(store==="entries")q.result.createObjectStore(store,{keyPath:"key"});else q.result.createObjectStore(store)};q.onerror=()=>reject(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction(store,"readwrite"),s=t.objectStore(store);for(const [value,key] of entries){if(key===undefined)s.put(value);else s.put(value,key)}t.oncomplete=()=>{db.close();resolve()};t.onabort=()=>{db.close();reject(t.error)}}});
+  await seed("bds-private-library","entries",[[{key:JSON.stringify(["business","legacy shop"]),kind:"business",name:"Legacy shop"}],[{key:JSON.stringify(["customer","legacy client"]),kind:"customer",name:"Legacy client"}],[{key:JSON.stringify(["catalog","USD","legacy service"]),kind:"catalog",description:"Legacy service",currency:"USD",price:"50",taxRate:"0"}]]);
+  await seed("bds-dev-preview","draft",[[draft,"current"]]);
+ },legacyDraft);
+ await mp.goto(base+"/");await mp.locator("#restore").click();await mp.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft restored"));assert.equal(await mp.locator("#number").inputValue(),"LEGACY-QA");
+ await mp.locator("#libraryPanel > summary").click();await mp.waitForFunction(()=>document.querySelector("#savedBusiness").options.length===2);assert.equal(await mp.locator("#savedCustomer option").count(),2);assert.equal(await mp.locator("#savedService option").count(),2);
+ await mp.locator("#documentPanel > summary").click();const [migratedBackup]=await Promise.all([mp.waitForEvent("download"),mp.locator("#exportDocumentBackup").click()]);const migratedBytes=await readFile(await migratedBackup.path()),migratedData=JSON.parse(migratedBytes.toString());assert.equal(migratedData.schemaVersion,3);assert.equal(migratedData.library.length,3);assert.equal(migratedData.quickDraft.number,"LEGACY-QA");
+ await mp.reload();await mp.locator("#libraryPanel > summary").click();await mp.waitForFunction(()=>document.querySelector("#savedBusiness").options.length===2);assert.equal(await mp.locator("#savedService option").count(),2);
+ const restoreContext=await browser.newContext({viewport:{width:390,height:844}}),rp=await restoreContext.newPage();rp.on("dialog",d=>d.accept());rp.on("pageerror",e=>me.push(String(e)));
+ await rp.goto(base+"/");await rp.locator("#business").fill("Existing shop");await rp.locator("#libraryPanel > summary").click();await rp.locator("#saveBusiness").click();await rp.waitForFunction(()=>document.querySelector("#libraryStatus").textContent.includes("updated"));
+ await rp.locator("#documentPanel > summary").click();await rp.locator("#documentBackupFile").setInputFiles({name:"workspace.json",mimeType:"application/json",buffer:migratedBytes});await rp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Pre-import snapshot saved locally"));assert.equal(await rp.locator("#business").inputValue(),"Existing shop");assert.equal(await rp.locator("#savedBusiness option").count(),3);
+ const [previous]=await Promise.all([rp.waitForEvent("download"),rp.locator("#downloadPreImport").click()]);const previousData=JSON.parse((await readFile(await previous.path())).toString());assert.equal(previousData.library.length,1);assert.equal(previousData.library[0].name,"Existing shop");assert.equal(previousData.quickDraft,null);
+ await rp.locator("#restore").click();await rp.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft restored"));assert.equal(await rp.locator("#number").inputValue(),"LEGACY-QA");
+ const conflicting={...migratedData,library:[...migratedData.library,{kind:"business",name:"Must not import",key:JSON.stringify(["business","must not import"])}]};
+ await rp.locator("#documentBackupFile").setInputFiles({name:"conflict.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(conflicting))});await rp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("conflicts"));assert.equal(await rp.locator("#savedBusiness option").count(),3);
+ const [afterConflict]=await Promise.all([rp.waitForEvent("download"),rp.locator("#exportDocumentBackup").click()]);const afterData=JSON.parse((await readFile(await afterConflict.path())).toString());assert.equal(afterData.library.length,4);assert.equal(afterData.quickDraft.number,"LEGACY-QA");assert.ok(!afterData.library.some(x=>x.name==="Must not import"));
+ assert.deepEqual(me,[]);await restoreContext.close();await migrationContext.close();
  const dc=await browser.newContext({viewport:{width:390,height:844}}),dp=await dc.newPage(),de=[];dp.on("dialog",d=>d.accept());dp.on("pageerror",e=>de.push(String(e)));
  await dp.goto(base+"/industry.html");
  for(const [path,label] of [["/invoice/cleaning/","Window cleaning"],["/invoice/web-development/","Software development"],["/invoice/contractor/","Subcontractor"]]){
   await dp.locator("#indPath").selectOption(path);assert.match(await dp.locator("#indPreset").textContent(),new RegExp(label));await dp.locator("#indPreset").click();assert.ok(await dp.locator("#indLines [data-key=category]").count()>=2);
  }
- await dp.locator("#indLibrary summary").click();
+ await dp.locator("#indLibrary > summary").click();
  for(const [id,value] of [["indNumber","R25-QA"],["indBusiness","Deposit business"],["indCustomer","Deposit client"],["indScope","Project work"]])await dp.locator("#"+id).fill(value);
  const rows=dp.locator("#indLines .industry-line");await rows.nth(2).getByRole("button",{name:"Remove"}).click();
  await rows.nth(0).locator('[data-key="category"]').selectOption("labor");await rows.nth(0).locator('[data-key="quantity"]').fill("3");await rows.nth(0).locator('[data-key="price"]').fill("60");
@@ -275,7 +297,7 @@ try{
  await dp.goto(base+"/tracker.html");await dp.getByRole("button",{name:"View ledger"}).click();assert.match(await dp.locator("#detailBalance").textContent(),/170.00/);assert.deepEqual(de,[]);await dc.close();
  const industrial=await browser.newContext({viewport:{width:390,height:844}}),ip=await industrial.newPage(),ie=[];
  ip.on("dialog",d=>d.accept());ip.on("pageerror",e=>ie.push(String(e)));
- await ip.goto(base+"/industry.html");await ip.locator("#indLibrary summary").click();await ip.locator("#indPath").selectOption("/estimate/auto-repair/");
+ await ip.goto(base+"/industry.html");await ip.locator("#indLibrary > summary").click();await ip.locator("#indPath").selectOption("/estimate/auto-repair/");
  for(const [id,value] of [["indNumber","E-REPAIR"],["indBusiness","Repair business"],["indCustomer","Repair customer"],["indScope","Repair scope"]])await ip.locator("#"+id).fill(value);
  await ip.locator('#indFields [data-key="vehicle"]').fill("Test vehicle");await ip.locator('#indFields [data-key="vin"]').fill("QA-VIN");
  await ip.locator('#indLines [data-key="category"]').selectOption("labor");await ip.locator('#indLines [data-key="quantity"]').fill("3");await ip.locator('#indLines [data-key="price"]').fill("19.99");await ip.locator('#indLines [data-key="taxRate"]').fill("8.25");
@@ -289,7 +311,7 @@ try{
  assert.equal(await ip.locator("#indNumber").isDisabled(),true);assert.match(await ip.locator("#indPaper").textContent(),/Status: issued/);assert.match(await ip.locator("#indPaper").textContent(),/Payment status is tracked separately/);
  await ip.locator("#indSaved").selectOption(industryRoot);await ip.locator("#indOpen").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document opened"));
  await ip.locator("#indConvert").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("already exists"));
- await ip.reload();await ip.locator("#indLibrary summary").click();await ip.locator("#indSaved").selectOption(industryInvoice);await ip.locator("#indOpen").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document opened"));assert.equal(await ip.locator("#indNumber").isDisabled(),true);
+ await ip.reload();await ip.locator("#indLibrary > summary").click();await ip.locator("#indSaved").selectOption(industryInvoice);await ip.locator("#indOpen").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document opened"));assert.equal(await ip.locator("#indNumber").isDisabled(),true);
  assert.equal(await ip.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await ip.goto(base+"/");await ip.locator("#documentPanel summary").click();
  const [industryBackup]=await Promise.all([ip.waitForEvent("download"),ip.locator("#exportDocumentBackup").click()]);
