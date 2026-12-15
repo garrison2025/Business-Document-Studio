@@ -39,3 +39,23 @@ h2{font-size:clamp(20px,2vw,24px);line-height:1.28;letter-spacing:-.015em;overfl
 @media(min-width:901px){.details:has(section:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.tools,.quick-grid,.details,.directory-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.details section:last-child:nth-child(odd){grid-column:1/-1}.priority{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:540px){.brandbar{gap:4px}.brand{font-size:20px}.main-nav{width:100%;gap:0 4px}.main-nav a{padding:4px 7px;font-size:13px}.tools,.quick-grid,.details,.directory-nav{grid-template-columns:minmax(0,1fr)}.tool,.quick-card{min-height:0;padding:16px}.hero>p:not(.eyebrow):not(.small):not(.trust-line){font-size:16px}.home-actions a{width:100%;justify-content:center}.receipt-actions a{flex:1 1 140px;justify-content:center}.sample table{font-size:12px}.sample th,.sample td{padding:6px 2px}}
+
+/* V0.39: visual evidence-driven mobile density and first-task entry. */
+.mobile-nav{display:none}
+@media(max-width:700px){
+ .brandbar{min-height:64px;flex-wrap:nowrap;gap:12px;padding-block:10px}
+ .brandbar .main-nav{display:none}
+ .mobile-nav{display:block;position:relative;margin-left:auto;flex:none}
+ .mobile-nav summary{display:flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;list-style:none}
+ .mobile-nav summary::-webkit-details-marker{display:none}.mobile-nav summary::after{content:"▾";margin-left:8px}
+ .mobile-nav nav{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:grid;width:min(250px,calc(100vw - 32px));gap:2px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px #18243822}
+ .mobile-nav nav a{display:flex;align-items:center;min-height:44px;border-radius:6px;padding:8px 12px;font-weight:600}
+ .mobile-nav nav a:hover,.mobile-nav nav a:focus-visible{background:#e7f4f0}
+ main.container{padding-top:16px!important}.hero{margin-bottom:20px}.home-hero{padding:20px}.home-hero h1{margin:8px 0}.home-hero>p:not(.eyebrow):not(.trust-line){margin:8px 0 16px}
+ .home-hero .trust-line{font-size:13px;margin:12px 0 0}.group{margin:22px 0}.receipt-actions{gap:6px}.receipt-actions .secondary{font-size:14px;padding:8px 10px}
+}
+@media(min-width:360px) and (max-width:540px){
+ .quick-grid,.directory-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .quick-card{padding:12px;gap:6px}.quick-card strong{font-size:15px}.quick-card span{font-size:14px}
+ .directory-nav a{padding:10px;font-size:14px;overflow-wrap:anywhere}
+}

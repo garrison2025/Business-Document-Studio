@@ -41,3 +41,17 @@ main{padding-bottom:40px}
 @media(max-width:600px){.top .brand{flex:1 1 165px}.top .back,.top .template-back{display:none}.top #theme{font-size:13px;margin-left:0;padding:8px}.top .workspace-menu{margin-left:auto}.fields{grid-template-columns:minmax(0,1fr)}.toolbar label{flex:1 1 120px}.workspace-shortcuts a{flex:1 1 120px;justify-content:center}.paperhead{gap:8px}.paperhead strong{font-size:16px}.paper h2{font-size:19px}.paper th,.paper td{padding:8px 3px}.paper th{font-size:11px}.paper td{font-size:12px}.paper dl{max-width:100%}.actions button{flex:1 1 130px}}
 }
 @media print{.workspace-menu,.workspace-shortcuts,.skip-link{display:none!important}}
+
+/* Keep the 320px header on one row; the full tool menu replaces duplicate mobile shortcuts. */
+@media screen and (max-width:600px){
+ .top{gap:8px;padding-block:8px;flex-wrap:nowrap}
+ .top .brand{flex:1 1 0;min-width:0;gap:6px;font-size:14px;line-height:1.2;overflow-wrap:anywhere}
+ .top .brand small{display:none}
+ .top .mark{width:30px;height:30px;flex:0 0 30px;font-size:19px}
+ .top #theme{flex:none;min-height:44px;padding:7px 9px}
+ .top .workspace-menu{margin-left:0}.workspace-menu summary{padding:7px 10px}
+ .workspace-shortcuts{display:none}
+ .heading{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}.heading>div{flex:1 1 200px}.heading button{margin-top:0}
+ .toolbar{gap:8px;margin-bottom:12px}
+ main{padding-top:16px}.notice{margin:14px 0 12px}
+}

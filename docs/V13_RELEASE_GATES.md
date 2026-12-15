@@ -43,3 +43,5 @@ V0.36: G03 existing persisted data coverage expanded to five stores in one datab
 V0.37: generic Quick Create line discounts, canonical calculation and snapshot exports implemented. Industry and operations editor discounts, editable formula workbook line discounts, stable persistent row IDs on reorder, real Office and complete Chromium regression remain open. V0.36 run 49511800025 failed before migration due to navigating to robots.txt download; test seed uses inert same-origin HTML now.
 
 V0.38: G05/G09 shared typography, containers, static navigation and four-width route tests implemented; manual screenshot inspection, zoom/contrast/touch and Firefox/Safari/Edge still open. G03/G02 and line-discount browser tests passed at V0.37 core smoke step; full route/PDF regression remains separate until final CI.
+
+V0.39: V0.38 full CI 49512883307 passed (564 viewport checks), artifact screenshots actually reviewed. V0.39 targeted visual refinements and mobile menu/format-anchor checks pending fresh CI. Formal UI approval, WCAG contrast audit, browser matrix and true Office checks remain open.
