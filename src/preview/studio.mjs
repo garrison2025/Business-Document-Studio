@@ -1,4 +1,5 @@
-import {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument} from "./document-store.mjs";
+import {parseDocumentBackup} from "./core/document-backup.mjs";
+import {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,importDocumentBackup} from "./document-store.mjs";
 import {cleanDocument,conversionTargets} from "./core/documents.mjs";
 import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
@@ -58,6 +59,7 @@ function updateDocumentControls(){
  for(const e of $("items").querySelectorAll("input,button"))e.disabled=locked;
  $("sample").disabled=!!activeDocument||documentBusy;$("save").disabled=!!activeDocument||documentBusy;$("restore").disabled=!!activeDocument||documentBusy;
  $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;
+ $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;
  $("saveDocument").disabled=example||locked;
  $("copyDocument").disabled=!activeDocument||dirty||documentBusy;
  $("deleteDocument").disabled=!activeDocument||locked||!!activeDocument?.sourceDocumentId;
@@ -88,3 +90,23 @@ $("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes
 $("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");if(!confirm("Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage("Independent copy created. Assign a new number.")});
 $("convertDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const kind=$("convertTarget").value;if(!confirm("Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded."))return;const r=await deriveDocument(activeDocument,kind,today());await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")});
 $("deleteDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||!confirm("Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;apply(blank());await refreshDocuments();docMessage("Saved document deleted.")});
+
+$("exportDocumentBackup").onclick=()=>documentAction(async()=>{
+ const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today());
+ const url=URL.createObjectURL(new Blob([raw],{type:"application/json"})),a=document.createElement("a");
+ a.href=url;a.download="document-library-backup.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices. Store it securely."+ (parsed.detached?" Some tracker invoices have no saved source document.":""));
+});
+$("importDocumentBackup").onclick=()=>$("documentBackupFile").click();
+$("documentBackupFile").onchange=()=>{
+ const file=$("documentBackupFile").files[0];$("documentBackupFile").value="";if(!file)return;
+ documentAction(async()=>{
+  if(file.size>10*1024*1024)throw Error("Document backup exceeds 10 MB");
+  const raw=await file.text(),rows=parseDocumentBackup(raw,today());
+  if(!rows.documents.length&&!rows.invoices.length)throw Error("Backup is empty.");
+  if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices? Conflicts abort the entire import. Existing data and unsaved editor contents are not overwritten."+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":"")))return;
+  const result=await importDocumentBackup(raw,today());
+  try{await refreshDocuments()}catch(e){docMessage("Backup imported; list refresh failed: "+e.message);return}
+  docMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices.");
+ });
+};

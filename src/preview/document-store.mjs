@@ -1,3 +1,4 @@
+import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup} from "./core/document-backup.mjs";
 import {open} from "./tracker-store.mjs";
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
@@ -39,3 +40,18 @@ function issueDocument(active,input,asOf){return tx(["documents","invoices"],"re
  });
 })}
 export {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument};
+
+function snapshotStores(t,q,done){
+ q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>done(documents,invoices)));
+}
+function exportDocumentBackup(asOf){return tx(["documents","invoices"],"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices)=>done(makeDocumentBackup(documents,invoices,asOf))))}
+function importDocumentBackup(raw,asOf){
+ const incoming=parseDocumentBackup(raw,asOf);
+ return tx(["documents","invoices"],"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices)=>{
+  const rows=mergeDocumentBackup(documents,invoices,incoming);
+  for(const r of rows.documents)q(t.objectStore("documents").add(r),()=>{});
+  for(const r of rows.invoices)q(t.objectStore("invoices").add(r),()=>{});
+  done({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached});
+ }));
+}
+export {exportDocumentBackup,importDocumentBackup};

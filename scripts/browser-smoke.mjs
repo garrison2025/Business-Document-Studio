@@ -210,7 +210,22 @@ try{
  await w2.locator("#notes").fill("stale revision");await w2.locator("#saveDocument").click();await w2.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("another tab"));
  await w.reload();await w.locator("#documentPanel summary").click();await w.locator("#savedDocument").selectOption(invoiceId);await w.locator("#openDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await w.locator("#number").inputValue(),"I-1");assert.equal(await w.locator("#number").isDisabled(),true);
  assert.equal(await w.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await w.screenshot({path:"artifacts/browser/document-library-mobile.png",fullPage:true});
- await w.goto(base+"/tracker.html");assert.equal(await w.getByRole("button",{name:"View ledger"}).count(),1);assert.deepEqual(we,[]);await workflow.close();
+ await w.goto(base+"/tracker.html");assert.equal(await w.getByRole("button",{name:"View ledger"}).count(),1);
+ await w.getByRole("button",{name:"View ledger"}).click();await w.locator("#amount").fill("20");await w.locator("#confirmed").check();await w.locator("#record").click();await w.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("80.00"));
+ await w.goto(base+"/");await w.locator("#documentPanel summary").click();
+ const [fullBackup]=await Promise.all([w.waitForEvent("download"),w.locator("#exportDocumentBackup").click()]);
+ const fullBytes=await readFile(await fullBackup.path()),full=JSON.parse(fullBytes.toString());
+ assert.equal(full.documents.length,3);assert.equal(full.invoices.length,1);assert.equal(full.invoices[0].events.length,1);
+ // Use a fresh browser profile to simulate a different device.
+ const recovered=await browser.newContext({viewport:{width:390,height:844}}),u=await recovered.newPage();u.on("dialog",d=>d.accept());u.on("pageerror",e=>we.push(String(e)));
+ await u.goto(base+"/");await u.locator("#documentPanel summary").click();
+ const upload=buffer=>u.locator("#documentBackupFile").setInputFiles({name:"backup.json",mimeType:"application/json",buffer});
+ const bad=JSON.parse(fullBytes.toString());bad.invoices[0].total="101.00";await upload(Buffer.from(JSON.stringify(bad)));await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("do not match"));assert.equal(await u.locator("#savedDocument option").count(),1);
+ await upload(fullBytes);await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Backup imported: 3 documents, 1 tracker invoices"));assert.equal(await u.locator("#savedDocument option").count(),4);
+ await upload(fullBytes);await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("conflicts"));assert.equal(await u.locator("#savedDocument option").count(),4);
+ await u.locator("#savedDocument").selectOption(invoiceId);await u.locator("#openDocument").click();await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await u.locator("#number").inputValue(),"I-1");assert.equal(await u.locator("#number").isDisabled(),true);
+ await u.goto(base+"/tracker.html");assert.equal(await u.getByRole("button",{name:"View ledger"}).count(),1);await u.getByRole("button",{name:"View ledger"}).click();assert.match(await u.locator("#detailBalance").textContent(),/80\.00/);
+ assert.deepEqual(we,[]);await recovered.close();await workflow.close();
  console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");
  await ctx.close();
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

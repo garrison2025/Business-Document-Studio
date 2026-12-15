@@ -1,0 +1,60 @@
+import {cleanDocument,calculate,conversionTargets} from "./documents.mjs";
+import {parseBackup,mergeBackup} from "./backup.mjs";
+const MAX_BYTES=10*1024*1024,MAX_RECORDS=5000;
+function obj(v){if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).some(k=>["__proto__","constructor","prototype"].includes(k)))throw Error("Invalid or unsafe backup object");return v}
+function id(v){if(typeof v!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))throw Error("Invalid document identity");return v}
+function rev(v){if(!Number.isSafeInteger(v)||v<0||v>=Number.MAX_SAFE_INTEGER)throw Error("Invalid document revision");return v}
+function canonical(v){
+ obj(v);const document=cleanDocument(obj(v.document)),rootId=id(v.rootId),recordId=id(v.id);
+ if(v.kind!==document.kind||!["draft","issued"].includes(v.status))throw Error("Invalid document state");
+ const sourceDocumentId=v.sourceDocumentId===null?null:id(v.sourceDocumentId),sourceRevision=sourceDocumentId===null?null:rev(v.sourceRevision),revision=rev(v.revision);
+ if(sourceDocumentId===null&&(rootId!==recordId||v.sourceRevision!==null)||sourceDocumentId!==null&&(rootId===recordId||sourceDocumentId===recordId))throw Error("Invalid conversion identity");
+ const r={id:recordId,rootId,kind:document.kind,workflowKey:JSON.stringify([rootId,document.kind]),sourceDocumentId,sourceRevision,status:v.status,revision,document};
+ if(v.status==="issued"){
+  if(r.kind!=="invoice"||revision===0||!document.business.trim()||!document.customer.trim()||!document.number.trim()||document.lines.some(l=>!l.description.trim()))throw Error("Invalid issued document");
+  r.trackerId=id(v.trackerId);
+ }else if(v.trackerId!==undefined)throw Error("Draft cannot link to an issued tracker record");
+ return r;
+}
+function validateGraph(documents,invoices){
+ const byId=new Map(),workflow=new Set(),trackerById=new Map(invoices.map(r=>[r.id,r])),trackerByRoot=new Map(invoices.filter(r=>r.sourceRoot).map(r=>[r.sourceRoot,r])),roots=new Set();
+ for(const r of documents){if(byId.has(r.id)||workflow.has(r.workflowKey))throw Error("Duplicate document or conversion workflow");byId.set(r.id,r);workflow.add(r.workflowKey);roots.add(r.rootId)}
+ for(const r of documents){
+  const root=byId.get(r.rootId);
+  if(!root||root.sourceDocumentId!==null)throw Error("Missing workflow root");
+  if(r.sourceDocumentId!==null){const source=byId.get(r.sourceDocumentId);if(!source||source.rootId!==r.rootId||source.revision<r.sourceRevision||!conversionTargets(source.kind).includes(r.kind))throw Error("Invalid conversion source or revision")}
+  if(r.status==="issued"){
+   const t=trackerById.get(r.trackerId),d=r.document;
+   if(!t||t.sourceRoot!==r.rootId||t.sourceDocumentId!==r.id||t.total!==calculate(d).total||t.business!==d.business.trim()||t.customer!==d.customer.trim()||t.number!==d.number.trim()||t.currency!==d.currency||t.issueDate!==d.issueDate||t.dueDate!==d.dueDate)throw Error("Issued document and tracker record do not match");
+  }else if(r.kind==="invoice"&&trackerByRoot.has(r.rootId))throw Error("Draft conflicts with an already issued workflow");
+ }
+ let detached=0;
+ for(const t of invoices){
+  if(!t.sourceRoot)continue;
+  if(!roots.has(t.sourceRoot)){if(byId.has(t.sourceDocumentId))throw Error("Tracker source identity conflict");detached++;continue}
+  const d=byId.get(t.sourceDocumentId);
+  if(!d||d.rootId!==t.sourceRoot||d.status!=="issued"||d.trackerId!==t.id)throw Error("Tracker references a missing or mismatched issued document");
+ }
+ return detached;
+}
+function parseDocumentBackup(raw,asOf){
+ if(typeof raw!=="string"||new TextEncoder().encode(raw).byteLength>MAX_BYTES)throw Error("Document backup exceeds 10 MB");
+ const data=obj(JSON.parse(raw));
+ if(data.schemaVersion!==1||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
+ const documents=data.documents.map(canonical),invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf);
+ return {documents,invoices,detached:validateGraph(documents,invoices)};
+}
+function makeDocumentBackup(documents,invoices,asOf){
+ const raw=JSON.stringify({type:"bds-document-library",schemaVersion:1,documents,invoices});
+ parseDocumentBackup(raw,asOf);return raw;
+}
+function mergeDocumentBackup(existingDocuments,existingInvoices,incoming){
+ const existingIds=new Set(existingDocuments.map(r=>r.id)),existingRoots=new Set([...existingDocuments.map(r=>r.rootId),...existingInvoices.map(r=>r.sourceRoot).filter(Boolean)]);
+ const incomingRoots=new Set([...incoming.documents.map(r=>r.rootId),...incoming.invoices.map(r=>r.sourceRoot).filter(Boolean)]);
+ if(incoming.documents.some(r=>existingIds.has(r.id))||[...incomingRoots].some(r=>existingRoots.has(r)))throw Error("Backup conflicts with an existing document or workflow. No records imported.");
+ mergeBackup(existingInvoices,incoming.invoices);
+ if(existingDocuments.length+incoming.documents.length>MAX_RECORDS||existingInvoices.length+incoming.invoices.length>MAX_RECORDS)throw Error("Combined record limit exceeded. No records imported.");
+ validateGraph([...existingDocuments,...incoming.documents],[...existingInvoices,...incoming.invoices]);
+ return incoming;
+}
+export {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup};
