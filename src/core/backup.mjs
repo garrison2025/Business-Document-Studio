@@ -1,4 +1,4 @@
-import {createTrackedInvoice,addTrackedEvent} from "./tracker.mjs";
+import {createTrackedInvoice,addTrackedEvent,voidTrackedInvoice} from "./tracker.mjs";
 const MAX_BYTES=10*1024*1024;
 function keys(r){return {businessKey:r.business.normalize("NFKC").toLowerCase(),numberKey:r.number.normalize("NFKC").toLowerCase()}}
 function id(v){if(typeof v!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))throw Error("Invalid backup ID");return v}
@@ -8,12 +8,13 @@ function parseBackup(raw,asOf){
  const data=strictObject(JSON.parse(raw));if(data.schemaVersion!==1||!Array.isArray(data.invoices)||data.invoices.length>5000)throw Error("Unsupported backup version or record count");
  const ids=new Set(),numbers=new Set(),eventIds=new Set(),roots=new Set();let count=0;
  return data.invoices.map(source=>{
-  const v=strictObject(source);if(v.status!=="issued"||!Array.isArray(v.events)||v.events.length>10000||v.revision!==v.events.length)throw Error("Invalid invoice state or revision");
+  const v=strictObject(source);if(!["issued","void"].includes(v.status)||!Array.isArray(v.events)||v.events.length>10000||v.revision!==v.events.length+(v.status==="void"?1:0)||v.status==="void"&&v.events.length||v.status==="issued"&&v.voidInfo!==undefined)throw Error("Invalid invoice state or revision");
   let r=createTrackedInvoice({...v,kind:"invoice",confirmed:true},id(v.id),asOf);
   if(v.sourceRoot!==undefined||v.sourceDocumentId!==undefined){r.sourceRoot=id(v.sourceRoot);r.sourceDocumentId=id(v.sourceDocumentId);if(roots.has(r.sourceRoot))throw Error("Duplicate source workflow in backup");roots.add(r.sourceRoot)}
   const k=keys(r),compound=JSON.stringify([k.businessKey,k.numberKey]);
   if(ids.has(r.id)||numbers.has(compound))throw Error("Duplicate invoice in backup");ids.add(r.id);numbers.add(compound);
   for(const input of v.events){const e=strictObject(input);if(++count>50000)throw Error("Too many ledger events");if(e.invoiceId!==r.id||e.currency!==r.currency||e.confirmed!==true)throw Error("Invalid backup ledger reference");const eid=id(e.id);if(eventIds.has(eid))throw Error("Duplicate event in backup");eventIds.add(eid);if(typeof e.method!=="string"||e.method.length>80||typeof e.reference!=="string"||e.reference.length>120)throw Error("Invalid event metadata");r=addTrackedEvent(r,e,asOf)}
+  if(v.status==="void"){if(!v.voidInfo)throw Error("Missing void confirmation");r=voidTrackedInvoice(r,r.revision,v.voidInfo,asOf)}
   return {...r,...k};
  });
 }

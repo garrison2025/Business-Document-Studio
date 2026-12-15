@@ -25,7 +25,7 @@ function projectLedger(invoice,events=[],asOf){
   else throw Error("Unsupported ledger event");
  }
  const values={total:format(total,dp),credit:format(credit,dp),paid:format(paid,dp),refund:format(refund,dp),dp};
- const b=balance(values),net=total-credit-paid+refund;
+ const b=balance(invoice.status==="void"?{...values,total:format(0n,dp)}:values),net=invoice.status==="void"?0n:total-credit-paid+refund;
  const state=invoice.status!=="issued"?invoice.status:net<0n?"overpaid":net===0n?"paid":paid-refund>0n||credit>0n?"partial":"unpaid";
  return {...b,state,overdue:invoice.status==="issued"&&net>0n&&asOf>invoice.dueDate,paid:values.paid,refund:values.refund,credit:values.credit};
 }

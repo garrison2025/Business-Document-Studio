@@ -1,4 +1,5 @@
 import {projectLedger,appendEvent,makeReceipt} from "./ledger.mjs";
+import {dueDate} from "./calculations.mjs";
 const dp={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};
 function text(v,max){if(typeof v!=="string"||!v.trim()||v.length>max)throw Error("Invalid required invoice field");return v.trim()}
 function minor(v,p){const [a,b=""]=v.split(".");return BigInt(a)*10n**BigInt(p)+BigInt(b.padEnd(p,"0")||"0")}
@@ -12,6 +13,11 @@ function createTrackedInvoice(input,id,asOf){
 function addTrackedEvent(record,event,asOf){
  if(event.date>asOf)throw Error("Only already-confirmed events may be recorded");
  const e={id:event.id,invoiceId:record.id,currency:record.currency,kind:event.kind,date:event.date,amount:event.amount,confirmed:event.confirmed===true,reversesId:event.reversesId||"",method:typeof event.method==="string"?event.method.slice(0,80):"",reference:typeof event.reference==="string"?event.reference.slice(0,120):""};
+ if(event.kind==="credit"&&event.reason!==undefined){
+  e.reason=text(event.reason,500);e.reference=text(event.reference,120);
+  const key=e.reference.normalize("NFKC").toLowerCase();
+  if(record.events.some(x=>x.kind==="credit"&&x.reference.normalize("NFKC").toLowerCase()===key))throw Error("Credit note reference already exists for this invoice.");
+ }
  const events=appendEvent(record,record.events,e,asOf);return {...record,events,revision:record.revision+1};
 }
 function trackerSummary(records,asOf){
@@ -24,7 +30,32 @@ function trackerSummary(records,asOf){
  return [...groups.values()].map(g=>{const p=dp[g.currency];return Object.fromEntries(Object.entries(g).map(([k,v])=>[k,typeof v==="bigint"?fmt(v,p):v]))}).sort((a,b)=>a.currency.localeCompare(b.currency));
 }
 function receiptFor(record,paymentId,asOf){
- const r=makeReceipt(record,record.events,paymentId,"receipt-"+paymentId,asOf);
+ const r=makeReceipt(record,record.events,paymentId,paymentId.length<=92?"receipt-"+paymentId:paymentId,asOf);
  return {...r,invoiceNumber:record.number,business:record.business,customer:record.customer};
 }
-export {createTrackedInvoice,addTrackedEvent,trackerSummary,receiptFor};
+function validateVoidInfo(record,details,asOf){
+ const date=dueDate({date:details.date,net_days:0});dueDate({date:asOf,net_days:0});
+ if(date<record.issueDate||date>asOf)throw Error("Invalid void date.");
+ return {date,by:text(details.by,160),reason:text(details.reason,500)};
+}
+function voidTrackedInvoice(record,revision,details,asOf){
+ if(!record||record.revision!==revision||record.status!=="issued")throw Error("Reopen the issued invoice before voiding.");
+ if(record.events.length)throw Error("Invoices with transaction history cannot be voided. Use credit and refund adjustments.");
+ const voidInfo=validateVoidInfo(record,details,asOf),next={...record,status:"void",revision:revision+1,voidInfo};
+ projectLedger(next,next.events,asOf);return next;
+}
+function creditFor(record,eventId,asOf){
+ const ledger=projectLedger(record,record.events,asOf),e=record.events.find(x=>x.id===eventId&&x.kind==="credit"&&x.confirmed===true);
+ if(!e)throw Error("Credit note requires a confirmed credit.");
+ const p=dp[record.currency],reversed=record.events.filter(x=>x.kind==="credit-reversal"&&x.reversesId===eventId).reduce((n,x)=>n+minor(x.amount,p),0n);
+ return {kind:"credit",id:eventId,invoiceId:record.id,invoiceNumber:record.number,number:e.reference||eventId,business:record.business,customer:record.customer,currency:record.currency,date:e.date,amount:fmt(minor(e.amount,p),p),reversedAmount:fmt(reversed,p),netCredit:fmt(minor(e.amount,p)-reversed,p),outstanding:ledger.due,reason:e.reason||"Reason not recorded in original ledger",originalTotal:record.total};
+}
+function receiptRows(record,paymentId,asOf){
+ const v=receiptFor(record,paymentId,asOf);
+ return {rows:[["Document","Payment receipt"],["Receipt reference",v.id],["Invoice",v.invoiceNumber],["Received by",v.business],["Received from",v.customer],["Payment date",v.paymentDate],["Original payment",v.currency+" "+v.receivedAmount],["Refunds recorded",v.currency+" "+v.refundedAmount],["Method",v.method],["Reference",v.reference]],items:[],notes:"",notice:"Original confirmed payment and refunds recorded as of "+asOf+". Reprinting does not create a new payment."};
+}
+function creditRows(record,eventId,asOf){
+ const v=creditFor(record,eventId,asOf);
+ return {rows:[["Document","Credit note"],["Credit note reference",v.number],["Ledger event ID",v.id],["Invoice",v.invoiceNumber],["Issued by",v.business],["Customer",v.customer],["Credit date",v.date],["Reason",v.reason],["Original invoice total",v.currency+" "+v.originalTotal],["Original credit",v.currency+" "+v.amount],["Credit reversals recorded",v.currency+" "+v.reversedAmount],["Net credit",v.currency+" "+v.netCredit],["Current outstanding",v.currency+" "+v.outstanding]],items:[],notes:"",notice:"Credit adjustment and current ledger snapshot as of "+asOf+". Not a receipt or proof of cash refund. Reprinting does not apply another credit."};
+}
+export {createTrackedInvoice,addTrackedEvent,trackerSummary,receiptFor,creditFor,receiptRows,creditRows,voidTrackedInvoice,validateVoidInfo};
