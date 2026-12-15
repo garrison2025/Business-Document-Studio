@@ -255,6 +255,24 @@ try{
  await or.goto(base+"/operations.html");await or.locator("#opLibrary summary").click();await or.locator("#opSaved").selectOption(poId);await or.locator("#opOpen").click();await or.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Operation opened"));
  await or.locator("#opLink").click();await or.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("already dispatched"));assert.equal(await or.locator("#opSaved option").count(),4);
  await or.goto(base+"/tracker.html");assert.equal(await or.getByRole("button",{name:"View ledger"}).count(),0);assert.deepEqual(oe,[]);await opRestored.close();await ops.close();
+ const dc=await browser.newContext({viewport:{width:390,height:844}}),dp=await dc.newPage(),de=[];dp.on("dialog",d=>d.accept());dp.on("pageerror",e=>de.push(String(e)));
+ await dp.goto(base+"/industry.html");
+ for(const [path,label] of [["/invoice/cleaning/","Window cleaning"],["/invoice/web-development/","Software development"],["/invoice/contractor/","Subcontractor"]]){
+  await dp.locator("#indPath").selectOption(path);assert.match(await dp.locator("#indPreset").textContent(),new RegExp(label));await dp.locator("#indPreset").click();assert.ok(await dp.locator("#indLines [data-key=category]").count()>=2);
+ }
+ await dp.locator("#indLibrary summary").click();
+ for(const [id,value] of [["indNumber","R25-QA"],["indBusiness","Deposit business"],["indCustomer","Deposit client"],["indScope","Project work"]])await dp.locator("#"+id).fill(value);
+ const rows=dp.locator("#indLines .industry-line");await rows.nth(2).getByRole("button",{name:"Remove"}).click();
+ await rows.nth(0).locator('[data-key="category"]').selectOption("labor");await rows.nth(0).locator('[data-key="quantity"]').fill("3");await rows.nth(0).locator('[data-key="price"]').fill("60");
+ await rows.nth(1).locator('[data-key="category"]').selectOption("materials");await rows.nth(1).locator('[data-key="quantity"]').fill("2");await rows.nth(1).locator('[data-key="price"]').fill("45");assert.match(await dp.locator("#indPaper").textContent(),/USD 270.00/);
+ await dp.locator("#indSave").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document saved"));
+ const depositDoc=await dp.locator("#indSaved").inputValue();
+ await dp.locator("#indDepositPanel summary").click();await dp.locator("#indDepositAmount").fill("100");await dp.locator("#indDepositReference").fill("DEP-R25-QA");await dp.locator("#indDepositConfirmed").check();await dp.locator("#indDepositSave").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Confirmed deposit recorded"));
+ assert.match(await dp.locator("#indPaper").textContent(),/USD 170.00/);assert.match(await dp.locator("#indPaper").textContent(),/USD 270.00/);assert.equal(await dp.locator("#indDepositSave").isDisabled(),true);assert.equal(await dp.locator("#indCustomer").isDisabled(),true);assert.equal(await dp.locator("#indDelete").isDisabled(),true);
+ const [depWord]=await Promise.all([dp.waitForEvent("download"),dp.locator("#indWord").click()]);const depBytes=await readFile(await depWord.path());assert.ok(depBytes.includes(Buffer.from("USD 170.00")));assert.ok(depBytes.includes(Buffer.from("USD 270.00")));
+ await dp.locator("#indIssue").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry invoice issued"));
+ await dp.goto(base+"/");await dp.locator("#documentPanel summary").click();const [depBackup]=await Promise.all([dp.waitForEvent("download"),dp.locator("#exportDocumentBackup").click()]);const depData=JSON.parse((await readFile(await depBackup.path())).toString()),depRecord=depData.documents.find(x=>x.id===depositDoc);assert.equal(depData.invoices.length,1);assert.equal(depData.invoices[0].total,"270.00");assert.equal(depData.invoices[0].events.length,1);assert.equal(depData.invoices[0].events[0].id,depRecord.advancePayment.id);assert.equal(depData.invoices[0].events[0].amount,"100.00");
+ await dp.goto(base+"/tracker.html");await dp.getByRole("button",{name:"View ledger"}).click();assert.match(await dp.locator("#detailBalance").textContent(),/170.00/);assert.deepEqual(de,[]);await dc.close();
  const industrial=await browser.newContext({viewport:{width:390,height:844}}),ip=await industrial.newPage(),ie=[];
  ip.on("dialog",d=>d.accept());ip.on("pageerror",e=>ie.push(String(e)));
  await ip.goto(base+"/industry.html");await ip.locator("#indLibrary summary").click();await ip.locator("#indPath").selectOption("/estimate/auto-repair/");

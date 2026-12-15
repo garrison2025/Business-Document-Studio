@@ -33,7 +33,7 @@ function controls(){
  // Keep route locked while a saved identity is open.
  for(const x of $("indEditor").querySelectorAll("input,textarea,select,button")){
   if(x.closest("#indLibrary")||["indWord","indExcel","indPrint"].includes(x.id))continue;
-  x.disabled=locked||(["indPath","indPreset"].includes(x.id)&&!!active);
+  x.disabled=locked||(["indPath","indPreset"].includes(x.id)&&!!active)||!!active?.advancePayment&&["indBusiness","indCustomer","indCurrency"].includes(x.id);
  }
  $("indSave").disabled=locked;
  $("indNew").disabled=busy;$("indOpen").disabled=busy;$("indSaved").disabled=busy;
@@ -84,6 +84,7 @@ $("indQuoteConfirm").onclick=()=>action(async()=>{
 
 function rowsForCurrent(){
  const d=industryRows(current);if(active?.advancePayment&&current.path==="/invoice/contractor/"){
+  const p=active.advancePayment;if(current.business.trim()!==p.business||current.customer.trim()!==p.customer||current.currency!==p.currency||current.date<p.date)throw Error("Deposit-linked parties, currency and earliest issue date cannot change.");
   d.rows.push(...depositRows(active,current.totals.total));
   d.notice+=" Deposit applied once; balances shown here exclude later tracker transactions.";
  }return d;
