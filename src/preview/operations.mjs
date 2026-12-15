@@ -12,4 +12,4 @@ $("opKind").onchange=()=>{const next=val("opKind"),delivery=next==="delivery";if
 $("opAdd").onclick=()=>{addLine();render()};$("opEditor").addEventListener("input",e=>{if(e.target.id!=="opKind")render()});$("opEditor").addEventListener("change",e=>{if(e.target.id!=="opKind")render()});
 $("opPrint").onclick=()=>{render();if(snapshot)window.print()};
 for(const [id,format] of [["opWord","docx"],["opExcel","xlsx"]])$(id).onclick=()=>{render();if(!snapshot)return;try{downloadStructured(operationRows(snapshot),snapshot.number,format);$("opStatus").textContent="Document generated locally."}catch(e){$("opStatus").textContent=e.message}};
-$("opDate").value=today();$("opTarget").value=today();addLine();render();
+$("opDate").value=today();$("opTarget").value=today();addLine();if(["purchase","proforma","delivery"].includes(document.body.dataset.preset)){$("opKind").value=document.body.dataset.preset;$("opKind").onchange()}else render();

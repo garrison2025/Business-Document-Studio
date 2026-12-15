@@ -1,0 +1,42 @@
+import {readFile,writeFile,mkdir,copyFile,rm} from "node:fs/promises";
+import {resolve,join} from "node:path";
+import {profiles,industryRoutes} from "../src/core/industry-config.mjs";
+import {corePages,industryGuidance} from "../src/config/page-content.mjs";
+const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
+const root="dist/public-preview",priv="dist/private-preview";
+const privateURL=new URL(process.env.BDS_PRIVATE_PREVIEW_ORIGIN||"http://localhost:4174");
+if(privateURL.username||privateURL.password||privateURL.pathname!=="/"||privateURL.search||privateURL.hash||!["http:","https:"].includes(privateURL.protocol)||privateURL.protocol==="http:"&&!["localhost","127.0.0.1"].includes(privateURL.hostname))throw Error("Invalid separate private preview origin");
+const origin=privateURL.origin;
+const esc=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const group=r=>r.path.startsWith("/invoice-templates")?"Templates":r.path.startsWith("/invoice/")?"Industry invoices":r.path.startsWith("/estimate/")?"Industry estimates":r.path.startsWith("/quote/")?"Industry quotes":r.path.includes("calculator")?"Calculators":"Business documents";
+const groups=["Business documents","Industry invoices","Industry estimates","Industry quotes","Templates","Calculators"];
+function describe(r){const x=industryRoutes.find(i=>i.path===r.path);if(x){const p=profiles[x.industry];const kind=x.kind;return {name:p.name+" "+kind,source:"industry.html",preset:r.path,description:"Prepare a "+p.name.toLowerCase()+" "+kind+" with industry-specific details and itemized charges.",guide:industryGuidance[x.industry],fields:p.fields.map(a=>a[1]),charges:p.charges.map(a=>a[1]+" ("+a[2]+")"),notice:kind==="invoice"?"Draft invoice; no payment is recorded.":kind==="estimate"?"Estimate only; state assumptions and exclusions.":"Proposed quotation; customer acceptance is not recorded."};}const a=corePages[r.path];if(!a)throw Error("Missing page content "+r.path);return {name:a[0],source:a[1],preset:a[2],description:a[3],guide:a[4],fields:[],charges:[],notice:"Development preview; verify the document before use."};}
+const pages=routes.map(r=>({...r,...describe(r),group:group(r)}));
+if(pages.length!==70||new Set(pages.map(x=>x.path)).size!==70)throw Error("Invalid frozen route count");
+const nav='<nav aria-label="Main navigation"><a href="/">All tools</a><a href="/invoice-generator/">Create invoice</a><a href="/invoice-templates/">Templates</a><a href="/invoice-tracker/">Tracker</a><a href="/invoice-calculator/">Calculators</a></nav>';
+const shell=(title,desc,body)=>'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>'+esc(title)+' | Document Studio</title><meta name="description" content="'+esc(desc)+'"><link rel="stylesheet" href="/site.css"></head><body><header><div class="container brandbar"><a class="brand" href="/">Document Studio</a>'+nav+'</div></header><main class="container">'+body+'</main><footer><div class="container">Development preview · No advertising · No indexing · Private editor on a separate origin</div></footer></body></html>';
+const tile=p=>'<a class="tool" href="'+esc(p.path)+'"><strong>'+esc(p.name)+'</strong><span>'+esc(p.description)+'</span></a>';
+const related=p=>{const industry=p.path.split("/")[2];return pages.filter(x=>x.path!==p.path&&(industry&&industry===x.path.split("/")[2]||x.group===p.group)).slice(0,5)};
+await rm(root,{recursive:true,force:true});await mkdir(root,{recursive:true});
+await copyFile("src/public/site.css",root+"/site.css");
+await writeFile(root+"/_headers","/*\n  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n");
+await writeFile(root+"/robots.txt","User-agent: *\nDisallow: /\n");
+await writeFile(priv+"/robots.txt","User-agent: *\nDisallow: /\n");
+await writeFile(root+"/index.html",shell("Business document tools","Browser-local business document tools, templates and calculators.",'<section class="hero"><p class="eyebrow">BUSINESS DOCUMENT TOOLS</p><h1>Prepare business documents with confidence</h1><p>Explore invoices, receipts, industry estimates, quotations and practical calculators. Your business details belong in the private workspace, not on these public pages.</p><a class="primary" href="/invoice-generator/">Create an invoice</a></section>'+groups.map(g=>'<section class="group"><h2>'+g+'</h2><div class="tools">'+pages.filter(x=>x.group===g).map(tile).join("")+'</div></section>').join("")));
+for(const p of pages){
+ const out=root+p.path;await mkdir(out,{recursive:true});
+ const title=p.name.charAt(0).toUpperCase()+p.name.slice(1);
+ const fields=p.fields.length?'<section><h2>Industry details</h2><ul>'+p.fields.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul></section>':'';
+ const charges=p.charges.length?'<section><h2>Available charge types</h2><ul>'+p.charges.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul></section>':'';
+ const body='<p class="crumb"><a href="/">All tools</a> / '+esc(p.group)+'</p><section class="hero"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(title)+'</h1><p>'+esc(p.description)+'</p><a class="primary" rel="noreferrer" href="'+esc(origin+p.path)+'">Open private tool</a><p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section><div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div><section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
+ await writeFile(out+"/index.html",shell(title,p.description,body));
+ if(p.source){
+  const dir=priv+p.path;await mkdir(dir,{recursive:true});let h=await readFile(priv+"/"+p.source,"utf8");
+  const prefix="../".repeat(p.path.split("/").filter(Boolean).length);
+  h=h.replace(/(href|src)="\.\//g,'$1="'+prefix);
+  if(p.preset!==null)h=h.replace(/<body(?=[\s>])/,'<body data-preset="'+esc(p.preset)+'"');
+  await writeFile(dir+"/index.html",h);
+ }
+}
+await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false})),null,2));
+console.log("Built "+pages.length+" separate public and private preview routes. All non-indexable.");

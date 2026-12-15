@@ -1,10 +1,11 @@
 {
   "name": "business-document-studio",
-  "version": "0.0.12",
+  "version": "0.0.13",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "build:preview": "node scripts/build-preview.mjs"
+    "build:preview": "node scripts/build-preview.mjs",
+    "build:site-preview": "npm run build:preview && node scripts/build-public-preview.mjs"
   }
 }

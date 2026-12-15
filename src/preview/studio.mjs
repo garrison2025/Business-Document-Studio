@@ -29,7 +29,7 @@ $("xlsx").onclick=()=>{if(ready())try{download(makeXlsx(current,snapshot),"appli
 $("xlsxFormula").onclick=()=>{if(ready())try{download(makeFormulaXlsx(current,snapshot),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
 $("pdf").onclick=()=>{if(ready())try{download(makePdf(current,snapshot),"application/pdf","pdf")}catch(e){status("PDF export failed: "+e.message)}};
 $("issue").onclick=async()=>{if(!ready()||current.kind!=="invoice")return;if(!confirm("Confirm that this invoice has actually been issued. This stores a local tracker record; it does not send the invoice."))return;const b=$("issue");b.disabled=true;try{await saveIssued({...current,total:snapshot.total,confirmed:true},today());status("Issued invoice added to tracker.")}catch(e){status("Tracker save failed: "+e.message)}finally{render()}};
-$("print").onclick=()=>{if(ready())window.print()};apply(blank());
+$("print").onclick=()=>{if(ready())window.print()};apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});
 let library=[];
 const libStatus=v=>$("libraryStatus").textContent=v;
 function fillLibrary(){for(const [id,kind] of [["savedBusiness","business"],["savedCustomer","customer"],["savedService","catalog"]]){const select=$(id),previous=select.value;select.replaceChildren(new Option("Choose an entry",""));for(const entry of library.filter(x=>x.kind===kind&&(kind!=="catalog"||x.currency===$("currency").value))){select.append(new Option(kind==="catalog"?entry.description+" · "+entry.currency+" "+entry.price:entry.name,entry.key))}if([...select.options].some(x=>x.value===previous))select.value=previous}}

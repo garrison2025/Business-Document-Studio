@@ -32,3 +32,6 @@ V0.11 also unifies operational, settlement and industry Word exports (real table
 
 
 V0.12 adds original template gallery (12 approved names), five format-specific development routes, blank downloads and fictional previews. Word and browser print have selected design variation; Excel and direct PDF use a shared functional layout, not 12 styled variants. Google formats are importable DOCX/XLSX, not native Google documents. Formula template excludes allocated discounts. Direct PDF is printable ASCII, not fillable, and uses nonembedded fonts. Individual format compatibility and final visual review remain outstanding. noindex remains in force.
+
+
+V0.13: separate public and private preview build directories, 70 frozen page paths plus homepage. Public pages provide route-specific guidance and link to the private tool at an explicitly configured separate origin. Private entry pages select only an allowlisted static preset. No document data in URLs. All pages remain noindex; no sitemap or production host yet. Local dev public server port 4173, private 4174. Route metadata preserves primary intent; secondary keyword coverage is NOT claimed. Static content is an initial scaffold; downloads, SEO content, individual browser acceptance and actual deployment/isolation tests remain release gates. Do not deploy the two directories on one origin with third-party scripts.

@@ -1,0 +1,185 @@
+export const corePages={
+  "/cash-receipt/": [
+    "Cash receipt",
+    "settlements.html",
+    "cash",
+    "Record cash received and change returned, with the actual transaction date and payer.",
+    "Enter the amount actually received and the cash tendered. The difference is change, not additional income."
+  ],
+  "/credit-note/": [
+    "Credit note",
+    "settlements.html",
+    "credit",
+    "Prepare a credit memo referencing an original invoice and prior credits.",
+    "Enter the original invoice date and total, previous credits and the new credit. A credit adjustment is not evidence of a cash refund."
+  ],
+  "/delivery-note/": [
+    "Delivery note",
+    "operations.html",
+    "delivery",
+    "Record actual dispatched items, previous deliveries and remaining quantities.",
+    "Use ordered, previously dispatched and current quantities to check for over-delivery. The document does not record payment or customer acceptance."
+  ],
+  "/estimate-generator/": [
+    "Estimate generator",
+    "index.html",
+    "estimate",
+    "Prepare itemized estimates with pricing, taxes, scope and validity dates.",
+    "An estimate is provisional. State assumptions and exclusions in the notes; review the scope before quoting."
+  ],
+  "/invoice-generator/": [
+    "Invoice generator",
+    "index.html",
+    "invoice",
+    "Create itemized invoices with discounts, taxes, shipping and due dates.",
+    "Enter the supplier, customer, item quantities and prices. Once actually issued, add the invoice to the local tracker."
+  ],
+  "/proforma-invoice/": [
+    "Proforma invoice",
+    "operations.html",
+    "proforma",
+    "Prepare a provisional invoice with proposed supply, price and validity.",
+    "A proforma is not a final tax invoice or proof of payment. State the proposed delivery terms."
+  ],
+  "/purchase-order/": [
+    "Purchase order",
+    "operations.html",
+    "purchase",
+    "Create a purchase request with buyer, supplier, destination and expected delivery.",
+    "Check ordered quantities, prices and delivery address with the supplier before sending."
+  ],
+  "/quote-generator/": [
+    "Quote generator",
+    "index.html",
+    "quote",
+    "Prepare an itemized quotation with validity and terms.",
+    "A quotation describes the proposed price and scope. No customer acceptance or payment is implied."
+  ],
+  "/receipt-generator/": [
+    "Receipt generator",
+    "settlements.html",
+    "receipt",
+    "Document a confirmed payment with method, payer, purpose and reference.",
+    "Record only amounts actually received. Use the tracker for a receipt linked to an existing invoice payment."
+  ],
+  "/rent-receipt/": [
+    "Rent receipt",
+    "settlements.html",
+    "rent",
+    "Record actual rent received, property, rental period and remaining rent.",
+    "Enter the rent outstanding before the payment, not automatically the full lease amount. Separate deposits from rent."
+  ],
+  "/sales-receipt/": [
+    "Sales receipt",
+    "settlements.html",
+    "sales",
+    "Record a completed sale with itemized prices, discounts, taxes and actual payment.",
+    "The actual payment must equal the calculated sale total. For a partial payment, use a payment receipt instead."
+  ],
+  "/invoice-templates/": [
+    "Invoice templates",
+    null,
+    null,
+    "Browse twelve invoice designs, preview a fictional example and download blank files.",
+    "Choose a document design, then select the file format. No registration or personal details are required."
+  ],
+  "/invoice-templates/excel/": [
+    "Excel invoice templates",
+    null,
+    null,
+    "Download an XLSX invoice with editable quantity, unit price, tax and shipping formulas.",
+    "The current formula template does not allocate document-level discounts. XLS is not provided."
+  ],
+  "/invoice-templates/google-docs/": [
+    "Google Docs invoice templates",
+    null,
+    null,
+    "Download an editable DOCX to import into Google Docs.",
+    "Upload the DOCX into Drive and open it with Google Docs. Check layout after import; no native Google document is provided."
+  ],
+  "/invoice-templates/google-sheets/": [
+    "Google Sheets invoice templates",
+    null,
+    null,
+    "Download an XLSX with editable invoice formulas for import into Google Sheets.",
+    "Import the XLSX into Sheets, edit inputs and verify recalculation. No native Google spreadsheet is provided."
+  ],
+  "/invoice-templates/pdf/": [
+    "PDF invoice templates",
+    null,
+    null,
+    "Download a blank printable invoice in A4 or US Letter, or print a chosen design.",
+    "The direct PDF uses a standard layout with selectable ASCII text. Interactive PDF form fields are not yet available."
+  ],
+  "/invoice-templates/word/": [
+    "Word invoice templates",
+    null,
+    null,
+    "Choose a design and download an editable DOCX with tables.",
+    "Edit the business details and item rows in a compatible word processor and check pagination before issuing."
+  ],
+  "/invoice-calculator/": [
+    "Invoice calculator",
+    null,
+    null,
+    "Calculate item totals, discounts, tax, shipping, payments and remaining balance.",
+    "Enter confirmed credits and refunds separately. This calculator does not update the ledger."
+  ],
+  "/invoice-due-date-calculator/": [
+    "Invoice due date calculator",
+    null,
+    null,
+    "Find a payment due date using Net 15, Net 30, Net 60 or custom calendar days.",
+    "The invoice date plus the number of calendar days determines the due date. Weekends and holidays are not automatically shifted."
+  ],
+  "/markup-calculator/": [
+    "Markup calculator",
+    null,
+    null,
+    "Calculate selling price from cost markup or target gross margin.",
+    "Markup divides profit by cost; margin divides profit by selling price. The two percentages are not interchangeable."
+  ],
+  "/invoice-tracker/": [
+    "Invoice tracker",
+    "tracker.html",
+    null,
+    "Track issued invoices, payments, credits, refunds and overdue balances on this device.",
+    "Currency totals remain separate. Export JSON backups regularly; this is not a cloud accounting service."
+  ]
+};
+export const industryGuidance={
+  "auto-repair": "Separate diagnosis, labor and parts. Include the repair order and vehicle information; do not disclose unnecessary personal information.",
+  "contractor": "List labor, materials and subcontracted work separately. Document the agreed scope and payment terms.",
+  "cleaning": "Separate recurring cleaning from one-off extras. Room counts and surface area can drive matching charge quantities.",
+  "landscaping": "Separate planting, installation, equipment and disposal. Record project area and the agreed materials.",
+  "lawn-care": "Distinguish per-visit mowing from area-based work; use actual or planned visits according to document type.",
+  "hvac": "Specify equipment model and repair or installation scope; separate optional alternatives from billed items.",
+  "plumbing": "Distinguish call-out fees, parts, labor and any agreed emergency surcharge.",
+  "electrical": "List equipment, circuits and permit reference without claiming regulatory approval.",
+  "roofing": "Measured roof area and material waste allowance can calculate material quantity. Waste does not automatically increase labor.",
+  "construction": "Keep contract changes and work phases explicit. Progress invoices support prior gross billing, retainage and release.",
+  "appliance-repair": "Describe the appliance and fault, separating diagnosis, replacement parts and repair labor.",
+  "car-rental": "Use agreed billable days and excess mileage. Keep refundable security deposits separate from rental charges.",
+  "catering": "Use guest counts for meal or beverage packages and list staff and equipment separately.",
+  "consulting": "Choose hourly time, retainer or milestone fees according to the engagement; avoid duplicate charging.",
+  "daycare": "Use care periods, days and extended hours. Avoid including sensitive child information.",
+  "dj": "List performance hours, equipment and travel, and record the event date and venue.",
+  "freelance": "Separate time-based work, project fees and additional revisions; reference the agreed deliverables.",
+  "graphic-design": "Clarify deliverables, included concepts and chargeable revisions, and usage rights.",
+  "handyman": "Describe the work tasks and separate labor, materials and call-out fees.",
+  "hotel": "Room nights are check-out minus check-in multiplied by room count. Enter applicable rates and taxes yourself.",
+  "hourly": "Record regular and agreed overtime hours separately. Enter agreed rates rather than assuming a statutory multiplier.",
+  "moving-company": "Specify pickup and destination, crew hours, mileage and special handling.",
+  "musician": "Separate performance sets, rehearsal and recording sessions; note the event agreement.",
+  "painting": "Specify paintable area and surface preparation. Coats are descriptive; enter agreed quantities and prices.",
+  "pest-control": "Separate inspections, treatment visits and recurring plans, recording the service period.",
+  "photography": "Record shoot hours, edited images and usage rights; distinguish packages from extra work.",
+  "rental": "Calculate asset-days from asset count and agreed billable days; refundable deposits are not rental income.",
+  "towing": "Record billable miles and storage days alongside hook-up and recovery charges.",
+  "tree-service": "Separate tree work, stump grinding, crew time and debris disposal.",
+  "trucking": "Record load reference, mileage, detention and accessorial charges separately.",
+  "videography": "Separate production hours, editing hours and equipment, specifying deliverables.",
+  "web-development": "Specify milestones, hours, maintenance and acceptance scope.",
+  "fence": "Use linear feet for installation or removal and gate count for gate charges.",
+  "pressure-washing": "Specify surface area and type, separating treatment and preparation."
+};

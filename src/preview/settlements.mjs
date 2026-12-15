@@ -10,4 +10,4 @@ function sync(){const k=v("stKind"),credit=k==="credit";for(const kind of ["cash
 $("stKind").onchange=sync;$("stAdd").onclick=()=>{add();$("stConfirmed").checked=false;render()};for(const event of ["input","change"])$("stEditor").addEventListener(event,e=>{if(e.target.id!=="stKind"){if(e.target.id!=="stConfirmed")$("stConfirmed").checked=false;render()}});
 $("stPrint").onclick=()=>{render();if(current)window.print()};
 for(const [id,format] of [["stWord","docx"],["stExcel","xlsx"]])$(id).onclick=()=>{render();if(!current)return;try{downloadStructured(settlementRows(current),current.number,format);$("stStatus").textContent="Document generated locally."}catch(e){$("stStatus").textContent=e.message}};
-for(const id of ["stDate","stStart","stEnd","stOriginalDate"])$(id).value=today();$("stDate").max=today();add();sync();
+for(const id of ["stDate","stStart","stEnd","stOriginalDate"])$(id).value=today();$("stDate").max=today();add();if(["receipt","cash","rent","sales","credit"].includes(document.body.dataset.preset))$("stKind").value=document.body.dataset.preset;sync();
