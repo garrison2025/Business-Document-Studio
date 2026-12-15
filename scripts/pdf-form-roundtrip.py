@@ -41,3 +41,23 @@ for paper, size in [("letter", (612, 792)), ("a4", (595, 842))]:
         assert pix.samples != blank.samples
         pix.save(p / f"fillable-{paper}-filled.png")
         print(f"{paper}: 37/37 fields filled, saved, reopened; rendered blank, printable and filled.")
+
+with fitz.open(p / "pdf-accented.pdf") as d:
+    assert not d.is_repaired
+    page = d[0]
+    text = page.get_text()
+    for expected in ["Café Müller – € £", "François / José", "USD 64.92"]:
+        assert expected in text, (expected, text)
+    font_refs = {f[0] for f in page.get_fonts()}
+    assert len(font_refs) == 2
+    for ref in font_refs:
+        assert d.extract_font(ref)[3], "font is not embedded"
+    page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5)).save(p / "pdf-accented.png")
+    print("Accented invoice: text extraction and both embedded fonts verified.")
+for paper in ["letter", "a4"]:
+    for kind in ["fillable", "printable"]:
+        with fitz.open(p / f"public-{kind}-{paper}.pdf") as d:
+            refs = {f[0] for f in d[0].get_fonts()}
+            assert len(refs) == 2
+            for ref in refs:
+                assert d.extract_font(ref)[3], "blank template font not embedded"

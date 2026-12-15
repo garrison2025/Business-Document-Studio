@@ -46,6 +46,12 @@ try{
  assert.equal(dl.suggestedFilename(),name);const file=await dl.path(), bytes=await readFile(file);if(id==="pdf")assert.equal(bytes.subarray(0,8).toString(),"%PDF-1.4");else assert.equal(bytes.readUInt32LE(0),0x04034b50);
  await dl.saveAs("artifacts/browser/"+id+"-"+name);
  }
+ await page.locator("#business").fill("Café Müller – € £");
+ await page.locator("#customer").fill("François / José");
+ const [accentPdf]=await Promise.all([page.waitForEvent("download"),page.locator("#pdf").click()]);
+ await accentPdf.saveAs("artifacts/browser/pdf-accented.pdf");
+ await page.locator("#business").fill("QA business");
+ await page.locator("#customer").fill("QA customer");
  await page.locator("#discount").fill("1");
  assert.equal(await page.locator("#xlsxFormula").isDisabled(),false);
  assert.equal(await page.locator("#totals dd").last().textContent(),"USD 63.84");

@@ -53,3 +53,13 @@ for(const [paper,W,H] of [["letter",612,792],["a4",595,842]])test("blank PDF "+p
  const flat=pdfCheck(makeBlankInvoicePdf({paper,interactive:false}));assert.equal(flat.pages,1);assert.doesNotMatch(flat.text,/\/AcroForm|\/Widget|\/Annots/);assert.match(flat.text,/PRINTABLE TEMPLATE/);
 });
 test("blank PDF rejects invalid paper and nonboolean options",()=>{assert.throws(()=>makeBlankInvoicePdf({paper:"legal"}));assert.throws(()=>makeBlankInvoicePdf({interactive:1}))});
+
+test("PDF embeds both font faces with Unicode extraction maps and escapes WinAnsi text",()=>{
+ const p=pdfCheck(makePdf({...d,business:"Café Müller – € £",customer:"François / José",notes:"Smart “quotes” and naïve résumé"},s));
+ assert.match(p.text,/\/BaseFont \/IBMPlexMono-Regular/);assert.match(p.text,/\/BaseFont \/IBMPlexMono-Bold/);
+ assert.equal((p.text.match(/\/FontFile2 \d+ 0 R/g)||[]).length,2);
+ assert.match(p.text,/<80> <20AC>/);assert.match(p.text,/<E9> <00E9>/);
+ assert.ok(p.text.includes("Caf\\351 M\\374ller \\226 \\200 \\243"));
+ assert.throws(()=>makePdf({...d,business:"Łódź 中文"},s),/Print \/ Save PDF/);
+ const f=pdfCheck(makeBlankInvoicePdf({paper:"a4"}));assert.match(f.text,/\/AcroForm/);assert.equal((f.text.match(/\/FontFile2 \d+ 0 R/g)||[]).length,2);
+});
