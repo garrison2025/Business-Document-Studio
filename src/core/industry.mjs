@@ -5,12 +5,24 @@ function text(v,max,required=false){if(typeof v!=="string"||v.length>max||(requi
 function units(v){if(typeof v!=="string"||!/^\d{1,9}(?:\.\d{1,6})?$/.test(v))throw Error("Enter a nonnegative decimal (up to six decimal places).");const [a,b=""]=v.split(".");return BigInt(a)*1000000n+BigInt(b.padEnd(6,"0"))}
 function unitString(n){return String(n/1000000n)+(n%1000000n?"."+String(n%1000000n).padStart(6,"0").replace(/0+$/,""):"")}
 function roofArea(area,waste){const a=units(area),w=units(waste);if(w>100000000n)throw Error("Waste allowance cannot exceed 100%.");return unitString((a*(100000000n+w)+99999999n)/100000000n)}
+function derivedQuantity(profile,category,fields){
+ const source=profile.sources?.[category];if(!source)throw Error("This charge has no automatic quantity source.");
+ if(source==="nights"||source==="room-nights"){
+  const start=dueDate({date:fields.start,net_days:0}),end=dueDate({date:fields.end,net_days:0});
+  const nights=(Date.parse(end+"T00:00:00Z")-Date.parse(start+"T00:00:00Z"))/86400000;
+  if(!Number.isSafeInteger(nights)||nights<=0)throw Error("Check-out must follow check-in.");
+  return source==="nights"?String(nights):unitString(BigInt(nights)*units(fields.rooms));
+ }
+ if(source==="asset-days"){const n=units(fields.days)*units(fields.count);if(n%1000000n)throw Error("Asset-day quantity exceeds six decimal places.");return unitString(n/1000000n)}
+ return unitString(units(fields[source]));
+}
 function compileIndustry(d){
  const route=industryRoutes.find(r=>r.path===d.path);if(!route)throw Error("Unsupported industry tool");
  const profile=profiles[route.industry],kind=route.kind;
  if(!Object.hasOwn(currencyDP,d.currency))throw Error("Unsupported currency");
  const dp=currencyDP[d.currency],date=dueDate({date:d.date,net_days:0}),target=dueDate({date:d.target,net_days:0});if(target<date)throw Error("Due date or validity cannot precede issue date.");
- const fields={};for(const [key,label,type] of profile.fields){const v=text(d.fields?.[key]??"",500);if(v&&(type==="number"||type==="percent")){const n=units(v);if(type==="percent"&&n>100000000n)throw Error(label+" cannot exceed 100%.");}fields[key]=v}
+ const fields={};for(const [key,label,type] of profile.fields){const v=text(d.fields?.[key]??"",500);if(v&&type==="date")dueDate({date:v,net_days:0});if(v&&(type==="number"||type==="percent")){const n=units(v);if(type==="percent"&&n>100000000n)throw Error(label+" cannot exceed 100%.");}fields[key]=v}
+ if(fields.start&&fields.end&&fields.end<fields.start)throw Error("End date cannot precede start date.");
  const scope=text(d.scope??"",5000,kind!=="invoice");
  const base={path:d.path,kind,industry:route.industry,title:profile.name+" "+kind,number:text(d.number,64,true),business:text(d.business,160,true),customer:text(d.customer,160,true),date,target,currency:d.currency,fields,scope,status:kind==="quote"?"proposed":kind==="estimate"?"estimated":"draft",notes:text(d.notes??"",5000)};
  let lines=[],progressResult=null;
@@ -23,9 +35,9 @@ function compileIndustry(d){
   if(!Array.isArray(d.lines)||d.lines.length<1||d.lines.length>500)throw Error("Enter line items.");
   lines=d.lines.map(l=>{
    const spec=profile.charges.find(c=>c[0]===l.category);if(!spec)throw Error("Invalid industry charge.");
-   let q=l.quantity;if(l.source==="roof-area"){if(route.industry!=="roofing"||l.category!=="material")throw Error("Invalid roof quantity source");q=roofArea(fields.area,fields.waste||"0");}
+   let q=l.quantity;if(l.source==="roof-area"){if(route.industry!=="roofing"||l.category!=="material")throw Error("Invalid roof quantity source");q=roofArea(fields.area,fields.waste||"0");}else if(l.source==="profile")q=derivedQuantity(profile,l.category,fields);else if(l.source&&l.source!=="manual")throw Error("Invalid quantity source");
    if(units(q)<=0n)throw Error("Quantity must be positive.");
-   return {description:text(l.description,500,true),quantity:q,price:l.price,taxRate:l.taxRate,category:l.category,unit:spec[2],source:l.source==="roof-area"?"roof-area":"manual"};
+   return {description:text(l.description,500,true),quantity:q,price:l.price,taxRate:l.taxRate,category:l.category,unit:spec[2],source:l.source||"manual"};
   });
  }
  const totals=invoice({lines,discount:d.mode==="progress"?"0":d.discount,shipping:"0",shipping_rate:"0",inclusive:d.inclusive,dp});
@@ -38,4 +50,4 @@ function industryRows(d){
  if(d.progress)for(const [k,l] of [["gross","Current gross billing"],["new_retainage","New retainage"],["net","Current net billing"],["held","Remaining retainage"]])rows.push([l,d.progress[k]]);
  return {rows,items:[["Item / charge","Qty","Unit","Unit price","Tax %","Gross"],...d.lines.map(l=>[l.description,l.quantity,l.unit,l.price,l.taxRate,l.gross])],totals:[["Subtotal",d.totals.subtotal],["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
 }
-export {compileIndustry,industryRows,roofArea};
+export {compileIndustry,industryRows,roofArea,derivedQuantity};

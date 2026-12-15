@@ -20,3 +20,6 @@ V0.8 adds standalone payment, cash, rent, sales receipts and credit notes, confi
 
 
 V0.9: initial private industry workbench for 21 approved route variants across 10 industries. Individual fields and charge categories; roof material waste-adjusted area, construction progress/retainage. Basic Word and print; draft only. Conversion, persistent industry details, all public routes, full specialized calculations (including visit/area derived charging), complete exports and release gates remain outstanding. No approved scope removed.
+
+
+V0.10: 34 industry profiles cover all 49 approved invoice/estimate/quote route variants in the private workbench. Optional quantity sources include rooms, area, visits, hours, guest count, mileage, room-nights and asset-days. Hotel uses check-out minus check-in; rental billable days remain explicitly user-specified. User enters rates and applicable taxes; no local tax or legal policy is inferred. Individual public pages, industry persistence/conversion, full template/export fidelity, full browser coverage and SEO release gates remain open.

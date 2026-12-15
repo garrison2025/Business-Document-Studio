@@ -147,6 +147,15 @@ try{
  await page.locator("#indPath").selectOption("/estimate/roofing/");await page.locator('#indFields [data-key="area"]').fill("1000");await page.locator('#indFields [data-key="waste"]').fill("10");await page.locator('#indLines [data-key="source"]').selectOption("roof-area");await page.locator('#indLines [data-key="price"]').fill("2");assert.match(await page.locator("#indPaper").textContent(),/USD 2200.00/);
  await page.locator("#indPath").selectOption("/invoice/construction/");await page.locator("#indMode").selectOption("progress");for(const [key,value] of [["contract","10000"],["completion_percent","50"],["prior_gross","2000"],["retainage_percent","10"]])await page.locator('#indProgress [data-key="'+key+'"]').fill(value);assert.match(await page.locator("#indPaper").textContent(),/USD 2700.00/);
  await page.screenshot({path:"artifacts/browser/industry-desktop.png",fullPage:true});await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/industry-mobile.png",fullPage:true});
+ await page.setViewportSize({width:1440,height:1000});
+ assert.equal(await page.locator("#indPath option").count(),49);
+ await page.locator("#indPath").selectOption("/invoice/hotel/");
+ await page.locator('#indFields [data-key="start"]').fill("2026-12-10");await page.locator('#indFields [data-key="end"]').fill("2026-12-13");await page.locator('#indFields [data-key="rooms"]').fill("2");
+ await page.locator('#indLines [data-key="source"]').selectOption("profile");await page.locator('#indLines [data-key="price"]').fill("120");assert.match(await page.locator("#indPaper").textContent(),/USD 720.00/);
+ await page.screenshot({path:"artifacts/browser/industry-hotel.png",fullPage:true});
+ await page.locator("#indPath").selectOption("/quote/catering/");await page.locator('#indFields [data-key="guests"]').fill("50");await page.locator('#indLines [data-key="source"]').selectOption("profile");await page.locator('#indLines [data-key="price"]').fill("25");assert.match(await page.locator("#indPaper").textContent(),/USD 1250.00/);
+ await page.locator("#indPath").selectOption("/estimate/fence/");await page.locator('#indFields [data-key="length"]').fill("80");await page.locator('#indLines [data-key="source"]').selectOption("profile");await page.locator('#indLines [data-key="price"]').fill("20");assert.match(await page.locator("#indPaper").textContent(),/USD 1600.00/);
+ await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");
  await ctx.close();
