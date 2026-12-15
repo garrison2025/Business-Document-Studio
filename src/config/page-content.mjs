@@ -109,7 +109,7 @@ export const corePages={
     null,
     null,
     "Download a blank printable invoice in A4 or US Letter, or print a chosen design.",
-    "The direct PDF uses a standard layout with selectable ASCII text. Interactive PDF form fields are not yet available."
+    "Choose a printable or fillable PDF in the standard shared layout. Fillable files have 37 fields; amounts are entered manually. Check printing in a compatible PDF reader."
   ],
   "/invoice-templates/word/": [
     "Word invoice templates",

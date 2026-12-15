@@ -1,8 +1,10 @@
+import {industryContent,industryContentDocument} from "./industry-content.mjs";
 import {additionalContent,additionalDocument} from "./additional-content.mjs";
 import {invoice} from "../core/calculations.mjs";
 import {templateRows} from "../core/templates.mjs";
 export const priorityContent={
  ...additionalContent,
+ ...industryContent,
   "/rent-receipt/": {
     "title": "Rent receipt template and generator",
     "fields": [
@@ -569,6 +571,7 @@ export const priorityContent={
 export function priorityDocument(path,example=false){
  const p=priorityContent[path];if(!p)throw Error("Unknown priority page");
  if(additionalContent[path])return additionalDocument(path,example);
+ if(industryContent[path])return industryContentDocument(path,example);
  if(p.template)return templateRows("classic",example);
  const rows=[["Document",p.title.replace(/ template and generator| maker and blank template| template and estimate maker| and quote template| and itemized invoice template/g,"")],...p.fields.map((field,i)=>[field,example?p.example[i]:""])];
  let items=[],totals=[];
