@@ -21,3 +21,5 @@ V0.26 extends original 10 enriched pages to 16 (all 11 core document pages, thre
 No new SEO paths, languages or paid runtime dependencies. No recommendation to purchase a domain, deploy production, enable ads or indexing while P0/P1 approved requirements are unresolved. Work in development branch; retain unknown/not tested as open. Real office software and actual SERP evidence must not be replaced by simulated checks. Explicit design choices and limitations are documented in PRIVATE_PREVIEW.md.
 
 V0.27 content update: 38 enriched pages including 22 additional industry routes. The 22 paths are an approved subset; other pages remain open, and page-level SERP, exact keyword coverage, real document applications and release gates are not closed by content generation alone.
+
+V0.28 content update: 62 enriched routes (49 industry, 11 core, 2 template). The remaining eight routes require task-appropriate content, not generic Word files. Browser/download regression and keyword/intent verification remain separate gates.
