@@ -1,3 +1,4 @@
+import {focusedIndustryContent,focusedIndustryExample} from "./focused-industry-content.mjs";
 import {coreDocumentContent,coreDocumentExample} from "./core-document-content.mjs";
 import {receiptContent,receiptDocument} from "./receipt-content.mjs";
 import {industryContent,industryContentDocument} from "./industry-content.mjs";
@@ -296,10 +297,12 @@ export const priorityContent={
         "/estimate/cleaning/"
       ]
     ]
-  }
+  },
+ ...focusedIndustryContent
 };
 export function priorityDocument(path,example=false){
  const p=priorityContent[path];if(!p)throw Error("Unknown priority page");
+ if(focusedIndustryContent[path])return focusedIndustryExample(path,example);
  if(coreDocumentContent[path])return coreDocumentExample(path,example);
  if(receiptContent[path])return receiptDocument(path,example);
  if(additionalContent[path])return additionalDocument(path,example);

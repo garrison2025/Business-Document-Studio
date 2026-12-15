@@ -64,7 +64,7 @@ for paper in ["letter", "a4"]:
 
 # Independently open and render every new structured printable PDF from actual downloads.
 files = sorted(p.glob("structured-*.pdf"))
-assert len(files) == 28, len(files)
+assert len(files) == 34, len(files)
 for file in files:
     with fitz.open(file) as d:
         assert not d.is_repaired and 1 <= len(d) <= 4, file
@@ -78,4 +78,4 @@ for file in files:
             for block in page.get_text("blocks"):
                 assert block[0] >= 0 and block[1] >= 0 and block[2] <= page.rect.width + 0.1 and block[3] <= page.rect.height + 0.1, (file, block)
         d[0].get_pixmap(matrix=fitz.Matrix(1, 1)).save(p / (file.stem + ".png"))
-print("28/28 structured printable PDFs opened, text and page bounds verified, first pages rendered.")
+print("34/34 structured printable PDFs opened, text and page bounds verified, first pages rendered.")
