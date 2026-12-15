@@ -14,7 +14,7 @@ function cache(sh,ref){const m=sh.match(new RegExp('<c r="'+ref+'"><f>[^<]*</f><
 test("editable Excel has fixed integer formulas, hidden helpers and exact cached totals",()=>{
  const p=inspect(makeFormulaXlsx(d,s)),sh=p["xl/worksheets/sheet1.xml"];
  assert.match(sh,/QUOTIENT/);assert.match(sh,/COUNTIF/);assert.match(sh,/hidden="1"/);
- assert.equal(cache(sh,"G13"),64.92);assert.equal(cache(sh,"E8"),59.97);
+ assert.equal(cache(sh,"G14"),64.92);assert.equal(cache(sh,"E8"),59.97);
  assert.match(sh,/=1\+2 &lt;test&gt;/);assert.match(p["xl/workbook.xml"],/fullCalcOnLoad="1"/);
 });
 const item=(price,taxRate="0",quantity="1")=>({description:"Item",quantity,price,taxRate});
