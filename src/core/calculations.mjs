@@ -25,7 +25,7 @@ function allocate(amount,values,ids){
   let remaining=amount-a.reduce((x,y)=>x+y,0n);for(const {i} of order){if(remaining===0n)break;a[i]++;remaining--;}return a;
 }
 
-function invoice({lines,discount="0",shipping="0",shipping_rate="0",inclusive=false,dp=2}){
+function invoice({lines,discount="0",shipping="0",shipping_rate="0",inclusive=false,dp=2,details=false}){
   const f=factor(dp);
   if(!Array.isArray(lines)||lines.length>1000||typeof inclusive!=="boolean")throw new RangeError("Invalid invoice");
   const rows=lines.map((row,i)=>{
@@ -47,7 +47,7 @@ function invoice({lines,discount="0",shipping="0",shipping_rate="0",inclusive=fa
   const tax=rows.reduce((s,r,i)=>s+taxFor(r.base-discount_allocations[i],r.rate),taxFor(ship,pct(shipping_rate)));
   const total=net+ship+(inclusive?0n:tax);
   if(subtotal*100n>MAX*f||total*100n>MAX*f)throw new RangeError("Document amount limit exceeded");
-  return {subtotal:format(subtotal,dp),tax:format(tax,dp),total:format(total,dp),discount_allocations:discount_allocations.map(n=>format(n,dp))};
+  return {subtotal:format(subtotal,dp),tax:format(tax,dp),total:format(total,dp),discount_allocations:discount_allocations.map(n=>format(n,dp)),...(details?{gross:rows.map(r=>format(r.gross,dp)),line_discounts:rows.map(r=>format(r.gross-r.base,dp)),line_discount_total:format(rows.reduce((n,r)=>n+r.gross-r.base,0n),dp),after_line_discount:format(rows.reduce((n,r)=>n+r.base,0n),dp),line_net:rows.map((r,i)=>format(r.base-discount_allocations[i],dp)),line_tax:rows.map((r,i)=>format(taxFor(r.base-discount_allocations[i],r.rate),dp)),document_discount:format(minor(discount,dp),dp),shipping:format(ship,dp)}:{})};
 }
 
 function balance({total,credit="0",paid="0",refund="0",dp=2}){

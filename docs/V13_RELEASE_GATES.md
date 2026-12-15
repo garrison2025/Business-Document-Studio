@@ -39,3 +39,5 @@ V0.34: five focused industry pages use existing production engine and add origin
 V0.35: R25 contractor deposit path and three merged preset starting layouts implemented in code; full standalone advance payment lifecycle, pre-issue refunds/transfers, photography deposit scenarios, detailed structured preset fields and browser/actual exports remain open. No new routes.
 
 V0.36: G03 existing persisted data coverage expanded to five stores in one database, migration and schema-3 restore. Pending fresh real-browser migration, conflict/rollback, quota and cross-tab tests; legacy copies retained. Future logo/asset storage, full data clearing, 100MB/split export, explicit replacement restore and ZIP remain open. Current 10MB bound retained pending device tests.
+
+V0.37: generic Quick Create line discounts, canonical calculation and snapshot exports implemented. Industry and operations editor discounts, editable formula workbook line discounts, stable persistent row IDs on reorder, real Office and complete Chromium regression remain open. V0.36 run 49511800025 failed before migration due to navigating to robots.txt download; test seed uses inert same-origin HTML now.

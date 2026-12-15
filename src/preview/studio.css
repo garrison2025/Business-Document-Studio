@@ -5,3 +5,6 @@
 #libraryPanel summary{cursor:pointer;font-weight:700;min-height:32px}#libraryPanel .fields{margin-top:12px}.libraryButtons{display:flex;flex-wrap:wrap;gap:6px}.libraryButtons button{font-size:12px;padding:7px 9px}#libraryStatus{font-size:13px;color:var(--muted);overflow-wrap:anywhere}#savedService,#savedBusiness,#savedCustomer{max-width:100%}
 
 #documentPanel summary{cursor:pointer;font-weight:700;min-height:32px}#documentPanel .fields{margin-top:12px}#documentInfo,#documentStatus{font-size:13px;color:var(--muted);overflow-wrap:anywhere}#savedDocument{max-width:100%}
+
+/* Discount inputs: one full-width description followed by evenly sized controls. */
+#items .item{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#items .item label:first-child{grid-column:1/-1}#items .item label{min-width:0}#items .item input,#items .item select{min-width:0;width:100%}#items .item button{justify-self:end;width:44px}#paper td{overflow-wrap:anywhere}@media(max-width:480px){#items .item{grid-template-columns:repeat(2,minmax(0,1fr))}}

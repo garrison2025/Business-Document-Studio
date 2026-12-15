@@ -31,12 +31,13 @@ function makePdf(doc,snapshot,{paper="letter"}={}){
  header(true);ensure(56);tableHead();
  doc.lines.forEach((item,i)=>{
   const desc=wrap(String(i+1)+". "+item.description,max);
-  const detail=wrap("Qty "+item.quantity+" | Rate "+item.price+" | Tax "+item.taxRate+"% | Gross "+snapshot.gross[i],max);
+  const hasDiscount=item.lineDiscount!==undefined||item.discountPercent!==undefined;if(hasDiscount&&typeof snapshot.line_discounts?.[i]!=="string")throw Error("Missing line discount calculation snapshot");
+  const detail=wrap("Qty "+item.quantity+" | Rate "+item.price+" | Tax "+item.taxRate+"% | Gross "+snapshot.gross[i]+(hasDiscount?" | Line discount "+(item.discountPercent!==undefined?item.discountPercent+"%":doc.currency+" "+item.lineDiscount)+" = "+snapshot.line_discounts[i]:""),max);
   for(const v of [...desc,...detail]){ensure(16,true);line(v);}
   y-=5;
  });
  ensure(120);rule();
- for(const [label,v] of [["Subtotal",snapshot.subtotal],["Document discount",doc.discount],["Shipping",doc.shipping],["Shipping tax rate",doc.shippingRate+"%"],[doc.inclusive?"Tax included":"Tax",snapshot.tax],["TOTAL",doc.currency+" "+snapshot.total]]){
+ for(const [label,v] of [["Subtotal",snapshot.subtotal],...(snapshot.line_discount_total!==undefined?[["Line discounts",snapshot.line_discount_total]]:[]),["Document discount",snapshot.document_discount??doc.discount],["Shipping",doc.shipping],["Shipping tax rate",doc.shippingRate+"%"],[doc.inclusive?"Tax included":"Tax",snapshot.tax],["TOTAL",doc.currency+" "+snapshot.total]]){
   const text=label+": "+safe(v);for(const x of wrap(text,max)){ensure(16);line(x,10,label==="TOTAL");}
  }
  if(doc.notes){ensure(40);y-=10;line("Notes / terms",10,true);for(const v of wrap(doc.notes,max)){ensure(16);line(v);}}

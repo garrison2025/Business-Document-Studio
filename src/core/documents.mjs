@@ -9,7 +9,13 @@ function cleanDocument(input){
  const d=Object.fromEntries(Object.entries(fields).map(([k,max])=>[k,value(input[k],max)]));
  if(!kinds.includes(d.kind)||!Object.hasOwn(prec,d.currency)||!["classic","modern","minimal"].includes(d.style))throw Error("Invalid document type, style or currency");
  dueDate({date:d.issueDate,net_days:0});dueDate({date:d.dueDate,net_days:0});if(d.dueDate<d.issueDate)throw Error("Due date precedes issue date");
- d.inclusive=input.inclusive;d.example=false;d.lines=input.lines.map(l=>({description:value(l?.description,500),quantity:value(l?.quantity,25),price:value(l?.price,25),taxRate:value(l?.taxRate,25)}));
+ d.inclusive=input.inclusive;d.example=false;d.lines=input.lines.map(l=>{
+  const row={description:value(l?.description,500),quantity:value(l?.quantity,25),price:value(l?.price,25),taxRate:value(l?.taxRate,25)};
+  if(l.lineDiscount!==undefined&&l.discountPercent!==undefined)throw Error("Choose one line discount type");
+  if(l.lineDiscount!==undefined)row.lineDiscount=value(l.lineDiscount,25);
+  if(l.discountPercent!==undefined)row.discountPercent=value(l.discountPercent,25);
+  return row;
+ });
  calculate(d);return d;
 }
 function calculate(d){return invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp:prec[d.currency]})}
