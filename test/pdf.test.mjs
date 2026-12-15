@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {makePdf} from "../src/preview/pdf.mjs";
+import {makePdf,makeBlankInvoicePdf} from "../src/preview/pdf.mjs";
 function pdfCheck(bytes){
  const s=Array.from(bytes,n=>String.fromCharCode(n)).join("");
  const xref=Number(s.match(/startxref\n(\d+)\n%%EOF/)[1]);if(s.slice(xref,xref+4)!=="xref")throw Error("xref invalid");
@@ -25,7 +25,7 @@ test("PDF paginates long party details and document identifiers without off-page
   assert.ok(p.text.includes("USD 64.92"));
   assert.ok(p.text.includes("Final notes"));
   let baselines=0;
-  for(const m of p.text.matchAll(/1 0 0 1 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?) Tm/g)){
+  for(const m of p.text.matchAll(/1 0 0 1 (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) Tm/g)){
    const y=Number(m[2]);assert.ok(y>=58||y===30,"text baseline outside safe page bounds: "+y);baselines++;
   }
   assert.ok(baselines>100);
@@ -34,7 +34,22 @@ test("PDF paginates long party details and document identifiers without off-page
 test("PDF does not strand the table heading after a long first-page header",()=>{
  const doc={...d,business:Array(37).fill("Business address").join("\n")};
  const p=pdfCheck(makePdf(doc,s));assert.ok(p.pages>=2);
- for(const m of p.text.matchAll(/1 0 0 1 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?) Tm/g))
+ for(const m of p.text.matchAll(/1 0 0 1 (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) Tm/g))
   assert.ok(Number(m[2])>=58||Number(m[2])===30);
  assert.ok(p.text.includes("ITEM / DESCRIPTION"));
 });
+
+for(const [paper,W,H] of [["letter",612,792],["a4",595,842]])test("blank PDF "+paper+" has 37 unique printable fields with nonoverlapping in-page rectangles",()=>{
+ const p=pdfCheck(makeBlankInvoicePdf({paper})),t=p.text;
+ assert.equal(p.pages,1);assert.ok(t.includes("/MediaBox [0 0 "+W+" "+H+"]"));assert.match(t,/\/AcroForm \d+ 0 R/);
+ const names=[...t.matchAll(/\/FT \/Tx \/T \(([^)]+)\)/g)].map(m=>m[1]);assert.equal(names.length,37);assert.equal(new Set(names).size,37);
+ const boxes=[...t.matchAll(/\/Rect \[([^\]]+)\] \/P 5 0 R \/F 4/g)].map(m=>m[1].split(" ").map(Number));assert.equal(boxes.length,37);
+ for(const [i,[x,y,x2,y2]] of boxes.entries()){
+  assert.ok(x>=35&&y>=35&&x2<=W-35&&y2<=H-35&&x2>x&&y2>y);
+  for(const [a,b,c,d] of boxes.slice(0,i))assert.ok(Math.min(x2,c)-Math.max(x,a)<.02||Math.min(y2,d)-Math.max(y,b)<.02,"overlapping form fields");
+ }
+ assert.equal((t.match(/\/V \(\) \/DV \(\)/g)||[]).length,37);assert.equal((t.match(/\/AP << \/N /g)||[]).length,37);
+ assert.doesNotMatch(t,/\/JavaScript|\/SubmitForm|\/OpenAction|\/URI|\/AA\b|Example Customer/);
+ const flat=pdfCheck(makeBlankInvoicePdf({paper,interactive:false}));assert.equal(flat.pages,1);assert.doesNotMatch(flat.text,/\/AcroForm|\/Widget|\/Annots/);assert.match(flat.text,/PRINTABLE TEMPLATE/);
+});
+test("blank PDF rejects invalid paper and nonboolean options",()=>{assert.throws(()=>makeBlankInvoicePdf({paper:"legal"}));assert.throws(()=>makeBlankInvoicePdf({interactive:1}))});

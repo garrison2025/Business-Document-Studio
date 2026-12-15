@@ -54,3 +54,59 @@ function makePdf(doc,snapshot,{paper="letter"}={}){
  return Uint8Array.from(out,ch=>ch.charCodeAt(0));
 }
 export {makePdf};
+
+// Blank invoice form, shared by static downloads and private template library.
+// All objects are ASCII; no JavaScript, submissions, external actions, or user data.
+function makeBlankInvoicePdf({paper="letter",interactive=true}={}){
+ if(!["letter","a4"].includes(paper)||typeof interactive!=="boolean")throw Error("Invalid blank PDF options");
+ const [W,H]=paper==="letter"?[612,792]:[595,842],M=36,C=W-2*M;
+ const ops=[],widgets=[],round=v=>Math.round(v*100)/100;
+ const esc=v=>v.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
+ const txt=(v,x,top,size=10,bold=false)=>ops.push("0.12 0.17 0.23 rg BT /"+(bold?"F2":"F1")+" "+size+" Tf 1 0 0 1 "+round(x)+" "+round(H-top)+" Tm ("+esc(v)+") Tj ET");
+ const rect=(x,t,w,h)=>ops.push("0.66 0.71 0.76 RG 0.65 w "+[x,H-t-h,w,h].map(round).join(" ")+" re S");
+ const field=(name,label,x,t,w,h,max,multi=false)=>{
+  rect(x,t,w,h);
+  if(interactive)widgets.push({name,label,rect:[x,H-t-h,x+w,H-t].map(round),w:round(w),h:round(h),max,multi});
+ };
+ const lab=(name,label,x,t,w,h,max,multi=false)=>{txt(label,x,t-5,9,true);field(name,label,x,t,w,h,max,multi)};
+ txt("INVOICE",M,54,25,true);txt(interactive?"FILLABLE TEMPLATE":"PRINTABLE TEMPLATE",W-M-133,51,9,true);
+ txt("Complete all relevant fields and verify totals before issuing.",M,75,10);
+ const half=(C-12)/2;
+ lab("business","From / business details",M,98,half,48,90,true);
+ lab("customer","Bill to / customer details",M+half+12,98,half,48,90,true);
+ const gap=8,quarter=(C-3*gap)/4;
+ [["number","Invoice number",24],["issued","Issue date",16],["due","Due date",16],["currency","Currency",8]].forEach(([n,l,m],i)=>lab(n,l,M+i*(quarter+gap),169,quarter,24,m));
+ const widths=[C*.41,C*.105,C*.17,C*.115,C*.20].map(round);
+ const columns=[["description","Description",60,true],["quantity","Qty",8,false],["price","Unit price",12,false],["tax_rate","Tax %",8,false],["amount","Amount",14,false]];
+ let x=M;columns.forEach(([,l],i)=>{txt(l,x+3,215,9,true);x+=widths[i]});
+ for(let i=0;i<5;i++){let x=M;columns.forEach(([n,l,m,multi],j)=>{field("item_"+(i+1)+"_"+n,l+" (line "+(i+1)+")",x,224+36*i,widths[j],36,m,multi);x+=widths[j]})}
+ const valW=144,tx=W-M-valW;
+ [["subtotal","Subtotal"],["discount","Discount"],["shipping","Shipping"],["tax","Tax"],["total","TOTAL"]].forEach(([n,l],i)=>{
+  const top=420+29*i;txt(l,tx-101,top+15,10,n==="total");field(n,l,tx,top,valW,25,16);
+ });
+ lab("notes","Notes / payment terms",M,584,C,77,210,true);
+ txt("Amounts and taxes are manual entries; no automatic calculations.",M,688,9);
+ txt(interactive?"Save a local copy after filling. Check the print preview.":"Fill by hand or use the separate fillable version.",M,702,9);
+ txt("Document Studio | Blank invoice",M,H-26,9);
+ const objs=[null,null,null,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",null,null];
+ const refs=[];
+ for(const w of widgets){
+  const id=objs.length,ap=id+1;refs.push(id+" 0 R");
+  // Empty normal appearance is explicit. The reader generates updated appearance on edits.
+  // Print annotation flag, readable tooltip, bounded text field, no actions.
+  objs.push("<< /Type /Annot /Subtype /Widget /FT /Tx /T ("+esc(w.name)+") /TU ("+esc(w.label)+") /Rect ["+w.rect.join(" ")+"] /P 5 0 R /F 4 /Ff "+(w.multi?4096:0)+" /MaxLen "+w.max+" /V () /DV () /DA (/F1 "+(w.multi?9:0)+" Tf 0 g) /Q 0 /MK << /BG [1 1 1] /BC [0.66 0.71 0.76] >> /BS << /W 0.65 /S /S >> /AP << /N "+ap+" 0 R >> >>");
+  const stream="q\nQ";objs.push("<< /Type /XObject /Subtype /Form /FormType 1 /BBox [0 0 "+w.w+" "+w.h+"] /Resources << /Font << /F1 3 0 R >> >> /Length "+stream.length+" >>\nstream\n"+stream+"\nendstream");
+ }
+ const formId=objs.length;
+ if(interactive)objs.push("<< /Fields ["+refs.join(" ")+"] /DR << /Font << /F1 3 0 R >> >> /DA (/F1 9 Tf 0 g) /NeedAppearances false >>");
+ objs[1]="<< /Type /Catalog /Pages 2 0 R"+(interactive?" /AcroForm "+formId+" 0 R":"")+" >>";
+ objs[2]="<< /Type /Pages /Count 1 /Kids [5 0 R] >>";
+ objs[5]="<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+W+" "+H+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R"+(interactive?" /Annots ["+refs.join(" ")+"] /Tabs /R":"")+" >>";
+ const content=ops.join("\n");objs[6]="<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream";
+ let out="%PDF-1.4\n",offsets=[0];
+ for(let i=1;i<objs.length;i++){offsets.push(out.length);out+=i+" 0 obj\n"+objs[i]+"\nendobj\n"}
+ const xref=out.length;out+="xref\n0 "+objs.length+"\n0000000000 65535 f \n";for(let i=1;i<objs.length;i++)out+=String(offsets[i]).padStart(10,"0")+" 00000 n \n";
+ out+="trailer\n<< /Size "+objs.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
+ return Uint8Array.from(out,c=>c.charCodeAt(0));
+}
+export {makeBlankInvoicePdf};

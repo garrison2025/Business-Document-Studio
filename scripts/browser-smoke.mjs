@@ -175,6 +175,13 @@ try{
  for(const slug of ["invoice-calculator","invoice-due-date-calculator","markup-calculator"]){await page.setViewportSize({width:320,height:844});await page.goto(base+"/"+slug+"/");assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/"+slug+"-mobile.png",fullPage:true})}
  await page.setViewportSize({width:1440,height:1000});await page.goto(base+"/invoice-templates/");assert.equal(await page.locator("[data-template]").count(),12);await page.locator('[data-template="contractor"]').click();assert.match(await page.locator("#templatePaper").textContent(),/Project \/ job reference/);await page.locator("#showExample").uncheck();assert.doesNotMatch(await page.locator("#templatePaper").textContent(),/Example Studio/);await page.screenshot({path:"artifacts/browser/templates-desktop.png",fullPage:true});
  for(const [slug,ext] of [["word","docx"],["excel","xlsx"],["google-docs","docx"],["google-sheets","xlsx"],["pdf","pdf"]]){await page.goto(base+"/invoice-templates/"+slug+"/");const [dl]=await Promise.all([page.waitForEvent("download"),page.locator("#download-"+ext).click()]);const b=await readFile(await dl.path());assert.equal(b.subarray(0,ext==="pdf"?8:2).toString(),ext==="pdf"?"%PDF-1.4":"PK");await dl.saveAs("artifacts/browser/"+slug+"-blank."+ext)}
+ await page.goto(base+"/invoice-templates/pdf/");
+ for(const paper of ["letter","a4"]){
+  await page.locator("#paperSize").selectOption(paper);
+  const [dl]=await Promise.all([page.waitForEvent("download"),page.locator("#download-fillable").click()]);
+  const bytes=await readFile(await dl.path());assert.equal(dl.suggestedFilename(),"invoice-fillable-"+paper+".pdf");assert.ok(bytes.includes(Buffer.from("/AcroForm")));
+  await dl.saveAs("artifacts/browser/private-fillable-"+paper+".pdf");
+ }
  await page.setViewportSize({width:320,height:844});await page.goto(base+"/invoice-templates/");assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/templates-mobile.png",fullPage:true});
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");

@@ -32,6 +32,15 @@ try{
    assert.equal((await readFile(await download.path())).readUInt32LE(0),0x04034b50);
    assert.match(await page.locator(".priority").textContent(),/FICTIONAL EXAMPLE/);
   }
+  if(r.path==="/invoice-templates/pdf/"){
+   for(const paper of ["letter","a4"])for(const kind of ["fillable","printable"]){
+    const name="Download "+kind+" "+(paper==="letter"?"US Letter":"A4")+" PDF";
+    const [dl]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name,exact:false}).click()]);
+    const bytes=await readFile(await dl.path());assert.equal(bytes.subarray(0,8).toString(),"%PDF-1.4");
+    assert.equal(bytes.includes(Buffer.from("/AcroForm")),kind==="fillable");
+    await dl.saveAs("artifacts/browser/public-"+kind+"-"+paper+".pdf");
+   }
+  }
   const link=page.getByRole("link",{name:"Open private tool",exact:true});assert.equal(await link.getAttribute("href"),"http://localhost:4174"+r.path);
   await link.click();await page.waitForURL("http://localhost:4174"+r.path);await page.waitForLoadState("load");
   const industry=industryRoutes.find(x=>x.path===r.path),core=corePages[r.path];
