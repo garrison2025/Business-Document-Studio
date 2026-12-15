@@ -26,6 +26,6 @@ console.log("70/70 content tiers; 12 direct styled DOCX files and 2 formula work
 
 for(const p of pdfPaths)for(const paper of ["letter","a4"]){const b=await readFile("dist/public-preview"+p+"blank-"+paper+".pdf");assert.equal(b.subarray(0,8).toString(),"%PDF-1.4");assert.ok(!b.includes(Buffer.from("/AcroForm")));assert.ok(!b.includes(Buffer.from("EXAMPLE-")));}
 for(const p of xlsxPaths){const b=await readFile("dist/public-preview"+p+"blank-template.xlsx");assert.equal(b.readUInt32LE(0),0x04034b50);assert.ok(!b.includes(Buffer.from("EXAMPLE-")));}
-console.log("10 routes: printable PDF Letter/A4; 4 routes: manual task-specific XLSX.");
+console.log("12 routes: printable PDF Letter/A4; 4 routes: manual task-specific XLSX.");
 
 const tracker=await readFile("dist/public-preview/invoice-tracker/invoice-tracker-template.xlsx");assert.equal(tracker.readUInt32LE(0),0x04034b50);assert.ok(tracker.includes(Buffer.from("CHECK INPUT")));assert.ok(tracker.includes(Buffer.from("A6:O106")));

@@ -1,3 +1,4 @@
+import {receiptContent,receiptDocument} from "./receipt-content.mjs";
 import {industryContent,industryContentDocument} from "./industry-content.mjs";
 import {additionalContent,additionalDocument} from "./additional-content.mjs";
 import {invoice} from "../core/calculations.mjs";
@@ -5,98 +6,7 @@ import {templateRows} from "../core/templates.mjs";
 export const priorityContent={
  ...additionalContent,
  ...industryContent,
-  "/rent-receipt/": {
-    "title": "Rent receipt template and generator",
-    "fields": [
-      "Receipt number",
-      "Date received",
-      "Landlord / agent",
-      "Tenant / payer",
-      "Rental property address",
-      "Rental period start",
-      "Rental period end",
-      "Rent outstanding before payment",
-      "Payment method",
-      "Amount received",
-      "Remaining rent",
-      "Payment reference"
-    ],
-    "example": [
-      "EXAMPLE-001",
-      "2026-12-01",
-      "Example landlord",
-      "Example tenant",
-      "Fictional Unit 1",
-      "2026-12-01",
-      "2026-12-31",
-      "USD 1,200.00",
-      "Bank transfer",
-      "USD 900.00",
-      "USD 300.00",
-      "Example reference"
-    ],
-    "steps": [
-      "Enter the landlord, payer, rental address and period.",
-      "Enter the rent outstanding immediately before this payment and the amount actually received.",
-      "Confirm the actual payment, then download or print your receipt."
-    ],
-    "faq": [
-      [
-        "Can I make a receipt for part of the rent?",
-        "Yes. Enter the amount actually received. The remaining balance is the outstanding rent before payment less that amount."
-      ],
-      [
-        "Is this a rent invoice or a receipt?",
-        "A receipt acknowledges payment already received; a rent invoice requests payment. Do not use a receipt as a request for unpaid rent."
-      ],
-      [
-        "Can I download a blank rent receipt in Word?",
-        "The blank DOCX below has editable fields for the rental period, payment and remaining rent. Fill in and verify the details before issuing."
-      ]
-    ]
-  },
-  "/receipt-generator/": {
-    "title": "Payment receipt maker and blank template",
-    "fields": [
-      "Receipt number",
-      "Payment date",
-      "Received by",
-      "Received from",
-      "Payment for",
-      "Payment method",
-      "Related invoice / reference",
-      "Amount actually received"
-    ],
-    "example": [
-      "EXAMPLE-002",
-      "2026-12-01",
-      "Example Studio",
-      "Example customer",
-      "Equipment repair",
-      "Bank transfer",
-      "EXAMPLE-INV-001",
-      "USD 75.00"
-    ],
-    "steps": [
-      "Identify the recipient, payer and purpose of the actual payment.",
-      "Enter the date, method, amount and invoice reference if applicable.",
-      "Confirm payment and export; for a tracked invoice, use its linked receipt instead of recording a second payment."
-    ],
-    "faq": [
-      [
-        "How do I make a payment receipt?",
-        "Enter the parties, actual payment date, amount, payment method and purpose. Review before exporting."
-      ],
-      [
-        "Can I generate a receipt for an unpaid invoice?",
-        "No. Use the invoice generator to request payment. A receipt records money already received."
-      ],
-      [
-        "Do I need to create an account?",
-        "No account is required for the local editor or blank Word template."
-      ]
-    ]
-  },
+ ...receiptContent,
   "/invoice/auto-repair/": {
     "title": "Auto repair invoice template and generator",
     "fields": [
@@ -570,6 +480,7 @@ export const priorityContent={
 };
 export function priorityDocument(path,example=false){
  const p=priorityContent[path];if(!p)throw Error("Unknown priority page");
+ if(receiptContent[path])return receiptDocument(path,example);
  if(additionalContent[path])return additionalDocument(path,example);
  if(industryContent[path])return industryContentDocument(path,example);
  if(p.template)return templateRows("classic",example);

@@ -29,3 +29,5 @@ V0.29 content update: 62 document/template routes and eight format/calculator/tr
 V0.30: identified format-specific intent gaps from all 917 original candidates. Ten PDF routes and four manual Excel routes addressed in code. Invoice tracker formula workbook, file compatibility and all semantic/SERP evidence remain open. V0.29 browser download failure is not a pass; final CI evidence required.
 
 V0.31: P70 formula tracker direct download implemented, not full CSV/XLSX import/export or Office application acceptance. V0.30 failure retained; require fresh full CI. All 20 structured PDFs now included in independent renderer test.
+
+V0.32: P09/P10 receipt intent review and new printable templates, example arithmetic, early download links, 360px receipt public route checks. Both still need representative US SERP verification; restaurant/itemized receipt intent relies on existing sales receipt, electronic delivery means manual file sharing. Exact keyword rankings and mixed intent are not verified. V0.31 complete CI passed.

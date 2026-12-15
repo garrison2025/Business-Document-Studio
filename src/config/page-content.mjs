@@ -59,14 +59,14 @@ export const corePages={
     "Receipt generator",
     "settlements.html",
     "receipt",
-    "Document a confirmed payment with method, payer, purpose and reference.",
+    "Create a free payment receipt online or download a blank receipt form in Word or printable PDF. Record actual payment, method, payer and reference.",
     "Record only amounts actually received. Use the tracker for a receipt linked to an existing invoice payment."
   ],
   "/rent-receipt/": [
     "Rent receipt",
     "settlements.html",
     "rent",
-    "Record actual rent received, property, rental period and remaining rent.",
+    "Download a free rent receipt template in Word or printable PDF, or create a rental receipt for actual rent received, property, rental period and remaining rent.",
     "Enter the rent outstanding before the payment, not automatically the full lease amount. Separate deposits from rent."
   ],
   "/sales-receipt/": [

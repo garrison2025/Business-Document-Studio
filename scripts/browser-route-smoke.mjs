@@ -1,3 +1,4 @@
+import {receiptPaths} from "../src/config/receipt-content.mjs";
 import {pdfPaths,xlsxPaths} from "../src/config/format-demand.mjs";
 import {taskContent} from "../src/config/task-content.mjs";
 import {templates} from "../src/core/templates.mjs";
@@ -29,6 +30,7 @@ try{
  await page.goto("http://localhost:4173/");assert.equal(await page.locator(".tool").count(),70);await page.screenshot({path:"artifacts/browser/public-home-mobile.png",fullPage:true});
  for(const r of routes){
   await page.goto("http://localhost:4173"+r.path);assert.equal(await page.locator("h1").count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"public overflow "+r.path);
+  if(receiptPaths.includes(r.path)){for(const id of ["blank-word","blank-pdf","receipt-example"]){assert.equal(await page.locator('.receipt-actions a[href="#'+id+'"]').count(),1);assert.equal(await page.locator("#"+id).count(),1)}await page.setViewportSize({width:360,height:800});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"receipt public 360px overflow");await page.screenshot({path:"artifacts/browser/"+r.path.split("/")[1]+"-360.png",fullPage:true});await page.setViewportSize({width:390,height:844})}
   const files=[];
   if(priorityContent[r.path]){
    assert.equal(await page.locator(".questions details").count(),priorityContent[r.path].faq.length);
