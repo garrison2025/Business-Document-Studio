@@ -11,7 +11,7 @@ concurrency:
 jobs:
   preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,9 +29,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: node scripts/browser-smoke.mjs
       - run: node scripts/browser-route-smoke.mjs
+      - run: node scripts/browser-matrix.mjs
       - run: python scripts/audit-office-packages.py
       - run: python -m pip install --disable-pip-version-check PyMuPDF==1.26.7
       - run: python scripts/pdf-form-roundtrip.py

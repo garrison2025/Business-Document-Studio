@@ -55,3 +55,14 @@ main{padding-bottom:40px}
  .toolbar{gap:8px;margin-bottom:12px}
  main{padding-top:16px}.notice{margin:14px 0 12px}
 }
+
+/* G05: distinct focus and form boundaries in both workspace palettes. */
+@media screen{
+ body{--focus:#0e766e;--control-border:#64748b}body.dark{--focus:#63d7c5;--control-border:#94a3b8}
+ :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+ input:not([type=checkbox]):not([type=radio]),select,textarea{border-color:var(--control-border);font-size:16px}
+ .check{min-height:44px;cursor:pointer}
+ [aria-invalid=true]{border-color:var(--danger)!important}
+ [role=alert]{overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
