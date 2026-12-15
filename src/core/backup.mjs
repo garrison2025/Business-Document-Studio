@@ -6,10 +6,11 @@ function strictObject(value){if(!value||typeof value!=="object"||Array.isArray(v
 function parseBackup(raw,asOf){
  if(typeof raw!=="string"||new TextEncoder().encode(raw).byteLength>MAX_BYTES)throw Error("Backup exceeds 10 MB");
  const data=strictObject(JSON.parse(raw));if(data.schemaVersion!==1||!Array.isArray(data.invoices)||data.invoices.length>5000)throw Error("Unsupported backup version or record count");
- const ids=new Set(),numbers=new Set(),eventIds=new Set();let count=0;
+ const ids=new Set(),numbers=new Set(),eventIds=new Set(),roots=new Set();let count=0;
  return data.invoices.map(source=>{
   const v=strictObject(source);if(v.status!=="issued"||!Array.isArray(v.events)||v.events.length>10000||v.revision!==v.events.length)throw Error("Invalid invoice state or revision");
   let r=createTrackedInvoice({...v,kind:"invoice",confirmed:true},id(v.id),asOf);
+  if(v.sourceRoot!==undefined||v.sourceDocumentId!==undefined){r.sourceRoot=id(v.sourceRoot);r.sourceDocumentId=id(v.sourceDocumentId);if(roots.has(r.sourceRoot))throw Error("Duplicate source workflow in backup");roots.add(r.sourceRoot)}
   const k=keys(r),compound=JSON.stringify([k.businessKey,k.numberKey]);
   if(ids.has(r.id)||numbers.has(compound))throw Error("Duplicate invoice in backup");ids.add(r.id);numbers.add(compound);
   for(const input of v.events){const e=strictObject(input);if(++count>50000)throw Error("Too many ledger events");if(e.invoiceId!==r.id||e.currency!==r.currency||e.confirmed!==true)throw Error("Invalid backup ledger reference");const eid=id(e.id);if(eventIds.has(eid))throw Error("Duplicate event in backup");eventIds.add(eid);if(typeof e.method!=="string"||e.method.length>80||typeof e.reference!=="string"||e.reference.length>120)throw Error("Invalid event metadata");r=addTrackedEvent(r,e,asOf)}
@@ -17,8 +18,9 @@ function parseBackup(raw,asOf){
  });
 }
 function mergeBackup(existing,incoming){
+ const roots=new Set(existing.map(r=>r.sourceRoot).filter(Boolean));
  const ids=new Set(existing.map(r=>r.id)),numbers=new Set(existing.map(r=>JSON.stringify(Object.values(keys(r))))),events=new Set(existing.flatMap(r=>r.events.map(e=>e.id)));
- for(const r of incoming){const k=JSON.stringify(Object.values(keys(r)));if(ids.has(r.id)||numbers.has(k)||r.events.some(e=>events.has(e.id)))throw Error("Backup conflicts with existing invoices. No records imported.");ids.add(r.id);numbers.add(k);for(const e of r.events)events.add(e.id);}
+ for(const r of incoming){if(r.sourceRoot){if(roots.has(r.sourceRoot))throw Error("Backup conflicts with an existing source workflow. No records imported.");roots.add(r.sourceRoot)}const k=JSON.stringify(Object.values(keys(r)));if(ids.has(r.id)||numbers.has(k)||r.events.some(e=>events.has(e.id)))throw Error("Backup conflicts with existing invoices. No records imported.");ids.add(r.id);numbers.add(k);for(const e of r.events)events.add(e.id);}
  return incoming;
 }
 export {parseBackup,mergeBackup};

@@ -3,3 +3,5 @@
 @media(max-width:600px){main{padding-bottom:24px}.actions{position:static;border:1px solid var(--line);border-radius:12px;margin-top:16px;padding:12px}.buttons{justify-content:flex-start}.actions button{flex:1 1 auto}.brand{min-width:0}.brand>div{white-space:normal}.top{height:auto;min-height:68px}}
 
 #libraryPanel summary{cursor:pointer;font-weight:700;min-height:32px}#libraryPanel .fields{margin-top:12px}.libraryButtons{display:flex;flex-wrap:wrap;gap:6px}.libraryButtons button{font-size:12px;padding:7px 9px}#libraryStatus{font-size:13px;color:var(--muted);overflow-wrap:anywhere}#savedService,#savedBusiness,#savedCustomer{max-width:100%}
+
+#documentPanel summary{cursor:pointer;font-weight:700;min-height:32px}#documentPanel .fields{margin-top:12px}#documentInfo,#documentStatus{font-size:13px;color:var(--muted);overflow-wrap:anywhere}#savedDocument{max-width:100%}

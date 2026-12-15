@@ -1,0 +1,41 @@
+import {open} from "./tracker-store.mjs";
+import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue} from "./core/documents.mjs";
+import {createTrackedInvoice} from "./core/tracker.mjs";
+async function tx(names,mode,work){
+ const db=await open();try{return await new Promise((resolve,reject)=>{
+  const t=db.transaction(names,mode);let result,error;
+  const fail=e=>{error=e;try{t.abort()}catch{reject(e)}};
+  const req=(r,fn)=>{r.onsuccess=()=>{try{fn(r.result)}catch(e){fail(e)}};r.onerror=()=>fail(r.error?.name==="ConstraintError"?Error("A document of this type already exists for this workflow, or the invoice number is already used."):r.error)};
+  t.oncomplete=()=>resolve(result);t.onabort=()=>reject(error||t.error||Error("Document transaction aborted"));t.onerror=()=>{};
+  try{work(t,req,v=>result=v)}catch(e){fail(e)}
+ })}finally{db.close()}
+}
+const listDocuments=()=>tx(["documents"],"readonly",(t,q,done)=>q(t.objectStore("documents").getAll(),done));
+function saveDocument(input,active=null){return tx(["documents"],"readwrite",(t,q,done)=>{
+ const s=t.objectStore("documents");
+ if(!active){const r=newDocument(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
+ q(s.get(active.id),old=>{const r=reviseDocument(old,active.revision,input);q(s.put(r),()=>done(r))});
+})}
+function deriveDocument(active,target,date){return tx(["documents"],"readwrite",(t,q,done)=>{
+ const s=t.objectStore("documents");q(s.get(active.id),old=>{
+  if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
+  const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date);
+  q(s.add(r),()=>done(r));
+ });
+})}
+function deleteDocument(active){return tx(["documents"],"readwrite",(t,q,done)=>{
+ const s=t.objectStore("documents");q(s.get(active.id),old=>{
+  if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
+  if(old.status!=="draft"||old.sourceDocumentId)throw Error("Issued or linked documents cannot be deleted.");
+  q(s.index("sourceDocumentId").count(old.id),count=>{if(count)throw Error("Document is a conversion source and cannot be deleted.");q(s.delete(old.id),()=>done(true))});
+ });
+})}
+function issueDocument(active,input,asOf){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+ const s=t.objectStore("documents"),invoices=t.objectStore("invoices");q(s.get(active.id),old=>{
+  const d=prepareIssue(old,active.revision,input),r=createTrackedInvoice(d,crypto.randomUUID(),asOf);
+  Object.assign(r,{businessKey:r.business.normalize("NFKC").toLowerCase(),numberKey:r.number.normalize("NFKC").toLowerCase(),sourceDocumentId:d.sourceDocumentId,sourceRoot:d.sourceRoot});
+  const issued={...old,status:"issued",revision:old.revision+1,trackerId:r.id};
+  q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
+ });
+})}
+export {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument};

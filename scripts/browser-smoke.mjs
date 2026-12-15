@@ -190,6 +190,27 @@ try{
  }
  await page.setViewportSize({width:320,height:844});await page.goto(base+"/invoice-templates/");assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/templates-mobile.png",fullPage:true});
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+ const workflow=await browser.newContext({viewport:{width:390,height:844}}),w=await workflow.newPage(),we=[];
+ w.on("pageerror",e=>we.push(String(e)));w.on("dialog",d=>d.accept());
+ await w.goto(base+"/");await w.locator("#documentPanel summary").click();
+ await w.locator("#kind").selectOption("estimate");await w.locator("#business").fill("Workflow business");await w.locator("#customer").fill("Workflow customer");await w.locator("#number").fill("E-1");await w.locator('[data-key="description"]').fill("Service");await w.locator('[data-key="price"]').fill("100");
+ await w.locator("#saveDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
+ const rootId=await w.locator("#savedDocument").inputValue();
+ await w.locator("#convertTarget").selectOption("quote");await w.locator("#convertDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Linked quote created"));
+ assert.equal(await w.locator("#number").inputValue(),"");await w.locator("#number").fill("Q-1");await w.locator("#saveDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
+ await w.locator("#convertTarget").selectOption("invoice");await w.locator("#convertDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Linked invoice created"));
+ const invoiceId=await w.locator("#savedDocument").inputValue();await w.locator("#number").fill("I-1");await w.locator("#saveDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
+ await w.locator("#issue").click();await w.waitForFunction(()=>document.querySelector("#status").textContent.includes("Issued invoice added"));assert.equal(await w.locator("#number").isDisabled(),true);
+ await w.locator("#savedDocument").selectOption(rootId);await w.locator("#openDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
+ assert.equal(await w.locator("#number").inputValue(),"E-1");await w.locator("#convertTarget").selectOption("invoice");await w.locator("#convertDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("already exists"));
+ await w.locator("#deleteDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("cannot be deleted"));
+ // Two tabs reopen the same revision; second write must be rejected.
+ const w2=await workflow.newPage();w2.on("dialog",d=>d.accept());await w2.goto(base+"/");await w2.locator("#documentPanel summary").click();await w2.locator("#savedDocument").selectOption(rootId);await w2.locator("#openDocument").click();await w2.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
+ await w.locator("#notes").fill("first revision");await w.locator("#saveDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
+ await w2.locator("#notes").fill("stale revision");await w2.locator("#saveDocument").click();await w2.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("another tab"));
+ await w.reload();await w.locator("#documentPanel summary").click();await w.locator("#savedDocument").selectOption(invoiceId);await w.locator("#openDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await w.locator("#number").inputValue(),"I-1");assert.equal(await w.locator("#number").isDisabled(),true);
+ assert.equal(await w.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await w.screenshot({path:"artifacts/browser/document-library-mobile.png",fullPage:true});
+ await w.goto(base+"/tracker.html");assert.equal(await w.getByRole("button",{name:"View ledger"}).count(),1);assert.deepEqual(we,[]);await workflow.close();
  console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");
  await ctx.close();
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
