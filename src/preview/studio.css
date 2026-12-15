@@ -8,3 +8,36 @@
 
 /* Discount inputs: one full-width description followed by evenly sized controls. */
 #items .item{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#items .item label:first-child{grid-column:1/-1}#items .item label{min-width:0}#items .item input,#items .item select{min-width:0;width:100%}#items .item button{justify-self:end;width:44px}#paper td{overflow-wrap:anywhere}@media(max-width:480px){#items .item{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* V0.38 common workspace design rules; print layouts retain their own styling. */
+@media screen{
+:root{--gutter:clamp(16px,3vw,32px);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:100%;max-width:1240px;padding-inline:var(--gutter)}
+.top{width:100%;height:auto;min-height:68px;padding:12px max(var(--gutter),calc((100% - 1240px)/2 + var(--gutter)));gap:10px 16px;flex-wrap:wrap}
+.top .brand{min-width:0;max-width:100%;font-size:16px;white-space:normal}.top .brand small{font-size:11px;line-height:1.3}
+.top .mark{flex:0 0 36px}.top .back,.top .template-back{min-height:44px;display:inline-flex;align-items:center;font-size:14px}
+.workspace-menu{position:relative;margin-left:auto;flex:none}
+.workspace-menu summary{display:flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;list-style:none}
+.workspace-menu summary::-webkit-details-marker{display:none}.workspace-menu summary::after{content:"▾";margin-left:8px}
+.workspace-menu nav{position:absolute;z-index:20;top:calc(100% + 6px);right:0;width:min(264px,calc(100vw - 32px));padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0002}
+.workspace-menu nav a{display:flex;min-height:44px;align-items:center;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px;font-weight:600}
+.workspace-menu nav a:hover,.workspace-menu nav a:focus-visible{background:var(--soft)}
+.skip-link{position:absolute;top:8px;left:12px;z-index:30;padding:12px;background:var(--panel);color:var(--ink);transform:translateY(-160%)}.skip-link:focus{transform:none}
+.workspace-shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}.workspace-shortcuts a{display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;color:var(--ink);background:var(--panel);text-decoration:none;font-size:14px;font-weight:600}
+h1{font-size:clamp(26px,3vw,36px);line-height:1.17;letter-spacing:-.025em;overflow-wrap:anywhere}
+h2{font-size:19px;line-height:1.3;letter-spacing:-.01em}
+main>.muted,.heading .muted{font-size:15px;line-height:1.6;max-width:75ch}
+.notice,.tiny,.previewhead span{font-size:13px;line-height:1.55}
+.panel{min-width:0;padding:clamp(16px,2.2vw,24px);border-radius:12px}
+label{font-size:14px;line-height:1.4}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.layout,.ops-layout,.template-layout{gap:20px;align-items:start}
+.layout>* ,.ops-layout>* ,.template-layout>*{min-width:0}
+.libraryButtons button{font-size:13px;min-height:44px}.panel summary{min-height:44px;line-height:1.4;padding-block:8px;cursor:pointer}
+.paper{font-size:14px;padding:clamp(14px,2.5vw,32px)}.paper th{font-size:12px}
+.actions{position:static;margin-top:20px;border:1px solid var(--line);border-radius:12px;padding:14px;align-items:flex-start}
+.actions .buttons{justify-content:flex-start}.actions>div:first-child{max-width:42ch}
+main{padding-bottom:40px}
+@media(max-width:999px){.top .privacy{display:none}.top .back,.top .template-back{margin-left:auto}.top .workspace-menu{margin-left:0}.actions{display:block}.actions .buttons{margin-top:10px}.actions button{font-size:14px;padding:8px 10px}.fields{gap:12px}}
+@media(max-width:600px){.top .brand{flex:1 1 165px}.top .back,.top .template-back{display:none}.top #theme{font-size:13px;margin-left:0;padding:8px}.top .workspace-menu{margin-left:auto}.fields{grid-template-columns:minmax(0,1fr)}.toolbar label{flex:1 1 120px}.workspace-shortcuts a{flex:1 1 120px;justify-content:center}.paperhead{gap:8px}.paperhead strong{font-size:16px}.paper h2{font-size:19px}.paper th,.paper td{padding:8px 3px}.paper th{font-size:11px}.paper td{font-size:12px}.paper dl{max-width:100%}.actions button{flex:1 1 130px}}
+}
+@media print{.workspace-menu,.workspace-shortcuts,.skip-link{display:none!important}}

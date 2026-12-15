@@ -29,9 +29,26 @@ try{
  const page=await context.newPage();const errors=[],external=[],bad=[];
  page.on("pageerror",e=>errors.push(String(e)));page.on("response",r=>{if(r.status()>=400&&!r.url().endsWith("/favicon.ico"))bad.push(r.status()+" "+r.url())});page.on("request",r=>{if(!["http://localhost:4173","http://localhost:4174"].some(o=>r.url().startsWith(o+"/"))&&!r.url().startsWith("blob:"))external.push(r.url())});
  await mkdir("artifacts/browser",{recursive:true});
- await page.goto("http://localhost:4173/");assert.equal(await page.locator(".tool").count(),70);await page.screenshot({path:"artifacts/browser/public-home-mobile.png",fullPage:true});
+ const viewports=[320,360,390,1440];
+ async function checkWidths(label,kind){
+  for(const width of viewports){
+   await page.setViewportSize({width,height:width===1440?1000:844});
+   const state=await page.evaluate(kind=>{
+    const main=document.querySelector("main"),header=document.querySelector("header"),m=main.getBoundingClientRect(),h=header.getBoundingClientRect();
+    const visible=el=>el.getClientRects().length>0&&getComputedStyle(el).visibility!=="hidden";
+    const bad=Array.from(document.querySelectorAll("a,button,input,select,textarea")).filter(visible).filter(el=>{if(el.classList.contains("skip-link"))return false;const r=el.getBoundingClientRect();return r.width>0&&(r.left<-1||r.right>innerWidth+1)}).map(el=>el.id||el.textContent.trim().slice(0,35)||el.tagName);
+    return {scroll:document.documentElement.scrollWidth,view:innerWidth,main:m.width,header:h.width,bad,mainId:main.id,nav:!!document.querySelector(kind==="public"?".main-nav":".workspace-menu")};
+   },kind);
+   assert.ok(state.scroll<=width+1,label+" "+width+"px horizontal overflow "+JSON.stringify(state));
+   assert.deepEqual(state.bad,[],label+" "+width+"px control clipping");
+   assert.ok(state.main<=1241&&state.header<=width+1,label+" container size");
+   assert.equal(state.mainId,"main-content");assert.ok(state.nav,label+" missing navigation");
+  }
+  await page.setViewportSize({width:390,height:844});
+ }
+ await page.goto("http://localhost:4173/");assert.equal(await page.locator(".tool").count(),70);assert.equal(await page.locator(".directory-nav a").count(),6);for(const a of await page.locator(".directory-nav a").all()){const href=await a.getAttribute("href");assert.equal(await page.locator(href).count(),1)}await checkWidths("public home","public");await page.screenshot({path:"artifacts/browser/public-home-mobile.png",fullPage:true});
  for(const r of routes){
-  await page.goto("http://localhost:4173"+r.path);assert.equal(await page.locator("h1").count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"public overflow "+r.path);
+  await page.goto("http://localhost:4173"+r.path);assert.equal(await page.locator("h1").count(),1);await checkWidths("public "+r.path,"public");
   if([...receiptPaths,...coreDocumentPaths,...focusedIndustryPaths].includes(r.path)){for(const id of ["blank-word","blank-pdf","receipt-example"]){assert.equal(await page.locator('.receipt-actions a[href="#'+id+'"]').count(),1);assert.equal(await page.locator("#"+id).count(),1)}await page.setViewportSize({width:360,height:800});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"core document public 360px overflow");await page.screenshot({path:"artifacts/browser/"+r.path.split("/")[1]+"-360.png",fullPage:true});await page.setViewportSize({width:390,height:844})}
   const files=[];
   if(priorityContent[r.path]){
@@ -77,11 +94,15 @@ try{
   else if(core?.[1]==="tracker.html")await page.locator("#list").waitFor();
   else if(r.path.includes("calculator"))await page.locator("#calcResults dd").first().waitFor();
   else if(r.path.startsWith("/invoice-templates"))assert.equal(await page.locator("[data-template]").count(),12);
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"private overflow "+r.path);
+  await checkWidths("private "+r.path,"private");
+  const menu=page.locator(".workspace-menu > summary");await menu.focus();await page.keyboard.press("Enter");assert.equal(await page.locator(".workspace-menu").getAttribute("open"),"");assert.equal(await page.locator(".workspace-menu nav a").count(),7);assert.equal(await page.locator(".workspace-menu nav a").first().isVisible(),true);await page.keyboard.press("Enter");
+  if(["/invoice-generator/","/invoice/auto-repair/","/rent-receipt/","/purchase-order/","/invoice-tracker/","/invoice-templates/","/invoice-calculator/"].includes(r.path)){
+   const name=r.path.split("/").filter(Boolean).join("-");await page.setViewportSize({width:320,height:844});await page.screenshot({path:"artifacts/browser/ui-"+name+"-320.png",fullPage:true});await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:"artifacts/browser/ui-"+name+"-1440.png",fullPage:true});await page.setViewportSize({width:390,height:844});
+  }
   console.log("Entry route passed: "+r.path);
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(bad,[]);
  await page.setViewportSize({width:1440,height:1000});await page.goto("http://localhost:4173/");await page.screenshot({path:"artifacts/browser/public-home-desktop.png",fullPage:true});
  await page.goto("http://localhost:4173/invoice/auto-repair/");await page.screenshot({path:"artifacts/browser/public-auto-repair.png",fullPage:true});
- await context.close();console.log("All 70 public/private route pairs passed browser entry checks.");
+ await context.close();console.log("All 70 public/private route pairs passed browser entry, four viewport and workspace navigation checks.");
 }finally{if(browser)await browser.close();for(const s of servers)await new Promise(r=>s.close(r))}
