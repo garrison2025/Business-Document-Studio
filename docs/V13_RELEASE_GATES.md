@@ -47,3 +47,5 @@ V0.38: G05/G09 shared typography, containers, static navigation and four-width r
 V0.39: V0.38 full CI 49512883307 passed (564 viewport checks), artifact screenshots actually reviewed. V0.39 targeted visual refinements and mobile menu/format-anchor checks pending fresh CI. Formal UI approval, WCAG contrast audit, browser matrix and true Office checks remain open.
 
 V0.40: P12 directory and P16 completed fictional PDF examples address identified format/directory intent. Reproducible offline keyword audit accepts private V13 Markdown; exact text, format presence, semantic and current SERP columns remain separate. The script needs the private source to execute; CI does not assert 917 rows without that source. No canonical/sitemap activation or index approvals.
+
+V0.41: public page evidence export and planned internal-link contract implemented; audit with original source must verify actual 70-page links and 917 rows. Open Graph title/description only, not domain-dependent metadata. Production canonical, index/sitemap, live SERP and semantic assessment remain open.
