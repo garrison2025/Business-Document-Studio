@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {makeExampleInvoicePdf} from "../src/preview/example-invoice-pdf.mjs";
+test("completed PDF example is fixed fictional data and canonical amount",()=>{for(const paper of ["letter","a4"]){const x=makeExampleInvoicePdf(paper);assert.equal(x.snapshot.subtotal,"125.00");assert.equal(x.snapshot.tax,"9.60");assert.equal(x.snapshot.total,"129.60");assert.equal(Buffer.from(x.bytes).subarray(0,8).toString(),"%PDF-1.4");assert.ok(Buffer.from(x.bytes).includes(Buffer.from("FICTIONAL-EXAMPLE-NOT-FOR-ISSUE")));assert.ok(Buffer.from(x.bytes).includes(Buffer.from("USD 129.60")));}});

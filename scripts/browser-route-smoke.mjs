@@ -52,6 +52,13 @@ try{
   await page.goto("http://localhost:4173"+r.path);assert.equal(await page.locator("h1").count(),1);await checkWidths("public "+r.path,"public");await checkPublicMenu();
   if(priorityContent[r.path]){const ids=["blank-word","receipt-example",...(pdfPaths.includes(r.path)?["blank-pdf"]:[]),...(xlsxPaths.includes(r.path)?["blank-excel"]:[])];for(const id of ids){assert.equal(await page.locator('.receipt-actions a[href="#'+id+'"]').count(),1,r.path+" "+id);assert.equal(await page.locator("#"+id).count(),1,r.path+" "+id)}assert.ok(await page.locator(".receipt-actions").isVisible());}
   if([...receiptPaths,...coreDocumentPaths,...focusedIndustryPaths].includes(r.path)){for(const id of ["blank-word","blank-pdf","receipt-example"]){assert.equal(await page.locator('.receipt-actions a[href="#'+id+'"]').count(),1);assert.equal(await page.locator("#"+id).count(),1)}await page.setViewportSize({width:360,height:800});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"core document public 360px overflow");await page.screenshot({path:"artifacts/browser/"+r.path.split("/")[1]+"-360.png",fullPage:true});await page.setViewportSize({width:390,height:844})}
+  if(r.path==="/invoice-templates/"){
+   assert.equal(await page.locator(".directory-formats article").count(),5);assert.equal(await page.locator(".industry-directory details").count(),5);
+   for(const d of await page.locator(".industry-directory details").all())await d.locator("summary").click();
+   assert.equal(await page.locator(".industry-directory a[download]").count(),32);
+   await checkWidths("expanded template directory","public");
+   assert.ok(await page.locator(".industry-directory a[download]").first().isVisible());
+  }
   const files=[];
   if(priorityContent[r.path]){
    assert.equal(await page.locator(".questions details").count(),priorityContent[r.path].faq.length);
@@ -66,7 +73,7 @@ try{
   }
   if(pdfPaths.includes(r.path))for(const paper of ["letter","a4"])files.push(["blank-"+paper+".pdf","printable","structured-"+r.path.split("/").filter(Boolean).join("-")+"-"+paper+".pdf"]);
   if(xlsxPaths.includes(r.path))files.push(["blank-template.xlsx","manual"]);
-  if(r.path==="/invoice-templates/pdf/")for(const paper of ["letter","a4"])for(const kind of ["fillable","printable"])files.push([kind+"-"+paper+".pdf",kind,"public-"+kind+"-"+paper+".pdf"]);
+  if(r.path==="/invoice-templates/pdf/")for(const paper of ["letter","a4"])for(const kind of ["fillable","printable","example"])files.push([kind+"-"+paper+".pdf",kind,"public-"+kind+"-"+paper+".pdf"]);
   for(const [filename,type,artifact] of files){
    const href=r.path+filename;assert.equal(await page.locator('a[download][href="'+href+'"]').count(),1,"Missing download "+href);
    // Each independent file gets a fresh browsing context: do not depend on permission/throttling state

@@ -188,10 +188,10 @@ export const priorityContent={
     ]
   },
   "/invoice-templates/": {
-    "title": "Free invoice templates and examples",
+    "title": "Free invoice templates and examples by industry and format",
     "template": true,
     "steps": [
-      "Choose an invoice design based on document density and business needs.",
+      "Browse five file formats or expand one of five industry groups to choose a template that fits your work.",
       "Download a blank file or open the template gallery to select from twelve designs and five format pages.",
       "Fill in the details and check calculations, file compatibility and print layout before issuing."
     ],

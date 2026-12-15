@@ -79,3 +79,13 @@ for file in files:
                 assert block[0] >= 0 and block[1] >= 0 and block[2] <= page.rect.width + 0.1 and block[3] <= page.rect.height + 0.1, (file, block)
         d[0].get_pixmap(matrix=fitz.Matrix(1, 1)).save(p / (file.stem + ".png"))
 print("34/34 structured printable PDFs opened, text and page bounds verified, first pages rendered.")
+
+for paper, size in [("letter",(612,792)),("a4",(595,842))]:
+    with fitz.open(p / f"public-example-{paper}.pdf") as d:
+        assert not d.is_repaired and len(d)==1
+        page=d[0]
+        assert tuple(page.rect)[2:]==size and not list(page.widgets())
+        txt=page.get_text()
+        assert "FICTIONAL-EXAMPLE-NOT-FOR-ISSUE" in txt and "FICTIONAL EXAMPLE" in txt and "USD 129.60" in txt, txt
+        page.get_pixmap(matrix=fitz.Matrix(1,1)).save(p/f"public-example-{paper}.png")
+print("2/2 completed fictional example PDFs independently opened, extracted and rendered.")

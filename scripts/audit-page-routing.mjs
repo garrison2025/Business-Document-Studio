@@ -29,3 +29,6 @@ for(const p of xlsxPaths){const b=await readFile("dist/public-preview"+p+"blank-
 console.log("17 routes: printable PDF Letter/A4; 4 routes: manual task-specific XLSX.");
 
 const tracker=await readFile("dist/public-preview/invoice-tracker/invoice-tracker-template.xlsx");assert.equal(tracker.readUInt32LE(0),0x04034b50);assert.ok(tracker.includes(Buffer.from("CHECK INPUT")));assert.ok(tracker.includes(Buffer.from("A6:O106")));
+
+const directory=await readFile("dist/public-preview/invoice-templates/index.html","utf8");assert.equal((directory.match(/class="directory-list"/g)||[]).length,5);for(const r of routes.filter(r=>r.path.startsWith("/invoice/")))assert.ok(directory.includes('download href="'+r.path+'blank-template.docx"'),r.path);
+for(const paper of ["letter","a4"]){const b=await readFile("dist/public-preview/invoice-templates/pdf/example-"+paper+".pdf");assert.equal(b.subarray(0,8).toString(),"%PDF-1.4");assert.ok(b.includes(Buffer.from("FICTIONAL-EXAMPLE-NOT-FOR-ISSUE")));assert.ok(!b.includes(Buffer.from("/AcroForm")));}

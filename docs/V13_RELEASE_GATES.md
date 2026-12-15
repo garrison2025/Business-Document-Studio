@@ -45,3 +45,5 @@ V0.37: generic Quick Create line discounts, canonical calculation and snapshot e
 V0.38: G05/G09 shared typography, containers, static navigation and four-width route tests implemented; manual screenshot inspection, zoom/contrast/touch and Firefox/Safari/Edge still open. G03/G02 and line-discount browser tests passed at V0.37 core smoke step; full route/PDF regression remains separate until final CI.
 
 V0.39: V0.38 full CI 49512883307 passed (564 viewport checks), artifact screenshots actually reviewed. V0.39 targeted visual refinements and mobile menu/format-anchor checks pending fresh CI. Formal UI approval, WCAG contrast audit, browser matrix and true Office checks remain open.
+
+V0.40: P12 directory and P16 completed fictional PDF examples address identified format/directory intent. Reproducible offline keyword audit accepts private V13 Markdown; exact text, format presence, semantic and current SERP columns remain separate. The script needs the private source to execute; CI does not assert 917 rows without that source. No canonical/sitemap activation or index approvals.
