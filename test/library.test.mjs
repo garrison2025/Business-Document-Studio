@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {party,catalog} from "../src/core/library.mjs";
+test("canonical party names are scoped by type",()=>{assert.equal(party("business"," Acme ").key,party("business","ACME").key);assert.notEqual(party("customer","ACME").key,party("business","ACME").key);assert.throws(()=>party("customer"," "))});
+test("catalog is currency-specific and uses exact amount checks",()=>{const v={description:"Labor",price:"19.99",taxRate:"8.25"};assert.notEqual(catalog(v,"USD").key,catalog(v,"EUR").key);assert.equal(catalog(v,"USD").price,"19.99");assert.throws(()=>catalog({...v,price:"-1"},"USD"));assert.throws(()=>catalog({...v,taxRate:"101"},"USD"));assert.throws(()=>catalog(v,"XYZ"))});

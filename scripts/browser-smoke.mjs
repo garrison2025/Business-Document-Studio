@@ -95,6 +95,24 @@ try{
  await page.locator("#backupFile").setInputFiles({name:"invalid.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({schemaVersion:1,invoices:[invalid]}))});
  await page.waitForFunction(()=>document.querySelector("#trackerError").textContent.includes("Invalid invoice state"));
  assert.equal(await page.getByRole("button",{name:"View ledger"}).count(),2);
+ await page.goto(base+"/index.html");
+ await page.locator("#libraryPanel summary").click();
+ await page.locator("#business").fill("Reusable QA business");
+ await page.locator("#customer").fill("Reusable QA customer");
+ await page.locator('[data-key="description"]').fill("Reusable QA service");
+ await page.locator('[data-key="price"]').fill("25.00");
+ for(const id of ["saveBusiness","saveCustomer","saveService"]){await page.locator("#libraryStatus").evaluate(el=>el.textContent="");await page.locator("#"+id).click();await page.waitForFunction(()=>document.querySelector("#libraryStatus").textContent.includes("updated"))}
+ await page.reload();await page.locator("#libraryPanel summary").click();
+ await page.waitForFunction(()=>document.querySelector("#savedService").options.length===2);
+ await page.locator("#savedBusiness").selectOption({index:1});await page.locator("#useBusiness").click();
+ await page.locator("#savedCustomer").selectOption({index:1});await page.locator("#useCustomer").click();
+ await page.locator("#savedService").selectOption({index:1});await page.locator("#useService").click();
+ assert.equal(await page.locator("#business").inputValue(),"Reusable QA business");
+ assert.equal(await page.locator("#customer").inputValue(),"Reusable QA customer");
+ assert.equal(await page.locator('[data-key="description"]').last().inputValue(),"Reusable QA service");
+ assert.equal(await page.locator("#totals dd").last().textContent(),"USD 25.00");
+ await page.locator("#currency").selectOption("EUR");assert.equal(await page.locator("#savedService option").count(),1);
+ await page.screenshot({path:"artifacts/browser/local-library.png",fullPage:true});
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");
  await ctx.close();

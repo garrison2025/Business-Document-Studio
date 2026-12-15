@@ -10,3 +10,5 @@ V0.4: standalone selectable-text PDF download, repeated page headers, wrapping, 
 V0.5: issued invoice tracker with one IndexedDB record per invoice, unique normalized business/number, revision-safe ledger writes, confirmed payment/credit/refund/reversal, currency-separated summary, search/filter, linked receipt print view and JSON export (restore not yet implemented). No automatic sends or payment processing. Not the final full customer/catalog database, ledger import or downloadable formula tracker. Browser verification required. 
 
 V0.6 tracker JSON import: 10 MB, version 1, replay verified ledger, canonical identity keys, conflict rejects entire atomic add-only import. No overwrite, no full workspace recovery yet. Browser tests include duplicate, malformed and valid merge.
+
+V0.6 also adds an optional local shortcut library for business/customer names and services (description, price, tax, currency), with explicit save/use/delete, no auto overwrite, no sample saving. Not a full customer/address/logo database. Tracker backup does not yet include these shortcuts or draft records. Full workspace backup remains a release gate.

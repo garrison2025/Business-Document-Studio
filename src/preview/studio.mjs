@@ -1,3 +1,4 @@
+import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
 import {makePdf} from "./pdf.mjs";
 import {invoice,dueDate} from "./core/calculations.mjs";
@@ -29,3 +30,19 @@ $("xlsxFormula").onclick=()=>{if(ready())try{download(makeFormulaXlsx(current,sn
 $("pdf").onclick=()=>{if(ready())try{download(makePdf(current,snapshot),"application/pdf","pdf")}catch(e){status("PDF export failed: "+e.message)}};
 $("issue").onclick=async()=>{if(!ready()||current.kind!=="invoice")return;if(!confirm("Confirm that this invoice has actually been issued. This stores a local tracker record; it does not send the invoice."))return;const b=$("issue");b.disabled=true;try{await saveIssued({...current,total:snapshot.total,confirmed:true},today());status("Issued invoice added to tracker.")}catch(e){status("Tracker save failed: "+e.message)}finally{render()}};
 $("print").onclick=()=>{if(ready())window.print()};apply(blank());
+let library=[];
+const libStatus=v=>$("libraryStatus").textContent=v;
+function fillLibrary(){for(const [id,kind] of [["savedBusiness","business"],["savedCustomer","customer"],["savedService","catalog"]]){const select=$(id),previous=select.value;select.replaceChildren(new Option("Choose an entry",""));for(const entry of library.filter(x=>x.kind===kind&&(kind!=="catalog"||x.currency===$("currency").value))){select.append(new Option(kind==="catalog"?entry.description+" · "+entry.currency+" "+entry.price:entry.name,entry.key))}if([...select.options].some(x=>x.value===previous))select.value=previous}}
+async function refreshLibrary(){library=await listLibrary();fillLibrary()}
+async function libraryAction(fn){try{if(example)throw Error("Clear example mode before editing saved details.");await fn();await refreshLibrary();libStatus("Local library updated.")}catch(e){libStatus(e.name==="ConstraintError"?"Entry already exists. Remove it first to change saved values.":e.message)}}
+function selectedEntry(id){const e=library.find(x=>x.key===$(id).value);if(!e)throw Error("Select a saved entry first.");return e}
+for(const [kind,label] of [["business","Business"],["customer","Customer"]]){
+ $("save"+label).onclick=()=>libraryAction(()=>addParty(kind,$(kind).value));
+ $("use"+label).onclick=()=>{try{if(example)throw Error("Clear example mode first.");$(kind).value=selectedEntry("saved"+label).name;render();libStatus("Saved "+kind+" applied.")}catch(e){libStatus(e.message)}};
+ $("delete"+label).onclick=()=>libraryAction(async()=>{const e=selectedEntry("saved"+label);if(!confirm("Remove this saved shortcut? Existing documents stay unchanged."))return;await deleteEntry(e.key)});
+}
+$("saveService").onclick=()=>libraryAction(()=>addCatalog(read().lines[0],$("currency").value));
+$("useService").onclick=()=>{try{if(example)throw Error("Clear example mode first.");const e=selectedEntry("savedService");if(e.currency!==$("currency").value)throw Error("Currency mismatch");if($("items").children.length>=1000)throw Error("Line limit reached.");addLine({description:e.description,quantity:"1",price:e.price,taxRate:e.taxRate});render();libStatus("Saved service added.")}catch(e){libStatus(e.message)}};
+$("deleteService").onclick=()=>libraryAction(async()=>{const e=selectedEntry("savedService");if(!confirm("Remove this saved service? Existing documents stay unchanged."))return;await deleteEntry(e.key)});
+$("currency").addEventListener("change",fillLibrary);$("libraryPanel").addEventListener("toggle",()=>{if($("libraryPanel").open)refreshLibrary().catch(e=>libStatus(e.message))});
+
