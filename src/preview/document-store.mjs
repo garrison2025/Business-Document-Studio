@@ -1,3 +1,5 @@
+import {recordDeposit,depositEvent,depositKey} from "./core/advance-payment.mjs";
+import {addTrackedEvent} from "./core/tracker.mjs";
 import {startWorkOrder,updateWork,convertWork} from "./core/work-workflow.mjs";
 import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
@@ -30,17 +32,18 @@ function deriveDocument(active,target,date){return tx(["documents"],"readwrite",
 function deleteDocument(active){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  if(old.status!=="draft"||quoteLocked(old)||old.sourceDocumentId)throw Error("Issued or linked documents cannot be deleted.");
+  if(old.status!=="draft"||quoteLocked(old)||old.sourceDocumentId||old.advancePayment)throw Error("Issued or linked documents cannot be deleted.");
   q(s.index("sourceDocumentId").count(old.id),count=>{if(count)throw Error("Document is a conversion source and cannot be deleted.");q(s.delete(old.id),()=>done(true))});
  });
 })}
 function issueDocument(active,input,asOf,industryInput=null){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents"),invoices=t.objectStore("invoices");q(s.get(active.id),old=>{
   if(old?.industryInput){if(!industryInput||JSON.stringify(canonicalIndustry(industryInput).input)!==JSON.stringify(old.industryInput))throw Error("Save industry changes before issuing.")}else if(industryInput)throw Error("Invalid industry record");
-  const d=prepareIssue(old,active.revision,input),r=createTrackedInvoice(d,crypto.randomUUID(),asOf);
+  const d=prepareIssue(old,active.revision,input);let r=createTrackedInvoice(d,crypto.randomUUID(),asOf);
   Object.assign(r,{businessKey:r.business.normalize("NFKC").toLowerCase(),numberKey:r.number.normalize("NFKC").toLowerCase(),sourceDocumentId:d.sourceDocumentId,sourceRoot:d.sourceRoot});
   const issued={...old,status:"issued",revision:old.revision+1,trackerId:r.id,history:old.industryInput?[]:archiveRevision(old)};
-  q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
+  const write=()=>q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
+  if(old.advancePayment){const e=depositEvent(old,asOf);q(invoices.getAll(),rows=>{if(rows.some(x=>x.events.some(p=>p.id===e.id||p.advanceDocumentId!==undefined&&depositKey({...p,business:x.business,currency:x.currency})===depositKey(old.advancePayment))))throw Error("Deposit already linked to an issued invoice.");r=addTrackedEvent(r,e,asOf,{allowAdvance:true});write()})}else write();
  });
 })}
 export {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument};
@@ -117,3 +120,15 @@ function changeWork(active,action,input,asOf){
  });
 }
 export {changeWork};
+
+function saveContractorDeposit(active,details,asOf){
+ return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+  const s=t.objectStore("documents");q(s.get(active.id),old=>{
+   const next=recordDeposit(old,active.revision,details,crypto.randomUUID(),asOf),key=depositKey(next.advancePayment);
+   q(s.getAll(),docs=>{if(docs.some(x=>x.advancePayment&&depositKey(x.advancePayment)===key))throw Error("Deposit reference already recorded.");
+    q(t.objectStore("invoices").getAll(),invoices=>{if(invoices.some(x=>x.events.some(e=>e.kind==="payment"&&e.reference&&depositKey({...e,business:x.business,currency:x.currency})===key)))throw Error("Payment reference already recorded in the tracker.");q(s.put(next),()=>done(next))});
+   });
+  });
+ });
+}
+export {saveContractorDeposit};

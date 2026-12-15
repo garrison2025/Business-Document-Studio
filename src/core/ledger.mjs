@@ -16,7 +16,9 @@ function projectLedger(invoice,events=[],asOf){
  for(const e of events){
   const eid=identifier(e.id);if(seen.has(eid))throw Error("Duplicate ledger event");seen.add(eid);
   if(e.invoiceId!==id||e.currency!==invoice.currency||e.confirmed!==true)throw Error("Unconfirmed or mismatched ledger event");
-  date(e.date);if(e.date<invoice.issueDate)throw Error("Event predates invoice");
+  date(e.date);if(e.date>asOf)throw Error("Event is in the future");
+  const advance=e.advanceDocumentId!==undefined;if(advance&&(e.kind!=="payment"||!invoice.sourceDocumentId||e.advanceDocumentId!==invoice.sourceDocumentId||e.date>invoice.issueDate||typeof e.reference!=="string"||!e.reference.trim()||typeof e.method!=="string"||!e.method.trim()))throw Error("Invalid pre-issue deposit link");
+  if(e.date<invoice.issueDate&&!advance)throw Error("Event predates invoice");
   const n=amount(e.amount,dp);if(n<=0n)throw Error("Amount must be positive");
   if(e.kind==="payment"){payments.set(eid,{amount:n,refunded:0n,date:e.date});paid+=n;}
   else if(e.kind==="refund"){const p=payments.get(e.reversesId);if(!p||e.date<p.date||p.refunded+n>p.amount)throw Error("Refund exceeds available original payment");p.refunded+=n;refund+=n;}

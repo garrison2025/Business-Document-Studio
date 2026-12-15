@@ -10,9 +10,10 @@ function createTrackedInvoice(input,id,asOf){
  if(inv.issueDate>asOf)throw Error("Issue date cannot be in the future");
  projectLedger(inv,[],asOf);return inv;
 }
-function addTrackedEvent(record,event,asOf){
+function addTrackedEvent(record,event,asOf,{allowAdvance=false}={}){
  if(event.date>asOf)throw Error("Only already-confirmed events may be recorded");
  const e={id:event.id,invoiceId:record.id,currency:record.currency,kind:event.kind,date:event.date,amount:event.amount,confirmed:event.confirmed===true,reversesId:event.reversesId||"",method:typeof event.method==="string"?event.method.slice(0,80):"",reference:typeof event.reference==="string"?event.reference.slice(0,120):""};
+ if(event.advanceDocumentId!==undefined){if(!allowAdvance||record.events.some(x=>x.advanceDocumentId))throw Error("Pre-issue deposit can only be linked once at issuance.");e.advanceDocumentId=event.advanceDocumentId;}
  if(event.kind==="credit"&&event.reason!==undefined){
   e.reason=text(event.reason,500);e.reference=text(event.reference,120);
   const key=e.reference.normalize("NFKC").toLowerCase();

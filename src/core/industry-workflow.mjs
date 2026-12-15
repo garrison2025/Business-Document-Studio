@@ -1,3 +1,4 @@
+import {checkDepositEdit} from "./advance-payment.mjs";
 import {quoteLocked,assertQuoteConversion} from "./quote-lifecycle.mjs";
 import {compileIndustry} from "./industry.mjs";
 import {profiles,industryRoutes} from "./industry-config.mjs";
@@ -33,7 +34,7 @@ function reviseIndustry(old,revision,input){
  if(!old?.industryInput||old.revision!==revision)throw Error("Document changed in another tab. Reopen it first.");
  if(old.status!=="draft"||quoteLocked(old))throw Error("Issued documents are read-only.");
  const x=canonicalIndustry(input);if(x.input.path!==old.industryInput.path)throw Error("Start a new draft or use linked conversion to change type.");
- if(JSON.stringify(x.input)===JSON.stringify(old.industryInput))return old;
+ checkDepositEdit(old,{document:x.projection});if(JSON.stringify(x.input)===JSON.stringify(old.industryInput))return old;
  return {...old,revision:old.revision+1,document:x.projection,industryInput:x.input};
 }
 function industryTargets(path){

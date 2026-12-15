@@ -13,7 +13,7 @@ function parseBackup(raw,asOf){
   if(v.sourceRoot!==undefined||v.sourceDocumentId!==undefined){r.sourceRoot=id(v.sourceRoot);r.sourceDocumentId=id(v.sourceDocumentId);if(roots.has(r.sourceRoot))throw Error("Duplicate source workflow in backup");roots.add(r.sourceRoot)}
   const k=keys(r),compound=JSON.stringify([k.businessKey,k.numberKey]);
   if(ids.has(r.id)||numbers.has(compound))throw Error("Duplicate invoice in backup");ids.add(r.id);numbers.add(compound);
-  for(const input of v.events){const e=strictObject(input);if(++count>50000)throw Error("Too many ledger events");if(e.invoiceId!==r.id||e.currency!==r.currency||e.confirmed!==true)throw Error("Invalid backup ledger reference");const eid=id(e.id);if(eventIds.has(eid))throw Error("Duplicate event in backup");eventIds.add(eid);if(typeof e.method!=="string"||e.method.length>80||typeof e.reference!=="string"||e.reference.length>120)throw Error("Invalid event metadata");r=addTrackedEvent(r,e,asOf)}
+  for(const input of v.events){const e=strictObject(input);if(++count>50000)throw Error("Too many ledger events");if(e.invoiceId!==r.id||e.currency!==r.currency||e.confirmed!==true)throw Error("Invalid backup ledger reference");const eid=id(e.id);if(eventIds.has(eid))throw Error("Duplicate event in backup");eventIds.add(eid);if(typeof e.method!=="string"||e.method.length>80||typeof e.reference!=="string"||e.reference.length>120)throw Error("Invalid event metadata");r=addTrackedEvent(r,e,asOf,{allowAdvance:true})}
   if(v.status==="void"){if(!v.voidInfo)throw Error("Missing void confirmation");r=voidTrackedInvoice(r,r.revision,v.voidInfo,asOf)}
   return {...r,...k};
  });

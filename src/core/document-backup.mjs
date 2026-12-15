@@ -1,3 +1,4 @@
+import {validateDeposit,depositEvent,depositKey} from "./advance-payment.mjs";
 import {validateVoidInfo} from "./tracker.mjs";
 import {validateWorkOrder,checkWorkInvoice} from "./work-workflow.mjs";
 import {validateQuoteLifecycle} from "./quote-lifecycle.mjs";
@@ -20,6 +21,7 @@ function canonical(v,asOf){
  if(v.quoteLifecycle!==undefined)r.quoteLifecycle=validateQuoteLifecycle({...r,quoteLifecycle:v.quoteLifecycle},asOf);
  if(v.workOrder!==undefined)r.workOrder=validateWorkOrder(r,v.workOrder,asOf);
  if(v.workOrderId!==undefined||v.workRevision!==undefined){r.workOrderId=id(v.workOrderId);r.workRevision=rev(v.workRevision);if(r.kind!=="invoice"||r.industryInput||!r.sourceDocumentId)throw Error("Invalid work invoice reference");}
+ if(v.advancePayment!==undefined)r.advancePayment=validateDeposit(r,v.advancePayment,asOf);
  if(v.status==="issued"){
   if(r.kind!=="invoice"||revision===0||!document.business.trim()||!document.customer.trim()||!document.number.trim()||document.lines.some(l=>!l.description.trim()))throw Error("Invalid issued document");
   r.trackerId=id(v.trackerId);
@@ -30,7 +32,9 @@ function canonical(v,asOf){
 function validateGraph(documents,invoices){
  const byId=new Map(),workflow=new Set(),trackerById=new Map(invoices.map(r=>[r.id,r])),trackerByRoot=new Map(invoices.filter(r=>r.sourceRoot).map(r=>[r.sourceRoot,r])),roots=new Set();
  for(const r of documents){if(byId.has(r.id)||workflow.has(r.workflowKey))throw Error("Duplicate document or conversion workflow");byId.set(r.id,r);workflow.add(r.workflowKey);roots.add(r.rootId)}
- const workIds=new Set(byId.keys());
+ const workIds=new Set(byId.keys()),depositIds=new Set(),depositKeys=new Set(),ledgerIds=new Set(invoices.flatMap(x=>x.events.map(e=>e.id)));
+ for(const r of documents)if(r.advancePayment){const p=r.advancePayment,k=depositKey(p);if(depositIds.has(p.id)||depositKeys.has(k)||byId.has(p.id)||r.status==="draft"&&ledgerIds.has(p.id))throw Error("Duplicate deposit payment");depositIds.add(p.id);depositKeys.add(k);}
+
  for(const r of documents)if(r.workOrder){for(const x of [r.workOrder,...r.workOrder.changes]){if(workIds.has(x.id))throw Error("Duplicate work identity");workIds.add(x.id)}}
  for(const r of documents){
   if(r.workOrderId)checkWorkInvoice(byId.get(r.sourceDocumentId)||{},r);
@@ -41,6 +45,7 @@ function validateGraph(documents,invoices){
   if(r.status==="issued"){
    const t=trackerById.get(r.trackerId),d=r.document;
    if(!t||JSON.stringify(t.voidInfo)!==JSON.stringify(r.voidInfo)||t.sourceRoot!==r.rootId||t.sourceDocumentId!==r.id||t.total!==calculate(d).total||t.business!==d.business.trim()||t.customer!==d.customer.trim()||t.number!==d.number.trim()||t.currency!==d.currency||t.issueDate!==d.issueDate||t.dueDate!==d.dueDate)throw Error("Issued document and tracker record do not match");
+   const linked=t.events.filter(e=>e.advanceDocumentId!==undefined);if(r.advancePayment){const p=r.advancePayment,e=linked[0];if(linked.length!==1||!e||e.id!==p.id||e.advanceDocumentId!==r.id||e.amount!==p.amount||e.date!==p.date||e.method!==p.method||e.reference!==p.reference)throw Error("Deposit and linked ledger payment differ.");}else if(linked.length)throw Error("Missing source deposit");
   }else if(r.kind==="invoice"&&trackerByRoot.has(r.rootId))throw Error("Draft conflicts with an already issued workflow");
  }
  let detached=0;
