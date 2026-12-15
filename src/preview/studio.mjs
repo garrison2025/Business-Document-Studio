@@ -7,13 +7,13 @@ import {invoice,dueDate} from "./core/calculations.mjs";
 import {makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx} from "./exports.mjs";
 const $=id=>document.getElementById(id), ids=["kind","currency","style","business","customer","number","issueDate","dueDate","discount","shipping","shippingRate","notes"];
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
-let example=false,current=null,snapshot=null,activeDocument=null;
+let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false;
 const status=s=>$("status").textContent=s, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
 function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
 function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){if($("items").children.length>=1000)return;const r=document.createElement("div");r.className="item";for(const [label,k] of [["Description","description"],["Qty","quantity"],["Rate","price"],["Tax %","taxRate"]])r.append(field(label,k,d[k]));const b=document.createElement("button");b.type="button";b.textContent="×";b.setAttribute("aria-label","Remove line item");b.onclick=()=>{r.remove();if(!$("items").children.length)addLine();render()};r.append(b);$("items").append(r)}
 function read(){return {...Object.fromEntries(ids.map(id=>[id,$(id).value])),inclusive:$("inclusive").checked,example,lines:Array.from($("items").children,r=>Object.fromEntries(Array.from(r.querySelectorAll("input"),i=>[i.dataset.key,i.value])))}}
 function calc(d){if(!["invoice","estimate","quote"].includes(d.kind)||!["USD","EUR","GBP","CAD","AUD","JPY","KWD"].includes(d.currency))throw Error("Invalid document type or currency.");dueDate({date:d.issueDate,net_days:0});dueDate({date:d.dueDate,net_days:0});if(d.dueDate<d.issueDate)throw Error("Due date / validity cannot precede issue date.");const dp=precision(d.currency),s=invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp});return {...s,gross:d.lines.map(l=>invoice({lines:[[l.quantity,l.price,"0"]],dp}).total)}}
-function render(){const d=current=read();$("paper").className="paper "+d.style;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [l.description||"Item",l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Discount",d.discount],["Shipping",d.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=e.message||"Check amounts and dates."}for(const id of ["print","pdf","docx","xlsx"])$(id).disabled=!snapshot||example;$("xlsxFormula").disabled=!snapshot||example||!formulaCompatible(d);$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued";updateDocumentControls()}
+function render(){const d=current=read();$("paper").className="paper "+d.style;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [l.description||"Item",l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Discount",d.discount],["Shipping",d.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=e.message||"Check amounts and dates."}for(const id of ["print","pdf","docx","xlsx"])$(id).disabled=!snapshot||example;$("xlsxFormula").disabled=!snapshot||example||!formulaCompatible(d);$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;updateDocumentControls()}
 function blank(){return {kind:"invoice",currency:"USD",style:"classic",business:"",customer:"",number:"",issueDate:today(),dueDate:dueDate({date:today(),net_days:30}),discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"",quantity:"1",price:"0",taxRate:"0"}]}}
 function apply(d){for(const id of ids)$(id).value=d[id];$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
 function validate(d){if(!d||!ids.every(k=>typeof d[k]==="string"&&d[k].length<=5000)||!["classic","modern","minimal"].includes(d.style)||typeof d.inclusive!=="boolean"||!Array.isArray(d.lines)||!d.lines.length||d.lines.length>1000||!d.lines.every(l=>l&&["description","quantity","price","taxRate"].every(k=>typeof l[k]==="string"&&l[k].length<=500)))throw Error("Invalid draft.");calc(d);return d}
@@ -30,7 +30,7 @@ $("docx").onclick=()=>{if(ready())try{download(makeDocx(current,snapshot),"appli
 $("xlsx").onclick=()=>{if(ready())try{download(makeXlsx(current,snapshot),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
 $("xlsxFormula").onclick=()=>{if(ready())try{download(makeFormulaXlsx(current,snapshot),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
 $("pdf").onclick=()=>{if(ready())try{download(makePdf(current,snapshot),"application/pdf","pdf")}catch(e){status("PDF export failed: "+e.message)}};
-$("issue").onclick=async()=>{if(!ready()||current.kind!=="invoice")return;if(!confirm("Confirm that this invoice has actually been issued. This stores a local tracker record; it does not send the invoice."))return;const b=$("issue");b.disabled=true;try{if(activeDocument){activeDocument=await issueDocument(activeDocument,current,today());await refreshDocuments();apply(activeDocument.document)}else await saveIssued({...current,total:snapshot.total,confirmed:true},today());status("Issued invoice added to tracker.")}catch(e){status("Tracker save failed: "+e.message)}finally{render()}};
+$("issue").onclick=async()=>{if(!ready()||current.kind!=="invoice")return;if(!confirm("Confirm that this invoice has actually been issued. This stores a local tracker record; it does not send the invoice."))return;const b=$("issue");b.disabled=true;try{if(activeDocument){documentBusy=true;render();activeDocument=await issueDocument(activeDocument,current,today());apply(activeDocument.document);try{await refreshDocuments()}catch(e){docMessage("Issued; library list refresh failed: "+e.message)}}else await saveIssued({...current,total:snapshot.total,confirmed:true},today());status("Issued invoice added to tracker.")}catch(e){status("Tracker save failed: "+e.message)}finally{documentBusy=false;render()}};
 $("print").onclick=()=>{if(ready())window.print()};apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});
 let library=[];
 const libStatus=v=>$("libraryStatus").textContent=v;
@@ -51,24 +51,25 @@ $("currency").addEventListener("change",fillLibrary);$("libraryPanel").addEventL
 
 function docDirty(){try{return !!activeDocument&&JSON.stringify(cleanDocument(read()))!==JSON.stringify(activeDocument.document)}catch{return true}}
 function updateDocumentControls(){
- const issued=activeDocument?.status==="issued",dirty=docDirty();
- $("kind").disabled=!!activeDocument;
- for(const id of ids.filter(x=>x!=="kind"))$(id).disabled=issued;
- $("inclusive").disabled=issued;$("add").disabled=issued;
- for(const e of $("items").querySelectorAll("input,button"))e.disabled=issued;
- $("sample").disabled=!!activeDocument;$("save").disabled=!!activeDocument;$("restore").disabled=!!activeDocument;
- $("saveDocument").disabled=example||issued;
- $("copyDocument").disabled=!activeDocument||dirty;
- $("deleteDocument").disabled=!activeDocument||issued||!!activeDocument?.sourceDocumentId;
+ const issued=activeDocument?.status==="issued",dirty=docDirty(),locked=issued||documentBusy;
+ $("kind").disabled=!!activeDocument||documentBusy;
+ for(const id of ids.filter(x=>x!=="kind"))$(id).disabled=locked;
+ $("inclusive").disabled=locked;$("add").disabled=locked;
+ for(const e of $("items").querySelectorAll("input,button"))e.disabled=locked;
+ $("sample").disabled=!!activeDocument||documentBusy;$("save").disabled=!!activeDocument||documentBusy;$("restore").disabled=!!activeDocument||documentBusy;
+ $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;
+ $("saveDocument").disabled=example||locked;
+ $("copyDocument").disabled=!activeDocument||dirty||documentBusy;
+ $("deleteDocument").disabled=!activeDocument||locked||!!activeDocument?.sourceDocumentId;
  const targets=activeDocument?conversionTargets(activeDocument.kind):[];
- $("convertDocument").disabled=!targets.length||dirty;
- $("convertTarget").disabled=!targets.length||dirty;
+ $("convertDocument").disabled=!targets.length||dirty||documentBusy;
+ $("convertTarget").disabled=!targets.length||dirty||documentBusy;
  if($("convertTarget").dataset.kind!==(activeDocument?.kind||"")){
   $("convertTarget").replaceChildren(...targets.map(t=>new Option(t[0].toUpperCase()+t.slice(1),t)));
   $("convertTarget").dataset.kind=activeDocument?.kind||"";
  }
  $("documentInfo").textContent=activeDocument?(activeDocument.status==="issued"?"Issued · Read-only":("Draft · Revision "+activeDocument.revision+(dirty?" · Unsaved changes":"")))+(activeDocument.sourceDocumentId?" · Converted from saved document":""):"No saved document open";
- for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=issued;
+ for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=locked;
 }
 let documents=[];
 async function refreshDocuments(){
@@ -79,7 +80,7 @@ async function refreshDocuments(){
 }
 function openDocument(r){activeDocument=r;apply(r.document);$("savedDocument").value=r.id}
 const docMessage=v=>$("documentStatus").textContent=v;
-async function documentAction(fn){try{await fn()}catch(e){docMessage(e.message)}}
+async function documentAction(fn){if(documentBusy)return;documentBusy=true;docMessage("");render();try{await fn()}catch(e){docMessage(e.message)}finally{documentBusy=false;render()}}
 $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)documentAction(refreshDocuments)});
 $("saveDocument").onclick=()=>documentAction(async()=>{activeDocument=await saveDocument(read(),activeDocument);await refreshDocuments();openDocument(activeDocument);docMessage("Document saved on this device.")});
 $("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
