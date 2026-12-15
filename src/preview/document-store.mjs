@@ -1,3 +1,4 @@
+import {canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
 import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup} from "./core/document-backup.mjs";
 import {open} from "./tracker-store.mjs";
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
@@ -15,12 +16,12 @@ const listDocuments=()=>tx(["documents"],"readonly",(t,q,done)=>q(t.objectStore(
 function saveDocument(input,active=null){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");
  if(!active){const r=newDocument(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
- q(s.get(active.id),old=>{const r=reviseDocument(old,active.revision,input);q(s.put(r),()=>done(r))});
+ q(s.get(active.id),old=>{if(old?.industryInput)throw Error("Use industry workspace.");const r=reviseDocument(old,active.revision,input);q(s.put(r),()=>done(r))});
 })}
 function deriveDocument(active,target,date){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date);
+  if(old.industryInput)throw Error("Use industry workspace.");const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date);
   q(s.add(r),()=>done(r));
  });
 })}
@@ -31,11 +32,12 @@ function deleteDocument(active){return tx(["documents"],"readwrite",(t,q,done)=>
   q(s.index("sourceDocumentId").count(old.id),count=>{if(count)throw Error("Document is a conversion source and cannot be deleted.");q(s.delete(old.id),()=>done(true))});
  });
 })}
-function issueDocument(active,input,asOf){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+function issueDocument(active,input,asOf,industryInput=null){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents"),invoices=t.objectStore("invoices");q(s.get(active.id),old=>{
+  if(old?.industryInput){if(!industryInput||JSON.stringify(canonicalIndustry(industryInput).input)!==JSON.stringify(old.industryInput))throw Error("Save industry changes before issuing.")}else if(industryInput)throw Error("Invalid industry record");
   const d=prepareIssue(old,active.revision,input),r=createTrackedInvoice(d,crypto.randomUUID(),asOf);
   Object.assign(r,{businessKey:r.business.normalize("NFKC").toLowerCase(),numberKey:r.number.normalize("NFKC").toLowerCase(),sourceDocumentId:d.sourceDocumentId,sourceRoot:d.sourceRoot});
-  const issued={...old,status:"issued",revision:old.revision+1,trackerId:r.id,history:archiveRevision(old)};
+  const issued={...old,status:"issued",revision:old.revision+1,trackerId:r.id,history:old.industryInput?[]:archiveRevision(old)};
   q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
  });
 })}
@@ -59,8 +61,22 @@ export {exportDocumentBackup,importDocumentBackup};
 function restoreRevision(active,revision){
  return tx(["documents"],"readwrite",(t,q,done)=>{
   const s=t.objectStore("documents");q(s.get(active.id),old=>{
-   const r=restoreDocumentRevision(old,active.revision,revision);q(s.put(r),()=>done(r));
+   if(old?.industryInput)throw Error("Use industry workspace.");const r=restoreDocumentRevision(old,active.revision,revision);q(s.put(r),()=>done(r));
   });
  });
 }
 export {restoreRevision};
+
+function saveIndustry(input,active=null){return tx(["documents"],"readwrite",(t,q,done)=>{
+ const s=t.objectStore("documents");
+ if(!active){const r=newIndustry(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
+ q(s.get(active.id),old=>{const r=reviseIndustry(old,active.revision,input);q(s.put(r),()=>done(r))});
+})}
+function deriveIndustryDocument(active,target,date){return tx(["documents"],"readwrite",(t,q,done)=>{
+ const s=t.objectStore("documents");q(s.get(active.id),old=>{
+  if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
+  const r=deriveIndustry(old,target,crypto.randomUUID(),date);q(s.add(r),()=>done(r));
+ });
+})}
+function issueIndustry(active,input,asOf){const x=canonicalIndustry(input);return issueDocument(active,x.projection,asOf,x.input)}
+export {saveIndustry,deriveIndustryDocument,issueIndustry};

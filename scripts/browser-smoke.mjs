@@ -190,6 +190,28 @@ try{
  }
  await page.setViewportSize({width:320,height:844});await page.goto(base+"/invoice-templates/");assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/templates-mobile.png",fullPage:true});
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+ const industrial=await browser.newContext({viewport:{width:390,height:844}}),ip=await industrial.newPage(),ie=[];
+ ip.on("dialog",d=>d.accept());ip.on("pageerror",e=>ie.push(String(e)));
+ await ip.goto(base+"/industry.html");await ip.locator("#indLibrary summary").click();await ip.locator("#indPath").selectOption("/estimate/auto-repair/");
+ for(const [id,value] of [["indNumber","E-REPAIR"],["indBusiness","Repair business"],["indCustomer","Repair customer"],["indScope","Repair scope"]])await ip.locator("#"+id).fill(value);
+ await ip.locator('#indFields [data-key="vehicle"]').fill("Test vehicle");await ip.locator('#indFields [data-key="vin"]').fill("QA-VIN");
+ await ip.locator('#indLines [data-key="category"]').selectOption("labor");await ip.locator('#indLines [data-key="quantity"]').fill("3");await ip.locator('#indLines [data-key="price"]').fill("19.99");await ip.locator('#indLines [data-key="taxRate"]').fill("8.25");
+ await ip.locator("#indSave").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document saved"));
+ const industryRoot=await ip.locator("#indSaved").inputValue();
+ await ip.locator("#indConvertTarget").selectOption("/invoice/auto-repair/");await ip.locator("#indConvert").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Linked industry draft created"));
+ assert.equal(await ip.locator("#indNumber").inputValue(),"");assert.equal(await ip.locator('#indFields [data-key="vin"]').inputValue(),"QA-VIN");
+ await ip.locator("#indNumber").fill("I-REPAIR");assert.match(await ip.locator("#indPaper").textContent(),/USD 64.92/);await ip.locator("#indSave").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document saved"));
+ const industryInvoice=await ip.locator("#indSaved").inputValue();
+ await ip.locator("#indIssue").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry invoice issued"));
+ assert.equal(await ip.locator("#indNumber").isDisabled(),true);
+ await ip.locator("#indSaved").selectOption(industryRoot);await ip.locator("#indOpen").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document opened"));
+ await ip.locator("#indConvert").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("already exists"));
+ await ip.reload();await ip.locator("#indLibrary summary").click();await ip.locator("#indSaved").selectOption(industryInvoice);await ip.locator("#indOpen").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document opened"));assert.equal(await ip.locator("#indNumber").isDisabled(),true);
+ assert.equal(await ip.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await ip.goto(base+"/");await ip.locator("#documentPanel summary").click();
+ const [industryBackup]=await Promise.all([ip.waitForEvent("download"),ip.locator("#exportDocumentBackup").click()]);
+ const ib=JSON.parse((await readFile(await industryBackup.path())).toString());assert.equal(ib.documents.length,2);assert.equal(ib.invoices.length,1);assert.equal(ib.invoices[0].total,"64.92");assert.equal(ib.documents.find(x=>x.id===industryInvoice).industryInput.fields.vin,"QA-VIN");
+ assert.equal(await ip.locator("#savedDocument option").count(),1);assert.deepEqual(ie,[]);await industrial.close();
  const workflow=await browser.newContext({viewport:{width:390,height:844}}),w=await workflow.newPage(),we=[];
  w.on("pageerror",e=>we.push(String(e)));w.on("dialog",d=>d.accept());
  await w.goto(base+"/");await w.locator("#documentPanel summary").click();

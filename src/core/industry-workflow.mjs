@@ -1,0 +1,51 @@
+import {compileIndustry} from "./industry.mjs";
+import {profiles,industryRoutes} from "./industry-config.mjs";
+import {newDocument,cleanDocument,calculate,conversionTargets} from "./documents.mjs";
+import {dueDate} from "./calculations.mjs";
+const val=(v,n)=>{if(typeof v!=="string"||v.length>n)throw Error("Invalid industry input");return v};
+const progressKeys=["contract","approved_change","completion_percent","prior_gross","retainage_percent","prior_held","release","taxRate"];
+function canonicalIndustry(input){
+ if(!input||!["items","progress"].includes(input.mode)||typeof input.inclusive!=="boolean")throw Error("Invalid industry draft");
+ const route=industryRoutes.find(r=>r.path===input.path);if(!route)throw Error("Invalid industry route");
+ const p=profiles[route.industry],d={path:route.path,mode:input.mode,inclusive:input.inclusive};
+ for(const [k,n] of Object.entries({number:64,business:160,customer:160,date:10,target:10,currency:3,scope:5000,notes:5000,discount:25,progressTax:25}))d[k]=val(input[k],n);
+ d.fields=Object.fromEntries(p.fields.map(([k])=>[k,val(input.fields?.[k]??"",500)]));
+ d.progress=Object.fromEntries(progressKeys.map(k=>[k,val(input.progress?.[k]??"0",25)]));
+ if(!Array.isArray(input.lines)||!input.lines.length||input.lines.length>500)throw Error("Invalid industry lines");
+ d.lines=input.lines.map(x=>{
+  const line=Object.fromEntries(Object.entries({category:64,description:500,quantity:25,price:25,taxRate:25}).map(([k,n])=>[k,val(x?.[k],n)]));
+  if(!p.charges.some(c=>c[0]===line.category))throw Error("Invalid industry category");
+  line.source=val(x.source||"manual",20);
+  if(!["manual","profile","roof-area"].includes(line.source))throw Error("Invalid quantity source");
+  if(line.source==="profile"&&!p.sources||line.source==="roof-area"&&route.industry!=="roofing")throw Error("Quantity source unavailable");
+  return line;
+ });
+ if(d.progressTax!==d.progress.taxRate)throw Error("Progress tax mismatch");
+ const compiled=compileIndustry({...d,number:d.number.trim()?d.number:"UNNUMBERED DRAFT"});
+ // Canonical projection retains exact computed amounts, not arbitrary metadata.
+ const projection=cleanDocument({kind:compiled.kind,currency:compiled.currency,style:"classic",business:compiled.business,customer:compiled.customer,number:d.number.trim(),issueDate:compiled.date,dueDate:compiled.target,discount:compiled.discount,shipping:"0",shippingRate:"0",notes:compiled.notes,inclusive:compiled.inclusive,example:false,lines:compiled.lines.map(({description,quantity,price,taxRate})=>({description,quantity,price,taxRate}))});
+ if(calculate(projection).total!==compiled.totals.total)throw Error("Industry total differs from tracker projection");
+ return {input:d,projection,compiled};
+}
+function newIndustry(input,id){const x=canonicalIndustry(input);return {...newDocument(x.projection,id),industryInput:x.input}}
+function reviseIndustry(old,revision,input){
+ if(!old?.industryInput||old.revision!==revision)throw Error("Document changed in another tab. Reopen it first.");
+ if(old.status!=="draft")throw Error("Issued documents are read-only.");
+ const x=canonicalIndustry(input);if(x.input.path!==old.industryInput.path)throw Error("Start a new draft or use linked conversion to change type.");
+ if(JSON.stringify(x.input)===JSON.stringify(old.industryInput))return old;
+ return {...old,revision:old.revision+1,document:x.projection,industryInput:x.input};
+}
+function industryTargets(path){
+ const source=industryRoutes.find(r=>r.path===path);if(!source)return [];
+ return industryRoutes.filter(r=>r.industry===source.industry&&conversionTargets(source.kind).includes(r.kind));
+}
+function deriveIndustry(old,target,id,date){
+ if(!old?.industryInput)throw Error("Not an industry document");
+ const d=old.industryInput;
+ if(target==="copy")return newIndustry({...d,number:"",date,target:dueDate({date,net_days:30})},id);
+ const route=industryTargets(d.path).find(r=>r.path===target);
+ if(!route||!old.document.number.trim())throw Error("Choose an available conversion and save a source document number.");
+ const n=newIndustry({...d,path:route.path,number:"",date,target:dueDate({date,net_days:30})},id);
+ return {...n,rootId:old.rootId,workflowKey:JSON.stringify([old.rootId,n.kind]),sourceDocumentId:old.id,sourceRevision:old.revision};
+}
+export {canonicalIndustry,newIndustry,reviseIndustry,industryTargets,deriveIndustry};

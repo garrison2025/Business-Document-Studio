@@ -78,7 +78,7 @@ function updateDocumentControls(){
 }
 let documents=[];
 async function refreshDocuments(){
- documents=await listDocuments();const select=$("savedDocument"),previous=activeDocument?.id||select.value;
+ documents=(await listDocuments()).filter(r=>!r.industryInput);const select=$("savedDocument"),previous=activeDocument?.id||select.value;
  select.replaceChildren(new Option("Choose a saved document",""));
  for(const r of documents)select.append(new Option(r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.document.customer||"No customer")+" · "+r.status,r.id));
  if(documents.some(r=>r.id===previous))select.value=previous;
