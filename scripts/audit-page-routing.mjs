@@ -1,3 +1,4 @@
+import {templates} from "../src/core/templates.mjs";
 import {readFile,stat} from "node:fs/promises";
 import assert from "node:assert/strict";
 const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
@@ -11,3 +12,13 @@ for(const m of publicPage.matchAll(/href="(\/[^"]*)"/g)){const p=m[1];await stat
 assert.equal(titles.size,70);console.log("70 public + 70 private routes, unique titles, all links resolve, no public editor inputs or scripts; all noindex.");
 
 assert.equal(a.filter(x=>x.priorityContent).length,62);for(const r of a.filter(x=>x.priorityContent)){const html=await readFile("dist/public-preview"+r.path+"index.html","utf8"),bytes=await readFile("dist/public-preview"+r.path+"blank-template.docx");assert.match(html,/FICTIONAL EXAMPLE/);assert.match(html,/Download blank Word/);assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(!bytes.includes(Buffer.from("EXAMPLE-00")));}console.log("62 enriched pages: fictional examples, blank DOCX and content sections.");
+
+assert.equal(a.filter(x=>x.taskContent).length,8);
+assert.ok(a.every(x=>x.priorityContent!==x.taskContent));
+for(const r of a.filter(x=>x.taskContent)){
+ const html=await readFile("dist/public-preview"+r.path+"index.html","utf8");
+ assert.match(html,/ILLUSTRATIVE EXAMPLE \/ FORMAT DETAILS/);assert.match(html,/Common questions/);
+}
+for(const t of templates){const b=await readFile("dist/public-preview/invoice-templates/word/invoice-"+t.id+".docx");assert.equal(b.readUInt32LE(0),0x04034b50);assert.ok(!b.includes(Buffer.from("EXAMPLE-001")));}
+for(const p of ["excel","google-sheets"]){const b=await readFile("dist/public-preview/invoice-templates/"+p+"/invoice-template.xlsx");assert.equal(b.readUInt32LE(0),0x04034b50);assert.ok(b.includes(Buffer.from("<f>")));}
+console.log("70/70 content tiers; 12 direct styled DOCX files and 2 formula workbook downloads in addition to previous files.");

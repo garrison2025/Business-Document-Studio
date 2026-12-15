@@ -1,3 +1,6 @@
+import {taskContent,taskExample} from "../src/config/task-content.mjs";
+import {templates,templateRows,blankInvoice,blankSnapshot} from "../src/core/templates.mjs";
+import {makeFormulaXlsx} from "../src/preview/exports.mjs";
 import {readFile,writeFile,mkdir,copyFile,rm} from "node:fs/promises";
 import {resolve,join} from "node:path";
 import {profiles,industryRoutes} from "../src/core/industry-config.mjs";
@@ -31,7 +34,7 @@ for(const p of pages){
  const title=p.name.charAt(0).toUpperCase()+p.name.slice(1);
  const fields=p.fields.length?'<section><h2>Industry details</h2><ul>'+p.fields.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul></section>':'';
  const charges=p.charges.length?'<section><h2>Available charge types</h2><ul>'+p.charges.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul></section>':'';
- const extra=priorityContent[p.path];
+ const extra=priorityContent[p.path],task=taskContent[p.path];
  let extraHTML="";
  if(extra){
   const data=priorityDocument(p.path,true),blank=priorityDocument(p.path,false);
@@ -44,8 +47,19 @@ for(const p of pages){
   for(const paper of ["letter","a4"])for(const interactive of [true,false])await writeFile(out+"/"+(interactive?"fillable":"printable")+"-"+paper+".pdf",makeBlankInvoicePdf({paper,interactive}));
   extraHTML+='<section class="group"><h2>Free blank PDF invoice downloads</h2><p>Choose a standard paper size. Fillable PDFs have 37 editable text fields, including business and customer details, five line items, totals and payment terms. Enter totals manually; no account, upload or automatic calculation is required.</p><div class="tools">'+["letter","a4"].flatMap(paper=>[true,false].map(interactive=>'<a class="tool" download href="'+esc(p.path+(interactive?"fillable":"printable")+"-"+paper+".pdf")+'"><strong>Download '+(interactive?"fillable":"printable")+' '+(paper==="letter"?"US Letter":"A4")+' PDF</strong><span>Blank invoice · '+(interactive?"Type in a compatible PDF reader":"Print and fill by hand")+'</span></a>')).join("")+'</div><p class="small">Save your completed copy locally and verify amounts and print preview. This is a standard shared layout.</p></section>';
  }
- const body='<p class="crumb"><a href="/">All tools</a> / '+esc(p.group)+'</p><section class="hero"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||title)+'</h1><p>'+esc(p.description)+'</p><a class="primary" rel="noreferrer" href="'+esc(origin+p.path)+'">Open private tool</a><p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section><div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
- await writeFile(out+"/index.html",shell(extra?.title||title,p.description,body));
+ if(task){
+  if(p.path==="/invoice-templates/word/"){
+   for(const t of templates)await writeFile(out+"/invoice-"+t.id+".docx",structuredDocx(templateRows(t.id,false),t));
+   extraHTML+='<section class="group"><h2>Download twelve editable Word designs</h2><div class="tools">'+templates.map(t=>'<a class="tool" download href="'+esc(p.path+"invoice-"+t.id+".docx")+'"><strong>Download '+esc(t.name)+' Word</strong><span>'+esc(t.description)+'</span></a>').join("")+'</div></section>';
+  }
+  if(["/invoice-templates/excel/","/invoice-templates/google-sheets/"].includes(p.path)){
+   await writeFile(out+"/invoice-template.xlsx",makeFormulaXlsx(blankInvoice(),blankSnapshot()));
+   extraHTML+='<section class="group"><h2>Download a blank calculation workbook</h2><p>Five item rows, USD, fixed formula layout. No account required. Verify formulas and print layout in your spreadsheet application.</p><a class="primary" download href="'+esc(p.path+"invoice-template.xlsx")+'">Download blank XLSX</a></section>';
+  }
+  extraHTML+='<section class="priority"><div class="sample"><p class="eyebrow">ILLUSTRATIVE EXAMPLE / FORMAT DETAILS</p><h2>'+esc(task.title)+'</h2><dl>'+taskExample(p.path).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl><p class="small">Illustrative information only; no real transaction is created.</p></div><div class="sample"><h2>How to use it</h2><ol>'+task.steps.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ol></div></section><section class="questions"><h2>Common questions</h2>'+task.faq.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join("")+'<p>'+task.links.map(([n,url])=>'<a href="'+esc(url)+'">'+esc(n)+'</a>').join(" · ")+'</p></section>';
+ }
+ const body='<p class="crumb"><a href="/">All tools</a> / '+esc(p.group)+'</p><section class="hero"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(p.description)+'</p><a class="primary" rel="noreferrer" href="'+esc(origin+p.path)+'">Open private tool</a><p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section><div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
+ await writeFile(out+"/index.html",shell(extra?.title||task?.title||title,p.description,body));
  if(p.source){
   const dir=priv+p.path;await mkdir(dir,{recursive:true});let h=await readFile(priv+"/"+p.source,"utf8");
   const prefix="../".repeat(p.path.split("/").filter(Boolean).length);
@@ -54,5 +68,5 @@ for(const p of pages){
   await writeFile(dir+"/index.html",h);
  }
 }
-await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path]})),null,2));
+await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path],taskContent:!!taskContent[p.path]})),null,2));
 console.log("Built "+pages.length+" separate public and private preview routes. All non-indexable.");

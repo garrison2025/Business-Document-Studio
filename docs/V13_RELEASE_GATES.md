@@ -23,3 +23,5 @@ No new SEO paths, languages or paid runtime dependencies. No recommendation to p
 V0.27 content update: 38 enriched pages including 22 additional industry routes. The 22 paths are an approved subset; other pages remain open, and page-level SERP, exact keyword coverage, real document applications and release gates are not closed by content generation alone.
 
 V0.28 content update: 62 enriched routes (49 industry, 11 core, 2 template). The remaining eight routes require task-appropriate content, not generic Word files. Browser/download regression and keyword/intent verification remain separate gates.
+
+V0.29 content update: 62 document/template routes and eight format/calculator/tracker routes cover all 70 paths. Additional direct downloads: twelve styled DOCX files, two instances of the shared fixed USD formula XLSX. This is content presence and artifact generation, not complete keyword coverage or application compatibility.

@@ -1,3 +1,5 @@
+import {taskContent} from "../src/config/task-content.mjs";
+import {templates} from "../src/core/templates.mjs";
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {readFile,mkdir} from "node:fs/promises";
@@ -31,6 +33,12 @@ try{
    const [download]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name:"Download blank Word",exact:true}).click()]);
    assert.equal((await readFile(await download.path())).readUInt32LE(0),0x04034b50);
    assert.match(await page.locator(".priority").textContent(),/FICTIONAL EXAMPLE/);
+  }
+  if(taskContent[r.path]){
+   assert.equal(await page.locator(".questions details").count(),taskContent[r.path].faq.length);
+   assert.match(await page.locator(".priority").textContent(),/ILLUSTRATIVE EXAMPLE/);
+   if(r.path==="/invoice-templates/word/"){for(const t of templates){const [dl]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name:"Download "+t.name+" Word",exact:false}).click()]);assert.equal(dl.suggestedFilename(),"invoice-"+t.id+".docx");assert.equal((await readFile(await dl.path())).readUInt32LE(0),0x04034b50)}}
+   if(["/invoice-templates/excel/","/invoice-templates/google-sheets/"].includes(r.path)){const [dl]=await Promise.all([page.waitForEvent("download"),page.getByRole("link",{name:"Download blank XLSX",exact:true}).click()]);assert.equal(dl.suggestedFilename(),"invoice-template.xlsx");const b=await readFile(await dl.path());assert.equal(b.readUInt32LE(0),0x04034b50);assert.ok(b.includes(Buffer.from("<f>")))}
   }
   if(r.path==="/invoice-templates/pdf/"){
    for(const paper of ["letter","a4"])for(const kind of ["fillable","printable"]){

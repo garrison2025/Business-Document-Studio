@@ -88,7 +88,7 @@ export const corePages={
     null,
     null,
     "Download an XLSX invoice with editable quantity, unit price, tax and shipping formulas.",
-    "The current formula template does not allocate document-level discounts. XLS is not provided."
+    "The fixed-layout XLSX includes document-level discount allocation, tax and shipping formulas. Verify recalculation in your spreadsheet application. Legacy XLS is not provided."
   ],
   "/invoice-templates/google-docs/": [
     "Google Docs invoice templates",
