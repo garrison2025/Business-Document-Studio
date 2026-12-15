@@ -15,3 +15,5 @@ V0.6 also adds an optional local shortcut library for business/customer names an
 
 
 V0.7: dedicated operational document preview, purchase order and proforma exact money and role semantics, delivery note exact partial dispatch and confirmation, basic Word and print. No issuance/payment automation. No persistent PO-to-delivery history yet; prior quantity is user-entered and validated for this document only. No final route implementation or indexing. Browser checks cover all three kinds and over-delivery.
+
+V0.8 adds standalone payment, cash, rent, sales receipts and credit notes, confirmed past/current transactions, exact currency amounts, cash change, period-specific rent balance, paid sales validation and credit cap checks. Standalone documents are not saved to the ledger and cannot verify the user's underlying transaction. Prior credits and outstanding rent are user supplied. Basic Word and print; dedicated PDF, persistence, full template exports and SEO routes remain pending. Browser tests added for all five variants.

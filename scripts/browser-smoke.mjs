@@ -125,6 +125,17 @@ try{
  await page.locator('[data-key="delivered"]').fill("8");assert.equal(await page.locator("#opWord").isDisabled(),true);
  await page.locator('[data-key="delivered"]').fill("6");
  await page.screenshot({path:"artifacts/browser/operations-desktop.png",fullPage:true});await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/operations-mobile.png",fullPage:true});
+ await page.setViewportSize({width:1440,height:1000});await page.goto(base+"/settlements.html");
+ for(const [id,value] of [["stNumber","RC-QA"],["stFrom","QA Business"],["stTo","QA Customer"],["stReference","INV-1"],["stAmount","100"],["stPurpose","Services"]])await page.locator("#"+id).fill(value);
+ assert.equal(await page.locator("#stWord").isDisabled(),true);
+ await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Amount received: USD 100.00/);
+ const [receipt]=await Promise.all([page.waitForEvent("download"),page.locator("#stWord").click()]);assert.equal(receipt.suggestedFilename(),"RC-QA.docx");
+ await page.locator("#stKind").selectOption("cash");await page.locator("#stTendered").fill("120");await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Change returned: 20.00/);
+ await page.locator("#stKind").selectOption("rent");await page.locator("#stProperty").fill("Unit 1");await page.locator("#stRentDue").fill("150");await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Remaining rent: 50.00/);
+ await page.locator("#stKind").selectOption("sales");await page.locator('[data-key="description"]').fill("Parts");await page.locator('[data-key="quantity"]').fill("2");await page.locator('[data-key="price"]').fill("50");await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Sale total: 100.00/);
+ await page.locator("#stKind").selectOption("credit");await page.locator("#stOriginalTotal").fill("300");await page.locator("#stPriorCredit").fill("100");await page.locator("#stReason").fill("Returned item");await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Remaining creditable amount: 100.00/);assert.doesNotMatch(await page.locator("#stPaper").textContent(),/Amount received:/);
+ await page.locator("#stPriorCredit").fill("201");await page.locator("#stConfirmed").check();assert.equal(await page.locator("#stWord").isDisabled(),true);
+ await page.locator("#stPriorCredit").fill("100");await page.locator("#stConfirmed").check();await page.screenshot({path:"artifacts/browser/settlement-desktop.png",fullPage:true});await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/settlement-mobile.png",fullPage:true});
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");
  await ctx.close();
