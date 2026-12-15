@@ -1,0 +1,40 @@
+// Immutable confirmed-ledger projection. Persistence and UI are separate release gates.
+import {balance,dueDate} from "./calculations.mjs";
+const precisions={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};
+function precision(currency){if(!Object.hasOwn(precisions,currency))throw Error("Unsupported currency");return precisions[currency]}
+function amount(value,dp){if(typeof value!=="string"||!/^\d+(?:\.\d+)?$/.test(value)||value.length>20)throw Error("Invalid amount");const [w,f=""]=value.split(".");if(f.length>dp)throw Error("Amount has excess currency precision");const n=BigInt(w)*10n**BigInt(dp)+BigInt(f.padEnd(dp,"0")||"0");if(n*100n>999999999999n*10n**BigInt(dp))throw Error("Amount limit exceeded");return n}
+function format(n,dp){const f=10n**BigInt(dp);return (n/f).toString()+(dp?"."+(n%f).toString().padStart(dp,"0"):"")}
+function date(v){return dueDate({date:v,net_days:0})}
+function identifier(v){if(typeof v!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))throw Error("Invalid record ID");return v}
+function projectLedger(invoice,events=[],asOf){
+ const dp=precision(invoice.currency),id=identifier(invoice.id),total=amount(invoice.total,dp);
+ date(invoice.issueDate);date(invoice.dueDate);date(asOf);
+ if(invoice.dueDate<invoice.issueDate||!["draft","issued","void"].includes(invoice.status))throw Error("Invalid invoice state");
+ if(!Array.isArray(events)||events.length>10000)throw Error("Invalid ledger size");
+ if(invoice.status!=="issued"&&events.length)throw Error("Cannot attach events to a draft or void invoice");
+ const seen=new Set(),payments=new Map(),credits=new Map();let paid=0n,refund=0n,credit=0n;
+ for(const e of events){
+  const eid=identifier(e.id);if(seen.has(eid))throw Error("Duplicate ledger event");seen.add(eid);
+  if(e.invoiceId!==id||e.currency!==invoice.currency||e.confirmed!==true)throw Error("Unconfirmed or mismatched ledger event");
+  date(e.date);if(e.date<invoice.issueDate)throw Error("Event predates invoice");
+  const n=amount(e.amount,dp);if(n<=0n)throw Error("Amount must be positive");
+  if(e.kind==="payment"){payments.set(eid,{amount:n,refunded:0n,date:e.date});paid+=n;}
+  else if(e.kind==="refund"){const p=payments.get(e.reversesId);if(!p||e.date<p.date||p.refunded+n>p.amount)throw Error("Refund exceeds available original payment");p.refunded+=n;refund+=n;}
+  else if(e.kind==="credit"){if(credit+n>total)throw Error("Credit exceeds invoice");credits.set(eid,{amount:n,reversed:0n,date:e.date});credit+=n;}
+  else if(e.kind==="credit-reversal"){const c=credits.get(e.reversesId);if(!c||e.date<c.date||c.reversed+n>c.amount)throw Error("Credit reversal exceeds original credit");c.reversed+=n;credit-=n;}
+  else throw Error("Unsupported ledger event");
+ }
+ const values={total:format(total,dp),credit:format(credit,dp),paid:format(paid,dp),refund:format(refund,dp),dp};
+ const b=balance(values),net=total-credit-paid+refund;
+ const state=invoice.status!=="issued"?invoice.status:net<0n?"overpaid":net===0n?"paid":paid-refund>0n||credit>0n?"partial":"unpaid";
+ return {...b,state,overdue:invoice.status==="issued"&&net>0n&&asOf>invoice.dueDate,paid:values.paid,refund:values.refund,credit:values.credit};
+}
+function appendEvent(invoice,events,event,asOf){const next=[...events,{...event}];projectLedger(invoice,next,asOf);return next}
+function makeReceipt(invoice,events,paymentId,receiptId,asOf){
+ projectLedger(invoice,events,asOf);
+ const p=events.find(e=>e.id===paymentId&&e.kind==="payment"&&e.confirmed===true);
+ if(!p)throw Error("Receipt requires a confirmed payment");
+ const dp=precision(invoice.currency),refunded=events.filter(e=>e.kind==="refund"&&e.reversesId===paymentId).reduce((a,e)=>a+amount(e.amount,dp),0n);
+ return {kind:"receipt",id:identifier(receiptId),invoiceId:invoice.id,paymentId:p.id,currency:p.currency,receivedAmount:p.amount,paymentDate:p.date,refundedAmount:format(refunded,dp),method:p.method||"",reference:p.reference||""};
+}
+export {projectLedger,appendEvent,makeReceipt};
