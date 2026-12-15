@@ -118,6 +118,7 @@ try{
  await page.locator('[data-key="description"]').fill("Parts");await page.locator('[data-key="quantity"]').fill("3");await page.locator('[data-key="price"]').fill("19.99");await page.locator('[data-key="taxRate"]').fill("8.25");await page.locator("#opShipping").fill("5");
  assert.match(await page.locator("#opPaper").textContent(),/USD 69.92/);
  const [po]=await Promise.all([page.waitForEvent("download"),page.locator("#opWord").click()]);assert.equal(po.suggestedFilename(),"PO-QA.docx");
+ const [poExcel]=await Promise.all([page.waitForEvent("download"),page.locator("#opExcel").click()]);assert.equal(poExcel.suggestedFilename(),"PO-QA.xlsx");assert.equal((await readFile(await poExcel.path())).readUInt32LE(0),0x04034b50);
  await page.locator("#opKind").selectOption("proforma");assert.match(await page.locator("#opPaper").textContent(),/Not a final tax invoice/);
  await page.locator("#opKind").selectOption("delivery");await page.locator('[data-key="description"]').fill("Parts");await page.locator('[data-key="ordered"]').fill("10");await page.locator('[data-key="prior"]').fill("3");await page.locator('[data-key="delivered"]').fill("6");await page.locator("#opConfirmed").check();
  assert.equal(await page.locator("#opPaper tbody tr td").last().textContent(),"1");
@@ -130,6 +131,7 @@ try{
  assert.equal(await page.locator("#stWord").isDisabled(),true);
  await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Amount received: USD 100.00/);
  const [receipt]=await Promise.all([page.waitForEvent("download"),page.locator("#stWord").click()]);assert.equal(receipt.suggestedFilename(),"RC-QA.docx");
+ const [receiptExcel]=await Promise.all([page.waitForEvent("download"),page.locator("#stExcel").click()]);assert.equal(receiptExcel.suggestedFilename(),"RC-QA.xlsx");
  await page.locator("#stKind").selectOption("cash");await page.locator("#stTendered").fill("120");await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Change returned: 20.00/);
  await page.locator("#stKind").selectOption("rent");await page.locator("#stProperty").fill("Unit 1");await page.locator("#stRentDue").fill("150");await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Remaining rent: 50.00/);
  await page.locator("#stKind").selectOption("sales");await page.locator('[data-key="description"]').fill("Parts");await page.locator('[data-key="quantity"]').fill("2");await page.locator('[data-key="price"]').fill("50");await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Sale total: 100.00/);
@@ -144,6 +146,7 @@ try{
  await page.locator('#indLines [data-key="category"]').selectOption("labor");await page.locator('#indLines [data-key="quantity"]').fill("3");await page.locator('#indLines [data-key="price"]').fill("19.99");await page.locator('#indLines [data-key="taxRate"]').fill("8.25");
  assert.match(await page.locator("#indPaper").textContent(),/USD 64.92/);assert.match(await page.locator("#indPaper").textContent(),/QA vehicle/);
  const [industry]=await Promise.all([page.waitForEvent("download"),page.locator("#indWord").click()]);assert.equal(industry.suggestedFilename(),"IND-QA.docx");
+ const [industryExcel]=await Promise.all([page.waitForEvent("download"),page.locator("#indExcel").click()]);assert.equal(industryExcel.suggestedFilename(),"IND-QA.xlsx");
  await page.locator("#indPath").selectOption("/estimate/roofing/");await page.locator('#indFields [data-key="area"]').fill("1000");await page.locator('#indFields [data-key="waste"]').fill("10");await page.locator('#indLines [data-key="source"]').selectOption("roof-area");await page.locator('#indLines [data-key="price"]').fill("2");assert.match(await page.locator("#indPaper").textContent(),/USD 2200.00/);
  await page.locator("#indPath").selectOption("/invoice/construction/");await page.locator("#indMode").selectOption("progress");for(const [key,value] of [["contract","10000"],["completion_percent","50"],["prior_gross","2000"],["retainage_percent","10"]])await page.locator('#indProgress [data-key="'+key+'"]').fill(value);assert.match(await page.locator("#indPaper").textContent(),/USD 2700.00/);
  await page.screenshot({path:"artifacts/browser/industry-desktop.png",fullPage:true});await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/industry-mobile.png",fullPage:true});

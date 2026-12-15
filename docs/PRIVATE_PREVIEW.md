@@ -26,3 +26,6 @@ V0.10: 34 industry profiles cover all 49 approved invoice/estimate/quote route v
 
 
 V0.11: three standalone development-only calculator routes (invoice totals and balances, calendar-day payment terms, markup/margin). Use the existing exact decimal engine. No third-party data or ledger mutation. noindex retained. Format tools, templates, public SEO content and production gates remain outstanding.
+
+
+V0.11 also unifies operational, settlement and industry Word exports (real table and repeatable header) and adds Excel snapshot exports for those workbenches. It uses existing validated preview row data; Excel numeric item values are explicit, identifiers and text are literal. No formulas in these new snapshots. Dedicated PDF and Office application compatibility, original template family, five format-specific pages and full route/keyword deployment remain pending.
