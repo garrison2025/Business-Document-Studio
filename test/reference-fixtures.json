@@ -1,0 +1,341 @@
+[
+  {
+    "id": "M01",
+    "input": {
+      "lines": [
+        [
+          "3",
+          "19.99",
+          "8.25"
+        ]
+      ]
+    },
+    "expected": {
+      "subtotal": "59.97",
+      "tax": "4.95",
+      "total": "64.92"
+    }
+  },
+  {
+    "id": "M02",
+    "input": {
+      "lines": [
+        [
+          "1",
+          "100",
+          "10"
+        ],
+        [
+          "1",
+          "50",
+          "0"
+        ]
+      ],
+      "discount": "15"
+    },
+    "expected": {
+      "subtotal": "150.00",
+      "tax": "9.00",
+      "total": "144.00",
+      "discount_allocations": [
+        "10.00",
+        "5.00"
+      ]
+    }
+  },
+  {
+    "id": "M03",
+    "input": {
+      "lines": [
+        [
+          "1",
+          "110",
+          "10"
+        ]
+      ],
+      "inclusive": true
+    },
+    "expected": {
+      "tax": "10.00",
+      "total": "110.00"
+    }
+  },
+  {
+    "id": "M04",
+    "input": {
+      "lines": [
+        [
+          "1",
+          "100",
+          "8"
+        ]
+      ],
+      "shipping": "20",
+      "shipping_rate": "8"
+    },
+    "expected": {
+      "tax": "9.60",
+      "total": "129.60"
+    }
+  },
+  {
+    "id": "M05",
+    "input": {
+      "lines": [
+        [
+          "1",
+          "1",
+          "0"
+        ],
+        [
+          "1",
+          "1",
+          "0"
+        ],
+        [
+          "1",
+          "1",
+          "0"
+        ]
+      ],
+      "discount": ".01"
+    },
+    "expected": {
+      "total": "2.99",
+      "discount_allocations": [
+        "0.01",
+        "0.00",
+        "0.00"
+      ]
+    }
+  },
+  {
+    "id": "M06",
+    "input": {
+      "lines": [
+        [
+          "1.5",
+          "19.99",
+          "0"
+        ]
+      ]
+    },
+    "expected": {
+      "total": "29.99"
+    }
+  },
+  {
+    "id": "M07",
+    "input": {
+      "lines": [
+        [
+          "1",
+          "0",
+          "0"
+        ]
+      ]
+    },
+    "expected": {
+      "total": "0.00"
+    }
+  },
+  {
+    "id": "M08",
+    "input": {
+      "lines": [
+        [
+          "1",
+          "12.5",
+          "10"
+        ]
+      ],
+      "dp": 0
+    },
+    "expected": {
+      "subtotal": "13",
+      "tax": "1",
+      "total": "14"
+    }
+  },
+  {
+    "id": "M09",
+    "input": {
+      "lines": [
+        [
+          "1",
+          "1.2345",
+          "0"
+        ]
+      ],
+      "dp": 3
+    },
+    "expected": {
+      "total": "1.235"
+    }
+  },
+  {
+    "id": "M10",
+    "input": {
+      "lines": [
+        [
+          "1",
+          "100",
+          "0"
+        ]
+      ],
+      "discount": "100"
+    },
+    "expected": {
+      "total": "0.00"
+    }
+  },
+  {
+    "id": "P01",
+    "input": {
+      "total": "1000",
+      "credit": "0",
+      "paid": "450",
+      "refund": "0"
+    },
+    "expected": {
+      "due": "550.00",
+      "overpayment": "0.00"
+    }
+  },
+  {
+    "id": "P02",
+    "input": {
+      "total": "1000",
+      "credit": "200",
+      "paid": "900",
+      "refund": "0"
+    },
+    "expected": {
+      "due": "0.00",
+      "overpayment": "100.00"
+    }
+  },
+  {
+    "id": "P03",
+    "input": {
+      "total": "1000",
+      "credit": "200",
+      "paid": "900",
+      "refund": "100"
+    },
+    "expected": {
+      "due": "0.00",
+      "overpayment": "0.00"
+    }
+  },
+  {
+    "id": "P04",
+    "input": {
+      "total": "1000",
+      "credit": "0",
+      "paid": "1000",
+      "refund": "150"
+    },
+    "expected": {
+      "due": "150.00",
+      "overpayment": "0.00"
+    }
+  },
+  {
+    "id": "C01",
+    "input": {
+      "contract": "10000",
+      "approved_change": "0",
+      "completion_percent": "50",
+      "prior_gross": "2000",
+      "retainage_percent": "10",
+      "prior_held": "200",
+      "release": "0"
+    },
+    "expected": {
+      "gross": "3000.00",
+      "new_retainage": "300.00",
+      "net": "2700.00",
+      "held": "500.00"
+    }
+  },
+  {
+    "id": "C02",
+    "input": {
+      "contract": "10000",
+      "approved_change": "2000",
+      "completion_percent": "75",
+      "prior_gross": "6000",
+      "retainage_percent": "10",
+      "prior_held": "600",
+      "release": "200"
+    },
+    "expected": {
+      "gross": "3000.00",
+      "new_retainage": "300.00",
+      "net": "2900.00",
+      "held": "700.00"
+    }
+  },
+  {
+    "id": "C03",
+    "input": {
+      "contract": "10000",
+      "approved_change": "0",
+      "completion_percent": "100",
+      "prior_gross": "10000",
+      "retainage_percent": "10",
+      "prior_held": "1000",
+      "release": "1000"
+    },
+    "expected": {
+      "gross": "0.00",
+      "new_retainage": "0.00",
+      "net": "1000.00",
+      "held": "0.00"
+    }
+  },
+  {
+    "id": "D01",
+    "input": {
+      "date": "2026-12-15",
+      "net_days": 30
+    },
+    "expected": "2027-01-14"
+  },
+  {
+    "id": "D02",
+    "input": {
+      "date": "2028-02-28",
+      "net_days": 1
+    },
+    "expected": "2028-02-29"
+  },
+  {
+    "id": "D03",
+    "input": {
+      "date": "2026-12-31",
+      "net_days": 0
+    },
+    "expected": "2026-12-31"
+  },
+  {
+    "id": "K01",
+    "input": {
+      "cost": "80",
+      "markup_percent": "25"
+    },
+    "expected": {
+      "sale": "100.00",
+      "margin_percent": "20.00"
+    }
+  },
+  {
+    "id": "K02",
+    "input": {
+      "cost": "80",
+      "margin_percent": "20"
+    },
+    "expected": "100.00"
+  }
+]
