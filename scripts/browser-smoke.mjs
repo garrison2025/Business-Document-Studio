@@ -203,7 +203,7 @@ try{
  await ip.locator("#indNumber").fill("I-REPAIR");assert.match(await ip.locator("#indPaper").textContent(),/USD 64.92/);await ip.locator("#indSave").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document saved"));
  const industryInvoice=await ip.locator("#indSaved").inputValue();
  await ip.locator("#indIssue").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry invoice issued"));
- assert.equal(await ip.locator("#indNumber").isDisabled(),true);
+ assert.equal(await ip.locator("#indNumber").isDisabled(),true);assert.match(await ip.locator("#indPaper").textContent(),/Status: issued/);assert.match(await ip.locator("#indPaper").textContent(),/Payment status is tracked separately/);
  await ip.locator("#indSaved").selectOption(industryRoot);await ip.locator("#indOpen").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document opened"));
  await ip.locator("#indConvert").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("already exists"));
  await ip.reload();await ip.locator("#indLibrary summary").click();await ip.locator("#indSaved").selectOption(industryInvoice);await ip.locator("#indOpen").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document opened"));assert.equal(await ip.locator("#indNumber").isDisabled(),true);
