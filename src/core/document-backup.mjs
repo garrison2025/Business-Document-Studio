@@ -1,3 +1,4 @@
+import {party,catalog} from "./library.mjs";
 import {validateDeposit,depositEvent,depositKey} from "./advance-payment.mjs";
 import {validateVoidInfo} from "./tracker.mjs";
 import {validateWorkOrder,checkWorkInvoice} from "./work-workflow.mjs";
@@ -57,20 +58,32 @@ function validateGraph(documents,invoices){
  }
  return detached;
 }
+function workspaceData(entries,quickDraft){
+ if(!Array.isArray(entries)||entries.length>MAX_RECORDS)throw Error("Invalid shortcut library or record count");
+ const keys=new Set(),library=entries.map(v=>{
+  obj(v);const e=v.kind==="catalog"?catalog(v,v.currency):party(v.kind,v.name);
+  if(v.key!==e.key||keys.has(e.key))throw Error("Invalid or duplicate saved shortcut key");keys.add(e.key);return e;
+ });
+ let draft=null;if(quickDraft!==null){obj(quickDraft);draft=cleanDocument(quickDraft);}
+ return {library,quickDraft:draft};
+}
 function parseDocumentBackup(raw,asOf){
  if(typeof raw!=="string"||new TextEncoder().encode(raw).byteLength>MAX_BYTES)throw Error("Document backup exceeds 10 MB");
  const data=obj(JSON.parse(raw));
- if(![1,2].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
+ if(![1,2,3].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
  const documents=data.documents.map(v=>canonical(v,asOf)),invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf);
- const operations=data.schemaVersion===2?validateOperations(data.operations,asOf):[];
+ const operations=data.schemaVersion>=2?validateOperations(data.operations,asOf):[];
  if(data.schemaVersion===1&&data.operations!==undefined)throw Error("Operations require backup version 2");
- return {documents,invoices,operations,detached:validateGraph(documents,invoices)};
+ if(data.schemaVersion!==3&&(data.library!==undefined||data.quickDraft!==undefined))throw Error("Workspace shortcuts require backup version 3");
+ const extra=data.schemaVersion===3?workspaceData(data.library,data.quickDraft):{library:[],quickDraft:null};
+ return {documents,invoices,operations,detached:validateGraph(documents,invoices),...extra};
 }
-function makeDocumentBackup(documents,invoices,asOf,operations=[]){
- const raw=JSON.stringify({type:"bds-document-library",schemaVersion:2,documents,invoices,operations});
+function makeDocumentBackup(documents,invoices,asOf,operations=[],workspace=null){
+ const extra=workspace===null?{}:workspaceData(workspace.library,workspace.quickDraft);
+ const raw=JSON.stringify({type:"bds-document-library",schemaVersion:workspace===null?2:3,documents,invoices,operations,...extra});
  parseDocumentBackup(raw,asOf);return raw;
 }
-function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existingOperations=[],asOf){
+function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existingOperations=[],asOf,existingWorkspace=null){
  const existingIds=new Set(existingDocuments.map(r=>r.id)),existingRoots=new Set([...existingDocuments.map(r=>r.rootId),...existingInvoices.map(r=>r.sourceRoot).filter(Boolean)]);
  const incomingRoots=new Set([...incoming.documents.map(r=>r.rootId),...incoming.invoices.map(r=>r.sourceRoot).filter(Boolean)]);
  if(incoming.documents.some(r=>existingIds.has(r.id))||[...incomingRoots].some(r=>existingRoots.has(r)))throw Error("Backup conflicts with an existing document or workflow. No records imported.");
@@ -78,6 +91,14 @@ function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existin
  if(existingDocuments.length+incoming.documents.length>MAX_RECORDS||existingInvoices.length+incoming.invoices.length>MAX_RECORDS)throw Error("Combined record limit exceeded. No records imported.");
  validateGraph([...existingDocuments,...incoming.documents],[...existingInvoices,...incoming.invoices]);
  if(existingOperations.length||incoming.operations?.length){const ids=new Set(existingOperations.map(r=>r.id)),incomingIds=new Set((incoming.operations||[]).map(r=>r.id));if((incoming.operations||[]).some(r=>ids.has(r.id)||r.sourceId&&!incomingIds.has(r.sourceId)))throw Error("Operation backup conflicts with existing records");validateOperations([...existingOperations,...(incoming.operations||[])],asOf)}
+ if(existingWorkspace!==null){
+  const current=workspaceData(existingWorkspace.library,existingWorkspace.quickDraft),next=workspaceData(incoming.library||[],incoming.quickDraft??null);
+  const keys=new Set(current.library.map(x=>x.key));
+  if(next.library.some(x=>keys.has(x.key)))throw Error("Backup conflicts with an existing business, customer or service shortcut. No records imported.");
+  if(current.quickDraft&&next.quickDraft)throw Error("Backup conflicts with the existing quick draft. Export or save it separately before clearing it; no records imported.");
+  // Validate combined limits and every graph reference before any write.
+  makeDocumentBackup([...existingDocuments,...incoming.documents],[...existingInvoices,...incoming.invoices],asOf,[...existingOperations,...incoming.operations],{library:[...current.library,...next.library],quickDraft:current.quickDraft||next.quickDraft});
+ }
  return incoming;
 }
-export {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup};
+export {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceData};

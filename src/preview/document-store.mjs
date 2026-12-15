@@ -48,21 +48,31 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
 })}
 export {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument};
 
+const workspaceStores=["documents","invoices","operations","entries","workspace"];
 function snapshotStores(t,q,done){
- q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>done(documents,invoices,operations))));
+ q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(t.objectStore("workspace").get("current"),draft=>done(documents,invoices,operations,{library,quickDraft:draft??null}))))));
 }
-function exportDocumentBackup(asOf){return tx(["documents","invoices","operations"],"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations)=>done(makeDocumentBackup(documents,invoices,asOf,operations))))}
+function exportDocumentBackup(asOf){return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(makeDocumentBackup(documents,invoices,asOf,operations,workspace))))}
+function previewDocumentImport(raw,asOf){
+ const incoming=parseDocumentBackup(raw,asOf);
+ return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace))));
+}
 function importDocumentBackup(raw,asOf){
  const incoming=parseDocumentBackup(raw,asOf);
- return tx(["documents","invoices","operations"],"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations)=>{
-  const rows=mergeDocumentBackup(documents,invoices,incoming,operations,asOf);
+ return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>{
+  const rows=mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace),before=makeDocumentBackup(documents,invoices,asOf,operations,workspace),w=t.objectStore("workspace");
+  // Recovery snapshot and all imported rows are committed together or not at all.
+  q(w.put(before,"preImport"),()=>{});
   for(const r of rows.documents)q(t.objectStore("documents").add(r),()=>{});
   for(const r of rows.invoices)q(t.objectStore("invoices").add(r),()=>{});
-  for(const r of rows.operations||[])q(t.objectStore("operations").add(r),()=>{});
-  done({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations?.length||0});
+  for(const r of rows.operations)q(t.objectStore("operations").add(r),()=>{});
+  for(const r of rows.library)q(t.objectStore("entries").add(r),()=>{});
+  if(rows.quickDraft!==null)q(w.add(rows.quickDraft,"current"),()=>{});
+  done({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null});
  }));
 }
-export {exportDocumentBackup,importDocumentBackup};
+function previousWorkspaceBackup(){return tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get("preImport"),done))}
+export {exportDocumentBackup,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup};
 
 function restoreRevision(active,revision){
  return tx(["documents"],"readwrite",(t,q,done)=>{

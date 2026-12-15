@@ -1,10 +1,11 @@
+import {open as openWorkspace} from "./tracker-store.mjs";
 import {workRows,workProjection} from "./core/work-workflow.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 import {changeWork} from "./document-store.mjs";
 import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {parseDocumentBackup} from "./core/document-backup.mjs";
-import {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,importDocumentBackup,restoreRevision} from "./document-store.mjs";
+import {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
 import {cleanDocument,conversionTargets} from "./core/documents.mjs";
 import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
@@ -22,9 +23,8 @@ function calc(d){if(!["invoice","estimate","quote"].includes(d.kind)||!["USD","E
 function render(){const d=current=read();$("paper").className="paper "+d.style;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [l.description||"Item",l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Discount",d.discount],["Shipping",d.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=e.message||"Check amounts and dates."}for(const id of ["print","pdf","docx","xlsx"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo;$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||!formulaCompatible(d);$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;updateDocumentControls();scheduleAutosave()}
 function blank(){return {kind:"invoice",currency:"USD",style:"classic",business:"",customer:"",number:"",issueDate:today(),dueDate:dueDate({date:today(),net_days:30}),discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"",quantity:"1",price:"0",taxRate:"0"}]}}
 function apply(d){for(const id of ids)$(id).value=d[id];$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
-function validate(d){if(!d||!ids.every(k=>typeof d[k]==="string"&&d[k].length<=5000)||!["classic","modern","minimal"].includes(d.style)||typeof d.inclusive!=="boolean"||!Array.isArray(d.lines)||!d.lines.length||d.lines.length>1000||!d.lines.every(l=>l&&["description","quantity","price","taxRate"].every(k=>typeof l[k]==="string"&&l[k].length<=500)))throw Error("Invalid draft.");calc(d);return d}
-function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open("bds-dev-preview",1);r.onupgradeneeded=()=>r.result.createObjectStore("draft");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Storage blocked."))})}
-async function store(mode,fn){const conn=await db();try{return await new Promise((resolve,reject)=>{const tx=conn.transaction("draft",mode),req=fn(tx.objectStore("draft"));tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error||Error("Transaction aborted"));tx.onerror=()=>reject(tx.error||Error("Storage failed"))})}finally{conn.close()}}
+function validate(d){return cleanDocument(d)}
+async function store(mode,fn){const conn=await openWorkspace();try{return await new Promise((resolve,reject)=>{const tx=conn.transaction("workspace",mode),req=fn(tx.objectStore("workspace"));tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error||Error("Transaction aborted"));tx.onerror=()=>reject(tx.error||Error("Storage failed"))})}finally{conn.close()}}
 function ready(){render();if(!snapshot||example||activeDocument?.voidInfo)return false;if(!current.business.trim()||!current.customer.trim()||!current.number.trim()||current.lines.some(l=>!l.description.trim())){$("error").textContent="Enter both parties, a document number and every line description.";return false}return true}
 function download(bytes,type,ext){const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement("a");a.href=url;a.download=(current.number.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,60)||"document")+"."+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);status("File generated locally. Check your downloads.")}
 $("sample").onclick=()=>{if(activeDocument){status("Start a new document before loading an example.");return}if(example){apply(blank());return}if((current.business||current.customer||current.lines.some(l=>l.description))&&!confirm("Replace the current form with an example? The saved draft will not change."))return;apply({...blank(),example:true,style:"modern",business:"Northstar Services (example)",customer:"Example customer",number:"EXAMPLE-001",notes:"Illustrative example only.",lines:[{description:"Labor",quantity:"4",price:"80",taxRate:"0"},{description:"Materials",quantity:"1",price:"125",taxRate:"8"}]})};
@@ -64,7 +64,7 @@ function updateDocumentControls(){
  for(const e of $("items").querySelectorAll("input,button"))e.disabled=locked||!!activeDocument?.workOrderId;
  $("sample").disabled=!!activeDocument||documentBusy;$("save").disabled=!!activeDocument||documentBusy;$("restore").disabled=!!activeDocument||documentBusy;
  $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;
- $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;
+ $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;$("downloadPreImport").disabled=documentBusy;
  $("saveDocument").disabled=example||issued||documentBusy;
  $("copyDocument").disabled=!activeDocument||dirty||documentBusy;
  $("deleteDocument").disabled=!activeDocument||issued||documentBusy||!!activeDocument?.sourceDocumentId;
@@ -99,23 +99,26 @@ $("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDi
 $("convertDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const kind=$("convertTarget").value;if(!confirm("Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded."))return;const r=await deriveDocument(activeDocument,kind,today());await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")});
 $("deleteDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||!confirm("Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")});
 
-$("exportDocumentBackup").onclick=()=>documentAction(async()=>{
- const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today());
+function downloadWorkspaceBackup(raw,filename){
  const url=URL.createObjectURL(new Blob([raw],{type:"application/json"})),a=document.createElement("a");
- a.href=url;a.download="document-library-backup.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
- docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations. Store it securely."+ (parsed.detached?" Some tracker invoices have no saved source document.":""));
+ a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+$("exportDocumentBackup").onclick=()=>documentAction(async()=>{
+ const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today());downloadWorkspaceBackup(raw,"document-library-backup.json");
+ docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+". Store it securely."+ (parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
+$("downloadPreImport").onclick=()=>documentAction(async()=>{const raw=await previousWorkspaceBackup();if(!raw)throw Error("No pre-import recovery snapshot saved.");downloadWorkspaceBackup(raw,"workspace-before-last-import.json");docMessage("Pre-import recovery snapshot exported. It is not encrypted.");});
 $("importDocumentBackup").onclick=()=>$("documentBackupFile").click();
 $("documentBackupFile").onchange=()=>{
  const file=$("documentBackupFile").files[0];$("documentBackupFile").value="";if(!file)return;
  documentAction(async()=>{
   if(file.size>10*1024*1024)throw Error("Document backup exceeds 10 MB");
-  const raw=await file.text(),rows=parseDocumentBackup(raw,today());
-  if(!rows.documents.length&&!rows.invoices.length&&!rows.operations.length)throw Error("Backup is empty.");
-  if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices and "+rows.operations.length+" operations? Conflicts abort the entire import. Existing data and unsaved editor contents are not overwritten."+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":"")))return;
+  const raw=await file.text(),rows=await previewDocumentImport(raw,today());
+  if(!rows.documents.length&&!rows.invoices.length&&!rows.operations.length&&!rows.library.length&&!rows.quickDraft)throw Error("Backup is empty.");
+  if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices and "+rows.operations.length+" operations, "+rows.library.length+" shortcuts, "+(rows.quickDraft?"one quick draft":"no quick draft")+"? Conflict preflight passed. Conflicts at commit abort the entire import. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":"")))return;
   const result=await importDocumentBackup(raw,today());
-  try{await refreshDocuments()}catch(e){docMessage("Backup imported; list refresh failed: "+e.message);return}
-  docMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices, "+result.operations+" operations.");
+  try{await refreshDocuments();await refreshLibrary()}catch(e){docMessage("Backup imported; list refresh failed: "+e.message);return}
+  docMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices, "+result.operations+" operations, "+result.library+" shortcuts, "+(result.quickDraft?"one quick draft":"no quick draft")+". Pre-import snapshot saved locally.");
  });
 };
 

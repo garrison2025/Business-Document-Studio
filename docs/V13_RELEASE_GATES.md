@@ -37,3 +37,5 @@ V0.33: P04/P05/P08 core content and format gaps addressed in code, with unchange
 V0.34: five focused industry pages use existing production engine and add original V13 reference checks R19/R22/R23/R28. R25 pre-issue deposit transfer and merged subcontractor/window-cleaning presets still open; construction conditional index not authorized. Three representative SERPs missing for auto repair, cleaning, electrical. Two historical samples do not establish current US results.
 
 V0.35: R25 contractor deposit path and three merged preset starting layouts implemented in code; full standalone advance payment lifecycle, pre-issue refunds/transfers, photography deposit scenarios, detailed structured preset fields and browser/actual exports remain open. No new routes.
+
+V0.36: G03 existing persisted data coverage expanded to five stores in one database, migration and schema-3 restore. Pending fresh real-browser migration, conflict/rollback, quota and cross-tab tests; legacy copies retained. Future logo/asset storage, full data clearing, 100MB/split export, explicit replacement restore and ZIP remain open. Current 10MB bound retained pending device tests.
