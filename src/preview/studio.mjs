@@ -1,3 +1,6 @@
+import {workRows,workProjection} from "./core/work-workflow.mjs";
+import {downloadStructured} from "./structured-export.mjs";
+import {changeWork} from "./document-store.mjs";
 import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {parseDocumentBackup} from "./core/document-backup.mjs";
@@ -56,16 +59,16 @@ function docDirty(){try{return !!activeDocument&&JSON.stringify(cleanDocument(re
 function updateDocumentControls(){
  const issued=activeDocument?.status==="issued"||quoteLocked(activeDocument),dirty=docDirty(),locked=issued||(documentBusy&&!autoSaving);
  $("kind").disabled=!!activeDocument||documentBusy;
- for(const id of ids.filter(x=>x!=="kind"))$(id).disabled=locked;
- $("inclusive").disabled=locked;$("add").disabled=locked;
- for(const e of $("items").querySelectorAll("input,button"))e.disabled=locked;
+ for(const id of ids.filter(x=>x!=="kind"))$(id).disabled=locked||!!activeDocument?.workOrderId&&!["number","issueDate","dueDate","style"].includes(id);
+ $("inclusive").disabled=locked||!!activeDocument?.workOrderId;$("add").disabled=locked||!!activeDocument?.workOrderId;
+ for(const e of $("items").querySelectorAll("input,button"))e.disabled=locked||!!activeDocument?.workOrderId;
  $("sample").disabled=!!activeDocument||documentBusy;$("save").disabled=!!activeDocument||documentBusy;$("restore").disabled=!!activeDocument||documentBusy;
  $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;
  $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;
  $("saveDocument").disabled=example||issued||documentBusy;
  $("copyDocument").disabled=!activeDocument||dirty||documentBusy;
  $("deleteDocument").disabled=!activeDocument||issued||documentBusy||!!activeDocument?.sourceDocumentId;
- const targets=activeDocument&&(!quoteLocked(activeDocument)||quoteState(activeDocument)==="accepted")?conversionTargets(activeDocument.kind):[];
+ const targets=activeDocument&&!activeDocument.workOrder&&(!quoteLocked(activeDocument)||quoteState(activeDocument)==="accepted")?conversionTargets(activeDocument.kind):[];
  $("convertDocument").disabled=!targets.length||dirty||documentBusy;
  $("convertTarget").disabled=!targets.length||dirty||documentBusy;
  if($("convertTarget").dataset.kind!==targets.join(",")){
@@ -73,10 +76,10 @@ function updateDocumentControls(){
   $("convertTarget").dataset.kind=targets.join(",");
  }
  $("documentInfo").textContent=activeDocument?(quoteLocked(activeDocument)?("Quote · "+quoteState(activeDocument)+" · Read-only"):activeDocument.status==="issued"?"Issued · Read-only":("Draft · Revision "+activeDocument.revision+(dirty?" · Unsaved changes":"")))+(activeDocument.sourceDocumentId?" · Converted from saved document":""):"No saved document open";
- for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=locked;
+ for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=locked||!!activeDocument?.workOrderId;
  $("autoSave").disabled=!activeDocument||issued||documentBusy;
  if(issued&&$("autoSave").checked){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off for issued documents."}
- updateHistory(dirty);updateQuoteControls();
+ updateHistory(dirty);updateQuoteControls();updateWorkControls();
 }
 let documents=[];
 async function refreshDocuments(){
@@ -125,7 +128,7 @@ function updateHistory(dirty){
   showHistory();
  }
  select.disabled=!history.length||documentBusy;
- $("restoreRevision").disabled=!activeDocument||activeDocument.status!=="draft"||quoteLocked(activeDocument)||dirty||documentBusy||select.value==="";
+ $("restoreRevision").disabled=!activeDocument||activeDocument.status!=="draft"||quoteLocked(activeDocument)||!!activeDocument.workOrderId||dirty||documentBusy||select.value==="";
 }
 function showHistory(){
  const selected=$("historyVersion").value;
@@ -184,3 +187,34 @@ $("docQuoteConfirm").onclick=()=>documentAction(async()=>{
  if(!confirm("Confirm this quote status was actually recorded? No message or payment will be sent."))return;
  const r=await changeQuoteState(activeDocument,next,{date:$("docQuoteDate").value,by:$("docQuoteBy").value,reference:$("docQuoteReference").value},today());openDocument(r);await refreshDocuments();docMessage("Quote status recorded: "+next+".");
 });
+
+function updateWorkControls(){
+ const q=activeDocument,w=q?.workOrder,visible=q?.kind==="quote"&&quoteState(q)==="accepted";
+ $("docWorkPanel").hidden=!visible;
+ if(!visible)return;
+ const mode=w?.status||"new",key=(q.id||"")+":"+mode+":"+(w?.revision??-1);
+ if($("docWorkPanel").dataset.key!==key){
+  $("docWorkPanel").dataset.key=key;
+  for(const id of ["workNumber","workScope","workAssignee","workBy","workReference","changeDescription"])$(id).value="";
+  $("workDate").value=today();$("changeQty").value="1";$("changeRate").value="0";$("changeTax").value="0";
+  $("workChangeExport").replaceChildren(new Option("Select approved change",""),...(w?.changes||[]).map(x=>new Option(x.number,x.id)));
+ }
+ $("workStartFields").hidden=!["new","open"].includes(mode);$("workAssigneeWrap").hidden=mode!=="new";$("workChangeFields").hidden=mode!=="open";$("workEvidence").hidden=!["new","open"].includes(mode);
+ $("workStart").hidden=mode!=="new";$("workAddChange").hidden=mode!=="open";$("workComplete").hidden=mode!=="open";$("workInvoice").hidden=mode!=="completed";$("workExport").hidden=!w;$("workChangeExport").hidden=!w?.changes.length;$("workExportChange").hidden=!w?.changes.length;
+ for(const id of ["workStart","workAddChange","workComplete","workInvoice","workExport","workExportChange"])$(id).disabled=documentBusy;
+ $("workInfo").textContent=w?("Work order "+w.number+" · "+w.status+" · "+w.changes.length+" approved changes · "+q.document.currency+" "+calc(workProjection(q,w)).total):"No work order created.";
+ $("workChanges").replaceChildren(...(w?.changes||[]).map(c=>{const p=document.createElement("li");p.textContent=c.number+" · "+c.scope+" · "+c.approval.date+" · "+c.approval.by;return p}));
+}
+const workEvidence=()=>({date:$("workDate").value,by:$("workBy").value,reference:$("workReference").value});
+function workAction(action,input){return documentAction(async()=>{
+ if(!activeDocument||docDirty())throw Error("Reopen the saved quote first.");
+ if(!confirm(action==="invoice"?"Create a linked invoice draft from completed work? No invoice is issued and no payment is recorded.":"Confirm that the work or change described has actually been authorized or completed?"))return;
+ const n=await changeWork(activeDocument,action,input,today());openDocument(n.invoice||n.quote);await refreshDocuments();
+ docMessage(action==="start"?"Work order created.":action==="change"?"Approved change order recorded.":action==="complete"?"Work completion recorded.":"Work-linked invoice draft created.");
+})}
+$("workStart").onclick=()=>workAction("start",{number:$("workNumber").value,scope:$("workScope").value,assignee:$("workAssignee").value,confirmation:workEvidence()});
+$("workAddChange").onclick=()=>workAction("change",{number:$("workNumber").value,scope:$("workScope").value,line:{description:$("changeDescription").value,quantity:$("changeQty").value,price:$("changeRate").value,taxRate:$("changeTax").value},confirmation:workEvidence()});
+$("workComplete").onclick=()=>workAction("complete",{confirmation:workEvidence()});
+$("workInvoice").onclick=()=>workAction("invoice",{});
+function exportWork(change=false){try{const q=activeDocument,w=q?.workOrder,c=change?w?.changes.find(x=>x.id===$("workChangeExport").value):null;if(!w||change&&!c)throw Error("Select an approved change.");downloadStructured(workRows(q,c?.id),c?.number||w.number,"docx");docMessage("Work document generated locally.")}catch(e){docMessage(e.message)}}
+$("workExport").onclick=()=>exportWork();$("workExportChange").onclick=()=>exportWork(true);

@@ -1,3 +1,4 @@
+import {validateWorkOrder,checkWorkInvoice} from "./work-workflow.mjs";
 import {validateQuoteLifecycle} from "./quote-lifecycle.mjs";
 import {validateOperations} from "./operation-workflow.mjs";
 import {canonicalIndustry,industryTargets} from "./industry-workflow.mjs";
@@ -16,6 +17,8 @@ function canonical(v,asOf){
  if(v.history!==undefined)r.history=cleanHistory({...r,history:v.history});
  if(v.industryInput!==undefined){const x=canonicalIndustry(v.industryInput);if(JSON.stringify(x.projection)!==JSON.stringify(r.document)||r.history?.length)throw Error("Industry input and calculated document do not match");r.industryInput=x.input}
  if(v.quoteLifecycle!==undefined)r.quoteLifecycle=validateQuoteLifecycle({...r,quoteLifecycle:v.quoteLifecycle},asOf);
+ if(v.workOrder!==undefined)r.workOrder=validateWorkOrder(r,v.workOrder,asOf);
+ if(v.workOrderId!==undefined||v.workRevision!==undefined){r.workOrderId=id(v.workOrderId);r.workRevision=rev(v.workRevision);if(r.kind!=="invoice"||r.industryInput||!r.sourceDocumentId)throw Error("Invalid work invoice reference");}
  if(v.status==="issued"){
   if(r.kind!=="invoice"||revision===0||!document.business.trim()||!document.customer.trim()||!document.number.trim()||document.lines.some(l=>!l.description.trim()))throw Error("Invalid issued document");
   r.trackerId=id(v.trackerId);
@@ -25,7 +28,11 @@ function canonical(v,asOf){
 function validateGraph(documents,invoices){
  const byId=new Map(),workflow=new Set(),trackerById=new Map(invoices.map(r=>[r.id,r])),trackerByRoot=new Map(invoices.filter(r=>r.sourceRoot).map(r=>[r.sourceRoot,r])),roots=new Set();
  for(const r of documents){if(byId.has(r.id)||workflow.has(r.workflowKey))throw Error("Duplicate document or conversion workflow");byId.set(r.id,r);workflow.add(r.workflowKey);roots.add(r.rootId)}
+ const workIds=new Set(byId.keys());
+ for(const r of documents)if(r.workOrder){for(const x of [r.workOrder,...r.workOrder.changes]){if(workIds.has(x.id))throw Error("Duplicate work identity");workIds.add(x.id)}}
  for(const r of documents){
+  if(r.workOrderId)checkWorkInvoice(byId.get(r.sourceDocumentId)||{},r);
+  if(r.workOrder){const w=r.workOrder,linked=documents.find(x=>x.rootId===r.rootId&&x.kind==="invoice");if(w.status==="invoiced"){if(!linked)throw Error("Missing work invoice");checkWorkInvoice(r,linked)}else if(linked||trackerByRoot.has(r.rootId))throw Error("Work order conflicts with an existing invoice");}
   const root=byId.get(r.rootId);
   if(!root||root.sourceDocumentId!==null)throw Error("Missing workflow root");
   if(r.sourceDocumentId!==null){const source=byId.get(r.sourceDocumentId);if(!source||source.rootId!==r.rootId||source.revision<r.sourceRevision||!conversionTargets(source.kind).includes(r.kind))throw Error("Invalid conversion source or revision");if(!!source.industryInput!==!!r.industryInput||r.industryInput&&!industryTargets(source.industryInput.path).some(t=>t.path===r.industryInput.path))throw Error("Invalid industry conversion source")}

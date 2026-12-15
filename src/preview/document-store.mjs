@@ -1,3 +1,4 @@
+import {startWorkOrder,updateWork,convertWork} from "./core/work-workflow.mjs";
 import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
 import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup} from "./core/document-backup.mjs";
@@ -91,3 +92,28 @@ function changeQuoteState(active,next,details,asOf){
  });
 }
 export {changeQuoteState};
+
+function changeWork(active,action,input,asOf){
+ return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+  const s=t.objectStore("documents"),index=s.index("workflowKey");
+  q(s.get(active.id),old=>{
+   if(!old||old.revision!==active.revision)throw Error("Quote changed in another tab. Reopen it.");
+   const expected=active.workOrder?.revision;
+   if(old.workOrder?.revision!==expected)throw Error("Work order changed in another tab. Reopen it.");
+   q(index.get(JSON.stringify([old.rootId,"invoice"])),existing=>{
+    if(existing)throw Error("A linked invoice already exists.");
+    q(t.objectStore("invoices").index("sourceRoot").get(old.rootId),issued=>{
+     if(issued)throw Error("An issued invoice already exists.");
+     if(action==="invoice"){
+      const n=convertWork(old,expected,crypto.randomUUID(),asOf),result={...old,workOrder:n.workOrder};
+      q(s.add(n.invoice),()=>q(s.put(result),()=>done({quote:result,invoice:n.invoice})));
+     }else{
+      const w=action==="start"?startWorkOrder(old,input,crypto.randomUUID(),asOf):updateWork(old,expected,action,input,crypto.randomUUID(),asOf);
+      const result={...old,workOrder:w};q(s.put(result),()=>done({quote:result}));
+     }
+    });
+   });
+  });
+ });
+}
+export {changeWork};

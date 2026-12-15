@@ -43,17 +43,19 @@ function newDocument(input,newId){const d=cleanDocument(input);id(newId);return 
 function reviseDocument(record,revision,input){
  checkRevision(record,revision);const d=cleanDocument(input);
  if(d.kind!==record.kind)throw Error("Use conversion or a new document to change type.");
+ if(record.workOrderId){const fixed=x=>{const {number,issueDate,dueDate,style,...rest}=x;return JSON.stringify(rest)};if(fixed(d)!==fixed(record.document))throw Error("Work-linked invoice scope and financial details are locked.")}
  if(JSON.stringify(d)===JSON.stringify(record.document))return record;
  return nextRevision(record,d);
 }
 function restoreDocumentRevision(record,revision,oldRevision){
  checkRevision(record,revision);
+ if(record.workOrderId)throw Error("Work-linked invoice history cannot be restored.");
  const old=cleanHistory(record).find(v=>v.revision===oldRevision);
  if(!old)throw Error("Historical version is no longer available.");
  return nextRevision(record,old.document);
 }
 function conversionTargets(kind){return kind==="estimate"?["quote","invoice"]:kind==="quote"?["invoice"]:[]}
-function convertDocument(source,target,newId,date){if(!source||!conversionTargets(source.kind).includes(target))throw Error("Unsupported document conversion");assertQuoteConversion(source,date);const d=complete(cleanDocument(source.document));const next=newDocument({...d,kind:target,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId);return {...next,rootId:id(source.rootId),workflowKey:key(source.rootId,target),sourceDocumentId:id(source.id),sourceRevision:source.revision}}
+function convertDocument(source,target,newId,date){if(!source||!conversionTargets(source.kind).includes(target))throw Error("Unsupported document conversion");assertQuoteConversion(source,date);if(source.workOrder)throw Error("Convert the completed work order instead.");const d=complete(cleanDocument(source.document));const next=newDocument({...d,kind:target,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId);return {...next,rootId:id(source.rootId),workflowKey:key(source.rootId,target),sourceDocumentId:id(source.id),sourceRevision:source.revision}}
 function duplicateDocument(source,newId,date){const d=cleanDocument(source.document);return newDocument({...d,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId)}
 function prepareIssue(record,revision,input){
  if(!record||record.revision!==revision||record.status!=="draft"||record.kind!=="invoice")throw Error("Reopen the current invoice draft before issuing.");
