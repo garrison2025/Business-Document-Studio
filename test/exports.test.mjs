@@ -7,6 +7,37 @@ test("UTF-8 encoding",()=>assert.deepEqual(utf8("A中😀"),new TextEncoder().en
 test("Word OOXML package",()=>{const p=inspect(makeDocx(d,s));assert.ok(p["[Content_Types].xml"]);assert.match(p["word/document.xml"],/A &amp; B/);assert.match(p["word/document.xml"],/64\.92/);});
 test("Excel OOXML snapshot and escaped text",()=>{const p=inspect(makeXlsx(d,s));assert.match(p["xl/worksheets/sheet1.xml"],/=1\+2 &lt;test&gt;/);assert.match(p["xl/worksheets/sheet1.xml"],/64\.92/);assert.doesNotMatch(p["xl/worksheets/sheet1.xml"],/<f>/);});
 
-test("editable Excel contains fixed formulas and cached exact total",()=>{const p=inspect(makeFormulaXlsx(d,s));const sh=p["xl/worksheets/sheet1.xml"];assert.ok(sh.includes("<f>ROUND(B8*C8,2)</f>"));assert.ok(sh.includes("<f>ROUND(E8*D8/100,2)</f>"));assert.ok(sh.includes("<f>ROUND(E9+E11+F12,2)</f><v>64.92</v>"));assert.ok(sh.includes("=1+2 &lt;test&gt;"));assert.match(p["xl/workbook.xml"],/fullCalcOnLoad="1"/);});
-test("editable Excel inclusive and currency precision",()=>{const sh=inspect(makeFormulaXlsx({...d,currency:"JPY",inclusive:true},s))["xl/worksheets/sheet1.xml"];assert.ok(sh.includes("ROUND(E8*D8/(100+D8),0)"));assert.ok(sh.includes("ROUND(E9+E11,0)"));});
-test("editable Excel rejects unsupported discount allocation",()=>{assert.equal(formulaCompatible({...d,discount:"0.01"}),false);assert.throws(()=>makeFormulaXlsx({...d,discount:"0.01"},s));});
+import {invoice} from "../src/core/calculations.mjs";
+function snapshot(doc){const dp=doc.currency==="JPY"?0:doc.currency==="KWD"?3:2;return {...invoice({lines:doc.lines,discount:doc.discount,shipping:doc.shipping,shipping_rate:doc.shippingRate,inclusive:doc.inclusive,dp}),gross:doc.lines.map(l=>invoice({lines:[[l.quantity,l.price,"0"]],dp}).total)}}
+function sheet(doc){return inspect(makeFormulaXlsx(doc,snapshot(doc)))["xl/worksheets/sheet1.xml"]}
+function cache(sh,ref){const m=sh.match(new RegExp('<c r="'+ref+'"><f>[^<]*</f><v>([^<]+)</v></c>'));assert.ok(m,"missing cache "+ref);return Number(m[1])}
+test("editable Excel has fixed integer formulas, hidden helpers and exact cached totals",()=>{
+ const p=inspect(makeFormulaXlsx(d,s)),sh=p["xl/worksheets/sheet1.xml"];
+ assert.match(sh,/QUOTIENT/);assert.match(sh,/COUNTIF/);assert.match(sh,/hidden="1"/);
+ assert.equal(cache(sh,"G13"),64.92);assert.equal(cache(sh,"E8"),59.97);
+ assert.match(sh,/=1\+2 &lt;test&gt;/);assert.match(p["xl/workbook.xml"],/fullCalcOnLoad="1"/);
+});
+const item=(price,taxRate="0",quantity="1")=>({description:"Item",quantity,price,taxRate});
+for(const [name,doc] of [
+ ["mixed tax and discount",{...d,lines:[item("100","10"),item("50")],discount:"15"}],
+ ["equal remainder tie",{...d,lines:[item("1"),item("1"),item("1")],discount:".01"}],
+ ["unequal remainder",{...d,lines:[item("1"),item("2"),item("3")],discount:".02"}],
+ ["inclusive and shipping",{...d,lines:[item("110","10"),item("50","0")],discount:"10",shipping:"11",shippingRate:"10",inclusive:true}],
+ ["JPY half-up",{...d,currency:"JPY",lines:[item("12.5","10"),item("3","5")],discount:"2"}],
+ ["KWD half-up",{...d,currency:"KWD",lines:[item("1.2345","8.125"),item("2.10","5")],discount:".001"}],
+ ["zero subtotal",{...d,lines:[item("0"),item("0")],shipping:"10",shippingRate:"8"}],
+ ["full discount",{...d,lines:[item("100","8"),item("50","3")],discount:"150"}],
+ ["fractional quantity",{...d,lines:[item("19.99","8.25","1.5")],discount:".01"}]
+])test("editable workbook cached values match exact engine: "+name,()=>{
+ const sh=sheet(doc),v=snapshot(doc),last=7+doc.lines.length;
+ assert.equal(cache(sh,"G"+(last+6)),Number(v.total));
+ assert.equal(cache(sh,"H"+(last+5)),Number(v.tax));
+ doc.lines.forEach((_,i)=>assert.equal(cache(sh,"F"+(8+i)),Number(v.discount_allocations[i])));
+});
+test("formula range rejects excess discount, unsafe values and unsupported precision",()=>{
+ for(const doc of [{...d,discount:"100"},{...d,discount:"-1"},{...d,lines:[item("100000")]},{...d,lines:[item("1.00001")]},{...d,lines:[item("100","101")]}]){
+  assert.equal(formulaCompatible(doc),false);assert.throws(()=>makeFormulaXlsx(doc,s));
+ }
+ assert.equal(formulaCompatible({...d,discount:"1"}),true);
+ assert.throws(()=>makeFormulaXlsx(d,{...s,total:"1.00"}),/cache differs/);
+});

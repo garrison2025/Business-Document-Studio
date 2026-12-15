@@ -47,6 +47,14 @@ try{
  await dl.saveAs("artifacts/browser/"+id+"-"+name);
  }
  await page.locator("#discount").fill("1");
+ assert.equal(await page.locator("#xlsxFormula").isDisabled(),false);
+ assert.equal(await page.locator("#totals dd").last().textContent(),"USD 63.84");
+ const [discountWorkbook]=await Promise.all([page.waitForEvent("download"),page.locator("#xlsxFormula").click()]);
+ const discountBytes=await readFile(await discountWorkbook.path());
+ assert.equal(discountBytes.readUInt32LE(0),0x04034b50);
+ assert.ok(discountBytes.includes(Buffer.from("Allocated discount")));
+ await discountWorkbook.saveAs("artifacts/browser/xlsxFormula-discount.xlsx");
+ await page.locator("#discount").fill("100");
  assert.equal(await page.locator("#xlsxFormula").isDisabled(),true);
  await page.locator("#discount").fill("0");
  await page.locator('[data-key="price"]').fill("invalid");
