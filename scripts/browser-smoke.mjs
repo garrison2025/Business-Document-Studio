@@ -113,6 +113,18 @@ try{
  assert.equal(await page.locator("#totals dd").last().textContent(),"USD 25.00");
  await page.locator("#currency").selectOption("EUR");assert.equal(await page.locator("#savedService option").count(),1);
  await page.screenshot({path:"artifacts/browser/local-library.png",fullPage:true});
+ await page.setViewportSize({width:1440,height:1000});await page.goto(base+"/operations.html");
+ for(const [id,v] of [["opNumber","PO-QA"],["opFrom","QA Buyer"],["opTo","QA Supplier"],["opReference","PO-001"],["opAddress","Warehouse"]])await page.locator("#"+id).fill(v);
+ await page.locator('[data-key="description"]').fill("Parts");await page.locator('[data-key="quantity"]').fill("3");await page.locator('[data-key="price"]').fill("19.99");await page.locator('[data-key="taxRate"]').fill("8.25");await page.locator("#opShipping").fill("5");
+ assert.match(await page.locator("#opPaper").textContent(),/USD 69.92/);
+ const [po]=await Promise.all([page.waitForEvent("download"),page.locator("#opWord").click()]);assert.equal(po.suggestedFilename(),"PO-QA.docx");
+ await page.locator("#opKind").selectOption("proforma");assert.match(await page.locator("#opPaper").textContent(),/Not a final tax invoice/);
+ await page.locator("#opKind").selectOption("delivery");await page.locator('[data-key="description"]').fill("Parts");await page.locator('[data-key="ordered"]').fill("10");await page.locator('[data-key="prior"]').fill("3");await page.locator('[data-key="delivered"]').fill("6");await page.locator("#opConfirmed").check();
+ assert.equal(await page.locator("#opPaper tbody tr td").last().textContent(),"1");
+ assert.doesNotMatch(await page.locator("#opPaper").textContent(),/USD/);
+ await page.locator('[data-key="delivered"]').fill("8");assert.equal(await page.locator("#opWord").isDisabled(),true);
+ await page.locator('[data-key="delivered"]').fill("6");
+ await page.screenshot({path:"artifacts/browser/operations-desktop.png",fullPage:true});await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/operations-mobile.png",fullPage:true});
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");
  await ctx.close();

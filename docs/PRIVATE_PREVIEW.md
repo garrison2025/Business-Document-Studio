@@ -12,3 +12,6 @@ V0.5: issued invoice tracker with one IndexedDB record per invoice, unique norma
 V0.6 tracker JSON import: 10 MB, version 1, replay verified ledger, canonical identity keys, conflict rejects entire atomic add-only import. No overwrite, no full workspace recovery yet. Browser tests include duplicate, malformed and valid merge.
 
 V0.6 also adds an optional local shortcut library for business/customer names and services (description, price, tax, currency), with explicit save/use/delete, no auto overwrite, no sample saving. Not a full customer/address/logo database. Tracker backup does not yet include these shortcuts or draft records. Full workspace backup remains a release gate.
+
+
+V0.7: dedicated operational document preview, purchase order and proforma exact money and role semantics, delivery note exact partial dispatch and confirmation, basic Word and print. No issuance/payment automation. No persistent PO-to-delivery history yet; prior quantity is user-entered and validated for this document only. No final route implementation or indexing. Browser checks cover all three kinds and over-delivery.
