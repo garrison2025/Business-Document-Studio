@@ -18,7 +18,7 @@ function start(dir,port){
  const root=resolve(dir),server=createServer(async(req,res)=>{try{
  const p=new URL(req.url,"http://localhost").pathname,path=resolve(root,"."+p+(p.endsWith("/")?"index.html":""));if(!path.startsWith(root+"/"))throw Error("path");
  const bytes=await readFile(path),file=extname(path),attachment=[".docx",".xlsx",".pdf"].includes(file)?{"Content-Disposition":'attachment; filename="'+path.split("/").at(-1)+'"'}:{};res.writeHead(200,{...attachment,"Content-Type":mime[extname(path)]||"application/octet-stream","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"});res.end(bytes);
- }catch{res.writeHead(404);res.end()}});
+ }catch{const bytes=await readFile(resolve(root,"404.html")).catch(()=>Buffer.from("Page not found"));res.writeHead(404,{"Content-Type":"text/html; charset=utf-8","X-Robots-Tag":"noindex, nofollow","Referrer-Policy":"no-referrer"});res.end(bytes)}});
  return new Promise((resolve,reject)=>{server.once("error",reject);server.listen(port,()=>resolve(server))});
 }
 const servers=[];let browser;
@@ -29,6 +29,8 @@ try{
  const page=await context.newPage();const errors=[],external=[],bad=[];
  page.on("pageerror",e=>errors.push(String(e)));page.on("response",r=>{if(r.status()>=400&&!r.url().endsWith("/favicon.ico"))bad.push(r.status()+" "+r.url())});page.on("request",r=>{if(!["http://localhost:4173","http://localhost:4174"].some(o=>r.url().startsWith(o+"/"))&&!r.url().startsWith("blob:"))external.push(r.url())});
  await mkdir("artifacts/browser",{recursive:true});
+ for(const origin of ["http://localhost:4173","http://localhost:4174"]){const response=await context.request.get(origin+"/not-a-document-tool-qa/");assert.equal(response.status(),404);assert.match(response.headers()["x-robots-tag"],/noindex/);assert.match(await response.text(),/page not found/i);}
+
  const viewports=[320,360,390,1440];
  async function checkWidths(label,kind){
   for(const width of viewports){
@@ -49,7 +51,7 @@ try{
  async function checkPublicMenu(){const menu=page.locator(".mobile-nav > summary");await menu.focus();await page.keyboard.press("Enter");assert.equal(await page.locator(".mobile-nav").getAttribute("open"),"");assert.equal(await page.locator(".mobile-nav nav a").count(),7);assert.ok(await page.locator(".mobile-nav nav a").first().isVisible());assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.keyboard.press("Enter");}
  await page.goto("http://localhost:4173/");assert.equal(await page.locator(".tool").count(),70);assert.equal(await page.locator(".directory-nav a").count(),6);for(const a of await page.locator(".directory-nav a").all()){const href=await a.getAttribute("href");assert.equal(await page.locator(href).count(),1)}await checkWidths("public home","public");await checkPublicMenu();assert.equal(await page.locator(".quick-grid").evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length),2);await page.screenshot({path:"artifacts/browser/public-home-mobile.png",fullPage:true});
  for(const r of routes){
-  await page.goto("http://localhost:4173"+r.path);assert.equal(await page.locator("h1").count(),1);await checkWidths("public "+r.path,"public");await checkPublicMenu();
+  await page.goto("http://localhost:4173"+r.path);assert.equal(await page.locator("h1").count(),1);await checkWidths("public "+r.path,"public");await checkPublicMenu();assert.equal(await page.locator('[itemtype="https://schema.org/BreadcrumbList"] [itemprop="itemListElement"]').count(),3);assert.equal(await page.locator(".crumb [aria-current=page]").count(),1);
   if(priorityContent[r.path]){const ids=["blank-word","receipt-example",...(pdfPaths.includes(r.path)?["blank-pdf"]:[]),...(xlsxPaths.includes(r.path)?["blank-excel"]:[])];for(const id of ids){assert.equal(await page.locator('.receipt-actions a[href="#'+id+'"]').count(),1,r.path+" "+id);assert.equal(await page.locator("#"+id).count(),1,r.path+" "+id)}assert.ok(await page.locator(".receipt-actions").isVisible());}
   if([...receiptPaths,...coreDocumentPaths,...focusedIndustryPaths].includes(r.path)){for(const id of ["blank-word","blank-pdf","receipt-example"]){assert.equal(await page.locator('.receipt-actions a[href="#'+id+'"]').count(),1);assert.equal(await page.locator("#"+id).count(),1)}await page.setViewportSize({width:360,height:800});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"core document public 360px overflow");await page.screenshot({path:"artifacts/browser/"+r.path.split("/")[1]+"-360.png",fullPage:true});await page.setViewportSize({width:390,height:844})}
   if(r.path==="/invoice-templates/"){

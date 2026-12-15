@@ -51,3 +51,5 @@ V0.40: P12 directory and P16 completed fictional PDF examples address identified
 V0.41: public page evidence export and planned internal-link contract implemented; audit with original source must verify actual 70-page links and 917 rows. Open Graph title/description only, not domain-dependent metadata. Production canonical, index/sitemap, live SERP and semantic assessment remain open.
 
 V0.42: P43/P49/P51/P68 functional/content intent fixes submitted; unit and browser regression required. Google application import/recalculation, 44 missing representative samples (including directory), and full semantic review remain open. No formal release approval.
+
+V0.43: G07 static preview preflight, breadcrumbs, public/private 404 files and local HTTP status checks added. Current Google guidance distinguishes crawl disallow from noindex. No canonical/sitemap or actual production crawlability approval; 26 historical samples, 44 missing including directory. Public search product-purpose checks are not Semrush US desktop top-ten samples. All route approvals remain false; conditional pages require individual review. G10 remains blocked.

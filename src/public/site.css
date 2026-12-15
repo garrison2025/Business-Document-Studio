@@ -67,3 +67,5 @@ h2{font-size:clamp(20px,2vw,24px);line-height:1.28;letter-spacing:-.015em;overfl
 .directory-list>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:8px 0}
 .directory-list a{font-size:14px;min-height:44px;display:inline-flex;align-items:center}.directory-list a[download]{font-weight:650}
 @media(max-width:700px){.industry-directory{grid-template-columns:minmax(0,1fr)}}
+
+.crumb ol{display:flex;flex-wrap:wrap;gap:4px 8px;list-style:none;margin:0;padding:0;align-items:baseline}.crumb li{min-width:0;overflow-wrap:anywhere}.crumb li+li::before{content:"/";margin-right:8px;color:var(--muted)}.crumb [aria-current="page"]{color:var(--muted)}
