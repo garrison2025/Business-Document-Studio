@@ -101,7 +101,7 @@ function makeBlankInvoicePdf({paper="letter",interactive=true}={}){
  if(interactive)objs.push("<< /Fields ["+refs.join(" ")+"] /DR << /Font << /F1 3 0 R >> >> /DA (/F1 9 Tf 0 g) /NeedAppearances false >>");
  objs[1]="<< /Type /Catalog /Pages 2 0 R"+(interactive?" /AcroForm "+formId+" 0 R":"")+" >>";
  objs[2]="<< /Type /Pages /Count 1 /Kids [5 0 R] >>";
- objs[5]="<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+W+" "+H+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R"+(interactive?" /Annots ["+refs.join(" ")+"] /Tabs /R":"")+" >>";
+ objs[5]="<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+W+" "+H+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R"+(interactive?" /Annots ["+refs.join(" ")+"]":"")+" >>";
  const content=ops.join("\n");objs[6]="<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream";
  let out="%PDF-1.4\n",offsets=[0];
  for(let i=1;i<objs.length;i++){offsets.push(out.length);out+=i+" 0 obj\n"+objs[i]+"\nendobj\n"}

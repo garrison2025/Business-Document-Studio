@@ -5,7 +5,7 @@ p = Path("artifacts/browser")
 values = {"business": "QA Business\n12 Example Street", "customer": "QA Customer\n34 Test Road",
           "number": "QA-001", "issued": "2026-12-15", "due": "2027-01-14",
           "currency": "USD", "subtotal": "150.00", "discount": "15.00",
-          "shipping": "0.00", "tax": "9.00", "total": "144.00", "notes": "Test only.\nPayment due in 30 days."}
+          "shipping": "0.00", "tax": "8.10", "total": "143.10", "notes": "Test only.\nPayment due in 30 days."}
 for i in range(1, 6):
     for k, v in {"description": f"Test service {i}", "quantity": "1", "price": "30.00",
                  "tax_rate": "10" if i <= 3 else "0", "amount": "30.00"}.items():
