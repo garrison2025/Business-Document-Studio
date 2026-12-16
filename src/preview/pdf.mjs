@@ -29,14 +29,14 @@ function makePdf(doc,snapshot,{paper="letter",logoPixels=null}={}){
   rule();
  };
  const end=()=>{const footer="Page "+(pages.length+1);lines.push("BT /F1 9 Tf 1 0 0 1 "+(W-M-footer.length*5.4)+" 30 Tm ("+footer+") Tj ET");pages.push(lines.join("\n"));lines=[];y=start;};
- const ensure=(height,table=false)=>{if(y-height<bottom){end();header();if(table)tableHead();}};
- const tableHead=()=>{line("ITEM / DESCRIPTION",10,true);line("Qty / unit price / tax rate / line gross",10,true);rule();};
+ const ensure=(height,table=false,continuedItem=0)=>{if(y-height<bottom){end();header();if(table)tableHead(continuedItem);}};
+ const tableHead=(continuedItem=0)=>{line("ITEM / DESCRIPTION"+(continuedItem?" | ITEM "+continuedItem+" CONTINUED":""),10,true);line("Qty / unit price / tax rate / line gross",10,true);rule();};
  header(true);ensure(56);tableHead();
  doc.lines.forEach((item,i)=>{
   const desc=wrap(String(i+1)+". "+item.description,max);
   const hasDiscount=item.lineDiscount!==undefined||item.discountPercent!==undefined;if(hasDiscount&&typeof snapshot.line_discounts?.[i]!=="string")throw Error("Missing line discount calculation snapshot");
   const detail=wrap("Qty "+item.quantity+" | Rate "+item.price+" | Tax "+item.taxRate+"% | Gross "+snapshot.gross[i]+(hasDiscount?" | Line discount "+(item.discountPercent!==undefined?item.discountPercent+"%":doc.currency+" "+item.lineDiscount)+" = "+snapshot.line_discounts[i]:""),max);
-  for(const v of [...desc,...detail]){ensure(16,true);line(v);}
+  for(const [j,v] of [...desc,...detail].entries()){ensure(16,true,doc.kind==="quote"&&j>0?i+1:0);line(v);}
   y-=5;
  });
  ensure(120);rule();
