@@ -12,6 +12,10 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const base="http://127.0.0.1:"+server.address().port;
+async function chooseWorkspaceBackup(page,file){
+ const [chooser]=await Promise.all([page.waitForEvent("filechooser"),page.locator("#importDocumentBackup").click()]);
+ await chooser.setFiles(file);
+}
 let browser;
 try{
  browser=await chromium.launch({headless:true});
@@ -22,6 +26,13 @@ try{
  page.on("dialog",d=>d.accept());
  await mkdir("artifacts/browser",{recursive:true});
  await page.goto(base+"/");
+ const workspaceDisclosure=page.locator("#documentPanel > summary"),privacyDisclosure=page.locator("#workspacePrivacy > summary");
+ assert.equal(await workspaceDisclosure.count(),1);assert.equal(await privacyDisclosure.count(),1);
+ await workspaceDisclosure.click();assert.equal(await page.locator("#documentPanel").getAttribute("open"),"");assert.equal(await page.locator("#workspacePrivacy").getAttribute("open"),null);
+ await privacyDisclosure.click();assert.equal(await page.locator("#workspacePrivacy").getAttribute("open"),"");assert.equal(await page.locator("#workspaceOrigin").textContent(),base);
+ await privacyDisclosure.click();assert.equal(await page.locator("#workspacePrivacy").getAttribute("open"),null);assert.equal(await page.locator("#documentPanel").getAttribute("open"),"");
+ await workspaceDisclosure.click();assert.equal(await page.locator("#documentPanel").getAttribute("open"),null);
+
  await page.locator("#add").waitFor();
  assert.equal(await page.locator("#business").inputValue(),"");
  await page.locator("#sample").click();
@@ -196,7 +207,7 @@ try{
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  const sc=await browser.newContext({viewport:{width:390,height:844}}),sp=await sc.newPage(),se=[];sp.on("dialog",d=>d.accept());sp.on("pageerror",e=>se.push(String(e)));
  async function createSettlementInvoice(number){
-  await sp.goto(base+"/");await sp.locator("#documentPanel summary").click();for(const [id,value] of [["business","Settlement business"],["customer","Settlement customer"],["number",number]])await sp.locator("#"+id).fill(value);
+  await sp.goto(base+"/");await sp.locator("#documentPanel > summary").click();for(const [id,value] of [["business","Settlement business"],["customer","Settlement customer"],["number",number]])await sp.locator("#"+id).fill(value);
   await sp.locator('[data-key="description"]').fill("Work");await sp.locator('[data-key="price"]').fill("1000");await sp.locator("#saveDocument").click();await sp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));const id=await sp.locator("#savedDocument").inputValue();await sp.locator("#issue").click();await sp.waitForFunction(()=>document.querySelector("#status").textContent.includes("Issued invoice added"));return id;
  }
  const voidDoc=await createSettlementInvoice("VOID-QA");await createSettlementInvoice("CREDIT-QA");
@@ -207,10 +218,10 @@ try{
  await sp.locator("#amount").fill("100");await sp.locator("#reference").fill("CN-QA");await sp.locator("#creditReason").fill("Duplicate");await sp.locator("#confirmed").check();await sp.locator("#record").click();await sp.waitForFunction(()=>document.querySelector("#trackerError").textContent.includes("already exists"));assert.match(await sp.locator("#detailBalance").textContent(),/900.00/);
  assert.equal(await sp.locator("#voidPanel").isVisible(),false);
  await sp.locator("#search").fill("VOID-QA");await sp.getByRole("button",{name:"View ledger"}).click();await sp.locator("#voidPanel summary").click();await sp.locator("#voidBy").fill("Manager");await sp.locator("#voidReason").fill("Cancelled order");await sp.locator("#voidConfirmed").check();await sp.locator("#voidInvoice").click();await sp.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("0.00")&&document.querySelector("#detailBalance").textContent.includes("void"));assert.equal(await sp.locator("#transactionPanel").isVisible(),false);
- await sp.goto(base+"/");await sp.locator("#documentPanel summary").click();await sp.locator("#savedDocument").selectOption(voidDoc);await sp.locator("#openDocument").click();await sp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.match(await sp.locator("#documentInfo").textContent(),/Void/);assert.equal(await sp.locator("#pdf").isDisabled(),true);
+ await sp.goto(base+"/");await sp.locator("#documentPanel > summary").click();await sp.locator("#savedDocument").selectOption(voidDoc);await sp.locator("#openDocument").click();await sp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.match(await sp.locator("#documentInfo").textContent(),/Void/);assert.equal(await sp.locator("#pdf").isDisabled(),true);
  const [sb]=await Promise.all([sp.waitForEvent("download"),sp.locator("#exportDocumentBackup").click()]);const sbData=JSON.parse((await readFile(await sb.path())).toString());assert.equal(sbData.invoices.find(x=>x.number==="VOID-QA").status,"void");assert.equal(sbData.documents.find(x=>x.id===voidDoc).voidInfo.reason,"Cancelled order");assert.deepEqual(se,[]);await sc.close();
  const qc=await browser.newContext({viewport:{width:390,height:844}}),qp=await qc.newPage(),qe=[];qp.on("dialog",d=>d.accept());qp.on("pageerror",e=>qe.push(String(e)));
- await qp.goto(base+"/");await qp.locator("#documentPanel summary").click();await qp.locator("#kind").selectOption("quote");
+ await qp.goto(base+"/");await qp.locator("#documentPanel > summary").click();await qp.locator("#kind").selectOption("quote");
  for(const [id,v] of [["business","Quote business"],["customer","Quote customer"],["number","Q-LIFE"]])await qp.locator("#"+id).fill(v);
  await qp.locator('[data-key="description"]').fill("Service");await qp.locator('[data-key="price"]').fill("100");
  await qp.locator("#saveDocument").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
@@ -252,9 +263,9 @@ try{
  await o.locator('#opLines [data-key="delivered"]').fill("4");await o.locator("#opSave").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Operation draft saved"));
  await o.locator("#opFinalize").click();await o.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Actual dispatch confirmed"));
  assert.equal(await o.locator("#opPaper tbody tr td").last().textContent(),"0");assert.equal(await o.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- await o.goto(base+"/");await o.locator("#documentPanel summary").click();const [ob]=await Promise.all([o.waitForEvent("download"),o.locator("#exportDocumentBackup").click()]);const obData=JSON.parse((await readFile(await ob.path())).toString());assert.equal(obData.operations.length,3);assert.equal(obData.invoices.length,0);
+ await o.goto(base+"/");await o.locator("#documentPanel > summary").click();const [ob]=await Promise.all([o.waitForEvent("download"),o.locator("#exportDocumentBackup").click()]);const obData=JSON.parse((await readFile(await ob.path())).toString());assert.equal(obData.operations.length,3);assert.equal(obData.invoices.length,0);
  const opRestored=await browser.newContext({viewport:{width:390,height:844}}),or=await opRestored.newPage();or.on("dialog",d=>d.accept());or.on("pageerror",e=>oe.push(String(e)));
- await or.goto(base+"/");await or.locator("#documentPanel summary").click();await or.locator("#documentBackupFile").setInputFiles({name:"operations.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(obData))});
+ await or.goto(base+"/");await or.locator("#documentPanel > summary").click();await chooseWorkspaceBackup(or,{name:"operations.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(obData))});
  await or.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("3 operations"));
  await or.goto(base+"/operations.html");await or.locator("#opLibrary summary").click();await or.locator("#opSaved").selectOption(poId);await or.locator("#opOpen").click();await or.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Operation opened"));
  await or.locator("#opLink").click();await or.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("already dispatched"));assert.equal(await or.locator("#opSaved option").count(),4);
@@ -282,11 +293,11 @@ try{
  await mp.reload();await mp.locator("#libraryPanel > summary").click();await mp.waitForFunction(()=>document.querySelector("#savedBusiness").options.length===2);assert.equal(await mp.locator("#savedService option").count(),2);
  const restoreContext=await browser.newContext({viewport:{width:390,height:844}}),rp=await restoreContext.newPage();rp.on("dialog",d=>d.accept());rp.on("pageerror",e=>me.push(String(e)));
  await rp.goto(base+"/");await rp.locator("#business").fill("Existing shop");await rp.locator("#libraryPanel > summary").click();await rp.locator("#saveBusiness").click();await rp.waitForFunction(()=>document.querySelector("#libraryStatus").textContent.includes("updated"));
- await rp.locator("#documentPanel > summary").click();await rp.locator("#documentBackupFile").setInputFiles({name:"workspace.json",mimeType:"application/json",buffer:migratedBytes});await rp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Pre-import snapshot saved locally"));assert.equal(await rp.locator("#business").inputValue(),"Existing shop");assert.equal(await rp.locator("#savedBusiness option").count(),3);
+ await rp.locator("#documentPanel > summary").click();await chooseWorkspaceBackup(rp,{name:"workspace.json",mimeType:"application/json",buffer:migratedBytes});await rp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Pre-import snapshot saved locally"));assert.equal(await rp.locator("#business").inputValue(),"Existing shop");assert.equal(await rp.locator("#savedBusiness option").count(),3);
  const [previous]=await Promise.all([rp.waitForEvent("download"),rp.locator("#downloadPreImport").click()]);const previousData=JSON.parse((await readFile(await previous.path())).toString());assert.equal(previousData.library.length,1);assert.equal(previousData.library[0].name,"Existing shop");assert.equal(previousData.quickDraft,null);
  await rp.locator("#restore").click();await rp.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft restored"));assert.equal(await rp.locator("#number").inputValue(),"LEGACY-QA");
  const conflicting={...migratedData,library:[...migratedData.library,{kind:"business",name:"Must not import",key:JSON.stringify(["business","must not import"])}]};
- await rp.locator("#documentBackupFile").setInputFiles({name:"conflict.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(conflicting))});await rp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("conflicts"));assert.equal(await rp.locator("#savedBusiness option").count(),3);
+ await chooseWorkspaceBackup(rp,{name:"conflict.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(conflicting))});await rp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("conflicts"));assert.equal(await rp.locator("#savedBusiness option").count(),3);
  const [afterConflict]=await Promise.all([rp.waitForEvent("download"),rp.locator("#exportDocumentBackup").click()]);const afterData=JSON.parse((await readFile(await afterConflict.path())).toString());assert.equal(afterData.library.length,4);assert.equal(afterData.quickDraft.number,"LEGACY-QA");assert.ok(!afterData.library.some(x=>x.name==="Must not import"));
  assert.deepEqual(me,[]);await restoreContext.close();await migrationContext.close();
  const dc=await browser.newContext({viewport:{width:390,height:844}}),dp=await dc.newPage(),de=[];dp.on("dialog",d=>d.accept());dp.on("pageerror",e=>de.push(String(e)));
@@ -305,7 +316,7 @@ try{
  assert.match(await dp.locator("#indPaper").textContent(),/USD 170.00/);assert.match(await dp.locator("#indPaper").textContent(),/USD 270.00/);assert.equal(await dp.locator("#indDepositSave").isDisabled(),true);assert.equal(await dp.locator("#indCustomer").isDisabled(),true);assert.equal(await dp.locator("#indDelete").isDisabled(),true);
  const [depWord]=await Promise.all([dp.waitForEvent("download"),dp.locator("#indWord").click()]);const depBytes=await readFile(await depWord.path());assert.ok(depBytes.includes(Buffer.from("USD 170.00")));assert.ok(depBytes.includes(Buffer.from("USD 270.00")));
  await dp.locator("#indIssue").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry invoice issued"));
- await dp.goto(base+"/");await dp.locator("#documentPanel summary").click();const [depBackup]=await Promise.all([dp.waitForEvent("download"),dp.locator("#exportDocumentBackup").click()]);const depData=JSON.parse((await readFile(await depBackup.path())).toString()),depRecord=depData.documents.find(x=>x.id===depositDoc);assert.equal(depData.invoices.length,1);assert.equal(depData.invoices[0].total,"270.00");assert.equal(depData.invoices[0].events.length,1);assert.equal(depData.invoices[0].events[0].id,depRecord.advancePayment.id);assert.equal(depData.invoices[0].events[0].amount,"100.00");
+ await dp.goto(base+"/");await dp.locator("#documentPanel > summary").click();const [depBackup]=await Promise.all([dp.waitForEvent("download"),dp.locator("#exportDocumentBackup").click()]);const depData=JSON.parse((await readFile(await depBackup.path())).toString()),depRecord=depData.documents.find(x=>x.id===depositDoc);assert.equal(depData.invoices.length,1);assert.equal(depData.invoices[0].total,"270.00");assert.equal(depData.invoices[0].events.length,1);assert.equal(depData.invoices[0].events[0].id,depRecord.advancePayment.id);assert.equal(depData.invoices[0].events[0].amount,"100.00");
  await dp.goto(base+"/tracker.html");await dp.getByRole("button",{name:"View ledger"}).click();assert.match(await dp.locator("#detailBalance").textContent(),/170.00/);assert.deepEqual(de,[]);await dc.close();
  const industrial=await browser.newContext({viewport:{width:390,height:844}}),ip=await industrial.newPage(),ie=[];
  ip.on("dialog",d=>d.accept());ip.on("pageerror",e=>ie.push(String(e)));
@@ -325,13 +336,13 @@ try{
  await ip.locator("#indConvert").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("already exists"));
  await ip.reload();await ip.locator("#indLibrary > summary").click();await ip.locator("#indSaved").selectOption(industryInvoice);await ip.locator("#indOpen").click();await ip.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document opened"));assert.equal(await ip.locator("#indNumber").isDisabled(),true);
  assert.equal(await ip.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
- await ip.goto(base+"/");await ip.locator("#documentPanel summary").click();
+ await ip.goto(base+"/");await ip.locator("#documentPanel > summary").click();
  const [industryBackup]=await Promise.all([ip.waitForEvent("download"),ip.locator("#exportDocumentBackup").click()]);
  const ib=JSON.parse((await readFile(await industryBackup.path())).toString());assert.equal(ib.documents.length,2);assert.equal(ib.invoices.length,1);assert.equal(ib.invoices[0].total,"64.92");assert.equal(ib.documents.find(x=>x.id===industryInvoice).industryInput.fields.vin,"QA-VIN");
  assert.equal(await ip.locator("#savedDocument option").count(),1);assert.deepEqual(ie,[]);await industrial.close();
  const workflow=await browser.newContext({viewport:{width:390,height:844}}),w=await workflow.newPage(),we=[];
  w.on("pageerror",e=>we.push(String(e)));w.on("dialog",d=>d.accept());
- await w.goto(base+"/");await w.locator("#documentPanel summary").click();
+ await w.goto(base+"/");await w.locator("#documentPanel > summary").click();
  await w.locator("#kind").selectOption("estimate");await w.locator("#business").fill("Workflow business");await w.locator("#customer").fill("Workflow customer");await w.locator("#number").fill("E-1");await w.locator('[data-key="description"]').fill("Service");await w.locator('[data-key="price"]').fill("100");
  await w.locator("#saveDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
  const rootId=await w.locator("#savedDocument").inputValue();
@@ -344,7 +355,7 @@ try{
  assert.equal(await w.locator("#number").inputValue(),"E-1");await w.locator("#convertTarget").selectOption("invoice");await w.locator("#convertDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("already exists"));
  await w.locator("#deleteDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("cannot be deleted"));
  // Two tabs reopen the same revision; second write must be rejected.
- const w2=await workflow.newPage();w2.on("dialog",d=>d.accept());await w2.goto(base+"/");await w2.locator("#documentPanel summary").click();await w2.locator("#savedDocument").selectOption(rootId);await w2.locator("#openDocument").click();await w2.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
+ const w2=await workflow.newPage();w2.on("dialog",d=>d.accept());await w2.goto(base+"/");await w2.locator("#documentPanel > summary").click();await w2.locator("#savedDocument").selectOption(rootId);await w2.locator("#openDocument").click();await w2.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
  await w.locator("#notes").fill("first revision");await w.locator("#saveDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
  await w2.locator("#notes").fill("stale revision");await w2.locator("#saveDocument").click();await w2.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("another tab"));
  // Automatic save, invalid fields, recovery and stale-tab protection.
@@ -362,20 +373,20 @@ try{
  assert.match(await w.locator("#documentInfo").textContent(),/Revision 3/);
  await w2.locator("#autoSave").check();await w2.waitForFunction(()=>document.querySelector("#autoSaveStatus").textContent.includes("another tab"));
  assert.equal(await w2.locator("#autoSave").isChecked(),false);assert.equal(await w2.locator("#notes").inputValue(),"stale revision");
- await w.reload();await w.locator("#documentPanel summary").click();await w.locator("#savedDocument").selectOption(rootId);await w.locator("#openDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
+ await w.reload();await w.locator("#documentPanel > summary").click();await w.locator("#savedDocument").selectOption(rootId);await w.locator("#openDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
  assert.equal(await w.locator("#notes").inputValue(),"");assert.equal(await w.locator("#historyVersion option").count(),4);
  await w.locator("#savedDocument").selectOption(invoiceId);await w.locator("#openDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await w.locator("#number").inputValue(),"I-1");assert.equal(await w.locator("#number").isDisabled(),true);
  assert.equal(await w.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await w.screenshot({path:"artifacts/browser/document-library-mobile.png",fullPage:true});
  await w.goto(base+"/tracker.html");assert.equal(await w.getByRole("button",{name:"View ledger"}).count(),1);
  await w.getByRole("button",{name:"View ledger"}).click();await w.locator("#amount").fill("20");await w.locator("#confirmed").check();await w.locator("#record").click();await w.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("80.00"));
- await w.goto(base+"/");await w.locator("#documentPanel summary").click();
+ await w.goto(base+"/");await w.locator("#documentPanel > summary").click();
  const [fullBackup]=await Promise.all([w.waitForEvent("download"),w.locator("#exportDocumentBackup").click()]);
  const fullBytes=await readFile(await fullBackup.path()),full=JSON.parse(fullBytes.toString());
  assert.equal(full.documents.length,3);assert.equal(full.documents.find(r=>r.id===rootId).history.length,3);assert.equal(full.invoices.length,1);assert.equal(full.invoices[0].events.length,1);
  // Use a fresh browser profile to simulate a different device.
  const recovered=await browser.newContext({viewport:{width:390,height:844}}),u=await recovered.newPage();u.on("dialog",d=>d.accept());u.on("pageerror",e=>we.push(String(e)));
- await u.goto(base+"/");await u.locator("#documentPanel summary").click();
- const upload=buffer=>u.locator("#documentBackupFile").setInputFiles({name:"backup.json",mimeType:"application/json",buffer});
+ await u.goto(base+"/");await u.locator("#documentPanel > summary").click();
+ const upload=buffer=>chooseWorkspaceBackup(u,{name:"backup.json",mimeType:"application/json",buffer});
  const bad=JSON.parse(fullBytes.toString());bad.invoices[0].total="101.00";await upload(Buffer.from(JSON.stringify(bad)));await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("do not match"));assert.equal(await u.locator("#savedDocument option").count(),1);
  await upload(fullBytes);await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Backup imported: 3 documents, 1 tracker invoices"));assert.equal(await u.locator("#savedDocument option").count(),4);
  await upload(fullBytes);await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("conflicts"));assert.equal(await u.locator("#savedDocument option").count(),4);
