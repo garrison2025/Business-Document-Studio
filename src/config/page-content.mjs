@@ -25,7 +25,7 @@ export const corePages={
     "index.html",
     "estimate",
     "Create a free itemized work estimate online or download Word and printable PDF templates. Include estimated rates, scope, assumptions and validity.",
-    "An estimate is provisional. State assumptions and exclusions in the notes; review the scope before quoting."
+    "Use an estimate when costs may still change. Record assumptions and exclusions; when scope and price are ready, you can turn the saved estimate into a linked quotation draft."
   ],
   "/invoice-generator/": [
     "Invoice generator",
@@ -53,7 +53,7 @@ export const corePages={
     "index.html",
     "quote",
     "Create a free business quotation online or download a blank quote template in Word or printable PDF. Set prices, scope, terms and validity.",
-    "A quotation describes the proposed price and scope. No customer acceptance or payment is implied."
+    "Use a quotation when you are ready to present a price, scope, terms and expiry. In the saved quotation library, record issuance and customer acceptance separately, only after each actually occurs. The tool does not send a quote or collect a signature."
   ],
   "/receipt-generator/": [
     "Receipt generator",
