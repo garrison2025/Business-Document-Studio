@@ -207,8 +207,22 @@ try{
  assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
  const sc=await browser.newContext({viewport:{width:390,height:844}}),sp=await sc.newPage(),se=[];sp.on("dialog",d=>d.accept());sp.on("pageerror",e=>se.push(String(e)));
  async function createSettlementInvoice(number){
-  await sp.goto(base+"/");await sp.locator("#documentPanel > summary").click();for(const [id,value] of [["business","Settlement business"],["customer","Settlement customer"],["number",number]])await sp.locator("#"+id).fill(value);
-  await sp.locator('[data-key="description"]').fill("Work");await sp.locator('[data-key="price"]').fill("1000");await sp.locator("#saveDocument").click();await sp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));const id=await sp.locator("#savedDocument").inputValue();await sp.locator("#issue").click();await sp.waitForFunction(()=>document.querySelector("#status").textContent.includes("Issued invoice added"));return id;
+  await sp.goto(base+"/");
+  for(const [id,value] of [["business","Settlement business"],["customer","Settlement customer"],["number",number]])await sp.locator("#"+id).fill(value);
+  await sp.locator('[data-key="description"]').fill("Work");
+  await sp.locator('[data-key="price"]').fill("1000");
+  await sp.locator("#documentPanel > summary").click();
+  await sp.locator("#saveDocument").click();
+  await sp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
+  const id=await sp.locator("#savedDocument").inputValue();
+  assert.ok(id,number+" saved document ID");
+  assert.equal(await sp.locator("#number").inputValue(),number);
+  assert.equal(await sp.locator("#totals > div:last-child dd").textContent(),"USD 1000.00");
+  const [confirmation]=await Promise.all([sp.waitForEvent("dialog"),sp.locator("#issue").click()]);
+  assert.match(confirmation.message(),/Confirm that this invoice has actually been issued/);
+  await sp.waitForFunction(()=>/Issued invoice added|Tracker save failed/.test(document.querySelector("#status").textContent));
+  assert.equal(await sp.locator("#status").textContent(),"Issued invoice added to tracker.");
+  return id;
  }
  const voidDoc=await createSettlementInvoice("VOID-QA");await createSettlementInvoice("CREDIT-QA");
  await sp.goto(base+"/tracker.html");await sp.locator("#search").fill("CREDIT-QA");await sp.getByRole("button",{name:"View ledger"}).click();
