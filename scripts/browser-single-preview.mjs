@@ -3,7 +3,7 @@ import {createServer} from "node:http";
 import {readFile} from "node:fs/promises";
 import {extname,resolve} from "node:path";
 import {chromium} from "playwright";
-const root=resolve("dist/single-preview");
+const root=resolve("dist/site");
 const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
 const headers=Object.fromEntries((await readFile(root+"/_headers","utf8")).trim().split("\n").slice(1).map(s=>{
  const i=s.indexOf(":");return [s.slice(0,i).trim(),s.slice(i+1).trim()];
@@ -30,13 +30,17 @@ try{
   if(r.method()!=="GET"||r.postData())post.push(u);
   if(/SYNTHQA|Synthetic/i.test(u))leaked.push(u);
  });
+ await p.goto(base+"/");
+ await p.getByRole("link",{name:"Open workspace",exact:true}).click();assert.equal(p.url(),base+"/workspace/");
+ const rootMenu=p.locator(".workspace-menu > summary");await rootMenu.click();
+ await p.getByRole("link",{name:"Public tool directory",exact:true}).click();assert.equal(p.url(),base+"/");
  for(const {path} of routes){
   const publicResponse=await p.goto(base+path);
   assert.equal(publicResponse.status(),200,path);
   assert.equal(publicResponse.headers()["x-robots-tag"],"noindex, nofollow",path);
   assert.match(publicResponse.headers()["content-security-policy"],/connect-src 'none'/);
   assert.equal(await p.locator("script").count(),0,path);
-  const link=p.getByRole("link",{name:"Open private tool",exact:true});
+  const link=p.getByRole("link",{name:"Open in workspace",exact:true});
   const expected="/workspace"+path;
   assert.equal(await link.getAttribute("href"),expected,path);
   const response=await p.goto(base+expected);
@@ -44,17 +48,26 @@ try{
   assert.equal(response.headers()["x-robots-tag"],"noindex, nofollow",expected);
   await p.locator("nav[aria-label='Workspace tools']").waitFor({state:"attached"});
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').first().getAttribute("href"),"/",expected);
+  assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').filter({hasText:/^Back to this tool$/}).getAttribute("href"),path,expected);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,expected+" mobile overflow");
   for(const source of await p.locator("script[src]").evaluateAll(els=>els.map(x=>x.src)))assert.ok(source.startsWith(base+"/workspace/"),source);
  }
  await p.goto(base+"/invoice-templates/");
  const [publicFile]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download Classic DOCX",exact:true}).click()]);
  assert.equal(publicFile.suggestedFilename(),"invoice-classic.docx");
- await p.goto(base+"/workspace/invoice-generator/");p.on("dialog",d=>d.accept());
+ await p.goto(base+"/invoice-generator/");
+ await p.getByRole("link",{name:"Open in workspace",exact:true}).click();assert.equal(p.url(),base+"/workspace/invoice-generator/");
+ await p.locator(".workspace-menu > summary").click();
+ await p.getByRole("link",{name:"Back to this tool",exact:true}).click();assert.equal(p.url(),base+"/invoice-generator/");
+ await p.getByRole("link",{name:"Open in workspace",exact:true}).click();p.on("dialog",d=>d.accept());
+ await p.locator("#main-content:not([inert])").waitFor();
  assert.equal(await p.locator("#kind").inputValue(),"invoice");
  for(const [id,v] of [["business","Synthetic QA"],["customer","Synthetic Contact"],["number","SYNTHQA-1"]])await p.locator("#"+id).fill(v);
  await p.locator('[data-key="description"]').fill("Local test line");await p.locator('[data-key="price"]').fill("93.50");
+ assert.equal(await p.locator("#number").inputValue(),"SYNTHQA-1");
+ assert.equal(await p.locator("#totals > div:last-child dd").textContent(),"USD 93.50");
  await p.locator("#save").click();await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft saved"));
- await p.reload();await p.locator("#restore").click();await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft restored"));
+ await p.reload();await p.locator("#main-content:not([inert])").waitFor();await p.locator("#restore").click();await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft restored"));
  assert.equal(await p.locator("#number").inputValue(),"SYNTHQA-1");
  assert.equal(await p.locator("#totals > div:last-child dd").textContent(),"USD 93.50");
  await ctx.setOffline(true);

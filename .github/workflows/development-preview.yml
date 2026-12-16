@@ -18,6 +18,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
+      - run: npm run build
       - run: npm run build:site-preview
       - run: node scripts/audit-page-routing.mjs
       - run: node scripts/capture-keyword-evidence.mjs
@@ -30,6 +31,7 @@ jobs:
           retention-days: 7
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
       - run: npx playwright install --with-deps chromium firefox webkit
+      - run: node scripts/browser-single-preview.mjs
       - run: node scripts/browser-smoke.mjs
       - run: node scripts/browser-route-smoke.mjs
       - run: node scripts/browser-matrix.mjs

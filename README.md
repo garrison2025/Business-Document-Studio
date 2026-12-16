@@ -1,6 +1,6 @@
 # Business Document Studio
 
-**Status: development only — not ready for production or indexing.**
+**A static site with browser-local document tools. Search indexing is disabled.**
 
 Browser-local business document tools for small businesses, contractors and freelancers. The approved V2.2 engineering scope comprises 69 functional pages plus one template directory. Public pages must have real original resources and distinct search intent; the private workspace must not load ads, telemetry, remote fonts or other third-party scripts. No paid business API, cloud database, online payment processing or recurring backend jobs.
 
@@ -8,11 +8,9 @@ Browser-local business document tools for small businesses, contractors and free
 
 - Implement the entire approved scope before launch; no placeholder pages or fabricated financial documents.
 - Use exact decimal calculations, auditable payment/credit records, local storage with validated backup and recovery, real PDF/DOCX/XLSX downloads, and responsive accessible UI.
-- Keep real business data isolated from third-party scripts. No personal document information in URLs, telemetry or external requests. Do not deploy either origin until the isolation architecture is verified.
+- Keep real business data isolated from third-party scripts. No personal document information in URLs, telemetry or external requests. Deploy the single site only after its no-tracking and local-storage checks pass.
 - Obtain visual design approval and verify desktop/mobile browser behavior, file compatibility, accessibility, calculations, SEO/GEO, search intent and canonical URLs. Unverified pages remain noindex and excluded from sitemap.
 - Do not purchase a domain, enable ads, or claim launch readiness based solely on the planning document. Full commercial keyword research is retained outside this public repository.
-
-The repository is initialized for engineering work; the website is not yet implemented.
 
 ## Hosted preview preflight (no deploy)
 
@@ -27,11 +25,11 @@ The two output directories (`dist/public-preview`, `dist/private-preview`) are
 for separate hosts. This only validates local output; it creates no Cloudflare
 projects, sets no DNS, and does not verify any hosted HTTP response.
 
-## One-project Cloudflare Pages package
+## Deploy as one Cloudflare Pages site
 
-`node scripts/build-single-preview.mjs` makes a separate `dist/single-preview`
-package without changing the existing development preview outputs. Use only
-that output directory for the one-project deployment: the root serves public
+Set the build command to `npm run build` and the output directory to
+`dist/site`. This is the deployable static site. The development preview
+outputs remain for local regression tests only. In the deployable site, the root serves public
 tool pages and downloads, and `/workspace/` contains the browser-local tools.
 Verify locally with `node scripts/browser-single-preview.mjs` after Chromium is
 available to Playwright. This package keeps every page `noindex` and creates no

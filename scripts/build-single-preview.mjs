@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 import {cp,mkdir,mkdtemp,readdir,readFile,rename,rm,stat,symlink,writeFile} from "node:fs/promises";
 import {join,relative,resolve} from "node:path";
-const bridge="https://workspace-build.invalid",workspace="/workspace",output="dist/single-preview";
+const bridge="https://workspace-build.invalid",workspace="/workspace",output="dist/site";
 async function files(dir){
  return (await Promise.all((await readdir(dir,{withFileTypes:true})).map(e=>{
   assert.ok(e.isDirectory()||e.isFile(),"Invalid artifact "+e.name);
@@ -12,13 +12,14 @@ async function files(dir){
 }
 await mkdir("dist",{recursive:true});
 const scratch=await mkdtemp("dist/.single-preview-"),stage=join(scratch,"site"),privateStage=join(stage,workspace);
+const routesForBuild=new Set(JSON.parse(await readFile("src/config/routes.json","utf8")).map(r=>r.path));
 const read=f=>readFile(f,"utf8");
 try{
  await symlink(resolve("src"),join(scratch,"src"),"dir");
  for(const script of ["build-preview.mjs","build-public-preview.mjs"]){
-  const r=spawnSync(process.execPath,[resolve("scripts",script)],{cwd:scratch,stdio:"inherit",env:{...process.env,BDS_PRIVATE_PREVIEW_ORIGIN:bridge}});
+  const r=spawnSync(process.execPath,[resolve("scripts",script)],{cwd:scratch,encoding:"utf8",env:{...process.env,BDS_PRIVATE_PREVIEW_ORIGIN:bridge}});
   if(r.error)throw r.error;
-  if(r.status!==0)throw Error(script+" failed (exit "+r.status+")");
+  if(r.status!==0){process.stderr.write((r.stdout||"")+(r.stderr||""));throw Error(script+" failed (exit "+r.status+")");}
  }
  await cp(join(scratch,"dist/public-preview"),stage,{recursive:true,force:false,errorOnExist:true});
  const publicFiles=await files(stage);
@@ -27,25 +28,33 @@ try{
   let h=await read(f);
   assert.doesNotMatch(h,/<script\b|<iframe\b|<form\b|<base\b/i,relative(stage,f));
   h=h.replaceAll('href="'+bridge+'/','href="'+workspace+'/')
-   .replaceAll("Private editor on a separate origin","Browser-local editor on this site")
-   .replaceAll("Opens the isolated workspace.","Opens the browser-local workspace.");
+   .replaceAll("Development preview · No advertising · No indexing · Private editor on a separate origin","Document Studio · Browser-local tools · No advertising")
+   .replaceAll("Development preview. Opens the isolated workspace. No document data is passed in the link.","Open the editor on this site. Your document data stays in this browser and is not passed in the link.")
+   .replaceAll("Development preview; verify the document before use.","Verify the document before use.")
+   .replaceAll(">Open private tool</a>",">Open in workspace</a>");
+  if(f===join(stage,"index.html"))h=h.replace('<a class="secondary" href="/invoice-templates/">Browse templates</a>','<a class="secondary" href="/invoice-templates/">Browse templates</a><a class="secondary" href="/workspace/">Open workspace</a>');
   assert.ok(!h.includes(bridge),relative(stage,f)+" unresolved private origin");
   await writeFile(f,h);
  }
  for(const f of (await files(privateStage)).filter(f=>f.endsWith(".html"))){
   let h=(await read(f)).replace(/\b(href|src|action)="\/(?!\/)/g,'$1="'+workspace+'/');
   assert.doesNotMatch(h,/<base\b|\b(?:href|src|action)="\/\//i,relative(stage,f));
-  h=h.replace('<nav aria-label="Workspace tools">','<nav aria-label="Workspace tools"><a href="/">Public tool directory</a>');
+  const toolPath="/"+relative(privateStage,f).replace(/(^|\/)index\.html$/,"$1");
+  h=h.replaceAll(" / DEVELOPMENT PREVIEW","")
+   .replaceAll("Development only. No payment or acceptance recorded. No documents sent.","No payment or acceptance is recorded unless you explicitly confirm it. No documents are sent.")
+   .replaceAll("Development preview · Invoice, estimate and quote only.","Invoice, estimate and quote only.")
+   .replaceAll("Do not use real personal data during development tests.","Keep backup files private; they are not encrypted.");
+  const pageBack=routesForBuild.has(toolPath)?'<a href="'+toolPath+'">Back to this tool</a>':"";
+  h=h.replace('<nav aria-label="Workspace tools">','<nav aria-label="Workspace tools"><a href="/">Public tool directory</a>'+pageBack);
   await writeFile(f,h);
  }
  for(const k of ["_headers","robots.txt"])await rm(join(privateStage,k),{force:true});
  await writeFile(join(stage,"_headers"),"/*\n  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  X-Robots-Tag: noindex, nofollow\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n");
  await writeFile(join(stage,"robots.txt"),"User-agent: *\nDisallow:\n");
- const routes=JSON.parse(await readFile("src/config/routes.json","utf8")).map(r=>r.path);
- assert.equal(new Set(routes).size,70);
- for(const p of routes){
+ assert.equal(routesForBuild.size,70);
+ for(const p of routesForBuild){
   const h=await read(join(stage,p,"index.html"));
-  assert.equal(h.split('href="'+workspace+p+'">Open private tool</a>').length,2,p+" private entry");
+  assert.equal(h.split('href="'+workspace+p+'">Open in workspace</a>').length,2,p+" private entry");
   assert.ok((await stat(join(privateStage,p,"index.html"))).isFile(),workspace+p);
  }
  const root=resolve(stage),origin="https://preview.invalid";
@@ -61,5 +70,5 @@ try{
  }
  await rm(output,{recursive:true,force:true});
  await rename(stage,output);
- console.log("Single-host noindex preview: 70 public and 70 workspace routes. No deployment performed.");
+ console.log("Business Document Studio production build (indexing off): 70 public and 70 workspace routes. Cloudflare Pages static output; deployment not performed.");
 }finally{await rm(scratch,{recursive:true,force:true})}

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "node scripts/build-single-preview.mjs",
     "test": "node --test test/*.test.mjs",
     "build:preview": "node scripts/build-preview.mjs",
     "build:site-preview": "npm run build:preview && node scripts/build-public-preview.mjs",
