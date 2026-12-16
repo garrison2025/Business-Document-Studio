@@ -34,3 +34,50 @@ html[data-d1="editor"] .top :is(.brand,.brand small,.privacy){color:#f8ead7}
 html[data-d1="editor"] .top .privacy{background:#29231c;border-color:#61503d}
 html[data-d1="editor"] .workspace-shortcuts a{background:#f3e5cc;color:#302316;border-color:#a88b69}
 html[data-d1="editor"] .workspace-shortcuts a:hover{background:#ffcf91;color:#271c10}
+
+/* Shared D1 shell for generated tools. These screen rules deliberately leave
+   printable papers, document formats and application layout behavior alone. */
+@media screen {
+ html[data-d1="public"] :is(.brand,.main-nav a,.mobile-nav a,.mobile-nav summary){color:var(--d1-text)}
+ html[data-d1="public"] .mobile-nav nav{background:var(--d1-head);border-color:var(--d1-rule)}
+ html[data-d1="public"] :is(.hero,.details,.sample,.questions,.tool,.quick-card,.directory-nav a,.industry-directory details,.format-card){background:#252421;border-color:var(--d1-rule);color:var(--d1-text)}
+ html[data-d1="public"] :is(.hero,.details,.sample,.questions,.tool,.quick-card,.industry-directory details,.format-card) :is(p,small,dt,dd,summary,span:not(.primary)){color:var(--d1-muted)}
+ html[data-d1="public"] :is(h1,h2,h3,strong,th,.crumb [aria-current="page"]){color:var(--d1-text)}
+ html[data-d1="public"] :is(.crumb a,.questions a,.directory-list a){color:#ffdcaa}
+ html[data-d1="public"] :is(a.primary,button.primary){background:var(--d1-accent);border-color:#c28c4e;color:#261905}
+ html[data-d1="public"] :is(.secondary,.directory-jump a){background:#332b21;border-color:#806744;color:#ffe4bd}
+ html[data-d1="public"] :is(.sample,.details,.priority) table{background:#22211e;color:#fff4e4}
+ html[data-d1="public"] :is(table th,table td){border-color:#6a5c46}
+ html[data-d1="public"] table th{background:#3a3024}
+ html[data-d1="public"] .eyebrow{color:var(--d1-accent)}
+ html[data-d1="public"] :is(.crumb a,.main-nav a,.mobile-nav a,.tool,.quick-card,.directory-jump a,.primary,.secondary):focus-visible{outline-color:#ffcb80}
+ html[data-d1="workspace"] :is(header.top,footer){background:var(--d1-head);color:var(--d1-text);border-color:var(--d1-rule)}
+ html[data-d1="workspace"] .top :is(a,button,summary,.brand small,.privacy){color:#f8ead7}
+ html[data-d1="workspace"] .top :is(button,summary,.privacy){background:#32271d;border-color:#806744}
+ html[data-d1="workspace"] .top nav a{color:#2e2115;background:#f2e5cf;border-color:#b39a7a}
+ html[data-d1="workspace"] .top .mark{background:var(--d1-accent);color:#302010}
+ html[data-d1="workspace"] body:not(.dark) main>.heading :is(.muted,.tiny,.eyebrow){color:#f3d9b2}
+ html[data-d1="workspace"] body:not(.dark) .panel{color-scheme:light;background:#f5efe4;border-color:#caba9e;color:#29251e}
+ html[data-d1="workspace"] body:not(.dark) .panel :is(label,legend,summary,h2,h3,.muted,.tiny){color:#46382b}
+ html[data-d1="workspace"] body:not(.dark) .panel :is(input,textarea,select){color-scheme:light;background:#fffdf5;color:#29251e;border-color:#9c8b75}
+ html[data-d1="workspace"] body:not(.dark) .panel button:not(.template-card){background:#fff9ec;color:#312316;border-color:#a68c6c}
+ html[data-d1="workspace"] body:not(.dark) .panel button:disabled{background:#e8e0d3;color:#695d4d}
+ html[data-d1="workspace"] body:not(.dark) .panel :is(button.primary,.primary:not(:disabled)){background:#eeb470;color:#281b0e;border-color:#a77847}
+ html[data-d1="workspace"] body:not(.dark) .panel :is([role="alert"],.error){color:#862917}
+ html[data-d1="workspace"] body:not(.dark) :is(#templatePaper,.template-paper,#receipt,.op-preview){color:#29251e}
+ html[data-d1="workspace"] body:not(.dark) .template-card{background:#fffaf1;color:#342719;border-color:#bcab91}
+ html[data-d1="workspace"] body:not(.dark) .template-card[aria-pressed="true"]{background:#efdbc0;border-color:#a87843}
+ html[data-d1="workspace"] body:not(.dark) :is(.template-gallery h1,.template-gallery>.muted,main>.muted,.template-gallery>p){color:var(--d1-text)}
+ html[data-d1="workspace"] body:not(.dark) :is(#templatePaper,.template-paper){background:#fffdfa}
+}
+/* Development assets use light token defaults; opt in only on rendered D1 routes. */
+@media screen {
+ html[data-d1="public"]{--ink:#fff9ed;--muted:#d8d0c0;--accent:#efb569;--line:#665440;--surface:#252421}
+ html[data-d1="public"] .details section{background:#252421;border-color:#665440;color:var(--d1-text)}
+ html[data-d1="public"] :is(.main-nav,.mobile-nav) a:is(:hover,:focus-visible){background:#3e3122;color:#fff0d5}
+ html[data-d1="public"] .skip-link{color:#2e2115}
+ html[data-d1="workspace"] main>.heading .eyebrow,
+ html[data-d1="workspace"] main>.template-heading .eyebrow{color:var(--d1-accent)}
+ html[data-d1="workspace"] main>.notice{background:#f8f0de;color:#4d3e2b;border-color:#ad8150}
+ html[data-d1="workspace"] body:not(.dark) .template-card[aria-pressed="true"]{box-shadow:0 0 0 1px #a87843}
+}

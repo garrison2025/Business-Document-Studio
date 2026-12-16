@@ -41,6 +41,9 @@ try{
     .replace('class="brand" href="/">Document Studio</a>','class="brand" href="/">Business Document Studio</a>')
     .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
    assert.doesNotMatch(h,/<script\b|<iframe\b|<form\b|<base\b/i);
+  }else{
+   h=h.replace('<html lang="en">','<html lang="en" data-d1="public">')
+    .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
   }
   assert.ok(!h.includes(bridge),relative(stage,f)+" unresolved private origin");
   await writeFile(f,h);
@@ -55,6 +58,12 @@ try{
    .replaceAll("Do not use real personal data during development tests.","Keep backup files private; they are not encrypted.");
   if(["/","/invoice-generator/","/estimate-generator/","/quote-generator/"].includes(toolPath)){
    h=h.replace('<html lang="en">','<html lang="en" data-d1="editor">')
+    .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
+  }else if(toolPath!=="/404.html"){
+   h=h.replace('<html lang="en">','<html lang="en" data-d1="workspace">')
+    .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
+  }else{
+   h=h.replace('<html lang="en">','<html lang="en" data-d1="public">')
     .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
   }
   const pageBack=routesForBuild.has(toolPath)?'<a href="'+toolPath+'">Back to this tool</a>':"";
