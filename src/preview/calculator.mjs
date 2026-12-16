@@ -12,3 +12,5 @@ function render(){result=[];$("calcResults").replaceChildren();$("calcStatus").t
  }catch(e){$("calcError").textContent=e.message||"Check your inputs"}$("copyResult").disabled=!result.length}
 function reset(){if(tool==="invoice-calculator"){$("calcLines").replaceChildren();add();for(const id of ["discount","shipping","shippingRate","credit","paid","refund"])$(id).value="0";$("currency").value="USD";$("inclusive").checked=false}else if(tool==="invoice-due-date-calculator"){$("date").value=today();$("terms").value="30";$("days").value="30"}else{$("currency").value="USD";$("cost").value="80";$("mode").value="markup";$("rate").value="25"}render()}
 if($("addLine"))$("addLine").onclick=()=>{add();render()};for(const event of ["input","change"])$("calcEditor").addEventListener(event,render);$("calcReset").onclick=reset;$("copyResult").onclick=async()=>{try{await navigator.clipboard.writeText(result.map(r=>r.join(": ")).join("\n"));$("calcStatus").textContent="Results copied."}catch{$("calcStatus").textContent="Clipboard unavailable. Select the results to copy manually."}};reset();
+
+if($("addLine"))$("addLine").disabled=false;
