@@ -37,17 +37,17 @@ function compileIndustry(d){
    const spec=profile.charges.find(c=>c[0]===l.category);if(!spec)throw Error("Invalid industry charge.");
    let q=l.quantity;if(l.source==="roof-area"){if(route.industry!=="roofing"||l.category!=="material")throw Error("Invalid roof quantity source");q=roofArea(fields.area,fields.waste||"0");}else if(l.source==="profile")q=derivedQuantity(profile,l.category,fields);else if(l.source&&l.source!=="manual")throw Error("Invalid quantity source");
    if(units(q)<=0n)throw Error("Quantity must be positive.");
-   return {description:text(l.description,500,true),quantity:q,price:l.price,taxRate:l.taxRate,category:l.category,unit:spec[2],source:l.source||"manual"};
+   return {description:text(l.description,500,true),quantity:q,price:l.price,taxRate:l.taxRate,...(l.lineDiscount!==undefined?{lineDiscount:l.lineDiscount}:{}),category:l.category,unit:spec[2],source:l.source||"manual"};
   });
  }
- const totals=invoice({lines,discount:d.mode==="progress"?"0":d.discount,shipping:"0",shipping_rate:"0",inclusive:d.inclusive,dp});
- const gross=lines.map(l=>invoice({lines:[[l.quantity,l.price,"0"]],dp}).total);
- return {...base,lines:lines.map((l,i)=>({...l,gross:gross[i]})),totals,progress:progressResult,discount:d.mode==="progress"?"0":d.discount,inclusive:d.inclusive,notice:kind==="invoice"?"Draft billing document. No payment recorded.":kind==="estimate"?"Estimate only; amounts may change. Not an invoice.":"Proposed quotation; no acceptance or payment is implied."};
+ const totals=invoice({lines,discount:d.mode==="progress"?"0":d.discount,shipping:"0",shipping_rate:"0",inclusive:d.inclusive,dp,details:true});
+ const gross=totals.gross;
+ return {...base,lines:lines.map((l,i)=>({...l,gross:gross[i],discountAmount:totals.line_discounts[i]})),totals,progress:progressResult,discount:d.mode==="progress"?"0":d.discount,inclusive:d.inclusive,notice:kind==="invoice"?"Draft billing document. No payment recorded.":kind==="estimate"?"Estimate only; amounts may change. Not an invoice.":"Proposed quotation; no acceptance or payment is implied."};
 }
 function industryRows(d){
  const p=profiles[d.industry];const rows=[["Document",d.title],["Number",d.number],["From",d.business],["To",d.customer],["Date",d.date],[d.kind==="invoice"?"Due date":"Valid until",d.target],["Currency",d.currency],["Status",d.status],...p.fields.filter(([k])=>d.fields[k]).map(([k,l])=>[l,d.fields[k]])];
  if(d.scope)rows.push([d.kind==="estimate"?"Assumptions / exclusions":"Scope / terms",d.scope]);
  if(d.progress)for(const [k,l] of [["gross","Current gross billing"],["new_retainage","New retainage"],["net","Current net billing"],["held","Remaining retainage"]])rows.push([l,d.progress[k]]);
- return {rows,items:[["Item / charge","Qty","Unit","Unit price","Tax %","Gross"],...d.lines.map(l=>[l.description,l.quantity,l.unit,l.price,l.taxRate,l.gross])],totals:[["Subtotal",d.totals.subtotal],["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
+ const hasDiscount=d.lines.some(l=>Number(l.discountAmount)>0);return {rows,items:[["Item / charge","Qty","Unit","Unit price","Tax %","Gross",...(hasDiscount?["Line discount"]:[])],...d.lines.map(l=>[l.description,l.quantity,l.unit,l.price,l.taxRate,l.gross,...(hasDiscount?[l.discountAmount]:[])])],totals:[["Subtotal",d.totals.subtotal],...(hasDiscount?[["Line discounts",d.totals.line_discount_total]]:[]),["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
 }
 export {compileIndustry,industryRows,roofArea,derivedQuantity};

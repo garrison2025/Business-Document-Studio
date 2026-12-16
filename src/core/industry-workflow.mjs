@@ -17,6 +17,7 @@ function canonicalIndustry(input){
  d.lines=input.lines.map(x=>{
   const line=Object.fromEntries(Object.entries({category:64,description:500,quantity:25,price:25,taxRate:25}).map(([k,n])=>[k,val(x?.[k],n)]));
   if(!p.charges.some(c=>c[0]===line.category))throw Error("Invalid industry category");
+  if(x.lineDiscount!==undefined&&x.lineDiscount!=="0")line.lineDiscount=val(x.lineDiscount,25);
   line.source=val(x.source||"manual",20);
   if(!["manual","profile","roof-area"].includes(line.source))throw Error("Invalid quantity source");
   if(line.source==="profile"&&!p.sources||line.source==="roof-area"&&route.industry!=="roofing")throw Error("Quantity source unavailable");
@@ -25,7 +26,7 @@ function canonicalIndustry(input){
  if(d.progressTax!==d.progress.taxRate)throw Error("Progress tax mismatch");
  const compiled=compileIndustry({...d,number:d.number.trim()?d.number:"UNNUMBERED DRAFT"});
  // Canonical projection retains exact computed amounts, not arbitrary metadata.
- const projection=cleanDocument({kind:compiled.kind,currency:compiled.currency,style:"classic",business:compiled.business,customer:compiled.customer,number:d.number.trim(),issueDate:compiled.date,dueDate:compiled.target,discount:compiled.discount,shipping:"0",shippingRate:"0",notes:compiled.notes,inclusive:compiled.inclusive,example:false,lines:compiled.lines.map(({description,quantity,price,taxRate})=>({description,quantity,price,taxRate}))});
+ const projection=cleanDocument({kind:compiled.kind,currency:compiled.currency,style:"classic",business:compiled.business,customer:compiled.customer,number:d.number.trim(),issueDate:compiled.date,dueDate:compiled.target,discount:compiled.discount,shipping:"0",shippingRate:"0",notes:compiled.notes,inclusive:compiled.inclusive,example:false,lines:compiled.lines.map(({description,quantity,price,taxRate,lineDiscount})=>({description,quantity,price,taxRate,...(lineDiscount!==undefined?{lineDiscount}:{})}))});
  if(calculate(projection).total!==compiled.totals.total)throw Error("Industry total differs from tracker projection");
  return {input:d,projection,compiled};
 }
