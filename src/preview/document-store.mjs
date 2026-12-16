@@ -10,7 +10,7 @@ import {createTrackedInvoice} from "./core/tracker.mjs";
 export async function tx(names,mode,work){
  const db=await open();try{return await new Promise((resolve,reject)=>{
   const t=db.transaction(names,mode);let result,error;
-  const fail=e=>{error=e;try{t.abort()}catch{reject(e)}};
+  const fail=e=>{if(error)return;error=e||Error("Document transaction failed");try{t.abort()}catch{reject(error)}};
   const req=(r,fn)=>{r.onsuccess=()=>{try{fn(r.result)}catch(e){fail(e)}};r.onerror=()=>fail(r.error?.name==="ConstraintError"?Error("A document of this type already exists for this workflow, or the invoice number is already used."):r.error)};
   t.oncomplete=()=>resolve(result);t.onabort=()=>reject(error||t.error||Error("Document transaction aborted"));t.onerror=()=>{};
   try{work(t,req,v=>result=v)}catch(e){fail(e)}

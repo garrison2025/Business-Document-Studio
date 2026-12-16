@@ -137,15 +137,21 @@ $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
  docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+". Store it securely."+ (parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
 $("downloadPreImport").onclick=()=>documentAction(async()=>{const raw=await previousWorkspaceBackup();if(!raw)throw Error("No pre-import recovery snapshot saved.");downloadWorkspaceBackup(raw,"workspace-before-last-import.json");docMessage("Pre-import recovery snapshot exported. It is not encrypted.");});
+function restoreStorageError(error){
+ if(error?.name==="QuotaExceededError")return Error("This browser is out of local workspace storage. The backup was not imported; saved records and the previous recovery copy are unchanged. Keep the backup, make space, then retry.");
+ if(["SecurityError","NotAllowedError"].includes(error?.name))return Error("This browser blocks local workspace storage. Nothing was imported. Keep the backup and allow site storage in this browser before retrying.");
+ return error;
+}
 $("importDocumentBackup").onclick=()=>$("documentBackupFile").click();
 $("documentBackupFile").onchange=()=>{
  const file=$("documentBackupFile").files[0];$("documentBackupFile").value="";if(!file)return;
  documentAction(async()=>{
   if(file.size>10*1024*1024)throw Error("Document backup exceeds 10 MB");
-  const raw=await file.text(),rows=await previewDocumentImport(raw,today());
+  const raw=await file.text();let rows;
+  try{rows=await previewDocumentImport(raw,today())}catch(e){throw restoreStorageError(e)}
   if(!rows.documents.length&&!rows.invoices.length&&!rows.operations.length&&!rows.library.length&&!rows.quickDraft)throw Error("Backup is empty.");
   if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices and "+rows.operations.length+" operations, "+rows.library.length+" shortcuts, "+(rows.quickDraft?"one quick draft":"no quick draft")+"? Conflict preflight passed. Conflicts at commit abort the entire import. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":"")))return;
-  const result=await importDocumentBackup(raw,today());
+  let result;try{result=await importDocumentBackup(raw,today())}catch(e){throw restoreStorageError(e)}
   try{await refreshDocuments();await refreshLibrary()}catch(e){docMessage("Backup imported; list refresh failed: "+e.message);return}
   docMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices, "+result.operations+" operations, "+result.library+" shortcuts, "+(result.quickDraft?"one quick draft":"no quick draft")+". Pre-import snapshot saved locally.");
  });
