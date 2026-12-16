@@ -278,4 +278,5 @@ $("documentLogo").onchange=async()=>{
 };
 $("clearLogo").onclick=()=>{logoRevision++;logo=undefined;$("logoStatus").textContent="Logo removed.";render();scheduleAutosave()};
 
+$("workspaceOrigin").textContent=location.origin;
 const workspace=$("main-content");workspace.removeAttribute("aria-busy");workspace.inert=false;

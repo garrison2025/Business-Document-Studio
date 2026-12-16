@@ -1,5 +1,22 @@
-# V13 release-gate audit — V0.26
+# V13 release-gate audit
 Baseline: user-approved V13 / V2.2 plan, sections 03–05, 09–11, 13–18. Scope stays 69 tools + one template directory + three merged presets, 917 candidate keywords. Source metrics and full keyword research remain outside this public repository. This is a gap ledger, not production acceptance.
+
+## Current development evidence — d7c24d3
+
+[Development preview CI 49725915254](https://github.com/garrison2025/Business-Document-Studio/actions/runs/49725915254) passed on `development/v2-2` at `d7c24d35e80b7164f618a78ed201ff83d4295fae` (draft [PR #1](https://github.com/garrison2025/Business-Document-Studio/pull/1)). It covers unit tests, preview builds, routing and SEO preflight, browser smoke and engine matrix, lab performance, Office package structure, and PDF round-trip. [CI 49725217918](https://github.com/garrison2025/Business-Document-Studio/actions/runs/49725217918) verifies the preceding XLSX register/PDF-manifest revision. The following is development evidence, not a release decision.
+
+| Gate | Verified in development | Still open / not claimed |
+|---|---|---|
+| G01–G02 Amounts/workflows | Industry line discounts, draft autosave/history, and linked progress invoice carry-forward. Synthetic Chromium tests covered exact amounts, duplicate successors, stale revisions, and rollback. | Broad formal amendments, unrestricted amendment/void handling, and all industry/work-order branches have not been accepted. |
+| G03 Storage | JSON backs up documents, invoices, operations, shortcuts and quick drafts. Real Chromium verified restore preflight and atomic rollback on induced quota failure, separate blocked-storage handling, two-tab migration, and original legacy data retention. Local guidance candidate uses a downloaded backup and user-controlled exact-origin browser clearing; a separate synthetic Chromium test cleared both legacy databases and the recovery snapshot, preserved a different origin, detected no reimport, and restored the file. | The guidance is not an in-app bulk purge or approval to clear anyone's data; browser-specific native clearing and full assets/settings backup are not completely accepted. |
+| G04 Files | Preview browser downloads and PDF/OOXML verification, including 36 structured PDFs. Local Writer/Calc independently opened and rendered representative exports, all 12 blank Word designs, and 12 long sample variants; editable formula templates recalculated in Calc. Development supports document ZIP exports, validated logos in supported formats and local tracker CSV / single-sheet values-only XLSX mapping. | No native Microsoft Word/Excel or Google Docs/Sheets edit/recalculate/print acceptance (see [OFFICE_ACCEPTANCE.md](OFFICE_ACCEPTANCE.md)). No claim of all format/design/asset combinations, generic XLSX or ZIP import, or transaction backups via spreadsheet. |
+| G05–G06 Browser and isolation | CI Chromium/Firefox/WebKit preview matrix; local mobile Chromium workflows and synthetic backup recovery. Local two-origin exercise verified private data, separate IndexedDB, no third-party requests, and noindex. | Playwright WebKit is not Safari. Real Edge/Safari/iOS and comprehensive accessibility are not accepted. Actual production dual-origin hosting, response headers and isolation must be independently tested. |
+| G07–G09 Search, performance, UI | Preview routing/SEO technical checks and lab performance succeeded. Static preview remains non-indexable. | Live SERP verification and semantic review, formal UI sign-off and field performance remain open. No production canonical, sitemap, or indexing activation approved. |
+| G10 Release | Draft preview only. | No production deployment, index enablement, ads, or claim of release readiness. |
+
+## Historical V0.26 checkpoint
+
+The following table records the original checkpoint; use the current-evidence section above for status.
 
 | Gate | Evidence to date | Outstanding / release blocker |
 |---|---|---|
