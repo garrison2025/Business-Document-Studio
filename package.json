@@ -6,6 +6,7 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "build:preview": "node scripts/build-preview.mjs",
-    "build:site-preview": "npm run build:preview && node scripts/build-public-preview.mjs"
+    "build:site-preview": "npm run build:preview && node scripts/build-public-preview.mjs",
+    "build:hosted-preview": "node scripts/hosted-preview-preflight.mjs --build"
   }
 }
