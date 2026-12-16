@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {ledgerHome} from "../src/public/d1-home.mjs";
 import {spawnSync} from "node:child_process";
 import {cp,mkdir,mkdtemp,readdir,readFile,rename,rm,stat,symlink,writeFile} from "node:fs/promises";
 import {join,relative,resolve} from "node:path";
@@ -23,6 +24,7 @@ try{
  }
  await cp(join(scratch,"dist/public-preview"),stage,{recursive:true,force:false,errorOnExist:true});
  const publicFiles=await files(stage);
+ await cp("src/public/d1.css",join(stage,"d1.css"),{force:false,errorOnExist:true});
  await cp(join(scratch,"dist/private-preview"),privateStage,{recursive:true,force:false,errorOnExist:true});
  for(const f of publicFiles.filter(f=>f.endsWith(".html"))){
   let h=await read(f);
@@ -32,7 +34,14 @@ try{
    .replaceAll("Development preview. Opens the isolated workspace. No document data is passed in the link.","Open the editor on this site. Your document data stays in this browser and is not passed in the link.")
    .replaceAll("Development preview; verify the document before use.","Verify the document before use.")
    .replaceAll(">Open private tool</a>",">Open in workspace</a>");
-  if(f===join(stage,"index.html"))h=h.replace('<a class="secondary" href="/invoice-templates/">Browse templates</a>','<a class="secondary" href="/invoice-templates/">Browse templates</a><a class="secondary" href="/workspace/">Open workspace</a>');
+  if(f===join(stage,"index.html")){
+   assert.match(h,/<section class="hero home-hero">[\s\S]*?<\/section>/);
+   h=h.replace(/<section class="hero home-hero">[\s\S]*?<\/section>/,()=>ledgerHome())
+    .replace('<html lang="en">','<html lang="en" data-d1="home">')
+    .replace('class="brand" href="/">Document Studio</a>','class="brand" href="/">Business Document Studio</a>')
+    .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
+   assert.doesNotMatch(h,/<script\b|<iframe\b|<form\b|<base\b/i);
+  }
   assert.ok(!h.includes(bridge),relative(stage,f)+" unresolved private origin");
   await writeFile(f,h);
  }
@@ -44,6 +53,10 @@ try{
    .replaceAll("Development only. No payment or acceptance recorded. No documents sent.","No payment or acceptance is recorded unless you explicitly confirm it. No documents are sent.")
    .replaceAll("Development preview · Invoice, estimate and quote only.","Invoice, estimate and quote only.")
    .replaceAll("Do not use real personal data during development tests.","Keep backup files private; they are not encrypted.");
+  if(["/","/invoice-generator/","/estimate-generator/","/quote-generator/"].includes(toolPath)){
+   h=h.replace('<html lang="en">','<html lang="en" data-d1="editor">')
+    .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
+  }
   const pageBack=routesForBuild.has(toolPath)?'<a href="'+toolPath+'">Back to this tool</a>':"";
   h=h.replace('<nav aria-label="Workspace tools">','<nav aria-label="Workspace tools"><a href="/">Public tool directory</a>'+pageBack);
   await writeFile(f,h);
