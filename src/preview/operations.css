@@ -8,3 +8,5 @@
  .preview-empty h2{font-size:20px;margin:0 0 10px}.preview-empty p{max-width:52ch;color:#526176;line-height:1.6;margin:8px 0}
 }
 @media screen and (max-width:600px){.preview-empty{padding:16px}.preview-empty h2{font-size:18px}}
+
+.privateLogo{display:block;object-fit:contain;object-position:left center;margin-bottom:.35rem}

@@ -1,3 +1,4 @@
+import {logoData} from "./document-logo.mjs";
 import {compileOperation,units,fmt} from "./operations.mjs";
 import {dueDate} from "./calculations.mjs";
 const id=v=>{if(typeof v!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(v))throw Error("Invalid operation ID");return v};
@@ -11,6 +12,7 @@ function canonicalInput(input,asOf,status="draft"){
  for(const k of ["discount","shipping","shippingRate"])d[k]=d.kind==="delivery"?"0":str(input[k],25);
  d.inclusive=d.kind==="delivery"?false:input.inclusive;
  d.confirmed=d.kind==="delivery"&&status==="dispatched";
+ if(input.logo!==undefined){logoData(input.logo);d.logo=input.logo}
  d.lines=input.lines.map(l=>Object.fromEntries([["description",500],...(d.kind==="delivery"?[["ordered",25],["prior",25],["delivered",25]]:[["quantity",25],["price",25],["taxRate",25]])].map(([k,n])=>[k,str(l?.[k],n)])));
  if(status!=="draft"&&!d.number)throw Error("Assign a document number before confirming.");
  if(status==="approved"&&(!d.approver||d.kind!=="purchase"||d.date>asOf))throw Error("Enter the approving person and confirm an actual purchase order on or before today.");
@@ -81,6 +83,7 @@ function newLinkedDelivery(records,active,newId,asOf){
  const s=source.input,prior=s.lines.map((_,j)=>existing.reduce((n,r)=>n+units(r.input.lines[j].delivered),0n));
  if(s.lines.every((l,j)=>units(l.quantity)===prior[j]))throw Error("All ordered quantities are already dispatched.");
  const date=asOf, d={...s,kind:"delivery",number:"",from:s.to,to:s.from,reference:s.number,date,target:date,notes:"",approver:"",confirmed:false,lines:s.lines.map((l,j)=>({description:l.description,ordered:l.quantity,prior:fmt(prior[j]),delivered:"0"}))};
+ delete d.logo; // Delivery reverses the parties; do not reuse the purchaser logo.
  const next={id:id(newId),status:"draft",revision:0,input:canonicalInput(d,asOf).input,sourceId:source.id,sequence:existing.length+1};
  validateOperations([...rows,next],asOf);return next;
 }

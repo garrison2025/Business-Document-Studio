@@ -1,3 +1,4 @@
+import {logoData} from "./document-logo.mjs";
 import {checkDepositEdit} from "./advance-payment.mjs";
 import {quoteLocked,assertQuoteConversion} from "./quote-lifecycle.mjs";
 import {compileIndustry} from "./industry.mjs";
@@ -24,9 +25,10 @@ function canonicalIndustry(input){
   return line;
  });
  if(d.progressTax!==d.progress.taxRate)throw Error("Progress tax mismatch");
+ if(input.logo!==undefined){logoData(input.logo);d.logo=input.logo}
  const compiled=compileIndustry({...d,number:d.number.trim()?d.number:"UNNUMBERED DRAFT"});
  // Canonical projection retains exact computed amounts, not arbitrary metadata.
- const projection=cleanDocument({kind:compiled.kind,currency:compiled.currency,style:"classic",business:compiled.business,customer:compiled.customer,number:d.number.trim(),issueDate:compiled.date,dueDate:compiled.target,discount:compiled.discount,shipping:"0",shippingRate:"0",notes:compiled.notes,inclusive:compiled.inclusive,example:false,lines:compiled.lines.map(({description,quantity,price,taxRate,lineDiscount})=>({description,quantity,price,taxRate,...(lineDiscount!==undefined?{lineDiscount}:{})}))});
+ const projection=cleanDocument({kind:compiled.kind,currency:compiled.currency,style:"classic",business:compiled.business,customer:compiled.customer,number:d.number.trim(),issueDate:compiled.date,dueDate:compiled.target,discount:compiled.discount,shipping:"0",shippingRate:"0",notes:compiled.notes,inclusive:compiled.inclusive,example:false,...(d.logo?{logo:d.logo}:{}),lines:compiled.lines.map(({description,quantity,price,taxRate,lineDiscount})=>({description,quantity,price,taxRate,...(lineDiscount!==undefined?{lineDiscount}:{})}))});
  if(calculate(projection).total!==compiled.totals.total)throw Error("Industry total differs from tracker projection");
  return {input:d,projection,compiled};
 }

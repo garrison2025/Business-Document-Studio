@@ -14,3 +14,11 @@ test("only unconfirmed drafts may be deleted and a cancelled draft does not cons
 test("combined backup v2 preserves operations and rejects tampered history or duplicates",()=>{const rows=[po,sent,next],b=parseDocumentBackup(makeDocumentBackup([],[],day,rows),day);assert.deepEqual(b.operations,rows);assert.equal(b.invoices.length,0);assert.throws(()=>makeDocumentBackup([],[],day,[po,{...sent,input:{...sent.input,lines:[{...sent.input.lines[0],prior:"1"}]}}]));assert.throws(()=>mergeDocumentBackup([],[],b,rows,day));assert.deepEqual(parseDocumentBackup('{"type":"bds-document-library","schemaVersion":1,"documents":[],"invoices":[]}',day).operations,[])});
 
 test("new operation cannot overwrite an existing record ID",()=>{assert.throws(()=>saveOperationRecord([po],null,{...input,number:"PO-2"},day,"p1"),/ID already exists/)});
+
+test("purchase retains logo in backup but seller-side delivery does not inherit",()=>{
+ const logo="iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAYAAABpYH0BAAAAcUlEQVR4nO3QQQ3CQABE0YIQdKCgolFQHRhpDeyF/oTNJu8d5zT52wYANz1G4/Haz38f+cX7+xn+nuE5+8DqBIwEjASMBIwEjASMBIwEjASMBIwEjASMBIwEjASMBIwEjASMBIwEjASMBIwEBAAAWM4Fv6AEMp/pjk8AAAAASUVORK5CYII=",d=saveOperationRecord([],null,{...input,logo},day,"local-po"),p=confirmOperation([d],d,day),s=newLinkedDelivery([p],p,"local-delivery",day);
+ const b=parseDocumentBackup(makeDocumentBackup([],[],day,[p,s]),day);
+ assert.equal(b.operations[0].input.logo,logo);assert.equal(b.operations[1].input.logo,undefined);
+ const {logo:ignored,...clear}=d.input;assert.equal(saveOperationRecord([d],d,clear,day).input.logo,undefined);
+ assert.throws(()=>saveOperationRecord([],null,{...input,logo:"AAAA"},day,"bad"),/Invalid PNG logo/);
+});

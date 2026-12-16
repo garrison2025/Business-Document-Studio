@@ -11,3 +11,13 @@ test("derived roof quantity survives conversion and tracker projection",()=>{con
 test("industry backup preserves complete inputs and rejects tampered projections",()=>{const e=newIndustry(input,"e1"),i0=deriveIndustry(e,"/invoice/auto-repair/","i1",day),i=reviseIndustry(i0,0,{...i0.industryInput,number:"I1"}),issued={...i,status:"issued",revision:2,trackerId:"t1"},t={...createTrackedInvoice(prepareIssue(i,1,i.document),"t1",day),sourceRoot:"e1",sourceDocumentId:"i1"};const b=parseDocumentBackup(makeDocumentBackup([e,issued],[t],day),day);assert.equal(b.documents[1].industryInput.fields.vin,"QA-VIN");assert.throws(()=>makeDocumentBackup([e,{...issued,industryInput:{...issued.industryInput,lines:[{...issued.industryInput.lines[0],price:"20"}]}}],[t],day));});
 
 test("industry line discount survives canonical projection and conversion",()=>{const e=newIndustry({...input,discount:"5",lines:[{...input.lines[0],quantity:"2",price:"50",taxRate:"10",lineDiscount:"10"}]},"e-discount");assert.equal(canonicalIndustry(e.industryInput).compiled.totals.total,"93.50");assert.equal(e.document.lines[0].lineDiscount,"10");const i=deriveIndustry(e,"/invoice/auto-repair/","i-discount",day);assert.equal(i.document.lines[0].lineDiscount,"10");assert.equal(canonicalIndustry(i.industryInput).compiled.totals.total,"93.50");assert.throws(()=>newIndustry({...input,lines:[{...input.lines[0],lineDiscount:"999"}]},"bad"));});
+
+test("logo conversion, backup and explicit removal",()=>{
+ const logo="iVBORw0KGgoAAAANSUhEUgAAAFAAAAAoCAYAAABpYH0BAAAAcUlEQVR4nO3QQQ3CQABE0YIQdKCgolFQHRhpDeyF/oTNJu8d5zT52wYANz1G4/Haz38f+cX7+xn+nuE5+8DqBIwEjASMBIwEjASMBIwEjASMBIwEjASMBIwEjASMBIwEjASMBIwEjASMBIwEBAAAWM4Fv6AEMp/pjk8AAAAASUVORK5CYII=",e=newIndustry({...input,logo},"est-logo"),i=deriveIndustry(e,"/invoice/auto-repair/","inv-logo",day);
+ assert.equal(i.document.logo,logo);
+ const {logo:ignored,...clear}=i.industryInput,r=reviseIndustry(i,0,clear);
+ const b=parseDocumentBackup(makeDocumentBackup([e,r],[],day),day);
+ assert.equal(b.documents[0].industryInput.logo,logo);assert.equal(b.documents[1].document.logo,undefined);
+ const damaged=JSON.parse(makeDocumentBackup([e],[],day));damaged.documents[0].industryInput.logo="AAAA";
+ assert.throws(()=>parseDocumentBackup(JSON.stringify(damaged),day),/Invalid PNG logo/);
+});
