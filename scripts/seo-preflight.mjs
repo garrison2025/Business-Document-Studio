@@ -20,6 +20,13 @@ for(const path of paths){
  const anchors=[...html.matchAll(/href="(\/[^"]*)"/g)].map(m=>m[1]);
  for(const href of anchors){const [target,fragment]=href.split("#");const f=root+target+(target.endsWith("/")?"index.html":"");assert.ok((await stat(f)).isFile(),href);if(fragment){const dest=await read(f);assert.ok(dest.includes('id="'+fragment+'"'),label+" broken fragment "+href)}}
  for(const m of html.matchAll(/href="#([^"]+)"/g))assert.ok(html.includes('id="'+m[1]+'"'),label+" broken local anchor "+m[1]);
+ if(path==="/invoice-templates/"){
+  const actions=html.match(/<div class="receipt-actions">([^]*?)<\/div>/)?.[1];
+  assert.match(actions,/^<a class="primary" href="#by-format">Browse templates by format<\/a>/);
+  assert.match(actions,/<a class="secondary" href="#by-industry">Browse templates by industry<\/a>/);
+  assert.match(actions,/<a class="secondary" rel="noreferrer" href="https?:[^"]+">Open private tool<\/a>/);
+  assert.doesNotMatch(actions,/#receipt-example/);
+ }
  const privatePage=await read(priv+path+"index.html");
  assert.match(privatePage,/<meta name="robots" content="noindex,nofollow">/);
  const industry=industryRoutes.find(r=>r.path===path);
