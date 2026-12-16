@@ -1,9 +1,11 @@
 import {safePdfText,escapePdfText,installPdfFonts} from "./pdf-fonts.mjs";
-function makePdf(doc,snapshot,{paper="letter"}={}){
+function makePdf(doc,snapshot,{paper="letter",logoPixels=null}={}){
  if(!["letter","a4"].includes(paper))throw Error("Unsupported paper size.");
  if(doc.example)throw Error("Example data cannot be exported.");
  if(!["invoice","estimate","quote"].includes(doc.kind)||!Array.isArray(doc.lines)||!doc.lines.length||doc.lines.length>1000||!Array.isArray(snapshot.gross)||snapshot.gross.length!==doc.lines.length)throw Error("Invalid document snapshot.");
  const dims=paper==="letter"?[612,792]:[595,842],W=dims[0],H=dims[1],M=46, pages=[];
+ if(doc.logo&&(!logoPixels||!Number.isInteger(logoPixels.width)||!Number.isInteger(logoPixels.height)||logoPixels.width<1||logoPixels.width>320||logoPixels.height<1||logoPixels.height>160||logoPixels.rgba.length!==logoPixels.width*logoPixels.height*4))throw Error("Logo pixels unavailable.");
+ const image=doc.logo?logoPixels:null;
  const safe=safePdfText,esc=escapePdfText;
  const wrap=(v,n)=>safe(v).split("\n").flatMap(line=>{const chunks=[];while(line.length>n){let at=line.lastIndexOf(" ",n);if(at<1)at=n;chunks.push(line.slice(0,at));line=line.slice(at+(line[at]===" "?1:0));}chunks.push(line);return chunks;});
  const max=Math.floor((W-M*2)/6), start=H-M, bottom=58;
@@ -14,6 +16,7 @@ function makePdf(doc,snapshot,{paper="letter"}={}){
  const header=(first=false)=>{
   line(doc.kind.toUpperCase()+(first?"":" - CONTINUED"),18,true);
   if(first){
+   if(image){const scale=Math.min(1,108/image.width,54/image.height),w=(image.width*scale).toFixed(2),h=(image.height*scale).toFixed(2);lines.push("q "+w+" 0 0 "+h+" "+M+" "+(y-Number(h))+" cm /Logo Do Q");y-=Number(h)+10;}
    const metadata=["Document: "+doc.number,"From: "+doc.business,"To: "+doc.customer,
     "Issue date: "+doc.issueDate+"   "+(doc.kind==="invoice"?"Due: ":"Valid until: ")+doc.dueDate,"Currency: "+doc.currency];
    for(const value of metadata)for(const l of wrap(value,max)){ensure(16);line(l);}
@@ -43,8 +46,14 @@ function makePdf(doc,snapshot,{paper="letter"}={}){
  if(doc.notes){ensure(40);y-=10;line("Notes / terms",10,true);for(const v of wrap(doc.notes,max)){ensure(16);line(v);}}
  end();
  const objs=[null,"<< /Type /Catalog /Pages 2 0 R >>",null,"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>","<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>"];
+ if(image){
+  const table=Array.from({length:256},(_,i)=>i.toString(16).padStart(2,"0")),rgb=[],alpha=[];
+  for(let i=0;i<image.rgba.length;i+=4){rgb.push(table[image.rgba[i]],table[image.rgba[i+1]],table[image.rgba[i+2]]);alpha.push(table[image.rgba[i+3]]);}
+  const stream=(colors,data,mask="")=>{const hex=data.join("")+">";return "<< /Type /XObject /Subtype /Image /Width "+image.width+" /Height "+image.height+" /ColorSpace /Device"+colors+" /BitsPerComponent 8 /Filter /ASCIIHexDecode /Length "+hex.length+mask+" >>\nstream\n"+hex+"\nendstream"};
+  objs.push(stream("RGB",rgb," /SMask 6 0 R"),stream("Gray",alpha));
+ }
  const refs=[];
- for(const stream of pages){const pageId=objs.length,contentId=pageId+1;refs.push(pageId+" 0 R");objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+W+" "+H+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+contentId+" 0 R >>","<< /Length "+stream.length+" >>\nstream\n"+stream+"\nendstream");}
+ for(const stream of pages){const pageId=objs.length,contentId=pageId+1;refs.push(pageId+" 0 R");objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+W+" "+H+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>"+(image?" /XObject << /Logo 5 0 R >>":"")+" >> /Contents "+contentId+" 0 R >>","<< /Length "+stream.length+" >>\nstream\n"+stream+"\nendstream");}
  objs[2]="<< /Type /Pages /Count "+pages.length+" /Kids ["+refs.join(" ")+"] >>";
  installPdfFonts(objs);
  let out="%PDF-1.4\n%\xE2\xE3\xCF\xD3\n",offsets=[0];

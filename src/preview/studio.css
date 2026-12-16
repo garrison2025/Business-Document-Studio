@@ -66,3 +66,5 @@ main{padding-bottom:40px}
  [role=alert]{overflow-wrap:anywhere}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+#pvLogo:not([hidden]){display:block;object-fit:contain;object-position:left center;margin-bottom:.35rem}

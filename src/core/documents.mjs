@@ -1,3 +1,4 @@
+import {logoData} from "./document-logo.mjs";
 import {quoteLocked,assertQuoteConversion} from "./quote-lifecycle.mjs";
 import {invoice,dueDate} from "./calculations.mjs";
 const kinds=["estimate","quote","invoice"],prec={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};
@@ -16,6 +17,7 @@ function cleanDocument(input){
   if(l.discountPercent!==undefined)row.discountPercent=value(l.discountPercent,25);
   return row;
  });
+ if(input.logo!==undefined){logoData(input.logo);d.logo=input.logo}
  calculate(d);return d;
 }
 function calculate(d){return invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp:prec[d.currency]})}

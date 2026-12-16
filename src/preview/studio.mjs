@@ -1,3 +1,5 @@
+import {makePdf} from "./pdf.mjs";
+import {logoData} from "./core/document-logo.mjs";
 import {open as openWorkspace} from "./tracker-store.mjs";
 import {workRows,workProjection} from "./core/work-workflow.mjs";
 import {downloadStructured} from "./structured-export.mjs";
@@ -9,11 +11,11 @@ import {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,e
 import {cleanDocument,conversionTargets} from "./core/documents.mjs";
 import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
-import {makePdf} from "./pdf.mjs";
 import {invoice,dueDate} from "./core/calculations.mjs";
 import {makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx} from "./exports.mjs";
 const $=id=>document.getElementById(id), ids=["kind","currency","style","business","customer","number","issueDate","dueDate","discount","shipping","shippingRate","notes"];
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
+let logo,logoRevision=0;
 let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null;
 const status=s=>$("status").textContent=s, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
 function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
@@ -24,11 +26,11 @@ function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
  const dl=document.createElement("label");dl.textContent="Line discount value";const value=document.createElement("input");value.dataset.discountValue="1";value.inputMode="decimal";value.maxLength=25;value.value=d.discountPercent??d.lineDiscount??"0";dl.append(value);r.append(dl);
  mode.onchange=()=>{value.value="0";render()};const b=document.createElement("button");b.type="button";b.textContent="×";b.setAttribute("aria-label","Remove line item");b.onclick=()=>{r.remove();if(!$("items").children.length)addLine();render()};r.append(b);$("items").append(r)
 }
-function read(){return {...Object.fromEntries(ids.map(id=>[id,$(id).value])),inclusive:$("inclusive").checked,example,lines:Array.from($("items").children,r=>{const l=Object.fromEntries(Array.from(r.querySelectorAll("input[data-key]"),i=>[i.dataset.key,i.value]));const mode=r.querySelector("[data-discount-mode]").value,value=r.querySelector("[data-discount-value]").value;if(mode==="amount")l.lineDiscount=value;else if(mode==="percent")l.discountPercent=value;return l})}}
+function read(){return {...(logo?{logo}:{}),...Object.fromEntries(ids.map(id=>[id,$(id).value])),inclusive:$("inclusive").checked,example,lines:Array.from($("items").children,r=>{const l=Object.fromEntries(Array.from(r.querySelectorAll("input[data-key]"),i=>[i.dataset.key,i.value]));const mode=r.querySelector("[data-discount-mode]").value,value=r.querySelector("[data-discount-value]").value;if(mode==="amount")l.lineDiscount=value;else if(mode==="percent")l.discountPercent=value;return l})}}
 function calc(d){if(!["invoice","estimate","quote"].includes(d.kind)||!["USD","EUR","GBP","CAD","AUD","JPY","KWD"].includes(d.currency))throw Error("Invalid document type or currency.");dueDate({date:d.issueDate,net_days:0});dueDate({date:d.dueDate,net_days:0});if(d.dueDate<d.issueDate)throw Error("Due date / validity cannot precede issue date.");const dp=precision(d.currency);return invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp,details:true})}
-function render(){const d=current=read();$("paper").className="paper "+d.style;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [(l.description||"Item")+(l.discountPercent!==undefined||l.lineDiscount!==undefined?" · discount "+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+" ("+snapshot.line_discounts[i]+")":""),l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Line discounts",snapshot.line_discount_total],["Document discount",snapshot.document_discount],["Shipping",snapshot.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=e.message||"Check amounts and dates."}for(const id of ["print","pdf","docx","xlsx"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo;$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||!formulaCompatible(d);$("xlsxFormula").title=d.lines.some(l=>l.lineDiscount!==undefined||l.discountPercent!==undefined)?"Line discounts: use Excel snapshot. Editable formulas do not support this mode.":"Editable formulas with allocated document discount; numeric range limits apply.";$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;updateDocumentControls();scheduleAutosave()}
+function render(){const d=current=read(),img=$("pvLogo");img.hidden=!logo;if(logo){const url="data:image/png;base64,"+logo;if(img.getAttribute("src")!==url)img.src=url}else img.removeAttribute("src");$("paper").className="paper "+d.style;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [(l.description||"Item")+(l.discountPercent!==undefined||l.lineDiscount!==undefined?" · discount "+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+" ("+snapshot.line_discounts[i]+")":""),l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Line discounts",snapshot.line_discount_total],["Document discount",snapshot.document_discount],["Shipping",snapshot.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=e.message||"Check amounts and dates."}for(const id of ["print","pdf","docx","xlsx"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo;$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||!formulaCompatible(d);$("xlsxFormula").title=d.lines.some(l=>l.lineDiscount!==undefined||l.discountPercent!==undefined)?"Line discounts: use Excel snapshot. Editable formulas do not support this mode.":"Editable formulas with allocated document discount; numeric range limits apply.";$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;updateDocumentControls();scheduleAutosave()}
 function blank(){return {kind:"invoice",currency:"USD",style:"classic",business:"",customer:"",number:"",issueDate:today(),dueDate:dueDate({date:today(),net_days:30}),discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"",quantity:"1",price:"0",taxRate:"0"}]}}
-function apply(d){for(const id of ids)$(id).value=d[id];$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
+function apply(d){logoRevision++;logo=d.logo;$("documentLogo").value="";$("logoStatus").textContent="";for(const id of ids)$(id).value=d[id];$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
 function validate(d){return cleanDocument(d)}
 async function store(mode,fn){const conn=await openWorkspace();try{return await new Promise((resolve,reject)=>{const tx=conn.transaction("workspace",mode),req=fn(tx.objectStore("workspace"));tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error||Error("Transaction aborted"));tx.onerror=()=>reject(tx.error||Error("Storage failed"))})}finally{conn.close()}}
 function ready(){render();if(!snapshot||example||activeDocument?.voidInfo)return false;if(!current.business.trim()||!current.customer.trim()||!current.number.trim()||current.lines.some(l=>!l.description.trim())){$("error").textContent="Enter both parties, a document number and every line description.";return false}return true}
@@ -41,7 +43,14 @@ $("clear").onclick=async()=>{if(!confirm("Delete the saved draft? Current form s
 $("docx").onclick=()=>{if(ready())try{download(makeDocx(current,snapshot),"application/vnd.openxmlformats-officedocument.wordprocessingml.document","docx")}catch(e){status("Export failed: "+e.message)}};
 $("xlsx").onclick=()=>{if(ready())try{download(makeXlsx(current,snapshot),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
 $("xlsxFormula").onclick=()=>{if(ready())try{download(makeFormulaXlsx(current,snapshot),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
-$("pdf").onclick=()=>{if(ready())try{download(makePdf(current,snapshot),"application/pdf","pdf")}catch(e){status("PDF export failed: "+e.message)}};
+$("pdf").onclick=async()=>{if(!ready())return;try{
+ const doc=current,amounts=snapshot;let logoPixels=null;
+ if(doc.logo){const {bytes,width,height}=logoData(doc.logo),img=await createImageBitmap(new Blob([bytes],{type:"image/png"}));
+  try{const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0);logoPixels={width,height,rgba:ctx.getImageData(0,0,width,height).data}}finally{img.close()}}
+ if(doc!==current)throw Error("The document changed. Export it again.");
+ download(makePdf(doc,amounts,{logoPixels}),"application/pdf","pdf")
+ }catch(e){status("PDF export failed: "+e.message)}};
 $("issue").onclick=async()=>{if(!ready()||current.kind!=="invoice")return;if(!confirm("Confirm that this invoice has actually been issued. This stores a local tracker record; it does not send the invoice."))return;const b=$("issue");b.disabled=true;try{if(activeDocument){documentBusy=true;render();activeDocument=await issueDocument(activeDocument,current,today());apply(activeDocument.document);try{await refreshDocuments()}catch(e){docMessage("Issued; library list refresh failed: "+e.message)}}else await saveIssued({...current,total:snapshot.total,confirmed:true},today());status("Issued invoice added to tracker.")}catch(e){status("Tracker save failed: "+e.message)}finally{documentBusy=false;render()}};
 $("print").onclick=()=>{if(ready())window.print()};apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});
 let library=[];
@@ -64,6 +73,7 @@ $("currency").addEventListener("change",fillLibrary);$("libraryPanel").addEventL
 function docDirty(){try{return !!activeDocument&&JSON.stringify(cleanDocument(read()))!==JSON.stringify(activeDocument.document)}catch{return true}}
 function updateDocumentControls(){
  const issued=activeDocument?.status==="issued"||quoteLocked(activeDocument),dirty=docDirty(),locked=issued||(documentBusy&&!autoSaving);
+ $("documentLogo").disabled=locked||example||!!activeDocument?.workOrderId;$("clearLogo").disabled=$("documentLogo").disabled||!logo;
  $("kind").disabled=!!activeDocument||documentBusy;
  for(const id of ids.filter(x=>x!=="kind"))$(id).disabled=locked||!!activeDocument?.workOrderId&&!["number","issueDate","dueDate","style"].includes(id);
  $("inclusive").disabled=locked||!!activeDocument?.workOrderId;$("add").disabled=locked||!!activeDocument?.workOrderId;
@@ -227,3 +237,26 @@ $("workComplete").onclick=()=>workAction("complete",{confirmation:workEvidence()
 $("workInvoice").onclick=()=>workAction("invoice",{});
 function exportWork(change=false){try{const q=activeDocument,w=q?.workOrder,c=change?w?.changes.find(x=>x.id===$("workChangeExport").value):null;if(!w||change&&!c)throw Error("Select an approved change.");downloadStructured(workRows(q,c?.id),c?.number||w.number,"docx");docMessage("Work document generated locally.")}catch(e){docMessage(e.message)}}
 $("workExport").onclick=()=>exportWork();$("workExportChange").onclick=()=>exportWork(true);
+
+$("documentLogo").onchange=async()=>{
+ const input=$("documentLogo"),file=input.files?.[0],rev=++logoRevision;
+ if(!file)return;input.value="";
+ try{
+  if(file.size>2*1024*1024||!["image/png","image/jpeg","image/webp"].includes(file.type))throw Error("Select a PNG, JPEG, or WebP up to 2 MB.");
+  const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  const isPNG=bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71,isJPEG=bytes[0]===255&&bytes[1]===216&&bytes[2]===255,isWebP=String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
+  if(!isPNG&&!isJPEG&&!isWebP)throw Error("The selected file is not a supported raster image.");
+  const image=await createImageBitmap(file);
+  try{
+   const factor=Math.min(1,320/image.width,160/image.height),canvas=document.createElement("canvas");
+   canvas.width=Math.max(1,Math.floor(image.width*factor));canvas.height=Math.max(1,Math.floor(image.height*factor));
+   canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+   const payload=canvas.toDataURL("image/png").split(",")[1];logoData(payload);
+   if(rev!==logoRevision||input.disabled)return;
+   logo=payload;$("logoStatus").textContent="Logo added on this device.";render();scheduleAutosave();
+  }finally{image.close()}
+ }catch(e){if(rev===logoRevision)$("logoStatus").textContent=e.message}
+};
+$("clearLogo").onclick=()=>{logoRevision++;logo=undefined;$("logoStatus").textContent="Logo removed.";render();scheduleAutosave()};
+
+const workspace=$("main-content");workspace.removeAttribute("aria-busy");workspace.inert=false;
