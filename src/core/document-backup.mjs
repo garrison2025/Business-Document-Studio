@@ -4,7 +4,7 @@ import {validateVoidInfo} from "./tracker.mjs";
 import {validateWorkOrder,checkWorkInvoice} from "./work-workflow.mjs";
 import {validateQuoteLifecycle} from "./quote-lifecycle.mjs";
 import {validateOperations} from "./operation-workflow.mjs";
-import {canonicalIndustry,industryTargets} from "./industry-workflow.mjs";
+import {checkProgressContinuation,cleanIndustryHistory,canonicalIndustry,industryTargets} from "./industry-workflow.mjs";
 import {cleanDocument,calculate,conversionTargets,cleanHistory} from "./documents.mjs";
 import {parseBackup,mergeBackup} from "./backup.mjs";
 const MAX_BYTES=10*1024*1024,MAX_RECORDS=5000;
@@ -19,6 +19,8 @@ function canonical(v,asOf){
  const r={id:recordId,rootId,kind:document.kind,workflowKey:JSON.stringify([rootId,document.kind]),sourceDocumentId,sourceRevision,status:v.status,revision,document};
  if(v.history!==undefined)r.history=cleanHistory({...r,history:v.history});
  if(v.industryInput!==undefined){const x=canonicalIndustry(v.industryInput);if(JSON.stringify(x.projection)!==JSON.stringify(r.document)||r.history?.length)throw Error("Industry input and calculated document do not match");r.industryInput=x.input}
+ if(v.priorProgressId!==undefined)r.priorProgressId=id(v.priorProgressId);
+ if(v.industryHistory!==undefined){if(!r.industryInput)throw Error("Industry history requires industry input");r.industryHistory=cleanIndustryHistory({...r,industryHistory:v.industryHistory})}
  if(v.quoteLifecycle!==undefined)r.quoteLifecycle=validateQuoteLifecycle({...r,quoteLifecycle:v.quoteLifecycle},asOf);
  if(v.workOrder!==undefined)r.workOrder=validateWorkOrder(r,v.workOrder,asOf);
  if(v.workOrderId!==undefined||v.workRevision!==undefined){r.workOrderId=id(v.workOrderId);r.workRevision=rev(v.workRevision);if(r.kind!=="invoice"||r.industryInput||!r.sourceDocumentId)throw Error("Invalid work invoice reference");}
@@ -40,6 +42,12 @@ function validateGraph(documents,invoices){
  for(const r of documents){
   if(r.workOrderId)checkWorkInvoice(byId.get(r.sourceDocumentId)||{},r);
   if(r.workOrder){const w=r.workOrder,linked=documents.find(x=>x.rootId===r.rootId&&x.kind==="invoice");if(w.status==="invoiced"){if(!linked)throw Error("Missing work invoice");checkWorkInvoice(r,linked)}else if(linked||trackerByRoot.has(r.rootId))throw Error("Work order conflicts with an existing invoice");}
+  if(r.priorProgressId){
+   checkProgressContinuation(byId.get(r.priorProgressId),r);
+   if(documents.some(other=>other.id!==r.id&&other.priorProgressId===r.priorProgressId))throw Error("Duplicate progress successor.");
+   const seen=new Set([r.id]);let cursor=r;
+   while(cursor.priorProgressId){if(seen.has(cursor.priorProgressId))throw Error("Circular progress chain.");seen.add(cursor.priorProgressId);cursor=byId.get(cursor.priorProgressId);if(!cursor)throw Error("Missing prior progress invoice.");}
+  }
   const root=byId.get(r.rootId);
   if(!root||root.sourceDocumentId!==null)throw Error("Missing workflow root");
   if(r.sourceDocumentId!==null){const source=byId.get(r.sourceDocumentId);if(!source||source.rootId!==r.rootId||source.revision<r.sourceRevision||!conversionTargets(source.kind).includes(r.kind))throw Error("Invalid conversion source or revision");if(!!source.industryInput!==!!r.industryInput||r.industryInput&&!industryTargets(source.industryInput.path).some(t=>t.path===r.industryInput.path))throw Error("Invalid industry conversion source")}

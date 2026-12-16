@@ -57,7 +57,7 @@ function balance({total,credit="0",paid="0",refund="0",dp=2}){
   return {due:format(due>0n?due:0n,dp),overpayment:format(due<0n?-due:0n,dp)};
 }
 
-function progress({contract,approved_change="0",completion_percent,prior_gross="0",retainage_percent="0",prior_held="0",release="0",dp=2}){
+function progress({contract,approved_change="0",completion_percent,prior_gross="0",retainage_percent="0",prior_held="0",release="0",dp=2,details=false}){
   const f=factor(dp);const c=minor(contract,dp);const change=parse(approved_change,true);
   const ch=change<0n?-halfUp(-change*f,SCALE):halfUp(change*f,SCALE);
   const adjusted=c+ch;
@@ -68,7 +68,7 @@ function progress({contract,approved_change="0",completion_percent,prior_gross="
   if(heldBefore>prior)throw new RangeError("Invalid prior retention");
   const retained=halfUp(gross*pct(retainage_percent),PERCENT), released=minor(release,dp);
   if(released>heldBefore+retained)throw new RangeError("Excess retention release");
-  return {gross:format(gross,dp),new_retainage:format(retained,dp),net:format(gross-retained+released,dp),held:format(heldBefore+retained-released,dp)};
+  return {gross:format(gross,dp),new_retainage:format(retained,dp),net:format(gross-retained+released,dp),held:format(heldBefore+retained-released,dp),...(details?{prior_gross:format(prior,dp),cumulative_gross:format(cumulative,dp),prior_held:format(heldBefore,dp),retention_released:format(released,dp)}:{})};
 }
 
 function dueDate({date,net_days}){

@@ -9,3 +9,14 @@ test("all 49 approved industry routes are covered",()=>{assert.equal(industryRou
 for(const [industry,category,fields,expected] of [["hotel","room",{"start":"2026-12-10","end":"2026-12-13","rooms":"2"},"6"],["hotel","parking",{"start":"2026-12-10","end":"2026-12-13"},"3"],["rental","rent",{"days":"4","count":"3"},"12"],["catering","meal",{"guests":"50"},"50"],["lawn-care","mow",{"visits":"4"},"4"],["trucking","freight",{"miles":"250.5"},"250.5"],["fence","fence",{"length":"80"},"80"]])test("derived "+industry+" "+category,()=>assert.equal(derivedQuantity(profiles[industry],category,fields),expected));
 test("hotel room nights feed exact invoice total",()=>{const d=compileIndustry({...base,path:"/invoice/hotel/",fields:{start:"2026-12-10",end:"2026-12-13",rooms:"2"},lines:[{category:"room",description:"Room nights",source:"profile",quantity:"1",price:"120",taxRate:"0"}]});assert.equal(d.lines[0].quantity,"6");assert.equal(d.totals.total,"720.00")});
 test("reject invalid quantity source and reversed rental dates",()=>{assert.throws(()=>derivedQuantity(profiles.hotel,"room",{start:"2026-12-13",end:"2026-12-10",rooms:"2"}));assert.throws(()=>derivedQuantity(profiles.hotel,"food",{}));assert.throws(()=>compileIndustry({...base,path:"/invoice/rental/",fields:{start:"2026-12-20",end:"2026-12-10"},lines:[{category:"rent",description:"Rent",quantity:"1",price:"10",taxRate:"0"}]}))});
+
+test("two periods reconcile gross billing and retainage and reject overbilling or rollback",()=>{
+ const p={contract:"10000",completion_percent:"30",retainage_percent:"10",prior_gross:"0",prior_held:"0",release:"0"};
+ const run=progress=>compileIndustry({...base,path:"/invoice/construction/",mode:"progress",progress,progressTax:"0"});
+ const first=run(p);assert.equal(first.totals.total,"2700.00");
+ const next={...p,completion_percent:"60",prior_gross:first.progress.cumulative_gross,prior_held:first.progress.held,release:"100"};
+ const second=run(next);assert.equal(second.totals.total,"2800.00");
+ assert.equal(second.progress.prior_gross,"3000.00");assert.equal(second.progress.cumulative_gross,"6000.00");
+ assert.equal(second.progress.prior_held,"300.00");assert.equal(second.progress.held,"500.00");assert.equal(second.progress.retention_released,"100.00");
+ for(const changes of [{completion_percent:"25"},{completion_percent:"101"},{release:"601"},{prior_held:"3001"}])assert.throws(()=>run({...next,...changes}));
+});

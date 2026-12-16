@@ -4,7 +4,7 @@ import {depositRows} from "./core/advance-payment.mjs";
 import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {canonicalIndustry,industryTargets} from "./core/industry-workflow.mjs";
-import {listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
+import {continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
 import {profiles,industryRoutes} from "./core/industry-config.mjs";
 import {compileIndustry,industryRows} from "./core/industry.mjs";
 import {downloadStructured} from "./structured-export.mjs";
@@ -16,7 +16,7 @@ for(const r of industryRoutes){const o=el("option",profiles[r.industry].name+" �
 function addLine(data=null){if($("indLines").children.length>=500)return;const row=el("div");row.className="industry-line";const l=el("label","Charge type"),select=el("select");select.dataset.key="category";for(const [id,name,unit] of profile().charges){const o=el("option",name+" ("+unit+")");o.value=id;select.append(o)}l.append(select);const desc=field("Description","description",profile().charges[0][1]);row.append(l,desc,field("Quantity","quantity","1","decimal"),field("Unit price","price","0","decimal"),field("Tax %","taxRate","0","decimal"),field("Line discount (amount)","lineDiscount","0","decimal"));if(route().industry==="roofing"||profile().sources){const l=el("label","Quantity source"),sel=el("select");sel.dataset.key="source";for(const [id,t] of [["manual","Manual"],...(route().industry==="roofing"?[["roof-area","Adjusted roof area (materials only)"]]:[["profile","Use matching industry details"]])]){const o=el("option",t);o.value=id;sel.append(o)}l.append(sel);row.append(l)}select.onchange=()=>{const source=row.querySelector('[data-key="source"]');if(source)source.value="manual";desc.querySelector("input").value=profile().charges.find(x=>x[0]===select.value)[1];render()};const b=el("button","Remove");b.type="button";b.onclick=()=>{row.remove();if(!$("indLines").children.length)addLine();render()};row.append(b);$("indLines").append(row);if(data)for(const i of row.querySelectorAll("[data-key]"))if(data[i.dataset.key]!==undefined)i.value=data[i.dataset.key]}
 const fieldsOf=n=>Object.fromEntries([...n.querySelectorAll("[data-key]")].map(i=>[i.dataset.key,i.value]));
 function read(){return {path:v("indPath"),number:v("indNumber"),business:v("indBusiness"),customer:v("indCustomer"),date:v("indDate"),target:v("indTarget"),currency:v("indCurrency"),fields:fieldsOf($("indFields")),scope:v("indScope"),notes:v("indNotes"),mode:v("indMode"),progress:fieldsOf($("indProgress")),progressTax:$("indProgress").querySelector('[data-key="taxRate"]')?.value||"0",lines:[...$("indLines").children].map(fieldsOf),discount:v("indDiscount"),inclusive:$("indInclusive").checked}}
-let current=null,active=null,busy=false;
+let current=null,active=null,busy=false,autoTimer;
 function render(){const box=$("indPaper");box.replaceChildren();box.classList.remove("preview-empty");try{current=compileIndustry(read());if(active?.status==="issued"){current={...current,status:active.voidInfo?"void":"issued",notice:active.voidInfo?"Voided invoice. Original record retained.":"Issued invoice snapshot. Payment status is tracked separately."}}if(quoteLocked(active)){current={...current,status:quoteState(active),notice:"Quote status recorded locally. No payment is implied."}}const d=rowsForCurrent();box.append(el("h2",current.title.toUpperCase()));for(const r of d.rows.slice(1))box.append(el("p",r.join(": ")));const t=el("table"),head=el("thead"),tr=el("tr");for(const cell of d.items[0])tr.append(el("th",cell));head.append(tr);t.append(head);const body=el("tbody");for(const row of d.items.slice(1)){const r=el("tr");for(const cell of row)r.append(el("td",cell));body.append(r)}t.append(body);box.append(t);for(const row of d.totals){const p=el("p",row.join(": "));if(row[0]==="Total")p.className="op-total";box.append(p)}if(d.notes)box.append(el("p","Notes: "+d.notes));box.append(el("p",d.notice));$("indError").textContent=""}catch(e){current=null;box.classList.add("preview-empty");box.append(el("h2","Your document preview"),el("p","Enter the document number, business, customer and applicable industry details. Review quantities, rates and taxes."),el("p","No document is generated until the required details are valid."));$("indError").textContent=e.message}for(const id of ["indWord","indPrint","indExcel"])$(id).disabled=!current||!!active?.voidInfo;controls()}
 function syncMode(){const p=v("indMode")==="progress";$("indProgress").hidden=!p;$("indItems").hidden=p;render()}
 function setup(){const r=route(),p=profile();$("indFields").replaceChildren(...p.fields.map(([k,label,type])=>field(label,k,"",type||"text")));$("indLines").replaceChildren();addLine();$("indMode").value="items";$("indModeWrap").hidden=!(r.kind==="invoice"&&r.industry==="construction");$("indProgress").replaceChildren(...[["Contract amount","contract","0"],["Approved changes","approved_change","0"],["Cumulative completion %","completion_percent","0"],["Prior gross billing","prior_gross","0"],["Retainage %","retainage_percent","0"],["Prior retainage held","prior_held","0"],["Retainage release","release","0"],["Tax %","taxRate","0"]].map(([l,k,value])=>field(l,k,value,"decimal")));$("indTargetLabel").textContent=r.kind==="invoice"?"Due date":"Valid until";const preset=presetFor(r.path);$("indPreset").hidden=!preset;$("indPreset").textContent=preset?"Apply "+preset.label+" preset":"";syncMode()}
@@ -35,6 +35,14 @@ function controls(){
   if(x.closest("#indLibrary")||["indWord","indExcel","indPrint"].includes(x.id))continue;
   x.disabled=locked||(["indPath","indPreset"].includes(x.id)&&!!active)||!!active?.advancePayment&&["indBusiness","indCustomer","indCurrency"].includes(x.id);
  }
+ const opt=$("indAutoSave");
+ opt.disabled=locked||active?.status!=="draft";
+ if(issued||!active) stopAuto();
+ const history=active?.industryHistory||[], historySelect=$("indHistory"), keyHistory=history.map(h=>h.revision).join(",");
+ if(historySelect.dataset.key!==keyHistory){historySelect.dataset.key=keyHistory;historySelect.replaceChildren(...history.map(h=>new Option("Revision "+h.revision,String(h.revision))))}
+ historySelect.disabled=locked||!history.length;
+ $("indRestore").disabled=historySelect.disabled;
+ $("indNextPeriod").disabled=busy||active?.status!=="issued"||!!active.voidInfo||active.industryInput.mode!=="progress";
  $("indSave").disabled=locked;
  $("indNew").disabled=busy;$("indOpen").disabled=busy;$("indSaved").disabled=busy;
  $("indCopy").disabled=busy||!active||changed;
@@ -49,6 +57,7 @@ function controls(){
 let saved=[];
 async function refresh(){saved=(await listDocuments()).filter(r=>r.industryInput);const select=$("indSaved"),id=active?.id||select.value;select.replaceChildren(new Option("Choose a saved industry document",""));for(const r of saved)select.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));if(saved.some(r=>r.id===id))select.value=id}
 function applyRecord(r){
+ if(active?.id!==r.id)stopAuto();
  active=r;const d=r.industryInput;$("indPath").value=d.path;previous=d.path;setup();
  for(const [id,k] of Object.entries({indNumber:"number",indBusiness:"business",indCustomer:"customer",indDate:"date",indTarget:"target",indCurrency:"currency",indScope:"scope",indNotes:"notes",indDiscount:"discount",indMode:"mode"}))$(id).value=d[k];
  $("indInclusive").checked=d.inclusive;
@@ -57,8 +66,40 @@ function applyRecord(r){
  $("indLines").replaceChildren();d.lines.forEach(addLine);syncMode();$("indSaved").value=r.id;
 }
 const message=s=>$("indLibraryStatus").textContent=s;
-async function action(fn){if(busy)return;busy=true;message("");controls();try{await fn()}catch(e){message(e.message)}finally{busy=false;render()}}
+async function action(fn){if(busy)return;clearTimeout(autoTimer);busy=true;message("");controls();try{await fn()}catch(e){message(e.message)}finally{busy=false;render()}}
+function autoStatus(text){$("indAutoStatus").textContent=text}
+function stopAuto(){clearTimeout(autoTimer);if($("indAutoSave").checked){$("indAutoSave").checked=false;autoStatus("Automatic saving is off.")}}
+function scheduleAuto(){
+ clearTimeout(autoTimer);
+ if(!$("indAutoSave").checked||busy||active?.status!=="draft"||quoteLocked(active)||!dirty())return;
+ const selected=active;
+ autoStatus("Unsaved changes; automatic save pending.");
+ autoTimer=setTimeout(async()=>{
+  if(active!==selected||busy||!$("indAutoSave").checked||!dirty())return;
+  let input;
+  try{input=read();canonicalIndustry(input)}catch{autoStatus("Automatic save paused: correct invalid fields.");return}
+  busy=true;controls();
+  try{active=await saveIndustry(input,selected);autoStatus("Automatically saved revision "+active.revision+".")}
+  catch(e){stopAuto();autoStatus("Automatic save stopped: "+e.message+" Your changes are still in the editor.")}
+  finally{busy=false;render()}
+ },2000);
+}
+$("indAutoSave").addEventListener("change",()=>{autoStatus($("indAutoSave").checked?"Automatic saving enabled for this draft.":"Automatic saving is off.");scheduleAuto()});
+for(const type of ["input","change","click"]) $("indEditor").addEventListener(type,e=>{
+ if(!e.target.closest("#indLibrary")&&(type!=="click"||e.target.closest("button")))scheduleAuto();
+});
+window.addEventListener("beforeunload",e=>{if($("indAutoSave").checked&&dirty()){e.preventDefault();e.returnValue=""}});
 $("indLibrary").addEventListener("toggle",()=>{if($("indLibrary").open)action(refresh)});
+$("indRestore").onclick=()=>action(async()=>{
+ const target=active?.industryHistory?.find(h=>String(h.revision)===$("indHistory").value);
+ if(!target||!confirm("Restore this revision as a new draft revision? Unsaved edits will be replaced."))return;
+ active=await saveIndustry(target.input,active);applyRecord(active);await refresh();message("Industry revision restored.");
+});
+$("indNextPeriod").onclick=()=>action(async()=>{
+ if(!confirm("Create a linked draft for the next billing period? No invoice will be issued."))return;
+ const date=today()<active.document.issueDate?active.document.issueDate:today();
+ const next=await continueProgress(active,date);applyRecord(next);await refresh();message("Next billing period draft created.");
+});
 $("indSave").onclick=()=>action(async()=>{active=await saveIndustry(read(),active);applyRecord(active);await refresh();message("Industry document saved.")});
 $("indOpen").onclick=()=>action(async()=>{const id=$("indSaved").value;if(!confirm("Replace current editor contents? Unsaved edits will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved industry document.");applyRecord(r);message("Industry document opened.")});
 $("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;active=null;for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};

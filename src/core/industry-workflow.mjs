@@ -31,12 +31,26 @@ function canonicalIndustry(input){
  return {input:d,projection,compiled};
 }
 function newIndustry(input,id){const x=canonicalIndustry(input);return {...newDocument(x.projection,id),industryInput:x.input}}
+const historyLimit=10,historyBytes=256000;
+function cleanIndustryHistory(record){
+ const history=record.industryHistory;
+ if(!Array.isArray(history)||history.length>historyLimit||new TextEncoder().encode(JSON.stringify(history)).length>historyBytes)throw Error("Invalid industry history");
+ let previous=-1;
+ return history.map(h=>{
+  if(!Number.isInteger(h?.revision)||h.revision<=previous||h.revision>=record.revision)throw Error("Invalid industry revision");
+  const x=canonicalIndustry(h.input);
+  if(x.input.path!==record.industryInput.path)throw Error("Invalid industry history route");
+  previous=h.revision;return {revision:h.revision,input:x.input};
+ });
+}
 function reviseIndustry(old,revision,input){
  if(!old?.industryInput||old.revision!==revision)throw Error("Document changed in another tab. Reopen it first.");
  if(old.status!=="draft"||quoteLocked(old))throw Error("Issued documents are read-only.");
  const x=canonicalIndustry(input);if(x.input.path!==old.industryInput.path)throw Error("Start a new draft or use linked conversion to change type.");
  checkDepositEdit(old,{document:x.projection});if(JSON.stringify(x.input)===JSON.stringify(old.industryInput))return old;
- return {...old,revision:old.revision+1,document:x.projection,industryInput:x.input};
+ const industryHistory=[...(old.industryHistory||[]),{revision:old.revision,input:old.industryInput}].slice(-historyLimit);
+ while(new TextEncoder().encode(JSON.stringify(industryHistory)).length>historyBytes)industryHistory.shift();
+ return {...old,revision:old.revision+1,document:x.projection,industryInput:x.input,industryHistory};
 }
 function industryTargets(path){
  const source=industryRoutes.find(r=>r.path===path);if(!source)return [];
@@ -51,4 +65,17 @@ function deriveIndustry(old,target,id,date){
  const n=newIndustry({...d,path:route.path,number:"",date,target:dueDate({date,net_days:30})},id);
  return {...n,rootId:old.rootId,workflowKey:JSON.stringify([old.rootId,n.kind]),sourceDocumentId:old.id,sourceRevision:old.revision};
 }
-export {canonicalIndustry,newIndustry,reviseIndustry,industryTargets,deriveIndustry};
+function progressContinuation(prior,id,date){
+ const d=prior?.industryInput;
+ if(prior?.status!=="issued"||prior.voidInfo||d?.path!=="/invoice/construction/"||d.mode!=="progress")throw Error("Select an active issued construction progress invoice.");
+ if(date<d.date)throw Error("The next billing date cannot precede the prior invoice.");
+ const {progress:p}=canonicalIndustry(d).compiled;
+ return {...newIndustry({...d,number:"",date,target:dueDate({date,net_days:30}),progress:{...d.progress,prior_gross:p.cumulative_gross,prior_held:p.held,release:"0"}},id),priorProgressId:prior.id};
+}
+function checkProgressContinuation(prior,next){
+ const d=next.industryInput;
+ if(!d||prior?.id!==next.priorProgressId||prior.id===next.id)throw Error("Missing prior progress invoice.");
+ const expected=progressContinuation(prior,next.id,d.date).industryInput;
+ if(["path","mode","business","customer","currency"].some(key=>d[key]!==expected[key])||["site","contract"].some(key=>d.fields[key]!==expected.fields[key])||["contract","prior_gross","prior_held"].some(key=>d.progress[key]!==expected.progress[key]))throw Error("Linked progress invoices must retain the project and prior billed balances.");
+}
+export {progressContinuation,checkProgressContinuation,cleanIndustryHistory,canonicalIndustry,newIndustry,reviseIndustry,industryTargets,deriveIndustry};

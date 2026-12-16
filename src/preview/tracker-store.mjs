@@ -24,7 +24,9 @@ async function voidInvoice(id,revision,details,asOf){
    q(documents.get(old.sourceDocumentId),doc=>{
     if(!doc){write();return} // tracker-only imports may have a detached source
     if(doc.status!=="issued"||doc.trackerId!==old.id||doc.rootId!==old.sourceRoot||doc.voidInfo)throw Error("Linked invoice state mismatch.");
-    q(documents.put({...doc,voidInfo:next.voidInfo}),write);
+    const commit=()=>q(documents.put({...doc,voidInfo:next.voidInfo}),write);
+    if(doc.industryInput?.mode!=="progress")return commit();
+    q(documents.getAll(),records=>{if(records.some(r=>r.priorProgressId===doc.id))throw Error("Resolve the linked later billing period before voiding its prior invoice.");commit()});
    });
   });
  })}finally{db.close()}
