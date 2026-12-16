@@ -138,4 +138,4 @@ function makeFormulaXlsx(d,s){
  p["xl/worksheets/sheet1.xml"]='<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="45" customWidth="1"/><col min="2" max="8" width="18" customWidth="1"/><col min="9" max="13" width="18" hidden="1" customWidth="1"/></cols><sheetData>'+data+'</sheetData><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>';
  workbookPrintFit(p);workbookLogo(p,d.logo);return zip(p);
 }
-export {wordLogo,workbookLogo,utf8,xml,crc32,zip,makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx};
+export {wordLogo,workbookLogo,workbookPrintFit,utf8,xml,crc32,zip,makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx};

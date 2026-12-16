@@ -1,5 +1,7 @@
 """Independent PDF engine: fill actual browser downloads, save, reopen, render."""
+import json
 from pathlib import Path
+import subprocess
 import pymupdf as fitz
 p = Path("artifacts/browser")
 values = {"business": "QA Business\n12 Example Street", "customer": "QA Customer\n34 Test Road",
@@ -63,11 +65,22 @@ for paper in ["letter", "a4"]:
                 assert d.extract_font(ref)[3], "blank template font not embedded"
 
 # Independently open and render every new structured printable PDF from actual downloads.
+pdf_paths = json.loads(subprocess.check_output(
+    ["node", "--input-type=module", "-e",
+     'import {pdfPaths} from "./src/config/format-demand.mjs"; console.log(JSON.stringify(pdfPaths));'],
+    text=True,
+))
+expected = {f"structured-{path.strip('/').replace('/', '-')}-{paper}.pdf"
+            for path in pdf_paths for paper in ("letter", "a4")}
+assert len(expected) == 2 * len(pdf_paths), "Duplicate structured PDF filename in manifest"
 files = sorted(p.glob("structured-*.pdf"))
-assert len(files) == 34, len(files)
+actual = {file.name for file in files}
+assert actual == expected, {"missing": sorted(expected - actual), "extra": sorted(actual - expected)}
 for file in files:
     with fitz.open(file) as d:
         assert not d.is_repaired and 1 <= len(d) <= 4, file
+        if file.name in {"structured-invoice-hvac-letter.pdf", "structured-invoice-hvac-a4.pdf"}:
+            assert len(d) == 1, file
         for page in d:
             assert not list(page.widgets()), file
             assert tuple(page.rect)[2:] == ((612, 792) if file.stem.endswith("-letter") else (595, 842)), file
@@ -78,7 +91,7 @@ for file in files:
             for block in page.get_text("blocks"):
                 assert block[0] >= 0 and block[1] >= 0 and block[2] <= page.rect.width + 0.1 and block[3] <= page.rect.height + 0.1, (file, block)
         d[0].get_pixmap(matrix=fitz.Matrix(1, 1)).save(p / (file.stem + ".png"))
-print("34/34 structured printable PDFs opened, text and page bounds verified, first pages rendered.")
+print(f"{len(files)}/{len(expected)} structured printable PDFs opened, text and page bounds verified, first pages rendered.")
 
 for paper, size in [("letter",(612,792)),("a4",(595,842))]:
     with fitz.open(p / f"public-example-{paper}.pdf") as d:

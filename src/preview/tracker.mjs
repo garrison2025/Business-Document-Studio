@@ -1,3 +1,4 @@
+import {makeTrackerRegister,readTrackerRegister,MIME as XLSX_MIME} from "./tracker-register.mjs";
 import {parseTrackerCsv,guessedMapping,analyzeTrackerCsv,writeTrackerCsv,csvFields,maxBytes} from "./core/tracker-csv.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 import {projectLedger} from "./core/ledger.mjs";
@@ -64,15 +65,16 @@ $("trackerCsvInput").onchange=async()=>{
  $("trackerCsvPreview").disabled=true;$("trackerCsvMapping").replaceChildren();csvMessage("");
  if(!file)return;
  try{
-  if(file.size>maxBytes)throw Error("CSV exceeds 2 MB.");
-  const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());if(generation!==csvGeneration)return;
-  csvParsed=parseTrackerCsv(text);const guesses=guessedMapping(csvParsed.header);
+  if(file.size>maxBytes)throw Error("The file exceeds 2 MB.");
+  const bytes=new Uint8Array(await file.arrayBuffer()),xlsx=/\.xlsx$/i.test(file.name);
+  const parsed=xlsx?await readTrackerRegister(bytes):parseTrackerCsv(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+  if(generation!==csvGeneration)return;csvParsed=parsed;const guesses=guessedMapping(parsed.header);
   for(const [key,title] of csvFields){
    const label=el("label",title+" "),select=el("select");select.id="trackerCsvMap-"+key;
    select.append(new Option("Choose column","-1"),...csvParsed.header.map((h,i)=>new Option(String(i+1)+". "+h,String(i))));
    select.value=String(guesses[key]);select.onchange=()=>{csvGeneration++;invalidateCsv();csvMessage("Mapping changed. Preview again.")};label.append(select);$("trackerCsvMapping").append(label);
   }
-  csvMessage(csvParsed.rows.length+" CSV rows loaded. Select or review the mapping.");$("trackerCsvPreview").disabled=false;
+  csvMessage(csvParsed.rows.length+" data rows loaded. Select or review the mapping.");$("trackerCsvPreview").disabled=false;
  }catch(e){if(generation===csvGeneration)csvMessage(e.message)}
 };
 $("trackerCsvPreview").onclick=async()=>{
@@ -97,5 +99,10 @@ $("trackerCsvCommit").onclick=async()=>{
 };
 $("trackerCsvExport").onclick=async()=>{
  try{const data=writeTrackerCsv(await allInvoices()),url=URL.createObjectURL(new Blob([data],{type:"text/csv;charset=utf-8"})),a=el("a");a.href=url;a.download="invoice-tracker.csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);csvMessage("CSV generated on this device. Store it privately.")}
+ catch(e){csvMessage(e.message)}
+};
+
+$("trackerXlsxExport").onclick=async()=>{
+ try{const data=makeTrackerRegister(await allInvoices()),url=URL.createObjectURL(new Blob([data],{type:XLSX_MIME})),a=el("a");a.href=url;a.download="invoice-register.xlsx";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);csvMessage("XLSX register generated on this device. Store it privately.")}
  catch(e){csvMessage(e.message)}
 };
