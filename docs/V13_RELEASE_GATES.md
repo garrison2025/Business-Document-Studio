@@ -59,3 +59,5 @@ V0.44: G04 partial independent file evidence; V0.43 actual Office packages check
 V0.45: V0.44 Office package audit 92/92 passed, three dynamic DOCX render fixtures independently checked. G05 representative engine matrix and contrast improvements submitted, pending actual CI. Real Edge/Safari, zoom, manual accessibility and comprehensive cross-engine functionality still open. G08 lab performance still pending.
 
 V0.46: G08 cold-context throttled Chromium lab audit added for all public entries and seven representative private routes. LCP <=2500ms, CLS <=0.1 and public gzip JS <=100KiB checked; CSS/JS sizes and 50-row synchronous input handler recorded. Single sample, not field INP, no production CDN or ads. Pending CI evidence; no release approval.
+
+V0.47: V0.46 CI 49685767023 failed only reported performance threshold on private /invoice-templates/ (CLS 0.33281, LCP 388ms, JS gzip 166210 bytes). Initial gallery, classic preview and format-specific actions now build-time HTML; export modules loaded on click. No threshold change. Fresh CI required; Office/PDF steps skipped in failed run.

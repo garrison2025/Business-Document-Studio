@@ -1,3 +1,4 @@
+import {templates,templateRows} from "../src/core/templates.mjs";
 import {mkdir,copyFile,readFile,writeFile} from "node:fs/promises";
 await mkdir("dist/private-preview/core",{recursive:true});
 for(const name of ["index.html","studio.css","studio.mjs","exports.mjs","pdf.mjs","pdf-fonts.mjs","pdf-font-data.mjs","PDF-FONT-LICENSE.txt","tracker.html","tracker.css","tracker.mjs","tracker-store.mjs","workspace-migration.mjs","document-store.mjs","library-store.mjs","operations.html","operations.css","operations.mjs","operation-store.mjs","settlements.html","settlements.css","settlements.mjs","industry.html","industry.css","industry.mjs","calculator.mjs","calculator.css","structured-export.mjs","templates.mjs","templates.css","_headers"])await copyFile("src/preview/"+name,"dist/private-preview/"+name);
@@ -13,3 +14,17 @@ for(const slug of ["","pdf","word","excel","google-docs","google-sheets"]){const
 const privateNav='<details class="workspace-menu"><summary>Tools</summary><nav aria-label="Workspace tools"><a href="/index.html">Quick Create</a><a href="/industry.html">Industry documents</a><a href="/settlements.html">Receipts &amp; credit notes</a><a href="/operations.html">Orders &amp; deliveries</a><a href="/tracker.html">Invoice tracker</a><a href="/invoice-templates/">Templates</a><a href="/invoice-calculator/">Calculators</a></nav></details>';
 const htmlPaths=["index.html","industry.html","operations.html","settlements.html","tracker.html",...["invoice-calculator","invoice-due-date-calculator","markup-calculator"].map(x=>x+"/index.html"),...["","pdf","word","excel","google-docs","google-sheets"].map(x=>"invoice-templates/"+(x?x+"/":"")+"index.html")];
 for(const path of htmlPaths){const file="dist/private-preview/"+path;let h=await readFile(file,"utf8");if(!h.includes("</header>"))throw Error("Missing workspace header "+path);h=h.replace("</header>",privateNav+"</header>").replace("<body","<body").replace("<main>","<main id=\"main-content\" tabindex=\"-1\">").replace(/(<body[^>]*>)/,'$1<a class="skip-link" href="#main-content">Skip to main content</a>');await writeFile(file,h);}
+
+ // Render the initial gallery and fictional preview at build time, before JS arrives.
+ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ const d=templateRows("classic",true),t=templates[0];
+ const cards=templates.map(t=>'<button type="button" class="template-card" data-template="'+esc(t.id)+'" aria-pressed="'+(t.id==="classic")+'"><div class="mini-paper '+esc(t.id)+'" aria-hidden="true"><strong>INVOICE</strong><i></i><i></i><b></b><i></i><i></i></div><span>'+esc(t.name)+'</span></button>').join("");
+ const paper='<h2>INVOICE</h2>'+d.rows.slice(1).map(r=>'<p>'+esc(r.join(": "))+'</p>').join("")+'<table><thead><tr>'+d.items[0].map(v=>'<th>'+esc(v)+'</th>').join("")+'</tr></thead><tbody>'+d.items.slice(1).map(r=>'<tr>'+r.map(v=>'<td>'+esc(v||" ")+'</td>').join("")+'</tr>').join("")+'</tbody></table><dl>'+d.totals.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl><p>Notes / terms:</p><p class="fictional">'+esc(d.notice)+'</p>';
+ const names={docx:"Download blank Word",xlsx:"Download blank Excel",pdf:"Download printable PDF",fillable:"Download fillable PDF",print:"Print blank design"};
+ for(const slug of ["","pdf","word","excel","google-docs","google-sheets"]){
+ const file="dist/private-preview/invoice-templates"+(slug?"/"+slug:"")+"/index.html";let h=await readFile(file,"utf8");
+ const choices=!slug?["docx","xlsx","pdf","fillable","print"]:["word","google-docs"].includes(slug)?["docx"]:["excel","google-sheets"].includes(slug)?["xlsx"]:["pdf","fillable","print"];
+ for(const [from,to] of [['id="templateGrid" class="template-grid"></div>','id="templateGrid" class="template-grid">'+cards+'</div>'],['id="templateName"></h2>','id="templateName">'+esc(t.name)+'</h2>'],['id="templateDescription" class="muted"></p>','id="templateDescription" class="muted">'+esc(t.description)+'</p>'],['id="templatePaper" class="template-paper"></article>','id="templatePaper" class="template-paper classic">'+paper+'</article>'],['id="templateActions" class="template-actions"></div>','id="templateActions" class="template-actions">'+choices.map(ext=>'<button type="button" id="download-'+ext+'">'+names[ext]+'</button>').join("")+'</div>']]){
+ if(!h.includes(from))throw Error("Missing template anchor "+file+" "+from);h=h.replace(from,to);
+ }await writeFile(file,h);
+ }
