@@ -1,3 +1,5 @@
+import {createHash} from "node:crypto";
+import {industryRoutes,profiles} from "../src/core/industry-config.mjs";
 import {readFile,readdir,writeFile,mkdir,stat} from "node:fs/promises";
 import {join} from "node:path";
 import assert from "node:assert/strict";
@@ -18,10 +20,33 @@ for(const path of paths){
  const anchors=[...html.matchAll(/href="(\/[^"]*)"/g)].map(m=>m[1]);
  for(const href of anchors){const [target,fragment]=href.split("#");const f=root+target+(target.endsWith("/")?"index.html":"");assert.ok((await stat(f)).isFile(),href);if(fragment){const dest=await read(f);assert.ok(dest.includes('id="'+fragment+'"'),label+" broken fragment "+href)}}
  for(const m of html.matchAll(/href="#([^"]+)"/g))assert.ok(html.includes('id="'+m[1]+'"'),label+" broken local anchor "+m[1]);
- const r=routes.find(r=>r.path===path);report.push({path,title,description,h1,breadcrumbs:path!=="/",indexPlan:r?.indexPlan??"home",historicalRepresentativeSample:r?.serpSample??null,actualIndexApproved:false,currentSERPVerified:false,semanticReviewed:false,canonical:null,sitemapIncluded:false,status:"preview-noindex"});
+ const privatePage=await read(priv+path+"index.html");
+ assert.match(privatePage,/<meta name="robots" content="noindex,nofollow">/);
+ const industry=industryRoutes.find(r=>r.path===path);
+ const downloads=[];
+ for(const m of html.matchAll(/<a\b([^>]+)>/g)){
+  if(!/\bdownload(?:\s|=|$)/.test(m[1]))continue;
+  const href=m[1].match(/\bhref="(\/[^"]+\.(?:pdf|docx|xlsx))"/)?.[1];
+  if(!href)continue;
+  const bytes=await readFile(root+href);
+  assert.ok(bytes.subarray(0,href.endsWith(".pdf")?5:4).equals(Buffer.from(href.endsWith(".pdf")?"%PDF-":[80,75,3,4])),label+" invalid download "+href);
+  downloads.push({href,bytes:bytes.length,sha256:createHash("sha256").update(bytes).digest("hex")});
+ }
+ if(industry){
+  assert.ok(privatePage.includes('data-preset="'+path+'"'),label+" missing specialized private preset");
+  assert.ok(downloads.some(x=>x.href===path+"blank-template.docx"),label+" missing direct editable blank");
+  assert.match(html,/FICTIONAL EXAMPLE|Fictional example/,label+" missing labeled sample");
+  const fields=html.match(/<h2>Industry details<\/h2><ul>([\s\S]*?)<\/ul>/)?.[1];
+  assert.ok(fields,label+" no visible industry fields");
+  for(const [,name] of profiles[industry.industry].fields){
+   const escaped=name.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");
+   assert.ok(fields.includes("<li>"+escaped+"</li>"),label+" industry field missing: "+name);
+  }
+ }
+ const r=routes.find(r=>r.path===path);report.push({path,title,description,h1,breadcrumbs:path!=="/",indexPlan:r?.indexPlan??"home",historicalRepresentativeSample:r?.serpSample??null,actualIndexApproved:false,currentSERPVerified:false,semanticReviewed:false,privatePreset:industry?path:null,specializedFields:industry?profiles[industry.industry].fields.map(([id,name])=>({id,name})):[],downloads,canonical:null,sitemapIncluded:false,status:"preview-noindex"});
 }
 async function htmlFiles(dir){const out=[];for(const e of await readdir(dir,{withFileTypes:true})){const p=join(dir,e.name);if(e.isDirectory())out.push(...await htmlFiles(p));else if(e.name.endsWith(".html"))out.push(p)}return out}
 const privateFiles=await htmlFiles(priv);for(const p of privateFiles){assert.match(await read(p),/<meta name="robots" content="noindex,nofollow">/,p)}
 for(const dir of [root,priv]){const headers=await read(dir+"/_headers");assert.match(headers,/X-Robots-Tag: noindex, nofollow/);assert.match(await read(dir+"/robots.txt"),/Disallow: \//);assert.match(await read(dir+"/404.html"),/<meta name="robots" content="noindex,nofollow">/);assert.ok(!(await readdir(dir)).includes("sitemap.xml"))}
-const summary={publicEntries:report.length,uniqueTitles:unique.title.size,uniqueDescriptions:unique.description.size,uniqueH1:unique.h1.size,structuredBreadcrumbs:report.filter(r=>r.breadcrumbs).length,privateHtmlFilesNoindex:privateFiles.length,approvedIndexPages:0,planned:routes.filter(r=>r.indexPlan==="planned").length,conditional:routes.filter(r=>r.indexPlan==="conditional").length,representativeSamples:routes.filter(r=>r.serpSample).length,missingRepresentativeSamples:routes.filter(r=>!r.serpSample).length,missingPageFiles:2,productionVerified:false};
+const summary={publicEntries:report.length,uniqueTitles:unique.title.size,uniqueDescriptions:unique.description.size,uniqueH1:unique.h1.size,structuredBreadcrumbs:report.filter(r=>r.breadcrumbs).length,privateHtmlFilesNoindex:privateFiles.length,approvedIndexPages:0,planned:routes.filter(r=>r.indexPlan==="planned").length,conditional:routes.filter(r=>r.indexPlan==="conditional").length,representativeSamples:routes.filter(r=>r.serpSample).length,missingRepresentativeSamples:routes.filter(r=>!r.serpSample).length,frozenRoutePageFilesVerified:routes.length,routeDownloadLinks:report.reduce((n,r)=>n+r.downloads.length,0),specializedIndustryRoutesVerified:report.filter(r=>r.privatePreset).length,productionVerified:false};
 await mkdir("artifacts/keyword-evidence",{recursive:true});await writeFile("artifacts/keyword-evidence/seo-preflight.json",JSON.stringify({commit:process.env.GITHUB_SHA||null,summary,report},null,2));console.log(JSON.stringify(summary,null,2));
