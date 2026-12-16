@@ -26,3 +26,24 @@ missing noindex protection. Never upload a default localhost build.
 The two output directories (`dist/public-preview`, `dist/private-preview`) are
 for separate hosts. This only validates local output; it creates no Cloudflare
 projects, sets no DNS, and does not verify any hosted HTTP response.
+
+## One-project Cloudflare Pages package
+
+`node scripts/build-single-preview.mjs` makes a separate `dist/single-preview`
+package without changing the existing development preview outputs. Use only
+that output directory for the one-project deployment: the root serves public
+tool pages and downloads, and `/workspace/` contains the browser-local tools.
+Verify locally with `node scripts/browser-single-preview.mjs` after Chromium is
+available to Playwright. This package keeps every page `noindex` and creates no
+Cloudflare project, paid resource, or deployment.
+
+The public and workspace paths share one browser origin. A path is not a
+security boundary for IndexedDB or scripts. Do not enable any analytics,
+advertising, third-party scripts, hosted fonts, or Cloudflare features that
+inject scripts on this origin, including public pages. Keep workspace data
+local; do not put it in URLs, submit it, or attach it to network requests.
+The response rules prohibit connections to any endpoint from the client-side
+code. After deployment, verify the actual HTTPS headers, the private route
+and local-only workflow, and absence of scripts injected by the host. If
+moving from a different origin, use the existing backup export/import; the
+browser does not move IndexedDB across origins.

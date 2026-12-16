@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import {extname,resolve} from "node:path";
+import {chromium} from "playwright";
+const root=resolve("dist/single-preview");
+const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
+const headers=Object.fromEntries((await readFile(root+"/_headers","utf8")).trim().split("\n").slice(1).map(s=>{
+ const i=s.indexOf(":");return [s.slice(0,i).trim(),s.slice(i+1).trim()];
+}));
+const type={".html":"text/html; charset=utf-8",".css":"text/css",".mjs":"text/javascript",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
+const server=createServer(async(req,res)=>{
+ try{
+  const p=new URL(req.url,"http://local").pathname.replace(/\/$/,"/index.html"),f=resolve(root,"."+p);
+  assert.ok(f.startsWith(root+"/"));
+  const bytes=await readFile(f);res.writeHead(200,{...headers,"Content-Type":type[extname(f)]||"application/octet-stream"}).end(bytes);
+ }catch{if(!res.headersSent)res.writeHead(404,{...headers,"Content-Type":"text/html"});res.end()}
+});
+await new Promise(r=>server.listen(0,"127.0.0.1",r));
+const base="http://127.0.0.1:"+server.address().port;
+let browser;
+try{
+ browser=await chromium.launch(process.env.BDS_CHROMIUM_PATH?{executablePath:process.env.BDS_CHROMIUM_PATH}:{});
+ const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
+ const bad=[],errors=[],external=[],post=[],leaked=[];
+ p.on("pageerror",e=>errors.push(e.message));
+ p.on("response",r=>{if(r.status()>=400&&!r.url().endsWith("/favicon.ico"))bad.push(r.url())});
+ p.on("request",r=>{
+  const u=r.url();if(!u.startsWith(base+"/")&&!u.startsWith("blob:"))external.push(u);
+  if(r.method()!=="GET"||r.postData())post.push(u);
+  if(/SYNTHQA|Synthetic/i.test(u))leaked.push(u);
+ });
+ for(const {path} of routes){
+  const publicResponse=await p.goto(base+path);
+  assert.equal(publicResponse.status(),200,path);
+  assert.equal(publicResponse.headers()["x-robots-tag"],"noindex, nofollow",path);
+  assert.match(publicResponse.headers()["content-security-policy"],/connect-src 'none'/);
+  assert.equal(await p.locator("script").count(),0,path);
+  const link=p.getByRole("link",{name:"Open private tool",exact:true});
+  const expected="/workspace"+path;
+  assert.equal(await link.getAttribute("href"),expected,path);
+  const response=await p.goto(base+expected);
+  assert.equal(response.status(),200,expected);
+  assert.equal(response.headers()["x-robots-tag"],"noindex, nofollow",expected);
+  await p.locator("nav[aria-label='Workspace tools']").waitFor({state:"attached"});
+  assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').first().getAttribute("href"),"/",expected);
+  for(const source of await p.locator("script[src]").evaluateAll(els=>els.map(x=>x.src)))assert.ok(source.startsWith(base+"/workspace/"),source);
+ }
+ await p.goto(base+"/invoice-templates/");
+ const [publicFile]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download Classic DOCX",exact:true}).click()]);
+ assert.equal(publicFile.suggestedFilename(),"invoice-classic.docx");
+ await p.goto(base+"/workspace/invoice-generator/");p.on("dialog",d=>d.accept());
+ assert.equal(await p.locator("#kind").inputValue(),"invoice");
+ for(const [id,v] of [["business","Synthetic QA"],["customer","Synthetic Contact"],["number","SYNTHQA-1"]])await p.locator("#"+id).fill(v);
+ await p.locator('[data-key="description"]').fill("Local test line");await p.locator('[data-key="price"]').fill("93.50");
+ await p.locator("#save").click();await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft saved"));
+ await p.reload();await p.locator("#restore").click();await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft restored"));
+ assert.equal(await p.locator("#number").inputValue(),"SYNTHQA-1");
+ assert.equal(await p.locator("#totals > div:last-child dd").textContent(),"USD 93.50");
+ await ctx.setOffline(true);
+ for(const [id,ext] of [["docx","docx"],["xlsx","xlsx"],["pdf","pdf"]]){
+  const [d]=await Promise.all([p.waitForEvent("download"),p.locator("#"+id).click()]);
+  assert.equal(d.suggestedFilename(),"SYNTHQA-1."+ext);
+  const b=await readFile(await d.path());assert.equal(b.subarray(0,ext==="pdf"?5:2).toString(),ext==="pdf"?"%PDF-":"PK");
+ }
+ assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
+ console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
+}finally{await browser?.close();server.close()}
