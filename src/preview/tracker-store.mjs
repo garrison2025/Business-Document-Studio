@@ -1,3 +1,4 @@
+import {invoiceKey} from "./core/tracker-csv.mjs";
 import {migrateLegacy} from "./workspace-migration.mjs";
 import {mergeBackup,parseBackup} from "./core/backup.mjs";
 import {createTrackedInvoice,addTrackedEvent,voidTrackedInvoice} from "./core/tracker.mjs";
@@ -32,3 +33,18 @@ async function voidInvoice(id,revision,details,asOf){
  })}finally{db.close()}
 }
 export {voidInvoice};
+
+function addCsvInvoices(inputs,asOf){
+ if(!Array.isArray(inputs)||!inputs.length||inputs.length>1000)throw Error("No valid CSV rows to import.");
+ const rows=inputs.map(input=>{const r=createTrackedInvoice(input,crypto.randomUUID(),asOf);r.businessKey=r.business.normalize("NFKC").toLowerCase();r.numberKey=r.number.normalize("NFKC").toLowerCase();return r});
+ return tx("readwrite",(store,done,fail)=>{
+  const req=store.getAll();req.onerror=()=>fail(req.error);
+  req.onsuccess=()=>{try{
+   const known=new Set(req.result.map(invoiceKey));
+   for(const row of rows){const key=invoiceKey(row);if(known.has(key))throw Error("An invoice already exists. Preview the CSV again; nothing was imported.");known.add(key)}
+   for(const row of rows){const write=store.add(row);write.onerror=()=>fail(write.error)}
+   done(rows.length);
+  }catch(e){fail(e)}};
+ });
+}
+export {addCsvInvoices};

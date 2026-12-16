@@ -3,3 +3,5 @@
 
 @media screen{.invoice-row p{font-size:14px}.event-row{font-size:14px}.summary article{min-width:0;overflow-wrap:anywhere}.summary dl div{align-items:baseline}.filterbar label{min-width:0}}
 @media screen and (max-width:400px){.invoice-row{grid-template-columns:minmax(0,1fr)}.invoice-row button{grid-column:auto}.summary dl div{flex-wrap:wrap}}
+
+#trackerCsvMapping,#trackerCsvRows{display:grid;gap:.5rem;margin-block:.5rem}#trackerCsvMapping select{max-width:100%}#trackerCsvRows,#trackerCsvIssues{overflow-wrap:anywhere}#trackerCsvIssues{max-height:18rem;overflow:auto}

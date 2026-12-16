@@ -1,8 +1,9 @@
+import {parseTrackerCsv,guessedMapping,analyzeTrackerCsv,writeTrackerCsv,csvFields,maxBytes} from "./core/tracker-csv.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 import {projectLedger} from "./core/ledger.mjs";
 import {trackerSummary,receiptRows,creditRows} from "./core/tracker.mjs";
 import {parseBackup} from "./core/backup.mjs";
-import {allInvoices,recordEvent,importBackup,voidInvoice} from "./tracker-store.mjs";
+import {addCsvInvoices,allInvoices,recordEvent,importBackup,voidInvoice} from "./tracker-store.mjs";
 const $=id=>document.getElementById(id), today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 let records=[],selected=null,shownDocument=null,busy=false;
 function el(tag,value,cls){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e}
@@ -54,3 +55,47 @@ $("voidInvoice").onclick=async()=>{
  catch(e){message(e.message,true)}finally{busy=false;$("voidInvoice").disabled=false}
 };
 for(const [id,format] of [["receiptWord","docx"],["receiptExcel","xlsx"]])$(id).onclick=()=>{if(!shownDocument)return;try{downloadStructured(shownDocument.data,shownDocument.number,format);message("Ledger document generated locally.")}catch(e){message(e.message,true)}};
+
+let csvParsed,csvResult,csvGeneration=0,csvBusy=false;
+const csvMessage=s=>$("trackerCsvStatus").textContent=s;
+function invalidateCsv(){csvResult=null;$("trackerCsvCommit").disabled=true;$("trackerCsvIssues").replaceChildren();$("trackerCsvRows").replaceChildren()}
+$("trackerCsvInput").onchange=async()=>{
+ const file=$("trackerCsvInput").files[0],generation=++csvGeneration;csvParsed=null;invalidateCsv();
+ $("trackerCsvPreview").disabled=true;$("trackerCsvMapping").replaceChildren();csvMessage("");
+ if(!file)return;
+ try{
+  if(file.size>maxBytes)throw Error("CSV exceeds 2 MB.");
+  const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());if(generation!==csvGeneration)return;
+  csvParsed=parseTrackerCsv(text);const guesses=guessedMapping(csvParsed.header);
+  for(const [key,title] of csvFields){
+   const label=el("label",title+" "),select=el("select");select.id="trackerCsvMap-"+key;
+   select.append(new Option("Choose column","-1"),...csvParsed.header.map((h,i)=>new Option(String(i+1)+". "+h,String(i))));
+   select.value=String(guesses[key]);select.onchange=()=>{csvGeneration++;invalidateCsv();csvMessage("Mapping changed. Preview again.")};label.append(select);$("trackerCsvMapping").append(label);
+  }
+  csvMessage(csvParsed.rows.length+" CSV rows loaded. Select or review the mapping.");$("trackerCsvPreview").disabled=false;
+ }catch(e){if(generation===csvGeneration)csvMessage(e.message)}
+};
+$("trackerCsvPreview").onclick=async()=>{
+ if(!csvParsed||csvBusy)return;invalidateCsv();
+ const generation=++csvGeneration,parsed=csvParsed,mapping=Object.fromEntries(csvFields.map(([key])=>[key,Number($("trackerCsvMap-"+key).value)]));
+ try{const existing=await allInvoices();if(generation!==csvGeneration)return;csvResult=analyzeTrackerCsv(parsed,mapping,existing,today());
+  const {valid,issues}=csvResult;csvMessage(valid.length+" valid; "+issues.length+" rejected. Nothing has been imported.");
+  $("trackerCsvIssues").append(...issues.map(issue=>el("li","Line "+issue.line+": "+issue.message)));
+  if(valid.length){const preview=el("ul");for(const row of valid.slice(0,5))preview.append(el("li",row.number+" · "+row.business+" → "+row.customer+" · "+row.currency+" "+row.total+" · "+row.issueDate+" → "+row.dueDate));
+   $("trackerCsvRows").append(el("p","First "+Math.min(5,valid.length)+" valid rows (review before importing):"),preview)}
+  $("trackerCsvCommit").disabled=!valid.length;
+ }catch(e){if(generation===csvGeneration)csvMessage(e.message)}
+};
+$("trackerCsvCommit").onclick=async()=>{
+ if(!csvResult?.valid.length||csvBusy)return;
+ const valid=csvResult.valid;
+ if(!confirm("Import "+valid.length+" already-issued invoices on this device? Rejected rows will be skipped. Nothing existing will be overwritten."))return;
+ csvBusy=true;$("trackerCsvCommit").disabled=true;$("trackerCsvInput").disabled=true;$("trackerCsvPreview").disabled=true;
+ try{const n=await addCsvInvoices(valid,today());invalidateCsv();await load();csvMessage(n+" issued invoices imported on this device.")}
+ catch(e){invalidateCsv();csvMessage(e.message)}
+ finally{csvBusy=false;$("trackerCsvInput").disabled=false;$("trackerCsvPreview").disabled=!csvParsed}
+};
+$("trackerCsvExport").onclick=async()=>{
+ try{const data=writeTrackerCsv(await allInvoices()),url=URL.createObjectURL(new Blob([data],{type:"text/csv;charset=utf-8"})),a=el("a");a.href=url;a.download="invoice-tracker.csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);csvMessage("CSV generated on this device. Store it privately.")}
+ catch(e){csvMessage(e.message)}
+};

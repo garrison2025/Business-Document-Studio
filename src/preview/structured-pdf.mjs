@@ -1,6 +1,6 @@
 import {safePdfText,escapePdfText,installPdfFonts} from "./pdf-fonts.mjs";
 // Printable, unfilled structured document. Manual totals. No form actions or private data.
-function makeStructuredBlankPdf(data,{paper="letter"}={}){
+function makeStructuredBlankPdf(data,{paper="letter",compactFields=false}={}){
  if(!["letter","a4"].includes(paper)||!Array.isArray(data?.rows)||!data.rows.length||!Array.isArray(data.items)||!Array.isArray(data.totals))throw Error("Invalid blank document");
  if(data.rows.slice(1).some(r=>r[1]!=="")||data.items.slice(1).some(r=>r.some(v=>v!==""))||data.totals.some(r=>r[1]!==""))throw Error("Only unfilled templates are allowed");
  const [W,H]=paper==="letter"?[612,792]:[595,842],M=40,C=W-2*M,ops=[],pages=[];
@@ -14,7 +14,20 @@ function makeStructuredBlankPdf(data,{paper="letter"}={}){
  function finish(){txt("Page "+(pages.length+1),M,22,9);pages.push(ops.splice(0).join("\n"));y=H-M}
  function ensure(h){if(y-h<55){finish();start()}}
  start();
- for(const [label] of data.rows.slice(1)){
+ if(compactFields){
+  const fields=data.rows.slice(1),gap=16,col=(C-gap)/2;
+  for(let i=0;i<fields.length;i+=2){
+   const pair=fields.slice(i,i+2).map(([label])=>wrap(label,Math.floor(col/(10*.6))));
+   const labelHeight=Math.max(...pair.map(lines=>lines.length))*13;
+   ensure(labelHeight+29);
+   for(const [j,lines] of pair.entries()){
+    const x=M+j*(col+gap);
+    lines.forEach((line,k)=>txt(line,x,y-k*13));
+    rect(x,y-labelHeight-20,col,20);
+   }
+   y-=labelHeight+27;
+  }
+ } else for(const [label] of data.rows.slice(1)){
   const labels=wrap(label,Math.floor(C/(10*.6)));ensure(labels.length*13+29);for(const l of labels){txt(l,M,y);y-=13}rect(M,y-20,C,20);y-=27;
  }
  if(data.items.length){
