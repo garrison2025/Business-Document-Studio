@@ -4,7 +4,98 @@ import {makeDocumentBackup,parseDocumentBackup} from "./core/document-backup.mjs
 import {eligibleOriginal,createCorrection,correctionContext} from "./core/correction-draft.mjs";
 import {openArchive,checkArchive,appendSnapshot} from "./core/sealed-note-archive.mjs";
 import {planMemoRestore,captureTrustedCheckpoint} from "./core/paired-restore.mjs";
-const memoKey=id=>"review-only-memo:v1:"+id;
+const namespace="review-only-memo:v1:", memoKey=id=>namespace+id;
+const validMemoKey=key=>typeof key==="string"&&key.startsWith(namespace)&&/^[a-zA-Z0-9_-]{1,100}$/.test(key.slice(namespace.length));
+function recordLabel(key,value){
+ const id=key.slice(namespace.length);
+ let number="";
+ try {
+  if(value?.archive?.length<=2*1024*1024) {
+   const metadata=JSON.parse(value.archive)?.original;
+   if(metadata?.id===id&&typeof metadata.snapshot?.number==="string")
+    number=metadata.snapshot.number.slice(0,64).replace(/[\u0000-\u001f\u007f]/g," ");
+  }
+ }catch{}
+ return (number||"Original unavailable")+" · "+id;
+}
+function memoEntries(){
+ return tx(["workspace"],"readonly",(t,q,done)=>{
+  const list=[],bound=IDBKeyRange.bound(namespace,namespace+"\uffff");
+  q(t.objectStore("workspace").openCursor(bound),cursor=>{
+   if(!cursor)return done(list);
+   if(validMemoKey(cursor.key))list.push({key:cursor.key, label:recordLabel(cursor.key,cursor.value)});
+   cursor.continue();
+  });
+ });
+}
+function readMemo(key){
+ if(!validMemoKey(key))throw Error("Select a restored memo first.");
+ return tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get(key),done));
+}
+function deleteMemo(key,observed){
+ if(!validMemoKey(key)||observed===undefined)throw Error("Select a restored memo first.");
+ return tx(["workspace"],"readwrite",(t,q,done)=>{
+  const store=t.objectStore("workspace");
+  q(store.get(key),current=>{
+   if(current===undefined||JSON.stringify(current)!==JSON.stringify(observed))
+    throw Error("Memo changed. Recheck the saved copy before removing it.");
+   q(store.delete(key),()=>done(true));
+  });
+ });
+}
+function mountMemoCleanup(node){
+ const panel=document.createElement("details");
+ panel.id="reviewMemoCleanup";
+ panel.innerHTML=`<summary>Manage restored local memos</summary>
+<p id="memoCleanupHelp" class="tiny">Memos stay in this browser until you remove them. This list also includes memos for void or unavailable originals. Removing a memo deletes only its local copy and saved matching point. It does not delete invoices, payments, credits, or downloaded files.</p>
+<div class="fields"><label class="wide">Restored memo<select id="memoCleanupItem" aria-describedby="memoCleanupHelp"></select></label>
+<div class="libraryButtons wide"><button type="button" class="secondary" id="memoCleanupReload">Refresh restored memos</button>
+<button type="button" id="memoCleanupReview">Review local removal</button>
+<button type="button" id="memoCleanupConfirm" hidden>Remove this memo from this browser</button>
+<button type="button" class="secondary" id="memoCleanupCancel" hidden>Cancel removal</button></div>
+<p class="tiny wide" role="status" id="memoCleanupStatus" tabindex="-1"></p></div>`;
+ node.append(panel);
+ const el=id=>panel.querySelector("#memoCleanup"+id),item=el("Item"),review=el("Review"),confirm=el("Confirm"),cancel=el("Cancel"),status=el("Status");
+ let pending,busy=false,openedOnce=false;
+ const say=(s,focus=false)=>{status.textContent=s;if(focus)status.focus()};
+ function sync(){
+  item.disabled=el("Reload").disabled=busy;review.disabled=busy||!item.value;
+  confirm.disabled=cancel.disabled=busy;confirm.hidden=cancel.hidden=!pending;
+ }
+ async function refresh(){
+  const rows=await memoEntries(),chosen=item.value;
+  item.replaceChildren(new Option("Choose a restored memo",""),...rows.map(r=>new Option(r.label,r.key)));
+  if(rows.some(r=>r.key===chosen))item.value=chosen;
+  return rows.length;
+ }
+ async function run(fn){
+  if(busy)return;busy=true;sync();
+  try{await fn()}catch(e){say(e.message,true)}finally{busy=false;sync()}
+ }
+ el("Reload").onclick=()=>run(async()=>{
+  pending=null;const n=await refresh();say(n?n+" restored local memo(s).":"No restored local memos.");
+ });
+ panel.addEventListener("toggle",()=>{
+  if(panel.open&&!openedOnce){openedOnce=true;el("Reload").click()}
+  if(!panel.open&&!busy){pending=null;sync()}
+ });
+ item.onchange=()=>{pending=null;sync();say("")};
+ review.onclick=()=>run(async()=>{
+  const key=item.value,copy=await readMemo(key);
+  if(copy===undefined)throw Error("Memo no longer exists. Refresh restored memos.");
+  pending={key,copy};
+  say("Ready to remove "+recordLabel(key,copy)+". This cannot be undone here. Keep any downloaded backup that you still need.",true);
+ });
+ const dismiss=()=>{pending=null;sync();say("Canceled. Nothing removed.");review.focus()};
+ cancel.onclick=dismiss;
+ panel.addEventListener("keydown",e=>{if(e.key==="Escape"&&pending&&!busy){e.preventDefault();e.stopPropagation();dismiss()}});
+ confirm.onclick=()=>run(async()=>{
+  if(!pending)return;
+  const {key,copy}=pending;pending=null;
+  await deleteMemo(key,copy);await refresh();say("Restored memo removed from this browser. The invoice and ledger are unchanged.",true);
+ });
+ sync();
+}
 const stores=["documents","invoices","operations","entries","workspace"];
 const today=()=>{const n=new Date();return [n.getFullYear(),String(n.getMonth()+1).padStart(2,"0"),String(n.getDate()).padStart(2,"0")].join("-")};
 function read(t,q,key,done){
@@ -86,6 +177,7 @@ export function mountPairedBackup(library,getActive,getNote){
  <button type="button" id="qaPairCancel" hidden>Cancel paired restore</button></div>
  <p role="status" class="tiny wide" id="qaPairStatus" tabindex="-1"></p></div>`;
  library.append(node);
+ mountMemoCleanup(node);
  const el=id=>node.querySelector("#qaPair"+id),v3=el("V3"),notes=el("Notes"),pin=el("Pin"),
   review=el("Review"),confirm=el("Confirm"),cancel=el("Cancel"),summary=node.querySelector("summary");
  let approved=null,out=null,busy=false;
@@ -137,7 +229,7 @@ export function mountPairedBackup(library,getActive,getNote){
   approved=null;controls();say("Canceled. Nothing was restored.",false);review.focus();
  }
  cancel.onclick=abandon;
- node.addEventListener("keydown",e=>{if(e.key==="Escape"&&approved&&!busy){e.preventDefault();abandon()}});
+ node.addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.defaultPrevented&&approved&&!busy){e.preventDefault();abandon()}});
  confirm.onclick=()=>run(async()=>{
   if(!approved)return;
   const pending=approved;approved=null;
