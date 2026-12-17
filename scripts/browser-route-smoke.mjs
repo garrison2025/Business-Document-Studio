@@ -78,23 +78,30 @@ try{
   if(xlsxPaths.includes(r.path))files.push(["blank-template.xlsx","manual"]);
   if(r.path==="/invoice-templates/pdf/")for(const paper of ["letter","a4"])for(const kind of ["fillable","printable","example"])files.push([kind+"-"+paper+".pdf",kind,"public-"+kind+"-"+paper+".pdf"]);
   for(const [filename,type,artifact] of files){
-   const href=r.path+filename;assert.equal(await page.locator('a[download][href="'+href+'"]').count(),1,"Missing download "+href);
-   // Each independent file gets a fresh browsing context: do not depend on permission/throttling state
-   // accumulated by a long sequence of automatic downloads on one origin.
-   const dc=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
-   try{
-    const dp=await dc.newPage();dp.on("pageerror",e=>errors.push(String(e)));dp.on("response",x=>{if(x.status()>=400&&!x.url().endsWith("/favicon.ico"))bad.push(x.status()+" "+x.url())});
-    dp.on("request",x=>{if(!x.url().startsWith("http://localhost:4173/")&&!x.url().startsWith("blob:"))external.push(x.url())});
-    await dp.goto("http://localhost:4173"+r.path);
-    const link=dp.locator('a[download][href="'+href+'"]');await link.scrollIntoViewIfNeeded();
-    console.log("Clicking public download: "+href);
-    const [dl]=await Promise.all([dp.waitForEvent("download",{timeout:15000}),link.click()]);assert.equal(dl.suggestedFilename(),filename,href);assert.equal(await dl.failure(),null,href);
-    const bytes=await readFile(await dl.path()),disk=await readFile("dist/public-preview"+href);assert.deepEqual(bytes,disk,href);
-    if(filename.endsWith(".pdf")){assert.equal(bytes.subarray(0,8).toString(),"%PDF-1.4");assert.equal(bytes.includes(Buffer.from("/AcroForm")),type==="fillable")}
-    else {assert.equal(bytes.readUInt32LE(0),0x04034b50);if(type==="formula")assert.ok(bytes.includes(Buffer.from("<f>")))}
-    if(artifact)await dl.saveAs("artifacts/browser/"+artifact);
-    console.log("Verified actual download: "+href);
-   }finally{await dc.close()}
+   const href=r.path+filename,download='a[download][href="'+href+'"]';
+   // This sample has a hero shortcut and the original link in the sample-size section.
+   // All other download URLs still have exactly one link on their tool page.
+   const scopes=href==="/invoice-templates/pdf/example-letter.pdf"?[".hero .receipt-actions","#pdf-examples"]:[""];
+   assert.equal(await page.locator(download).count(),scopes.length,"Unexpected download link count: "+href);
+   for(const [i,scope] of scopes.entries()){
+    const selector=(scope?scope+" ":"")+download,location=scope?" via "+scope:"",label=href+location;
+    assert.equal(await page.locator(selector).count(),1,"Expected exactly one download link: "+label);
+    // Each link is clicked in a fresh browser context for download permissions.
+    const dc=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+    try{
+     const dp=await dc.newPage();dp.on("pageerror",e=>errors.push(String(e)));dp.on("response",x=>{if(x.status()>=400&&!x.url().endsWith("/favicon.ico"))bad.push(x.status()+" "+x.url())});
+     dp.on("request",x=>{if(!x.url().startsWith("http://localhost:4173/")&&!x.url().startsWith("blob:"))external.push(x.url())});
+     await dp.goto("http://localhost:4173"+r.path);
+     const link=dp.locator(selector);await link.scrollIntoViewIfNeeded();
+     console.log("Clicking public download: "+label);
+     const [dl]=await Promise.all([dp.waitForEvent("download",{timeout:15000}),link.click()]);assert.equal(dl.suggestedFilename(),filename,label);assert.equal(await dl.failure(),null,label);
+     const bytes=await readFile(await dl.path()),disk=await readFile("dist/public-preview"+href);assert.deepEqual(bytes,disk,label);
+     if(filename.endsWith(".pdf")){assert.equal(bytes.subarray(0,8).toString(),"%PDF-1.4");assert.equal(bytes.includes(Buffer.from("/AcroForm")),type==="fillable")}
+     else {assert.equal(bytes.readUInt32LE(0),0x04034b50);if(type==="formula")assert.ok(bytes.includes(Buffer.from("<f>")))}
+     if(artifact&&i===0)await dl.saveAs("artifacts/browser/"+artifact);
+     console.log("Verified actual download: "+label);
+    }finally{await dc.close()}
+   }
   }
   const link=page.getByRole("link",{name:"Open private tool",exact:true});assert.equal(await link.getAttribute("href"),"http://localhost:4174"+r.path);
   await link.click();await page.waitForURL("http://localhost:4174"+r.path);await page.waitForLoadState("load");
