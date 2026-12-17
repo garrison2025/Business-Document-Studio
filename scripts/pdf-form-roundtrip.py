@@ -81,6 +81,15 @@ for file in files:
         assert not d.is_repaired and 1 <= len(d) <= 4, file
         if file.name in {"structured-invoice-hvac-letter.pdf", "structured-invoice-hvac-a4.pdf"}:
             assert len(d) == 1, file
+        if file.name in {"structured-estimate-generator-letter.pdf", "structured-quote-generator-letter.pdf"}:
+            assert len(d) == 1, file
+            page = d[0]
+            text = page.get_text()
+            for label in ("Valid until", "Notes / terms", "Total", "No transaction is recorded."):
+                assert label in text, (file, label)
+            drawings = [x["rect"] for x in page.get_drawings()]
+            assert sum(abs(box.height - 28) < 0.1 for box in drawings) == 25, (file, "five blank rows of five fields")
+            assert any(abs(box.width - 532) < 0.1 and abs(box.height - 46) < 0.1 for box in drawings), (file, "full-width notes box")
         for page in d:
             assert not list(page.widgets()), file
             assert tuple(page.rect)[2:] == ((612, 792) if file.stem.endswith("-letter") else (595, 842)), file
