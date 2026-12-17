@@ -98,7 +98,8 @@ for(const p of pages){
   }
   if(["/invoice-templates/excel/","/invoice-templates/google-sheets/"].includes(p.path)){
    await writeFile(out+"/invoice-template.xlsx",makeFormulaXlsx(blankInvoice(),blankSnapshot()));
-   extraHTML+='<section class="group"><h2>Download a blank calculation workbook</h2><p>Five item rows, USD, fixed formula layout. No account required. Verify formulas and print layout in your spreadsheet application.</p><a class="primary" download href="'+esc(p.path+"invoice-template.xlsx")+'">Download blank XLSX</a></section>';
+   if(p.path==="/invoice-templates/google-sheets/")extraHTML+='<section class="group"><h2>Blank workbook specifications</h2><p>Five item rows, USD, fixed formula layout. No account required. Verify formulas and print layout in your spreadsheet application.</p><a href="#formula-workbook-download">Back to the formula workbook download</a></section>';
+   else extraHTML+='<section class="group"><h2>Download a blank calculation workbook</h2><p>Five item rows, USD, fixed formula layout. No account required. Verify formulas and print layout in your spreadsheet application.</p><a class="primary" download href="'+esc(p.path+"invoice-template.xlsx")+'">Download blank XLSX</a></section>';
   }
   extraHTML+='<section class="priority"><div class="sample"><p class="eyebrow">ILLUSTRATIVE EXAMPLE / FORMAT DETAILS</p><h2>'+esc(task.title)+'</h2><dl>'+taskExample(p.path).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl><p class="small">Illustrative information only; no real transaction is created.</p></div><div class="sample"><h2>How to use it</h2><ol>'+task.steps.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ol></div></section><section class="questions"><h2>Common questions</h2>'+task.faq.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join("")+'<p>'+task.links.map(([n,url])=>'<a href="'+esc(url)+'">'+esc(n)+'</a>').join(" · ")+'</p></section>';
  }
@@ -106,11 +107,13 @@ for(const p of pages){
  const fastEntry=!!extra,hasPdf=pdfPaths.includes(p.path),hasExcel=xlsxPaths.includes(p.path);
  const receiptActions=fastEntry?'<div class="receipt-actions"><a class="secondary" href="#blank-word">Blank Word template</a>'+(hasPdf?'<a class="secondary" href="#blank-pdf">Printable PDF templates</a>':"")+(hasExcel?'<a class="secondary" href="#blank-excel">Excel template</a>':"")+'<a class="secondary" href="#receipt-example">View example</a></div>':"";
  if(fastEntry)extraHTML=extraHTML.replace('<section class="priority">','<section class="priority" id="receipt-example">').replace('<h2>Download a blank Word template</h2>','<h2 id="blank-word">Download a blank Word template</h2>').replace('<h2>Download a blank '+esc(p.name)+' PDF template</h2>','<h2 id="blank-pdf">Download a blank '+esc(p.name)+' PDF template</h2>').replace('download href="'+esc(p.path+"blank-template.xlsx")+'"','id="blank-excel" download href="'+esc(p.path+"blank-template.xlsx")+'"');
- const privateLink='<a class="'+(["/invoice-templates/","/invoice-templates/pdf/"].includes(p.path)?"secondary":"primary")+'" rel="noreferrer" href="'+esc(origin+p.path)+'">Open private tool</a>';
+ const privateLink='<a class="'+(["/invoice-templates/","/invoice-templates/pdf/","/invoice-templates/google-sheets/"].includes(p.path)?"secondary":"primary")+'" rel="noreferrer" href="'+esc(origin+p.path)+'">Open private tool</a>';
  const heroActions=p.path==="/invoice-templates/"
   ?'<div class="receipt-actions"><a class="primary" href="#by-format">Browse templates by format</a><a class="secondary" href="#by-industry">Browse templates by industry</a>'+privateLink+'</div>'
   :p.path==="/invoice-templates/pdf/"
   ?'<div class="receipt-actions"><a class="primary" download href="/invoice-templates/pdf/example-letter.pdf">Download sample PDF (US Letter)</a><a class="secondary" href="#pdf-examples">See both sample sizes</a><a class="secondary" href="#blank-pdf-invoices">Blank and fillable PDFs</a>'+privateLink+'</div>'
+   :p.path==="/invoice-templates/google-sheets/"
+  ?'<div class="receipt-actions"><a class="primary" id="formula-workbook-download" download href="/invoice-templates/google-sheets/invoice-template.xlsx">Download formula XLSX</a>'+privateLink+'</div>'
   :privateLink+receiptActions;
  const body=breadcrumb(p)+'<section class="hero"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(p.description)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section><div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
  await writeFile(out+"/index.html",shell(extra?.title||task?.title||title,p.description,body));

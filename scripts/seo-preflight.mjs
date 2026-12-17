@@ -34,6 +34,13 @@ for(const path of paths){
   assert.match(actions,/<a class="secondary" href="#blank-pdf-invoices">Blank and fillable PDFs<\/a>/);
   assert.match(actions,/<a class="secondary" rel="noreferrer" href="https?:[^"]+">Open private tool<\/a>/);
  }
+ if(path==="/invoice-templates/google-sheets/"){
+  const actions=html.match(/<div class="receipt-actions">([^]*?)<\/div>/)?.[1];
+  assert.match(actions,/^<a class="primary" id="formula-workbook-download" download href="\/invoice-templates\/google-sheets\/invoice-template\.xlsx">Download formula XLSX<\/a>/);
+  assert.match(actions,/<a class="secondary" rel="noreferrer" href="https?:[^"]+">Open private tool<\/a>/);
+  assert.equal((html.match(/\bdownload href="\/invoice-templates\/google-sheets\/invoice-template\.xlsx"/g)||[]).length,1,path+" duplicate formula download");
+  assert.match(html,/href="#formula-workbook-download"/);
+ }
  const privatePage=await read(priv+path+"index.html");
  assert.match(privatePage,/<meta name="robots" content="noindex,nofollow">/);
  const industry=industryRoutes.find(r=>r.path===path);
