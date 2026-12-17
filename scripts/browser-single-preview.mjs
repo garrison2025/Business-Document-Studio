@@ -56,10 +56,14 @@ try{
  for(const kind of ["purchase-order","delivery-note"]){
   await p.goto(base+"/workspace/"+kind+"/");
   const library=p.locator("#opLibrary > summary"),save=p.locator("#opSave");
+  const initialOption=await p.locator("#opSaved option").elementHandle();
   await library.focus();await p.keyboard.press("Enter");
-  await p.waitForFunction(()=>!document.querySelector("#opSave").disabled);
+  // Opening the disclosure queues an async IndexedDB list refresh; the save button starts enabled.
+  await p.waitForFunction(option=>!option.isConnected&&document.querySelector("#opLibrary").open&&!document.querySelector("#opSave").disabled,initialOption);
+  await initialOption.dispose();
   await save.evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-innerHeight+85));
-  await save.focus();await p.keyboard.press("Enter");
+  await save.focus();assert.equal(await save.evaluate(el=>el===document.activeElement),true,kind+" save keyboard focus");
+  await p.keyboard.press("Enter");
   await p.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.startsWith("Required for this draft:"));
   assert.deepEqual(await p.locator("#opLibraryStatus").evaluate(el=>{
    const area=el.getBoundingClientRect();return {focus:el===document.activeElement,visible:area.top>=0&&area.bottom<=innerHeight};
