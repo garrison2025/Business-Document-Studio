@@ -171,6 +171,53 @@ try{
   await stale.waitForFunction(()=>document.querySelector("#status").textContent==="Saved draft deleted.");
   assert.equal(await draftValue(current),undefined,"explicit observed Delete still works");
  }finally{await draftContext.close()}
+
+ // A write error disables auto-save but must not let a refresh discard the draft silently.
+ const interrupted=await browser.newContext({viewport:{width:390,height:740}});
+ try{
+  const tab=await interrupted.newPage();
+  await tab.goto(base+"/workspace/invoice-generator/");
+  await tab.locator("#main-content:not([inert])").waitFor();
+  await tab.locator("#documentPanel > summary").click();
+  const saved="Saved before the simulated storage interruption",pending="Editor text not yet saved";
+  const notes=tab.locator("#notes"),auto=tab.locator("#autoSave"),libraryStatus=tab.locator("#documentStatus");
+  for(const [id,value] of [["business","Synthetic QA"],["customer","Synthetic contact"],["number","SYNTHQA-AUTO-FAIL"],["notes",saved]])await tab.locator("#"+id).fill(value);
+  await tab.locator('#items [data-key="description"]').first().fill("Synthetic line");
+  await tab.locator('#items [data-key="price"]').first().fill("87.25");
+  await tab.locator("#saveDocument").click();
+  await libraryStatus.getByText("Document saved on this device.",{exact:true}).waitFor();
+  const id=await tab.locator("#savedDocument").inputValue();
+  const read=()=>tab.evaluate(async id=>(await (await import("/workspace/document-store.mjs")).listDocuments()).find(r=>r.id===id),id);
+  const before=await read();assert.equal(before.document.notes,saved);
+  await auto.check();
+  // Use one document-only, one-shot failure. No browser storage is actually filled.
+  await tab.evaluate(id=>{
+   const runtime=IDBObjectStore.prototype,put=runtime.put;
+   runtime.put=function(value){
+    if(this.name==="documents"&&value.id===id){runtime.put=put;throw new DOMException("Synthetic storage interruption","QuotaExceededError")}
+    return put.apply(this,arguments);
+   };
+  },id);
+  await notes.fill(pending);
+  await tab.locator("#autoSaveStatus").getByText(/Automatic save stopped.*Synthetic storage interruption/).waitFor();
+  assert.equal(await auto.isChecked(),false);
+  assert.equal(await notes.inputValue(),pending);
+  assert.deepEqual(await read(),before,"a failed automatic save leaves the previous version intact");
+  const dialogs=[],onDialog=async d=>{dialogs.push(d.type());await d.dismiss()};
+  tab.on("dialog",onDialog);
+  try{await tab.reload({waitUntil:"domcontentloaded",timeout:5500})}
+  catch(e){if(!dialogs.includes("beforeunload")||!/ERR_ABORTED|Timeout/.test(e.message))throw e}
+  finally{tab.off("dialog",onDialog)}
+  assert.deepEqual(dialogs,["beforeunload"],"refresh must warn after an automatic save fails");
+  assert.equal(await notes.inputValue(),pending,"Canceling refresh keeps the unsaved editor text");
+  await tab.locator("#saveDocument").click();
+  await libraryStatus.getByText("Document saved on this device.",{exact:true}).waitFor();
+  const after=await read();assert.equal(after.revision,before.revision+1);assert.equal(after.document.notes,pending);
+  const blocked=await tab.evaluate(()=>{const event=new Event("beforeunload",{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented});
+  assert.equal(blocked,false,"successful manual save clears the refresh warning");
+  assert.deepEqual(await tab.evaluate(()=>import("/workspace/tracker-store.mjs").then(m=>m.allInvoices())),[]);
+  console.log("Failed auto-save refresh warning preserves unsaved edits; manual retry clears it.");
+ }finally{await interrupted.close()}
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
  console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}
