@@ -43,3 +43,20 @@ test("formula range rejects excess discount, unsafe values and unsupported preci
 });
 
 test("all three Quick Create Word styles retain exact amounts and repeatable table header",()=>{for(const [style,ink,fill] of [["classic","203449","E8EDF2"],["modern","0E766E","E7F4F0"],["minimal","334155","FFFFFF"]]){const sh=inspect(makeDocx({...d,style},s))["word/document.xml"];assert.match(sh,new RegExp('w:color w:val="'+ink+'"'));assert.match(sh,new RegExp('w:fill="'+fill+'"'));assert.match(sh,/w:tblHeader/);assert.match(sh,/w:tblLayout w:type="fixed"/);assert.match(sh,/w:gridSpan w:val="4"/);assert.match(sh,/64\.92/);assert.match(sh,/A &amp; B/);assert.equal((sh.match(/<w:tbl>/g)||[]).length,2);}});
+
+import {structuredDocx} from "../src/preview/structured-export.mjs";
+import {templateRows} from "../src/core/templates.mjs";
+test("both Word export paths set section margins and cell shading explicitly",()=>{
+ const docs=[makeDocx(d,s),structuredDocx(templateRows("classic"))];
+ for(const doc of docs){
+  const source=inspect(doc)["word/document.xml"];
+  const margins=source.match(/<w:pgMar\b[^>]*>/g)||[];
+  assert.equal(margins.length,1);
+  for(const field of ["top","right","bottom","left","header","footer","gutter"]){
+   assert.match(margins[0],new RegExp(' w:'+field+'="[0-9]+"'));
+  }
+  const shading=source.match(/<w:shd\b[^>]*>/g)||[];
+  assert.ok(shading.length>0);
+  for(const node of shading)assert.match(node,/ w:val="clear"/);
+ }
+});
