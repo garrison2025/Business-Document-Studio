@@ -74,3 +74,9 @@ main{padding-bottom:40px}
 #reviewMemoBackup [hidden]{display:none!important}
 #reviewMemoBackup input{width:100%;min-width:0}
 #reviewMemoBackup pre,#qaPairStatus{white-space:pre-wrap;overflow-wrap:anywhere}
+/* Long memo identifiers must not set the width of a narrow Document Library. */
+@media(max-width:480px){
+ #reviewMemoBackup .fields > label,#documentPanel > .fields > label:has(> #savedDocument){min-width:0;overflow:hidden}
+ #reviewMemoBackup .fields > label > :is(input,select):focus-visible,#savedDocument:focus-visible{outline-offset:-3px}
+ #memoCleanupItem{width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis}
+}
