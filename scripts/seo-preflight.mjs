@@ -20,6 +20,22 @@ for(const path of paths){
  const anchors=[...html.matchAll(/href="(\/[^"]*)"/g)].map(m=>m[1]);
  for(const href of anchors){const [target,fragment]=href.split("#");const f=root+target+(target.endsWith("/")?"index.html":"");assert.ok((await stat(f)).isFile(),href);if(fragment){const dest=await read(f);assert.ok(dest.includes('id="'+fragment+'"'),label+" broken fragment "+href)}}
  for(const m of html.matchAll(/href="#([^"]+)"/g))assert.ok(html.includes('id="'+m[1]+'"'),label+" broken local anchor "+m[1]);
+ if(path==="/rent-receipt/")assert.ok(anchors.includes("/invoice/rental/"),"Link to rent due, not just payment records");
+ if(path==="/invoice/rental/")assert.ok(anchors.includes("/rent-receipt/"));
+ const examples={
+  "/invoice/rental/":["monthly-rent-example","USD 1200.00","USD 325.00"],
+  "/estimate/cleaning/":["carpet-cleaning-example","USD 200.00","USD 183.00"]
+ }[path];
+ if(examples){
+  const [primary,first,other]=examples;
+  const actions=value(html,/<div class="receipt-actions">([^]*?)<\/div>/,path+" examples");
+  const links=[...actions.matchAll(/href="#([^"]+-example)"/g)].map(m=>m[1]);
+  assert.deepEqual(links,[primary,"receipt-example"],path+" example order");
+  for(const [id,amount] of [[primary,first],["receipt-example",other]]){
+   assert.equal(html.split('id="'+id+'"').length,2,id);
+   assert.ok(html.split('id="'+id+'"')[1].split("</section>")[0].includes(amount),id+" incorrect example");
+  }
+ }
  if(path==="/invoice-templates/"){
   const actions=html.match(/<div class="receipt-actions">([^]*?)<\/div>/)?.[1];
   assert.match(actions,/^<a class="primary" href="#by-format">Browse templates by format<\/a>/);
