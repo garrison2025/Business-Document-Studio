@@ -32,7 +32,7 @@ function addLine(data=null){if($("indLines").children.length>=500)return;const r
 const fieldsOf=n=>Object.fromEntries([...n.querySelectorAll("[data-key]")].map(i=>[i.dataset.key,i.value]));
 const logo=logoEditor($("indLogo"),$("indLogoClear"),$("indLogoStatus"),()=>{render();scheduleAuto();});
 function read(){return {...(logo.get()?{logo:logo.get()}:{}),path:v("indPath"),number:v("indNumber"),business:v("indBusiness"),customer:v("indCustomer"),date:v("indDate"),target:v("indTarget"),currency:v("indCurrency"),fields:fieldsOf($("indFields")),scope:v("indScope"),notes:v("indNotes"),mode:v("indMode"),progress:fieldsOf($("indProgress")),progressTax:$("indProgress").querySelector('[data-key="taxRate"]')?.value||"0",lines:[...$("indLines").children].map(fieldsOf),discount:v("indDiscount"),inclusive:$("indInclusive").checked}}
-let current=null,active=null,busy=false,autoTimer;
+let current=null,active=null,busy=false,autoTimer,autoSaveInterruptedId=null;
 function render(){const box=$("indPaper");box.replaceChildren();box.classList.remove("preview-empty");try{current=compileIndustry(read());if(active?.status==="issued"){current={...current,status:active.voidInfo?"void":"issued",notice:active.voidInfo?"Voided invoice. Original record retained.":"Issued invoice snapshot. Payment status is tracked separately."}}if(quoteLocked(active)){current={...current,status:quoteState(active),notice:"Quote status recorded locally. No payment is implied."}}const d=rowsForCurrent();logo.attach(box);box.append(el("h2",current.title.toUpperCase()));for(const r of d.rows.slice(1))box.append(el("p",r.join(": ")));const t=el("table"),head=el("thead"),tr=el("tr");for(const cell of d.items[0])tr.append(el("th",cell));head.append(tr);t.append(head);const body=el("tbody");for(const row of d.items.slice(1)){const r=el("tr");for(const cell of row)r.append(el("td",cell));body.append(r)}t.append(body);box.append(t);for(const row of d.totals){const p=el("p",row.join(": "));if(row[0]==="Total")p.className="op-total";box.append(p)}if(d.notes)box.append(el("p","Notes: "+d.notes));box.append(el("p",d.notice));$("indError").textContent=""}catch(e){current=null;box.classList.add("preview-empty");box.append(el("h2","Your document preview"),el("p","Enter the document number, business, customer and applicable industry details. Review quantities, rates and taxes."),el("p","No document is generated until the required details are valid."));$("indError").textContent=e.message}for(const id of ["indWord","indPrint","indExcel"])$(id).disabled=!current||!!active?.voidInfo;controls()}
 function syncMode(){const p=v("indMode")==="progress";$("indProgress").hidden=!p;$("indItems").hidden=p;render()}
 function setup(){const r=route(),p=profile();$("indFields").replaceChildren(...p.fields.map(([k,label,type])=>field(label,k,"",type||"text")));$("indLines").replaceChildren();addLine();$("indMode").value="items";$("indModeWrap").hidden=!(r.kind==="invoice"&&r.industry==="construction");$("indProgress").replaceChildren(...[["Contract amount","contract","0"],["Approved changes","approved_change","0"],["Cumulative completion %","completion_percent","0"],["Prior gross billing","prior_gross","0"],["Retainage %","retainage_percent","0"],["Prior retainage held","prior_held","0"],["Retainage release","release","0"],["Tax %","taxRate","0"]].map(([l,k,value])=>field(l,k,value,"decimal")));$("indTargetLabel").textContent=r.kind==="invoice"?"Due date":"Valid until";const preset=presetFor(r.path);$("indPreset").hidden=!preset;$("indPreset").textContent=preset?"Apply "+preset.label+" preset":"";syncMode()}
@@ -75,7 +75,7 @@ let saved=[];
 async function refresh(){saved=(await listDocuments()).filter(r=>r.industryInput);const select=$("indSaved"),id=active?.id||select.value;select.replaceChildren(new Option("Choose a saved industry document",""));for(const r of saved)select.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));if(saved.some(r=>r.id===id))select.value=id}
 function applyRecord(r){
  if(active?.id!==r.id)stopAuto();
- active=r;const d=r.industryInput;logo.set(d.logo);$("indPath").value=d.path;previous=d.path;setup();
+ active=r;autoSaveInterruptedId=null;const d=r.industryInput;logo.set(d.logo);$("indPath").value=d.path;previous=d.path;setup();
  for(const [id,k] of Object.entries({indNumber:"number",indBusiness:"business",indCustomer:"customer",indDate:"date",indTarget:"target",indCurrency:"currency",indScope:"scope",indNotes:"notes",indDiscount:"discount",indMode:"mode"}))$(id).value=d[k];
  $("indInclusive").checked=d.inclusive;
  for(const x of $("indFields").querySelectorAll("[data-key]"))x.value=d.fields[x.dataset.key]||"";
@@ -96,8 +96,8 @@ function scheduleAuto(){
   let input;
   try{input=read();canonicalIndustry(input)}catch{autoStatus("Automatic save paused: correct invalid fields.");return}
   busy=true;controls();
-  try{active=await saveIndustry(input,selected);autoStatus("Automatically saved revision "+active.revision+".")}
-  catch(e){stopAuto();autoStatus("Automatic save stopped: "+e.message+" Your changes are still in the editor.")}
+  try{active=await saveIndustry(input,selected);autoSaveInterruptedId=null;autoStatus("Automatically saved revision "+active.revision+".")}
+  catch(e){autoSaveInterruptedId=selected.id;stopAuto();autoStatus("Automatic save stopped: "+e.message+" Your changes are still in the editor.")}
   finally{busy=false;render()}
  },2000);
 }
@@ -105,7 +105,10 @@ $("indAutoSave").addEventListener("change",()=>{autoStatus($("indAutoSave").chec
 for(const type of ["input","change","click"]) $("indEditor").addEventListener(type,e=>{
  if(!e.target.closest("#indLibrary")&&(type!=="click"||e.target.closest("button")))scheduleAuto();
 });
-window.addEventListener("beforeunload",e=>{if($("indAutoSave").checked&&dirty()){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{
+ // A failed auto-save switches itself off, but the active draft may still have unsaved edits.
+ if(($("indAutoSave").checked||active?.id===autoSaveInterruptedId)&&dirty()){e.preventDefault();e.returnValue=""}
+});
 $("indLibrary").addEventListener("toggle",()=>{if($("indLibrary").open)action(refresh)});
 $("indRestore").onclick=()=>action(async()=>{
  const target=active?.industryHistory?.find(h=>String(h.revision)===$("indHistory").value);

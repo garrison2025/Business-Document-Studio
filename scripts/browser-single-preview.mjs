@@ -171,6 +171,53 @@ try{
   await stale.waitForFunction(()=>document.querySelector("#status").textContent==="Saved draft deleted.");
   assert.equal(await draftValue(current),undefined,"explicit observed Delete still works");
  }finally{await draftContext.close()}
+
+ // Industry tools have their own drafts and auto-save implementation.
+ const interruptedIndustry=await browser.newContext({viewport:{width:390,height:740}});
+ try{
+  const draft=await interruptedIndustry.newPage();
+  const industryRoute=base+"/workspace/invoice/hvac/", serial=draft.locator('#indFields [data-key="serial"]'),notes=draft.locator("#indNotes");
+  const notice=draft.locator("#indLibraryStatus"),auto=draft.locator("#indAutoSave");
+  await draft.goto(industryRoute);await draft.locator("#indLibrary > summary").click();
+  for(const [id,text] of [["indBusiness","Synthetic HVAC contractor"],["indCustomer","Synthetic customer"],["indNumber","SYNTHQA-HVAC-STORAGE"],["indNotes","Saved HVAC notes"]])await draft.locator("#"+id).fill(text);
+  await serial.fill("SYNTHQA-SERIAL-BEFORE");
+  await draft.locator('#indLines [data-key="price"]').first().fill("87.25");
+  const save=async()=>{await draft.locator("#indSave").click();await notice.getByText("Industry document saved.",{exact:true}).waitFor()};
+  await save();const id=await draft.locator("#indSaved").inputValue();assert.ok(id);
+  const read=()=>draft.evaluate(async id=>(await (await import("/workspace/document-store.mjs")).listDocuments()).find(r=>r.id===id),id);
+  const before=await read();assert.equal(before.industryInput.fields.serial,"SYNTHQA-SERIAL-BEFORE");
+  await auto.check();
+  // One native IndexedDB operation fails in this empty test profile; don't fill storage.
+  await draft.evaluate(id=>{
+   const store=IDBObjectStore.prototype,put=store.put;
+   store.put=function(value){
+    if(this.name==="documents"&&value.id===id){store.put=put;throw new DOMException("Synthetic HVAC write interruption","QuotaExceededError")}
+    return put.apply(this,arguments);
+   };
+  },id);
+  await serial.fill("SYNTHQA-SERIAL-AFTER");await notes.fill("Unsaved HVAC notes");
+  await draft.locator("#indAutoStatus").getByText(/Automatic save stopped.*Synthetic HVAC write interruption/).waitFor();
+  assert.equal(await auto.isChecked(),false);assert.deepEqual(await read(),before);
+  const rejectedReload=[],onDialog=async d=>{rejectedReload.push(d.type());await d.dismiss()};
+  draft.on("dialog",onDialog);
+  try{await draft.reload({waitUntil:"domcontentloaded",timeout:5500})}
+  catch(e){if(!rejectedReload.includes("beforeunload")||!/ERR_ABORTED|Timeout/.test(e.message))throw e}
+  finally{draft.off("dialog",onDialog)}
+  assert.deepEqual(rejectedReload,["beforeunload"],"industry refresh must warn after a failed automatic save");
+  assert.equal(await serial.inputValue(),"SYNTHQA-SERIAL-AFTER");assert.equal(await notes.inputValue(),"Unsaved HVAC notes");
+  await save();const after=await read();assert.equal(after.revision,before.revision+1);
+  const permittedReload=[],catchWarning=async d=>{permittedReload.push(d.type());await d.accept()};
+  draft.on("dialog",catchWarning);
+  try{await draft.reload({waitUntil:"domcontentloaded"})}finally{draft.off("dialog",catchWarning)}
+  assert.deepEqual(permittedReload,[],"successful retry clears the warning");
+  await draft.locator("#indLibrary > summary").click();await draft.locator("#indSaved").selectOption(id);
+  draft.once("dialog",d=>d.accept());await draft.locator("#indOpen").click();
+  await notice.getByText("Industry document opened.",{exact:true}).waitFor();
+  assert.equal(await serial.inputValue(),"SYNTHQA-SERIAL-AFTER");assert.equal(await notes.inputValue(),"Unsaved HVAC notes");
+  assert.deepEqual(await read(),after);
+  assert.deepEqual(await draft.evaluate(()=>import("/workspace/tracker-store.mjs").then(m=>m.allInvoices())),[]);
+  console.log("HVAC draft retry survives refresh after automatic save interruption.");
+ }finally{await interruptedIndustry.close()}
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
  console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}
