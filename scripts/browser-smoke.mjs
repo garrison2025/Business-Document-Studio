@@ -280,7 +280,7 @@ try{
  await o.goto(base+"/");await o.locator("#documentPanel > summary").click();const [ob]=await Promise.all([o.waitForEvent("download"),o.locator("#exportDocumentBackup").click()]);const obData=JSON.parse((await readFile(await ob.path())).toString());assert.equal(obData.operations.length,3);assert.equal(obData.invoices.length,0);
  const opRestored=await browser.newContext({viewport:{width:390,height:844}}),or=await opRestored.newPage();or.on("dialog",d=>d.accept());or.on("pageerror",e=>oe.push(String(e)));
  await or.goto(base+"/");await or.locator("#documentPanel > summary").click();await chooseWorkspaceBackup(or,{name:"operations.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(obData))});
- await or.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("3 operations"));
+ await or.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("3 operations"));
  await or.goto(base+"/operations.html");await or.locator("#opLibrary summary").click();await or.locator("#opSaved").selectOption(poId);await or.locator("#opOpen").click();await or.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("Operation opened"));
  await or.locator("#opLink").click();await or.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.includes("already dispatched"));assert.equal(await or.locator("#opSaved option").count(),4);
  await or.goto(base+"/tracker.html");assert.equal(await or.getByRole("button",{name:"View ledger"}).count(),0);assert.deepEqual(oe,[]);await opRestored.close();await ops.close();
@@ -307,11 +307,11 @@ try{
  await mp.reload();await mp.locator("#libraryPanel > summary").click();await mp.waitForFunction(()=>document.querySelector("#savedBusiness").options.length===2);assert.equal(await mp.locator("#savedService option").count(),2);
  const restoreContext=await browser.newContext({viewport:{width:390,height:844}}),rp=await restoreContext.newPage();rp.on("dialog",d=>d.accept());rp.on("pageerror",e=>me.push(String(e)));
  await rp.goto(base+"/");await rp.locator("#business").fill("Existing shop");await rp.locator("#libraryPanel > summary").click();await rp.locator("#saveBusiness").click();await rp.waitForFunction(()=>document.querySelector("#libraryStatus").textContent.includes("updated"));
- await rp.locator("#documentPanel > summary").click();await chooseWorkspaceBackup(rp,{name:"workspace.json",mimeType:"application/json",buffer:migratedBytes});await rp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Pre-import snapshot saved locally"));assert.equal(await rp.locator("#business").inputValue(),"Existing shop");assert.equal(await rp.locator("#savedBusiness option").count(),3);
+ await rp.locator("#documentPanel > summary").click();await chooseWorkspaceBackup(rp,{name:"workspace.json",mimeType:"application/json",buffer:migratedBytes});await rp.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("Pre-import snapshot saved locally"));assert.equal(await rp.locator("#business").inputValue(),"Existing shop");assert.equal(await rp.locator("#savedBusiness option").count(),3);
  const [previous]=await Promise.all([rp.waitForEvent("download"),rp.locator("#downloadPreImport").click()]);const previousData=JSON.parse((await readFile(await previous.path())).toString());assert.equal(previousData.library.length,1);assert.equal(previousData.library[0].name,"Existing shop");assert.equal(previousData.quickDraft,null);
  await rp.locator("#restore").click();await rp.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft restored"));assert.equal(await rp.locator("#number").inputValue(),"LEGACY-QA");
  const conflicting={...migratedData,library:[...migratedData.library,{kind:"business",name:"Must not import",key:JSON.stringify(["business","must not import"])}]};
- await chooseWorkspaceBackup(rp,{name:"conflict.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(conflicting))});await rp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("conflicts"));assert.equal(await rp.locator("#savedBusiness option").count(),3);
+ await chooseWorkspaceBackup(rp,{name:"conflict.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(conflicting))});await rp.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("conflicts"));assert.equal(await rp.locator("#savedBusiness option").count(),3);
  const [afterConflict]=await Promise.all([rp.waitForEvent("download"),rp.locator("#exportDocumentBackup").click()]);const afterData=JSON.parse((await readFile(await afterConflict.path())).toString());assert.equal(afterData.library.length,4);assert.equal(afterData.quickDraft.number,"LEGACY-QA");assert.ok(!afterData.library.some(x=>x.name==="Must not import"));
  assert.deepEqual(me,[]);await restoreContext.close();await migrationContext.close();
  const dc=await browser.newContext({viewport:{width:390,height:844}}),dp=await dc.newPage(),de=[];dp.on("dialog",d=>d.accept());dp.on("pageerror",e=>de.push(String(e)));
@@ -398,12 +398,27 @@ try{
  const fullBytes=await readFile(await fullBackup.path()),full=JSON.parse(fullBytes.toString());
  assert.equal(full.documents.length,3);assert.equal(full.documents.find(r=>r.id===rootId).history.length,3);assert.equal(full.invoices.length,1);assert.equal(full.invoices[0].events.length,1);
  // Use a fresh browser profile to simulate a different device.
- const recovered=await browser.newContext({viewport:{width:390,height:844}}),u=await recovered.newPage();u.on("dialog",d=>d.accept());u.on("pageerror",e=>we.push(String(e)));
+ const recovered=await browser.newContext({viewport:{width:320,height:540}}),u=await recovered.newPage();let acceptBackup=true;u.on("dialog",d=>acceptBackup?d.accept():d.dismiss());u.on("pageerror",e=>we.push(String(e)));
  await u.goto(base+"/");await u.locator("#documentPanel > summary").click();
  const upload=buffer=>chooseWorkspaceBackup(u,{name:"backup.json",mimeType:"application/json",buffer});
- const bad=JSON.parse(fullBytes.toString());bad.invoices[0].total="101.00";await upload(Buffer.from(JSON.stringify(bad)));await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("do not match"));assert.equal(await u.locator("#savedDocument option").count(),1);
- await upload(fullBytes);await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Backup imported: 3 documents, 1 tracker invoices"));assert.equal(await u.locator("#savedDocument option").count(),4);
- await upload(fullBytes);await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("conflicts"));assert.equal(await u.locator("#savedDocument option").count(),4);
+ const backupFeedback=u.locator("#backupImportStatus");
+ const statusVisible=()=>backupFeedback.evaluate(el=>{
+  const area=el.getBoundingClientRect();return !el.hidden&&el===document.activeElement&&area.top>=0&&area.bottom<=innerHeight-24;
+ });
+ await upload(fullBytes.subarray(0,fullBytes.length-3));
+ await u.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("could not be read as JSON"));
+ assert.ok(await statusVisible());
+ const unsupported=JSON.parse(fullBytes.toString());unsupported.schemaVersion=99;
+ await upload(Buffer.from(JSON.stringify(unsupported)));
+ await u.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("not a supported library backup"));
+ assert.ok(await statusVisible());
+ acceptBackup=false;await upload(fullBytes);
+ await u.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent==="Import canceled. No saved data changed.");
+ assert.ok(await statusVisible());assert.equal(await u.locator("#savedDocument option").count(),1);
+ acceptBackup=true;
+ const bad=JSON.parse(fullBytes.toString());bad.invoices[0].total="101.00";await upload(Buffer.from(JSON.stringify(bad)));await u.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("do not match"));assert.equal(await u.locator("#savedDocument option").count(),1);
+ await upload(fullBytes);await u.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("Backup imported: 3 documents, 1 tracker invoices"));assert.equal(await u.locator("#savedDocument option").count(),4);
+ await upload(fullBytes);await u.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("conflicts"));assert.equal(await u.locator("#savedDocument option").count(),4);
  await u.locator("#savedDocument").selectOption(rootId);await u.locator("#openDocument").click();await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await u.locator("#historyVersion option").count(),4);
  await u.locator("#savedDocument").selectOption(invoiceId);await u.locator("#openDocument").click();await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await u.locator("#number").inputValue(),"I-1");assert.equal(await u.locator("#number").isDisabled(),true);
  await u.goto(base+"/tracker.html");assert.equal(await u.getByRole("button",{name:"View ledger"}).count(),1);await u.getByRole("button",{name:"View ledger"}).click();assert.match(await u.locator("#detailBalance").textContent(),/80\.00/);

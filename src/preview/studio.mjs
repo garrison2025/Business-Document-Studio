@@ -124,7 +124,7 @@ async function refreshDocuments(){
 }
 function openDocument(r){if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;apply(r.document);$("savedDocument").value=r.id}
 const docMessage=v=>$("documentStatus").textContent=v;
-async function documentAction(fn){if(documentBusy)return;documentBusy=true;docMessage("");render();try{await fn()}catch(e){docMessage(e.message)}finally{documentBusy=false;render()}}
+async function documentAction(fn,feedback=docMessage){if(documentBusy)return;documentBusy=true;feedback("");render();try{await fn()}catch(e){feedback(e.message)}finally{documentBusy=false;render()}}
 $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)documentAction(refreshDocuments)});
 $("saveDocument").onclick=()=>documentAction(async()=>{activeDocument=await saveDocument(read(),activeDocument);await refreshDocuments();openDocument(activeDocument);docMessage("Document saved on this device.")});
 $("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
@@ -147,19 +147,31 @@ function restoreStorageError(error){
  if(["SecurityError","NotAllowedError"].includes(error?.name))return Error("This browser blocks local workspace storage. Nothing was imported. Keep the backup and allow site storage in this browser before retrying.");
  return error;
 }
+function backupImportMessage(text){
+ const target=$("backupImportStatus");target.hidden=!text;target.textContent=text;
+ if(text&&$("documentPanel").open&&[document.body,$("importDocumentBackup"),target].includes(document.activeElement)){
+  target.focus({preventScroll:true});target.scrollIntoView({block:"center"});
+ }
+}
+function describeReadOrPreviewError(error){
+ if(error instanceof SyntaxError)return Error("This backup could not be read as JSON. No saved data changed. Choose an intact library backup exported by Business Document Studio.");
+ if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Business Document Studio library JSON (versions 1, 2 or 3) within the record limit. No saved data changed.");
+ return restoreStorageError(error);
+}
 $("importDocumentBackup").onclick=()=>$("documentBackupFile").click();
 $("documentBackupFile").onchange=()=>{
  const file=$("documentBackupFile").files[0];$("documentBackupFile").value="";if(!file)return;
  documentAction(async()=>{
   if(file.size>10*1024*1024)throw Error("Document backup exceeds 10 MB");
-  const raw=await file.text();let rows;
-  try{rows=await previewDocumentImport(raw,today())}catch(e){throw restoreStorageError(e)}
+  let raw,rows;
+  try{raw=await file.text()}catch{throw Error("This backup file could not be opened. No saved data changed. Choose the file again or try a saved copy.")}
+  try{rows=await previewDocumentImport(raw,today())}catch(e){throw describeReadOrPreviewError(e)}
   if(!rows.documents.length&&!rows.invoices.length&&!rows.operations.length&&!rows.library.length&&!rows.quickDraft)throw Error("Backup is empty.");
-  if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices and "+rows.operations.length+" operations, "+rows.library.length+" shortcuts, "+(rows.quickDraft?"one quick draft":"no quick draft")+"? Conflict preflight passed. Conflicts at commit abort the entire import. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":"")))return;
+  if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices and "+rows.operations.length+" operations, "+rows.library.length+" shortcuts, "+(rows.quickDraft?"one quick draft":"no quick draft")+"? Conflict preflight passed. Conflicts at commit abort the entire import. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":""))){backupImportMessage("Import canceled. No saved data changed.");return;}
   let result;try{result=await importDocumentBackup(raw,today())}catch(e){throw restoreStorageError(e)}
-  try{await refreshDocuments();await refreshLibrary()}catch(e){docMessage("Backup imported; list refresh failed: "+e.message);return}
-  docMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices, "+result.operations+" operations, "+result.library+" shortcuts, "+(result.quickDraft?"one quick draft":"no quick draft")+". Pre-import snapshot saved locally.");
- });
+  try{await refreshDocuments();await refreshLibrary()}catch(e){backupImportMessage("Backup imported; list refresh failed: "+e.message);return}
+  backupImportMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices, "+result.operations+" operations, "+result.library+" shortcuts, "+(result.quickDraft?"one quick draft":"no quick draft")+". Pre-import snapshot saved locally.");
+ },backupImportMessage);
 };
 
 function updateHistory(dirty){
