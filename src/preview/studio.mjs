@@ -1,8 +1,9 @@
+import {mountCompanyBrands} from "./company-brand-ui.mjs";
 import {mountPairedBackup} from "./paired-backup-ui.mjs";
 import {eligibleOriginal,correctionContext,createCorrection,checkCorrection,correctionLimit} from "./core/correction-draft.mjs";
 import {makeDocumentZip} from "./document-zip.mjs";
 import {makePdf} from "./pdf.mjs";
-import {logoData} from "./core/document-logo.mjs";
+import {logoData,encodeCanvasLogo} from "./core/document-logo.mjs";
 import {open as openWorkspace} from "./tracker-store.mjs";
 import {workRows,workProjection} from "./core/work-workflow.mjs";
 import {downloadStructured} from "./structured-export.mjs";
@@ -147,7 +148,21 @@ async function libraryAction(fn){try{if(example)throw Error("Clear example mode 
 function selectedEntry(id){const e=library.find(x=>x.key===$(id).value);if(!e)throw Error("Select a saved entry first.");return e}
 for(const [kind,label] of [["business","Business"],["customer","Customer"]]){
  $("save"+label).onclick=()=>libraryAction(()=>addParty(kind,$(kind).value));
- $("use"+label).onclick=()=>{try{if(example)throw Error("Clear example mode first.");$(kind).value=selectedEntry("saved"+label).name;render();libStatus("Saved "+kind+" applied.")}catch(e){libStatus(e.message)}};
+ $("use"+label).onclick=()=>{
+  try{
+   if(example)throw Error("Clear example mode first.");
+   const entry=selectedEntry("saved"+label);
+   const switchedBusiness=kind==="business"&&$(kind).value.trim().normalize("NFKC").toLowerCase()!==entry.name.normalize("NFKC").toLowerCase();
+   const removedLogo=switchedBusiness&&Boolean(logo);
+   if(switchedBusiness){
+    // A company shortcut stores a name only. Do not attach the old logo to a different business.
+    logoRevision++;logo=undefined;$("documentLogo").value="";
+    $("logoStatus").textContent=removedLogo?"Logo removed when switching businesses.":"";
+   }
+   $(kind).value=entry.name;render();
+   libStatus("Saved "+kind+" applied."+(removedLogo?" The previous business logo was removed.":""));
+  }catch(e){libStatus(e.message)}
+ };
  $("delete"+label).onclick=()=>libraryAction(async()=>{const e=selectedEntry("saved"+label);if(!confirm("Remove this saved shortcut? Existing documents stay unchanged."))return;await deleteEntry(e.key)});
 }
 $("saveService").onclick=()=>libraryAction(()=>addCatalog(read().lines[0],$("currency").value));
@@ -404,7 +419,7 @@ $("documentLogo").onchange=async()=>{
    const factor=Math.min(1,320/image.width,160/image.height),canvas=document.createElement("canvas");
    canvas.width=Math.max(1,Math.floor(image.width*factor));canvas.height=Math.max(1,Math.floor(image.height*factor));
    canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
-   const payload=canvas.toDataURL("image/png").split(",")[1];logoData(payload);
+   const payload=encodeCanvasLogo(canvas);
    if(rev!==logoRevision||input.disabled)return;
    logo=payload;$("logoStatus").textContent="Logo added on this device.";render();scheduleAutosave();
   }finally{image.close()}
@@ -414,4 +429,12 @@ $("clearLogo").onclick=()=>{logoRevision++;logo=undefined;$("logoStatus").textCo
 
 $("workspaceOrigin").textContent=location.origin;
 mountPairedBackup($("documentPanel"),()=>activeDocument,()=>$("suggestedNote")?.value??"");
+mountCompanyBrands($("libraryPanel"),{
+ draft:()=>({name:$("business").value,logo}),
+ usable:()=>!example&&!documentBusy&&!$("documentLogo").disabled,
+ apply:profile=>{
+  logoRevision++;logo=profile.logo;$("documentLogo").value="";$("business").value=profile.name;
+  $("logoStatus").textContent="Saved company logo applied.";render();
+ }
+});
 const workspace=$("main-content");workspace.removeAttribute("aria-busy");workspace.inert=false;

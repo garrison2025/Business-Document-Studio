@@ -1,4 +1,4 @@
-import {logoData} from "./core/document-logo.mjs";
+import {encodeCanvasLogo} from "./core/document-logo.mjs";
 function logoEditor(input,remove,status,onUpdate){
  let value,version=0;
  const set=(v)=>{version++;value=v;input.value="";status.textContent="";remove.disabled=input.disabled||!value};
@@ -15,7 +15,7 @@ function logoEditor(input,remove,status,onUpdate){
     const scale=Math.min(1,320/bitmap.width,160/bitmap.height),c=document.createElement("canvas");
     c.width=Math.max(1,Math.floor(bitmap.width*scale));c.height=Math.max(1,Math.floor(bitmap.height*scale));
     c.getContext("2d").drawImage(bitmap,0,0,c.width,c.height);
-    const data=c.toDataURL("image/png").split(",")[1];logoData(data);
+    const data=encodeCanvasLogo(c);
     if(local!==version||input.disabled)return;
     value=data;status.textContent="Logo added on this device.";onUpdate();
    }finally{bitmap.close()}
