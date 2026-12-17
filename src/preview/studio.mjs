@@ -20,7 +20,7 @@ const $=id=>document.getElementById(id), ids=["kind","currency","style","busines
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 let logo,logoRevision=0;
 let proposalSource = null;
-let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null,quickBusy=false;
+let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null,autoSaveInterruptedId=null,quickBusy=false;
 const status=s=>$("status").textContent=s, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
 function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
 function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
@@ -205,7 +205,7 @@ async function refreshDocuments(){
  for(const r of documents)select.append(new Option(r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.document.customer||"No customer")+" · "+r.status,r.id));
  if(documents.some(r=>r.id===previous))select.value=previous;
 }
-function openDocument(r){if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;apply(r.document);$("savedDocument").value=r.id}
+function openDocument(r){if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;autoSaveInterruptedId=null;apply(r.document);$("savedDocument").value=r.id}
 const docMessage=v=>$("documentStatus").textContent=v;
 async function documentAction(fn,feedback=docMessage){if(documentBusy)return;documentBusy=true;feedback("");render();try{await fn()}catch(e){feedback(e.message)}finally{documentBusy=false;render()}}
 $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)documentAction(refreshDocuments)});
@@ -331,10 +331,11 @@ async function runAutosave(){
  $("autoSaveStatus").textContent="Saving locally...";
  try{
   const r=await saveDocument(input,before);
-  activeDocument=r;
+  activeDocument=r;autoSaveInterruptedId=null;
   try{await refreshDocuments()}catch(e){/* saved snapshot is still authoritative */}
   $("autoSaveStatus").textContent="Automatically saved revision "+r.revision+".";
  }catch(e){
+  autoSaveInterruptedId=before.id;
   $("autoSave").checked=false;
   $("autoSaveStatus").textContent="Automatic save stopped: "+e.message+" Your current edits are still in the editor.";
  }finally{autoSaving=false;documentBusy=false;render()}
@@ -343,7 +344,10 @@ $("autoSave").addEventListener("change",()=>{
  $("autoSaveStatus").textContent=$("autoSave").checked?"Automatic saving enabled for this open draft.":"Automatic saving is off.";
  scheduleAutosave();
 });
-window.addEventListener("beforeunload",e=>{if($("autoSave").checked&&(autoSaving||docDirty())){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{
+ // A failed auto-save switches itself off, but the active draft may still have unsaved edits.
+ if(($("autoSave").checked||activeDocument?.id===autoSaveInterruptedId)&&(autoSaving||docDirty())){e.preventDefault();e.returnValue=""}
+});
 
 function updateQuoteControls(){
  const r=activeDocument,visible=r?.kind==="quote",targets=quoteTargets(r,today()),s=$("docQuoteTarget"),key=targets.join(",");
