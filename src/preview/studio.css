@@ -68,3 +68,9 @@ main{padding-bottom:40px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 #pvLogo:not([hidden]){display:block;object-fit:contain;object-position:left center;margin-bottom:.35rem}
+
+/* Paired review memo backup is separate from ordinary workspace backup. */
+#reviewMemoBackup{margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px}
+#reviewMemoBackup [hidden]{display:none!important}
+#reviewMemoBackup input{width:100%;min-width:0}
+#reviewMemoBackup pre,#qaPairStatus{white-space:pre-wrap;overflow-wrap:anywhere}

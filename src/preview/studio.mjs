@@ -1,3 +1,4 @@
+import {mountPairedBackup} from "./paired-backup-ui.mjs";
 import {eligibleOriginal,correctionContext,createCorrection,checkCorrection,correctionLimit} from "./core/correction-draft.mjs";
 import {makeDocumentZip} from "./document-zip.mjs";
 import {makePdf} from "./pdf.mjs";
@@ -412,4 +413,5 @@ $("documentLogo").onchange=async()=>{
 $("clearLogo").onclick=()=>{logoRevision++;logo=undefined;$("logoStatus").textContent="Logo removed.";render();scheduleAutosave()};
 
 $("workspaceOrigin").textContent=location.origin;
+mountPairedBackup($("documentPanel"),()=>activeDocument,()=>$("suggestedNote")?.value??"");
 const workspace=$("main-content");workspace.removeAttribute("aria-busy");workspace.inert=false;
