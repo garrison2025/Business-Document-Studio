@@ -83,6 +83,19 @@ try{
  assert.equal(await p.locator("#kind").inputValue(),"invoice");
  for(const [id,v] of [["business","Synthetic QA"],["customer","Synthetic Contact"],["number","SYNTHQA-1"]])await p.locator("#"+id).fill(v);
  await p.locator('[data-key="description"]').fill("Local test line");await p.locator('[data-key="price"]').fill("93.50");
+ await p.setViewportSize({width:320,height:540});
+ const lineDescriptions=p.locator('#items [data-key="description"]');
+ for(const value of ["Temporary QA line","Next QA line"]){await p.locator("#add").press("Enter");await lineDescriptions.last().fill(value)}
+ for(const [index,value] of [[1,"Next QA line"],[1,"Local test line"],[0,""]]){
+  await p.locator('#items button[aria-label="Remove line item"]').nth(index).press("Enter");
+  assert.deepEqual(await p.evaluate(()=>{
+   const field=document.activeElement,area=field.getBoundingClientRect();
+   return {key:field.dataset.key,value:field.value,visible:area.top>=0&&area.bottom<=innerHeight};
+  }),{key:"description",value,visible:true},"keyboard line deletion focus");
+ }
+ await p.keyboard.insertText("Local test line");assert.equal(await lineDescriptions.first().inputValue(),"Local test line");
+ await p.locator('[data-key="price"]').fill("93.50");
+ await p.setViewportSize({width:390,height:844});
  assert.equal(await p.locator("#number").inputValue(),"SYNTHQA-1");
  assert.equal(await p.locator("#totals > div:last-child dd").textContent(),"USD 93.50");
  await p.locator("#save").click();await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft saved"));

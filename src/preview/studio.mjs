@@ -25,7 +25,20 @@ function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
  for(const [label,k] of [["Description","description"],["Qty","quantity"],["Rate","price"],["Tax %","taxRate"]])r.append(field(label,k,d[k]));
  const label=document.createElement("label");label.textContent="Line discount type";const mode=document.createElement("select");mode.dataset.discountMode="1";for(const [v,t] of [["none","None"],["amount","Amount"],["percent","Percent"]])mode.append(new Option(t,v));mode.value=d.discountPercent!==undefined?"percent":d.lineDiscount!==undefined?"amount":"none";label.append(mode);r.append(label);
  const dl=document.createElement("label");dl.textContent="Line discount value";const value=document.createElement("input");value.dataset.discountValue="1";value.inputMode="decimal";value.maxLength=25;value.value=d.discountPercent??d.lineDiscount??"0";dl.append(value);r.append(dl);
- mode.onchange=()=>{value.value="0";render()};const b=document.createElement("button");b.type="button";b.textContent="×";b.setAttribute("aria-label","Remove line item");b.onclick=()=>{r.remove();if(!$("items").children.length)addLine();render()};r.append(b);$("items").append(r)
+ mode.onchange=()=>{value.value="0";render()};const b=document.createElement("button");b.type="button";b.textContent="×";b.setAttribute("aria-label","Remove line item");b.onclick=e=>{
+  const restoreFocus=e.detail===0&&document.activeElement===b;
+  const adjacent=r.nextElementSibling||r.previousElementSibling;
+  const items=$("items");
+  r.remove();if(!items.children.length)addLine();render();
+  if(restoreFocus){
+   const description=(adjacent||items.firstElementChild)?.querySelector('[data-key="description"]');
+   if(description){
+    description.focus({preventScroll:true});
+    const area=description.getBoundingClientRect();
+    if(area.top<0||area.bottom>innerHeight)description.scrollIntoView({block:"center",inline:"nearest"});
+   }
+  }
+ };r.append(b);$("items").append(r)
 }
 function read(){return {...(logo?{logo}:{}),...Object.fromEntries(ids.map(id=>[id,$(id).value])),inclusive:$("inclusive").checked,example,lines:Array.from($("items").children,r=>{const l=Object.fromEntries(Array.from(r.querySelectorAll("input[data-key]"),i=>[i.dataset.key,i.value]));const mode=r.querySelector("[data-discount-mode]").value,value=r.querySelector("[data-discount-value]").value;if(mode==="amount")l.lineDiscount=value;else if(mode==="percent")l.discountPercent=value;return l})}}
 function calc(d){if(!["invoice","estimate","quote"].includes(d.kind)||!["USD","EUR","GBP","CAD","AUD","JPY","KWD"].includes(d.currency))throw Error("Invalid document type or currency.");dueDate({date:d.issueDate,net_days:0});dueDate({date:d.dueDate,net_days:0});if(d.dueDate<d.issueDate)throw Error("Due date / validity cannot precede issue date.");const dp=precision(d.currency);return invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp,details:true})}
