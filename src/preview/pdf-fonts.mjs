@@ -6,7 +6,7 @@ const entries=Array.from({length:224},(_,i)=>[i+32,i+32]).map(([b,c])=>[b,b===12
 const encode=new Map(entries.map(([b,c])=>[c,b]));
 export function safePdfText(value){
  const s=String(value??"").replace(/\r\n?/g,"\n").replace(/\t/g,"    ").normalize("NFC");
- for(const c of s)if(c!=="\n"&&!encode.has(c.codePointAt(0)))throw Error("Direct PDF supports Western European text and common currency symbols. Use Print / Save PDF for other characters.");
+ for(const c of s)if(c!=="\n"&&!encode.has(c.codePointAt(0)))throw Object.assign(Error("Direct PDF supports Western European text and common currency symbols. Use Print / Save PDF for other characters."),{code:"PDF_UNSUPPORTED_TEXT"});
  return s;
 }
 export function escapePdfText(value){

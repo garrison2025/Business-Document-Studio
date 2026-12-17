@@ -27,6 +27,13 @@ for(const path of paths){
   assert.match(actions,/<a class="secondary" rel="noreferrer" href="https?:[^"]+">Open private tool<\/a>/);
   assert.doesNotMatch(actions,/#receipt-example/);
  }
+ if(path==="/invoice-templates/pdf/"){
+  const actions=html.match(/<div class="receipt-actions">([^]*?)<\/div>/)?.[1];
+  assert.match(actions,/^<a class="primary" download href="\/invoice-templates\/pdf\/example-letter\.pdf">Download sample PDF \(US Letter\)<\/a>/);
+  assert.match(actions,/<a class="secondary" href="#pdf-examples">See both sample sizes<\/a>/);
+  assert.match(actions,/<a class="secondary" href="#blank-pdf-invoices">Blank and fillable PDFs<\/a>/);
+  assert.match(actions,/<a class="secondary" rel="noreferrer" href="https?:[^"]+">Open private tool<\/a>/);
+ }
  const privatePage=await read(priv+path+"index.html");
  assert.match(privatePage,/<meta name="robots" content="noindex,nofollow">/);
  const industry=industryRoutes.find(r=>r.path===path);

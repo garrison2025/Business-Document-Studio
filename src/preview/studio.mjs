@@ -59,7 +59,12 @@ async function downloadBundle(kind){
   if(doc!==current)throw Error("The document changed. Export it again.");
   if(kind==="zip")download(makeDocumentZip(doc,amounts,{logoPixels}),"application/zip","zip");
   else download(makePdf(doc,amounts,{logoPixels}),"application/pdf","pdf");
- }catch(e){status((kind==="zip"?"ZIP":"PDF")+" export failed: "+e.message)}
+ }catch(e){
+  if(e?.code==="PDF_UNSUPPORTED_TEXT"){
+   status(kind==="zip"?"No ZIP was downloaded because direct PDF cannot render some of this text. Download Word and Excel separately. Use Print / Save PDF for the PDF.":"No direct PDF was downloaded because it cannot render some of this text. Use Print / Save PDF for this document.");
+   if(document.activeElement===$(kind==="zip"?"documentZip":"pdf")||document.activeElement===document.body)$("print").focus();
+  }else status((kind==="zip"?"ZIP":"PDF")+" export failed: "+e.message);
+ }
  finally{collectingDownload=false}
 }
 $("pdf").onclick=()=>downloadBundle("pdf");
