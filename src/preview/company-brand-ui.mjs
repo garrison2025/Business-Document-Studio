@@ -50,7 +50,8 @@ function mountCompanyBrands(library,{draft,usable,apply}){
  <button type="button" id="brandConfirm">Import reviewed company logos</button>
  <button type="button" id="brandCancel">Cancel logo import</button>
  </div></div><p id="brandStatus" role="status"></p>`;
- library.append(host);
+ // Keep independent disclosures under the same library card without nesting summaries.
+ library.after(host);
  const e=(name)=>host.querySelector("#brand"+name),say=(text)=>{e("Status").textContent=text};
  let seen=[],pending=null,busy=false;
  const choice=()=>seen.find(r=>r.key===e("Selected").value);
