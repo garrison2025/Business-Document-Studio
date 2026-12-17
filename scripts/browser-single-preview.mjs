@@ -70,6 +70,29 @@ try{
   }),{focus:true,visible:true},kind+" validation feedback");
   assert.equal(await p.evaluate(()=>import("/workspace/operation-store.mjs").then(m=>m.listOperations()).then(rows=>rows.length)),0);
  }
+ for(const [path,rootId,addId,defaultDescription] of [
+  ["/workspace/purchase-order/","opLines","opAdd",""],
+  ["/workspace/delivery-note/","opLines","opAdd",""],
+  ["/workspace/invoice/hvac/","indLines","indAdd","Diagnostic visit"]
+ ]){
+  await p.goto(base+path);
+  const rows=p.locator("#"+rootId),descriptions=rows.locator('[data-key="description"]');
+  assert.equal(await descriptions.first().inputValue(),defaultDescription,path);
+  await descriptions.first().fill("First QA item");
+  for(const value of ["Middle QA item","Last QA item"]){
+   await p.locator("#"+addId).press("Enter");
+   await descriptions.last().fill(value);
+  }
+  for(const [index,value] of [[1,"Last QA item"],[1,"First QA item"],[0,defaultDescription]]){
+   await rows.locator("button").nth(index).press("Enter");
+   assert.deepEqual(await p.evaluate(()=>{
+    const field=document.activeElement,area=field.getBoundingClientRect();
+    return {key:field.dataset.key,value:field.value,visible:area.top>=0&&area.bottom<=innerHeight};
+   }),{key:"description",value,visible:true},path+" keyboard line deletion focus");
+  }
+  await p.keyboard.insertText("Additional QA text");
+  assert.equal((await descriptions.first().inputValue()).includes("Additional QA text"),true,path+" keyboard can continue typing");
+ }
  await p.setViewportSize({width:390,height:844});
  await p.goto(base+"/invoice-templates/");
  const [publicFile]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download Classic DOCX",exact:true}).click()]);

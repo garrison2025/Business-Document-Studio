@@ -6,7 +6,21 @@ import {downloadStructured} from "./structured-export.mjs";
 const $=id=>document.getElementById(id),today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 function node(tag,value){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e}
 const val=id=>$(id).value;
-function addLine(data={}){if($("opLines").children.length>=500)return;const row=node("div");row.className="op-row";const fields=val("opKind")==="delivery"?[["Description","description",""],["Ordered","ordered","1"],["Previous","prior","0"],["This dispatch","delivered","0"]]:[["Description","description",""],["Qty","quantity","1"],["Unit price","price","0"],["Tax %","taxRate","0"]];for(const [label,k,def] of fields){const l=node("label",label),i=node("input");i.dataset.key=k;i.value=data[k]??def;i.maxLength=k==="description"?500:25;if(k!=="description")i.inputMode="decimal";l.append(i);row.append(l)}const b=node("button","×");b.type="button";b.setAttribute("aria-label","Remove item");b.onclick=()=>{row.remove();if(!$("opLines").children.length)addLine();render()};row.append(b);$("opLines").append(row)}
+function addLine(data={}){if($("opLines").children.length>=500)return;const row=node("div");row.className="op-row";const fields=val("opKind")==="delivery"?[["Description","description",""],["Ordered","ordered","1"],["Previous","prior","0"],["This dispatch","delivered","0"]]:[["Description","description",""],["Qty","quantity","1"],["Unit price","price","0"],["Tax %","taxRate","0"]];for(const [label,k,def] of fields){const l=node("label",label),i=node("input");i.dataset.key=k;i.value=data[k]??def;i.maxLength=k==="description"?500:25;if(k!=="description")i.inputMode="decimal";l.append(i);row.append(l)}const b=node("button","×");b.type="button";b.setAttribute("aria-label","Remove item");b.onclick=event=>{
+ const keyboard=event.detail===0&&document.activeElement===b;
+ const next=keyboard?(row.nextElementSibling||row.previousElementSibling):null;
+ row.remove();
+ if(!$("opLines").children.length)addLine();
+ render();
+ if(keyboard){
+  const target=(next||$("opLines").firstElementChild)?.querySelector('[data-key="description"]');
+  if(target&&!target.disabled){
+   target.focus({preventScroll:true});
+   const {top,bottom}=target.getBoundingClientRect();
+   if(top<0||bottom>window.innerHeight)target.scrollIntoView({block:"center",inline:"nearest"});
+  }
+ }
+};row.append(b);$("opLines").append(row)}
 const logo=logoEditor($("opLogo"),$("opLogoClear"),$("opLogoStatus"),()=>{render();});
 function read(){return {...(logo.get()?{logo:logo.get()}:{}),kind:val("opKind"),number:val("opNumber"),from:val("opFrom"),to:val("opTo"),date:val("opDate"),reference:val("opReference"),address:val("opAddress"),notes:val("opNotes"),target:val("opTarget"),currency:val("opCurrency"),discount:val("opDiscount"),shipping:val("opShipping"),shippingRate:val("opShippingRate"),inclusive:$("opInclusive").checked,confirmed:$("opConfirmed").checked,approver:val("opApprover"),deliveryTerms:val("opTerms"),lines:[...$("opLines").children].map(r=>Object.fromEntries([...r.querySelectorAll("input")].map(i=>[i.dataset.key,i.value])))}}
 let snapshot=null,active=null,busy=false,applying=false;
