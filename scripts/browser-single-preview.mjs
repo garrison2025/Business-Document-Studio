@@ -131,6 +131,46 @@ try{
   assert.equal(d.suggestedFilename(),"SYNTHQA-1."+ext);
   const b=await readFile(await d.path());assert.equal(b.subarray(0,ext==="pdf"?5:2).toString(),ext==="pdf"?"%PDF-":"PK");
  }
+ const draftContext=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const [current,stale]=await Promise.all([draftContext.newPage(),draftContext.newPage()]);
+  const draftPage="/workspace/invoice-generator/";
+  for(const tab of [current,stale]){
+   await tab.goto(base+draftPage);
+   await tab.locator("#main-content:not([inert])").waitFor();
+   await tab.locator("#restore").click();
+   await tab.waitForFunction(()=>document.querySelector("#status").textContent==="No saved draft.");
+  }
+  const setDraft=async(tab,number,price)=>{
+   for(const [id,value] of [["business","Synthetic QA"],["customer","Synthetic customer"],["number",number]])await tab.locator("#"+id).fill(value);
+   await tab.locator('#items [data-key="description"]').first().fill("Synthetic line");
+   await tab.locator('#items [data-key="price"]').first().fill(price);
+  };
+  const draftValue=tab=>tab.evaluate(async()=>{
+   const {tx}=await import("/workspace/document-store.mjs");
+   return tx(["workspace"],"readonly",(t,req,done)=>req(t.objectStore("workspace").get("current"),done));
+  });
+  await setDraft(current,"SYNTHQA-NEWER","72.50");
+  await current.locator("#save").click();
+  await current.waitForFunction(()=>document.querySelector("#status").textContent==="Draft saved on this device.");
+  const newest=await draftValue(current);
+  assert.equal(newest.number,"SYNTHQA-NEWER");assert.equal(newest.lines[0].price,"72.50");
+  await setDraft(stale,"SYNTHQA-OLDER-FORM","25.75");
+  await stale.locator("#save").click();
+  await stale.waitForFunction(()=>document.querySelector("#status").textContent.startsWith("Save failed: The saved quick draft changed"));
+  assert.deepEqual(await draftValue(current),newest,"stale Save must not write");
+  await stale.locator("#clear").click();
+  await stale.waitForFunction(()=>document.querySelector("#status").textContent.startsWith("Delete failed: The saved quick draft changed"));
+  assert.deepEqual(await draftValue(current),newest,"stale Delete must not write");
+  assert.equal(await stale.locator("#number").inputValue(),"SYNTHQA-OLDER-FORM");
+  assert.equal(await stale.locator("#totals dd").last().textContent(),"USD 25.75");
+  stale.once("dialog",d=>d.accept());await stale.locator("#restore").click();
+  await stale.waitForFunction(()=>document.querySelector("#status").textContent==="Draft restored.");
+  assert.equal(await stale.locator("#number").inputValue(),"SYNTHQA-NEWER");
+  stale.once("dialog",d=>d.accept());await stale.locator("#clear").click();
+  await stale.waitForFunction(()=>document.querySelector("#status").textContent==="Saved draft deleted.");
+  assert.equal(await draftValue(current),undefined,"explicit observed Delete still works");
+ }finally{await draftContext.close()}
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
  console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}

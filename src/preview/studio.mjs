@@ -8,7 +8,7 @@ import {changeWork} from "./document-store.mjs";
 import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {parseDocumentBackup} from "./core/document-backup.mjs";
-import {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
+import {tx as workspaceTx,listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
 import {cleanDocument,conversionTargets} from "./core/documents.mjs";
 import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
@@ -17,7 +17,7 @@ import {makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx} from "./exports.mjs
 const $=id=>document.getElementById(id), ids=["kind","currency","style","business","customer","number","issueDate","dueDate","discount","shipping","shippingRate","notes"];
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 let logo,logoRevision=0;
-let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null;
+let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null,quickBusy=false;
 const status=s=>$("status").textContent=s, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
 function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
 function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
@@ -47,13 +47,65 @@ function blank(){return {kind:"invoice",currency:"USD",style:"classic",business:
 function apply(d){logoRevision++;logo=d.logo;$("documentLogo").value="";$("logoStatus").textContent="";for(const id of ids)$(id).value=d[id];$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
 function validate(d){return cleanDocument(d)}
 async function store(mode,fn){const conn=await openWorkspace();try{return await new Promise((resolve,reject)=>{const tx=conn.transaction("workspace",mode),req=fn(tx.objectStore("workspace"));tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error||Error("Transaction aborted"));tx.onerror=()=>reject(tx.error||Error("Storage failed"))})}finally{conn.close()}}
+const quickRaceMessage="The saved quick draft changed in another tab or was restored from backup. Your current form was not changed. To keep your edits separately, use Save in the document library. To reload the shared draft, use Restore.";
+const sameQuickDraft=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+let seenQuickDraft=readQuickDraft();
+function readQuickDraft(){return store("readonly",s=>s.get("current")).then(value=>({value}),error=>({error}))}
+async function currentQuickBaseline(){
+ const observation=await seenQuickDraft;
+ if(observation.error){seenQuickDraft=readQuickDraft();throw observation.error}
+ return observation.value;
+}
+function mutateQuickDraft(expected,value){
+ return workspaceTx(["workspace"],"readwrite",(t,q,done)=>{
+  const s=t.objectStore("workspace");
+  q(s.get("current"),actual=>{
+   if(!sameQuickDraft(actual,expected))throw Error(quickRaceMessage);
+   q(value===undefined?s.delete("current"):s.put(value,"current"),()=>done(value));
+  });
+ });
+}
+const rememberQuickDraft=value=>{seenQuickDraft=Promise.resolve({value})};
+const quickFixedType=()=>["invoice","estimate","quote"].includes(document.body.dataset.preset);
+const quickLabel=d=>["invoice","estimate","quote"].includes(d?.kind)?d.kind+(d.number?" "+d.number:""):"quick draft";
+async function withQuickAction(label,fn){
+ if(quickBusy)return;
+ quickBusy=true;
+ try{await fn()}catch(e){status(label+" failed: "+e.message)}finally{quickBusy=false}
+}
 function ready(){render();if(!snapshot||example||activeDocument?.voidInfo)return false;if(!current.business.trim()||!current.customer.trim()||!current.number.trim()||current.lines.some(l=>!l.description.trim())){const alert=$("error");alert.textContent="Enter both parties, a document number and every line description.";alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"});return false}return true}
 function download(bytes,type,ext){const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement("a");a.href=url;a.download=(current.number.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,60)||"document")+"."+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);status("File generated locally. Check your downloads.")}
 $("sample").onclick=()=>{if(activeDocument){status("Start a new document before loading an example.");return}if(example){apply(blank());return}if((current.business||current.customer||current.lines.some(l=>l.description))&&!confirm("Replace the current form with an example? The saved draft will not change."))return;apply({...blank(),example:true,style:"modern",business:"Northstar Services (example)",customer:"Example customer",number:"EXAMPLE-001",notes:"Illustrative example only.",lines:[{description:"Labor",quantity:"4",price:"80",taxRate:"0"},{description:"Materials",quantity:"1",price:"125",taxRate:"8"}]})};
 $("add").onclick=()=>{addLine();render()};document.addEventListener("input",e=>{if(e.target.matches("input,textarea,select"))render()});document.addEventListener("change",e=>{if(e.target.matches("select,input[type=checkbox]"))render()});$("theme").onclick=()=>{const dark=document.body.classList.toggle("dark");$("theme").setAttribute("aria-pressed",String(dark))};for(const [id,v] of [["editTab",false],["previewTab",true]])$(id).onclick=()=>{document.body.classList.toggle("show-preview",v);$("editTab").setAttribute("aria-pressed",String(!v));$("previewTab").setAttribute("aria-pressed",String(v))};
-$("save").onclick=async()=>{try{if(activeDocument)throw Error("Use Save in document library for this linked document.");const d=validate(read());if(d.example)throw Error("Clear the example before saving.");await store("readwrite",s=>s.put(d,"current"));status("Draft saved on this device.")}catch(e){status("Save failed: "+e.message)}};
-$("restore").onclick=async()=>{try{if(activeDocument)throw Error("Start a new document before restoring the quick draft.");const d=await store("readonly",s=>s.get("current"));if(!d){status("No saved draft.");return}const saved=validate(d),preset=document.body.dataset.preset;const kind=$("kind").value;if(["invoice","estimate","quote"].includes(preset)&&saved.kind!==kind){status("Saved draft type: "+saved.kind+". Current document type: "+kind+". Open Quick Create or the "+saved.kind+" generator to restore it. The current form was not changed.");const target=$("status");target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:"center"});return}if(confirm("Replace the current form with the saved draft?")){apply(saved);status("Draft restored.")}}catch(e){status("Restore failed: "+e.message)}};
-$("clear").onclick=async()=>{if(!confirm("Delete the saved draft? Current form stays open."))return;try{await store("readwrite",s=>s.delete("current"));status("Saved draft deleted.")}catch(e){status("Delete failed: "+e.message)}};
+$("save").onclick=()=>withQuickAction("Save",async()=>{
+ if(activeDocument)throw Error("Use Save in document library for this linked document.");
+ const d=validate(read());if(d.example)throw Error("Clear the example before saving.");
+ const expected=await currentQuickBaseline();
+ if(expected!==undefined&&expected?.kind!==d.kind){
+  // Ensure the warning names the current shared draft, not a stale tab's observation.
+  if(!sameQuickDraft(await store("readonly",s=>s.get("current")),expected))throw Error(quickRaceMessage);
+  if(!confirm("Replace the shared "+quickLabel(expected)+" with this "+d.kind+"? To keep both documents, cancel and use Save in the document library."))return;
+ }
+ rememberQuickDraft(await mutateQuickDraft(expected,d));status("Draft saved on this device.");
+});
+$("restore").onclick=()=>withQuickAction("Restore",async()=>{
+ if(activeDocument)throw Error("Start a new document before restoring the quick draft.");
+ const d=await store("readonly",s=>s.get("current"));
+ if(!d){rememberQuickDraft(undefined);status("No saved draft.");return}
+ const saved=validate(d),kind=$("kind").value;
+ if(quickFixedType()&&saved.kind!==kind){status("Saved draft type: "+saved.kind+". Current document type: "+kind+". Open Quick Create or the "+saved.kind+" generator to restore it. The current form was not changed.");const target=$("status");target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:"center"});return}
+ if(!confirm("Replace the current form with the saved draft?"))return;
+ if(!sameQuickDraft(await store("readonly",s=>s.get("current")),d))throw Error(quickRaceMessage);
+ rememberQuickDraft(d);apply(saved);status("Draft restored.");
+});
+$("clear").onclick=()=>withQuickAction("Delete",async()=>{
+ const expected=await currentQuickBaseline(),actual=await store("readonly",s=>s.get("current"));
+ if(!sameQuickDraft(actual,expected))throw Error(quickRaceMessage);
+ if(actual===undefined){status("No saved draft.");return}
+ if(quickFixedType()&&["invoice","estimate","quote"].includes(actual?.kind)&&actual.kind!==$("kind").value)throw Error("The shared quick draft belongs to "+quickLabel(actual)+". Use Quick Create or its own generator to delete it. The current form was not changed.");
+ if(!confirm("Delete the saved "+quickLabel(actual)+"? Current form stays open."))return;
+ await mutateQuickDraft(expected,undefined);rememberQuickDraft(undefined);status("Saved draft deleted.");
+});
 $("docx").onclick=()=>{if(ready())try{download(makeDocx(current,snapshot),"application/vnd.openxmlformats-officedocument.wordprocessingml.document","docx")}catch(e){status("Export failed: "+e.message)}};
 $("xlsx").onclick=()=>{if(ready())try{download(makeXlsx(current,snapshot),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
 $("xlsxFormula").onclick=()=>{if(ready())try{download(makeFormulaXlsx(current,snapshot),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
