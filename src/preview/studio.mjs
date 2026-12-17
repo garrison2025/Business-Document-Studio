@@ -1,3 +1,4 @@
+import {eligibleOriginal,correctionContext,createCorrection,checkCorrection,correctionLimit} from "./core/correction-draft.mjs";
 import {makeDocumentZip} from "./document-zip.mjs";
 import {makePdf} from "./pdf.mjs";
 import {logoData} from "./core/document-logo.mjs";
@@ -17,6 +18,7 @@ import {makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx} from "./exports.mjs
 const $=id=>document.getElementById(id), ids=["kind","currency","style","business","customer","number","issueDate","dueDate","discount","shipping","shippingRate","notes"];
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 let logo,logoRevision=0;
+let proposalSource = null;
 let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null,quickBusy=false;
 const status=s=>$("status").textContent=s, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
 function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
@@ -154,6 +156,20 @@ $("currency").addEventListener("change",fillLibrary);$("libraryPanel").addEventL
 
 
 function docDirty(){try{return !!activeDocument&&JSON.stringify(cleanDocument(read()))!==JSON.stringify(activeDocument.document)}catch{return true}}
+function updateNoteProposal(){
+ if(!$("noteProposal"))return; // Older cached markup has no correction controls.
+ const source=eligibleOriginal(activeDocument)?activeDocument:null;
+ $("noteProposal").hidden=!source;
+ if(source!==proposalSource){
+  proposalSource=source;
+  $("noteProposal").open=false;
+  $("noteOrigin").textContent=source?"Original: "+source.document.number+" · Revision "+source.revision:"";
+  $("suggestedNote").value=source?.document.notes??"";
+  $("openNote").value="";
+  $("noteFeedback").textContent="";
+ }
+ for(const id of ["suggestedNote","downloadNote","openNote"])$(id).disabled=!source||documentBusy;
+}
 function updateDocumentControls(){
  const issued=activeDocument?.status==="issued"||quoteLocked(activeDocument),dirty=docDirty(),locked=issued||(documentBusy&&!autoSaving);
  $("documentLogo").disabled=locked||example||!!activeDocument?.workOrderId;$("clearLogo").disabled=$("documentLogo").disabled||!logo;
@@ -178,6 +194,7 @@ function updateDocumentControls(){
  for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=locked||!!activeDocument?.workOrderId;
  $("autoSave").disabled=!activeDocument||issued||documentBusy;
  if(issued&&$("autoSave").checked){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off for issued documents."}
+ updateNoteProposal();
  updateHistory(dirty);updateQuoteControls();updateWorkControls();
 }
 let documents=[];
@@ -194,10 +211,44 @@ $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)doc
 $("saveDocument").onclick=()=>documentAction(async()=>{activeDocument=await saveDocument(read(),activeDocument);await refreshDocuments();openDocument(activeDocument);docMessage("Document saved on this device.")});
 $("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
 $("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});docMessage("New unsaved document.")};
-$("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");const copiesIssuedInvoice=activeDocument.kind==="invoice"&&(activeDocument.status==="issued"||Boolean(activeDocument.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance.":"Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent copy created. Assign a new number.")});
+$("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");const copiesIssuedInvoice=activeDocument.kind==="invoice"&&(activeDocument.status==="issued"||Boolean(activeDocument.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance."+($("suggestedNote")&&proposalSource&&$("suggestedNote").value!==proposalSource.document.notes?" Any proposed note will be left out. Download it before switching.":""):"Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent copy created. Assign a new number.")});
 $("convertDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const kind=$("convertTarget").value;if(!confirm("Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded."))return;const r=await deriveDocument(activeDocument,kind,today());await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")});
 $("deleteDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||!confirm("Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")});
 
+function showNoteFeedback(text){
+ const message=$("noteFeedback");message.textContent=text;
+ if(text){message.focus({preventScroll:true});message.scrollIntoView({block:"center"})}
+}
+async function currentProposalContext(){
+ const opened=activeDocument;
+ if(!eligibleOriginal(opened))throw Error("Open a saved issued invoice first.");
+ const [source,ledger]=await workspaceTx(["documents","invoices"],"readonly",(t,q,done)=>{
+  q(t.objectStore("documents").get(opened.id),s=>q(t.objectStore("invoices").get(opened.trackerId),l=>done([s,l])));
+ });
+ return correctionContext(opened,source,ledger,today());
+}
+if($("noteProposal")){
+$("suggestedNote").oninput=()=>showNoteFeedback("");
+$("downloadNote").onclick=()=>documentAction(async()=>{
+ const draft=createCorrection(await currentProposalContext(),$("suggestedNote").value);
+ downloadWorkspaceBackup(JSON.stringify(draft),"invoice-note-draft.json");
+ showNoteFeedback("Download requested. Keep the draft with the original invoice backup. No invoice was issued or changed.");
+},showNoteFeedback);
+$("openNote").onchange=()=>{
+ const file=$("openNote").files[0];$("openNote").value="";
+ if(!file)return;
+ documentAction(async()=>{
+  if(file.size>correctionLimit)throw Error("Note drafts cannot exceed 40 KiB.");
+  const raw=await file.text(),ctx=await currentProposalContext(),checked=checkCorrection(ctx,raw);
+  const current=$("suggestedNote").value;
+  if(current!==ctx.originalNote&&current!==checked.note&&!confirm("Replace the proposed note in this view? Download your current draft first if you need it.")){
+   showNoteFeedback("Canceled. Your proposed note is unchanged.");return;
+  }
+  $("suggestedNote").value=checked.note;
+  showNoteFeedback((checked.ledgerChanged?"Tracker activity differs from this draft. Review the tracker. ":"")+"Matched the original invoice. Review the proposed note; the file is not a signature. Nothing was applied.");
+ },showNoteFeedback);
+};
+}
 function downloadWorkspaceBackup(raw,filename){
  const url=URL.createObjectURL(new Blob([raw],{type:"application/json"})),a=document.createElement("a");
  a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
