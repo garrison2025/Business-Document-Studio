@@ -52,6 +52,21 @@ try{
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,expected+" mobile overflow");
   for(const source of await p.locator("script[src]").evaluateAll(els=>els.map(x=>x.src)))assert.ok(source.startsWith(base+"/workspace/"),source);
  }
+ await p.setViewportSize({width:320,height:540});
+ for(const kind of ["purchase-order","delivery-note"]){
+  await p.goto(base+"/workspace/"+kind+"/");
+  const library=p.locator("#opLibrary > summary"),save=p.locator("#opSave");
+  await library.focus();await p.keyboard.press("Enter");
+  await p.waitForFunction(()=>!document.querySelector("#opSave").disabled);
+  await save.evaluate(el=>scrollBy(0,el.getBoundingClientRect().top-innerHeight+85));
+  await save.focus();await p.keyboard.press("Enter");
+  await p.waitForFunction(()=>document.querySelector("#opLibraryStatus").textContent.startsWith("Required for this draft:"));
+  assert.deepEqual(await p.locator("#opLibraryStatus").evaluate(el=>{
+   const area=el.getBoundingClientRect();return {focus:el===document.activeElement,visible:area.top>=0&&area.bottom<=innerHeight};
+  }),{focus:true,visible:true},kind+" validation feedback");
+  assert.equal(await p.evaluate(()=>import("/workspace/operation-store.mjs").then(m=>m.listOperations()).then(rows=>rows.length)),0);
+ }
+ await p.setViewportSize({width:390,height:844});
  await p.goto(base+"/invoice-templates/");
  const [publicFile]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download Classic DOCX",exact:true}).click()]);
  assert.equal(publicFile.suggestedFilename(),"invoice-classic.docx");

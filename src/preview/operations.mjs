@@ -43,9 +43,39 @@ function applyRecord(r){
  $("opLines").replaceChildren();d.lines.forEach(addLine);render();$("opSaved").value=r.id;
 }
 const message=s=>$("opLibraryStatus").textContent=s;
-async function action(fn){if(busy)return;busy=true;message("");controls();try{await fn()}catch(e){message(e.message)}finally{busy=false;render()}}
+function draftFieldMessage(input){
+ const delivery=input.kind==="delivery",fields=[
+  [input.from,$("fromLabel").textContent],[input.to,$("toLabel").textContent],
+  ...(delivery?[[input.reference,"Reference / related order"]]:[]),
+  ...(input.kind!=="proforma"?[[input.address,"Destination / delivery address"]]:[])
+ ];
+ const missing=fields.find(([value])=>!value.trim());
+ if(missing)return "Required for this draft: "+missing[1]+".";
+ const row=input.lines.findIndex(l=>!l.description.trim());
+ return row<0?"":"Enter the description for item "+(row+1)+".";
+}
+async function action(fn,focusError=false){
+ if(busy)return;busy=true;message("");controls();
+ try{await fn()}
+ catch(e){
+  message(e.message);
+  if(focusError&&[document.body,$("opSave")].includes(document.activeElement)){
+   const feedback=$("opLibraryStatus");feedback.tabIndex=-1;feedback.focus({preventScroll:true});feedback.scrollIntoView({block:"center"});
+  }
+ }finally{busy=false;render()}
+}
 $("opLibrary").addEventListener("toggle",()=>{if($("opLibrary").open)action(refresh)});
-$("opSave").onclick=()=>action(async()=>{active=await saveOperation(read(),active,today());applyRecord(active);await refresh();message("Operation draft saved.")});
+$("opSave").onclick=()=>action(async()=>{
+ const input=read();
+ try{active=await saveOperation(input,active,today())}
+ catch(e){
+  if(e.message==="Missing or invalid document field"){
+   const guidance=draftFieldMessage(input);if(guidance)throw Error(guidance);
+  }
+  throw e;
+ }
+ applyRecord(active);await refresh();message("Operation draft saved.")
+},true);
 $("opOpen").onclick=()=>action(async()=>{const id=val("opSaved");if(!confirm("Replace current editor contents? Unsaved changes will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved operation.");applyRecord(r);message("Operation opened.")});
 function blank(){active=null;logo.set(undefined);for(const id of ["opNumber","opFrom","opTo","opReference","opAddress","opNotes","opApprover","opTerms"])$(id).value="";$("opDate").value=today();$("opTarget").value=today();for(const id of ["opDiscount","opShipping","opShippingRate"])$(id).value="0";$("opConfirmed").checked=false;$("opInclusive").checked=false;$("opLines").replaceChildren();addLine();render()}
 $("opNew").onclick=()=>{if(busy||!confirm("Start a new blank operation?"))return;blank();message("New blank operation.")};
