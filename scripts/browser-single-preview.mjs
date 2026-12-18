@@ -8,7 +8,7 @@ const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
 const headers=Object.fromEntries((await readFile(root+"/_headers","utf8")).trim().split("\n").slice(1).map(s=>{
  const i=s.indexOf(":");return [s.slice(0,i).trim(),s.slice(i+1).trim()];
 }));
-const type={".html":"text/html; charset=utf-8",".css":"text/css",".mjs":"text/javascript",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
+const type={".html":"text/html; charset=utf-8",".css":"text/css",".png":"image/png",".mjs":"text/javascript",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
 const server=createServer(async(req,res)=>{
  try{
   const p=new URL(req.url,"http://local").pathname.replace(/\/$/,"/index.html"),f=resolve(root,"."+p);
@@ -31,7 +31,7 @@ try{
   if(/SYNTHQA|Synthetic/i.test(u))leaked.push(u);
  });
  const warm={
-  tint:"rgb(244, 232, 220)",ink:"rgb(37, 35, 35)",muted:"rgb(93, 84, 82)",brand:"rgb(180, 68, 15)"
+  tint:"rgb(242, 239, 231)",ink:"rgb(29, 28, 26)",muted:"rgb(92, 88, 82)",brand:"rgb(143, 36, 41)"
  };
  async function checkScreenColors(where,selector,field,value){
   // Media state/disabled bindings can be updated before Chromium's next style pass.
@@ -53,18 +53,19 @@ try{
   assert.equal(publicResponse.headers()["x-robots-tag"],"noindex, nofollow",path);
   assert.match(publicResponse.headers()["content-security-policy"],/connect-src 'none'/);
   if(path==="/invoice-templates/"){
-   assert.deepEqual(await p.locator("script").evaluateAll(s=>s.map(x=>x.getAttribute("src"))),["/template-catalog.mjs"]);
-   const search=p.getByRole("searchbox",{name:"Search featured templates"});
-   await search.fill("plumbing");
-   assert.equal(await p.locator(".bds-catalog-card:visible").count(),1);
-   await p.getByRole("button",{name:"Receipt",exact:true}).click();
-   assert.equal(await p.locator(".bds-catalog-card:visible").count(),0);
+   assert.deepEqual(await p.locator("script").evaluateAll(s=>s.map(x=>x.getAttribute("src"))),["/a7s-ui/library-island.mjs"]);
+   await p.getByRole("searchbox",{name:"Search templates"}).fill("plumbing");
+   await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===1);
+   await p.locator("#library-kind").selectOption("receipt");
+   await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===0);
    await p.getByRole("button",{name:"Clear",exact:true}).click();
-   assert.equal(await p.locator(".bds-catalog-card:visible").count(),6);
+   await p.getByRole("button",{name:/Plumbing Estimate/}).press("Enter");
    const [word]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download blank Plumbing Estimate as Word"}).click()]);
    assert.equal(await word.failure(),null);
+   await p.getByRole("button",{name:/Back to list/}).click();
+   assert.equal(await p.locator(".bds-file-list li").count(),6);
   }else assert.equal(await p.locator("script").count(),0,path);
-  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(251, 248, 242)",path);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(250, 248, 243)",path);
   samplesChecked+=await checkScreenColors(path,".sample th","backgroundColor",warm.tint);
   await checkScreenColors(path,".sample th","color",warm.ink);
   const link=p.getByRole("link",{name:"Open in workspace",exact:true});
@@ -73,7 +74,8 @@ try{
   const response=await p.goto(base+expected);
   assert.equal(response.status(),200,expected);
   assert.equal(response.headers()["x-robots-tag"],"noindex, nofollow",expected);
-  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(251, 248, 242)",expected);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(250, 248, 243)",expected);
+  if(["/invoice-generator/","/estimate-generator/","/quote-generator/"].includes(path))assert.equal(await p.locator("#kind").inputValue(),path.slice(1).split("-")[0],expected+" initial document kind");
   await p.locator("nav[aria-label='Workspace tools']").waitFor({state:"attached"});
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').first().getAttribute("href"),"/",expected);
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').filter({hasText:/^Back to this tool$/}).getAttribute("href"),path,expected);
@@ -91,7 +93,7 @@ try{
  await p.setViewportSize({width:1440,height:900});
  await p.goto(base+"/workspace/invoice-generator/");
  await p.locator("#main-content:not([inert])").waitFor();
- assert.equal(await checkScreenColors("invoice workbench","#paper th","backgroundColor",warm.tint)>0,true);
+ assert.equal(await checkScreenColors("invoice workbench","#paper th","backgroundColor","rgb(242, 239, 231)")>0,true);
  await p.emulateMedia({media:"print"});
  await p.waitForFunction(()=>matchMedia("print").matches&&!matchMedia("screen").matches&&getComputedStyle(document.querySelector("#paper th")).backgroundColor==="rgb(32, 52, 73)",null,{timeout:5000});
  assert.equal(await checkScreenColors("invoice print","#paper th","backgroundColor","rgb(32, 52, 73)")>0,true);

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "auto-repair",
+    "title": "Auto Repair Invoice",
+    "kind": "invoice",
+    "keywords": "auto repair invoice labor hours replacement parts vehicle details",
+    "example": "/invoice/auto-repair/",
+    "word": "/invoice/auto-repair/blank-template.docx",
+    "editor": "/workspace/invoice/auto-repair/"
+  },
+  {
+    "id": "photography",
+    "title": "Photography Invoice",
+    "kind": "invoice",
+    "keywords": "photography invoice session edited images delivery details",
+    "example": "/invoice/photography/",
+    "word": "/invoice/photography/blank-template.docx",
+    "editor": "/workspace/invoice/photography/"
+  },
+  {
+    "id": "plumbing",
+    "title": "Plumbing Estimate",
+    "kind": "estimate",
+    "keywords": "plumbing estimate scope fixture allowance labor",
+    "example": "/estimate/plumbing/",
+    "word": "/estimate/plumbing/blank-template.docx",
+    "editor": "/workspace/estimate/plumbing/"
+  },
+  {
+    "id": "roofing",
+    "title": "Roofing Quote",
+    "kind": "quote",
+    "keywords": "roofing quote scope of work materials valid until",
+    "example": "/quote/roofing/",
+    "word": "/quote/roofing/blank-template.docx",
+    "editor": "/workspace/quote/roofing/"
+  },
+  {
+    "id": "rent",
+    "title": "Rent Receipt",
+    "kind": "receipt",
+    "keywords": "rent receipt rent period payment method amount received",
+    "example": "/rent-receipt/",
+    "word": "/rent-receipt/blank-template.docx",
+    "editor": "/workspace/rent-receipt/"
+  },
+  {
+    "id": "cleaning",
+    "title": "Cleaning Invoice",
+    "kind": "invoice",
+    "keywords": "cleaning invoice service description supplies line items",
+    "example": "/invoice/cleaning/",
+    "word": "/invoice/cleaning/blank-template.docx",
+    "editor": "/workspace/invoice/cleaning/"
+  }
+]
