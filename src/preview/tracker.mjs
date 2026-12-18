@@ -4,10 +4,13 @@ import {downloadStructured} from "./structured-export.mjs";
 import {projectLedger} from "./core/ledger.mjs";
 import {trackerSummary,receiptRows,creditRows} from "./core/tracker.mjs";
 import {parseBackup} from "./core/backup.mjs";
-import {addCsvInvoices,allInvoices,recordEvent,importBackup,voidInvoice} from "./tracker-store.mjs";
+import * as store from "./tracker-store.mjs";
+const {addCsvInvoices,recordEvent,importBackup,voidInvoice}=store;
+function allInvoices(){return typeof store.readWorkspaceInvoices==="function"?store.readWorkspaceInvoices():Promise.reject(Error("Workspace files are from different versions. Reload the latest workspace; saved data has not been removed."));}
 const $=id=>document.getElementById(id), today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 let records=[],selected=null,shownDocument=null,busy=false;
 function el(tag,value,cls){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e}
+const noPartial=r=>{if(r.some(x=>x.formalReplacement))throw Error("This workspace has formal replacements. Export the full library JSON from Quick Create to retain their links.");return r};
 const message=(s,error=false)=>{$("trackerStatus").textContent=error?"":s;$("trackerError").textContent=error?s:""};
 function hideReceipt(){shownDocument=null;$("receiptPanel").hidden=true;$("receipt").replaceChildren()}
 function render(){
@@ -41,7 +44,7 @@ async function load(){try{records=await allInvoices();render()}catch(e){message(
 for(const id of ["search","filter","currencyFilter"])$(id).addEventListener(id==="search"?"input":"change",render);
 $("refresh").onclick=()=>{hideReceipt();load()};$("eventKind").onchange=originalChoices;$("printReceipt").onclick=()=>window.print();
 $("record").onclick=async()=>{const r=records.find(x=>x.id===selected);if(!r||busy)return;busy=true;const b=$("record");b.disabled=true;try{if(!$("confirmed").checked)throw Error("Confirm the actual transaction first.");const event={kind:$("eventKind").value,amount:$("amount").value,date:$("eventDate").value,confirmed:true,reversesId:$("original").value,method:$("method").value,reference:$("reference").value,...($("eventKind").value==="credit"?{reason:$("creditReason").value}:{})};await recordEvent(r.id,r.revision,event,today());$("amount").value="";$("confirmed").checked=false;$("reference").value="";$("creditReason").value="";hideReceipt();await load();message("Transaction recorded locally.")}catch(e){message(e.message,true);const alert=$("trackerError");alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"})}finally{b.disabled=false;busy=false}};
-$("backup").onclick=async()=>{try{const fresh=await allInvoices(),url=URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,exportedAt:new Date().toISOString(),invoices:fresh},null,2)],{type:"application/json"}));const a=el("a");a.href=url;a.download="invoice-tracker-backup.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);message("Export generated. Store it securely.")}catch(e){message(e.message,true)}};
+$("backup").onclick=async()=>{try{const fresh=noPartial(await allInvoices()),url=URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,exportedAt:new Date().toISOString(),invoices:fresh},null,2)],{type:"application/json"}));const a=el("a");a.href=url;a.download="invoice-tracker-backup.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);message("Export generated. Store it securely.")}catch(e){message(e.message,true)}};
 $("restoreBackup").onclick=()=>$("backupFile").click();
 $("backupFile").onchange=async()=>{const file=$("backupFile").files[0];$("backupFile").value="";if(!file)return;const b=$("restoreBackup");b.disabled=true;try{if(file.size>10*1024*1024)throw Error("Backup exceeds 10 MB");const raw=await file.text(),rows=parseBackup(raw,today());if(!rows.length)throw Error("Backup contains no invoices");if(!confirm("Import "+rows.length+" validated invoices? Existing records are not overwritten. Conflicts abort the entire import."))return;const count=await importBackup(raw,today());hideReceipt();selected=null;await load();message("Imported "+count+" invoices.")}catch(e){message(e.message,true)}finally{b.disabled=false}};
 $("eventDate").value=today();$("eventDate").max=today();load();
@@ -98,11 +101,11 @@ $("trackerCsvCommit").onclick=async()=>{
  finally{csvBusy=false;$("trackerCsvInput").disabled=false;$("trackerCsvPreview").disabled=!csvParsed}
 };
 $("trackerCsvExport").onclick=async()=>{
- try{const data=writeTrackerCsv(await allInvoices()),url=URL.createObjectURL(new Blob([data],{type:"text/csv;charset=utf-8"})),a=el("a");a.href=url;a.download="invoice-tracker.csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);csvMessage("CSV generated on this device. Store it privately.")}
+ try{const data=writeTrackerCsv(noPartial(await allInvoices())),url=URL.createObjectURL(new Blob([data],{type:"text/csv;charset=utf-8"})),a=el("a");a.href=url;a.download="invoice-tracker.csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);csvMessage("CSV generated on this device. Store it privately.")}
  catch(e){csvMessage(e.message)}
 };
 
 $("trackerXlsxExport").onclick=async()=>{
- try{const data=makeTrackerRegister(await allInvoices()),url=URL.createObjectURL(new Blob([data],{type:XLSX_MIME})),a=el("a");a.href=url;a.download="invoice-register.xlsx";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);csvMessage("XLSX register generated on this device. Store it privately.")}
+ try{const data=makeTrackerRegister(noPartial(await allInvoices())),url=URL.createObjectURL(new Blob([data],{type:XLSX_MIME})),a=el("a");a.href=url;a.download="invoice-register.xlsx";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);csvMessage("XLSX register generated on this device. Store it privately.")}
  catch(e){csvMessage(e.message)}
 };

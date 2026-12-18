@@ -80,3 +80,16 @@ main{padding-bottom:40px}
  #reviewMemoBackup .fields > label > :is(input,select):focus-visible,#savedDocument:focus-visible{outline-offset:-3px}
  #memoCleanupItem{width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis}
 }
+
+/* Explicit local invoice replacement review. Do not affect printed documents. */
+@media screen {
+ #formalReplacementPanel{border-top:1px solid var(--line);margin-top:1rem;padding-top:.75rem}
+ #formalReplacementPanel [hidden]{display:none!important}
+ #formalReplacementReview{width:min(33rem,calc(100% - 1.5rem));max-height:calc(100% - 1.5rem);overflow:auto;padding:1rem;border:1px solid var(--line);border-radius:.75rem;background:var(--panel);color:var(--ink);overflow-wrap:anywhere}
+ #formalReplacementReview::backdrop{background:#1018279c}
+ #formalReplacementReview h2{margin:0;font-size:1.2rem}
+ #formalReplacementReview dt{font-weight:700}
+ #formalReplacementReview dd{margin:0 0 .45rem}
+ #formalReplacementReview .check{margin:1rem 0}
+ #formalReplacementReview button{min-height:44px}
+}
