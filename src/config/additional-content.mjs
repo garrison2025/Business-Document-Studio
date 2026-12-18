@@ -34,5 +34,5 @@ export function additionalDocument(path,example=false){
 export function itemizedCreditDocument(example=false){
  const data=settlementRows(compileSettlement({...common,kind:"credit",creditMode:"itemized",number:"EXAMPLE-013",date:asOf,originalTotal:"1000",priorCredit:"200",originalDate:day,reason:"Fictional returned parts",discount:"10",inclusive:false,lines:[{description:"Replacement parts",quantity:"2",price:"50",taxRate:"10"}]},asOf));
  if(example)return {...data,totals:[],notice:"FICTIONAL EXAMPLE - NOT A REAL TRANSACTION. "+data.notice};
- return {rows:data.rows.map((r,i)=>i===0?r:[r[0],""]),items:[data.items[0],...Array.from({length:5},()=>data.items[0].map(()=>""))],totals:[],notes:"",notice:"Blank manual template. Calculate and verify the credit, original tax terms and previous credits before issuing. Does not update an invoice ledger."};
+ return {rows:data.rows.map((r,i)=>i===0?r:[r[0],""]),items:[data.items[0],...Array.from({length:5},()=>data.items[0].map(()=>""))],totals:[],notes:"",notice:"Manual only. Verify credit, original tax terms and prior credits. Does not update the ledger."};
 }
