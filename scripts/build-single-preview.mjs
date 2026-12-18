@@ -1,3 +1,4 @@
+import {supportFooter,supportPage,supportPaths} from "../src/public/support-pages.mjs";
 import {verifyLibraryIndex} from "./library-search-index.mjs";
 import {assembleA7s} from "./assemble-a7s-ui.mjs";
 import assert from "node:assert/strict";
@@ -88,12 +89,23 @@ try{
  }
  await verifyLibraryIndex(stage);
  await assembleA7s(stage);
+ // Public support links are local, not injected into exported documents.
+ for(const f of (await files(stage)).filter(f=>f.endsWith(".html")&&!f.startsWith(privateStage+"/"))){
+  let h=await read(f);
+  h=h.replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/i,"");
+  await writeFile(f,h.replace("</body>",supportFooter()+"</body>"));
+ }
+ for(const path of supportPaths){
+  const dest=join(stage,path);await mkdir(dest,{recursive:true});
+  await writeFile(join(dest,"index.html"),supportPage(path));
+ }
  const root=resolve(stage),origin="https://preview.invalid";
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html"))){
   const p="/"+relative(stage,f).replace(/(^|\/)index\.html$/,"$1"),html=await read(f);
   assert.match(html,/<meta name="robots" content="noindex,nofollow">/,p);
   for(const m of html.matchAll(/\b(?:href|src|action)="([^"]+)"/g)){
    const u=new URL(m[1],origin+p);
+   if(p==="/contact/"&&m[1]==="https://github.com/garrison2025/Business-Document-Studio")continue;
    assert.equal(u.origin,origin,p+" unsupported origin");
    const dest=resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));
    assert.ok(dest.startsWith(root+"/")&&(await stat(dest)).isFile(),p+" broken target "+u.pathname);

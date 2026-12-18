@@ -62,6 +62,27 @@ try{
   assert.equal(await p.locator("#tool-directory .tool").first().evaluate(e=>getComputedStyle(e).borderRadius),"0px");
   if(width===390||width===1440)await p.locator("#tool-directory").screenshot({path:"artifacts/browser/stationery-directory-"+width+".png"});
  }
+ // Directory enhancement must not hide the static links when JS fails.
+ const query=p.getByRole("searchbox",{name:"Find a document maker"});
+ for(const width of [320,390,1440]){
+  await p.setViewportSize({width,height:844});
+  await query.fill("auto repair");
+  assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),2);
+  assert.equal(await p.getByRole("status").filter({hasText:"2 matching tools"}).count(),1);
+  await query.fill("no-such-document-xyz");
+  assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),0);
+  await p.getByRole("button",{name:"Clear",exact:true}).click();
+  assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),70);
+  assert.equal(await query.evaluate(e=>document.activeElement===e),true);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ for(const path of ["/about/","/privacy/","/terms/","/help/","/contact/"]){
+  const response=await p.goto(base+path);assert.equal(response.status(),200);
+  assert.match(response.headers()["x-robots-tag"],/noindex/);
+  assert.equal(await p.locator("main h1").count(),1);
+  assert.equal(await p.getByRole("navigation",{name:"Site information"}).getByRole("link").count(),5);
+ }
+ await p.goto(base+"/");
  await p.setViewportSize({width:390,height:844});
  await p.locator("#stationery-kind").selectOption("/workspace/quote-generator/");
  assert.equal(await p.locator("#stationery-create").getAttribute("href"),"/workspace/quote-generator/");
@@ -382,6 +403,13 @@ try{
  assert.equal(await p.locator("#kind").inputValue(),"invoice");
  for(const [id,v] of [["business","Synthetic QA"],["customer","Synthetic Contact"],["number","SYNTHQA-1"]])await p.locator("#"+id).fill(v);
  await p.locator('[data-key="description"]').fill("Local test line");await p.locator('[data-key="price"]').fill("93.50");
+ const quantity=p.locator('[data-key="quantity"]');
+ await quantity.fill("-1");
+ assert.match(await p.locator("#error").textContent(),/Line 1: quantity.*non-negative/);
+ assert.equal(await p.locator("#pdf").isEnabled(),false);
+ await quantity.fill("1");
+ assert.equal(await p.locator("#error").textContent(),"");
+ assert.equal(await p.locator("#totals dd").last().textContent(),"USD 93.50");
  for(const w of [320,390]){
   await p.setViewportSize({width:w,height:740});
   const kind=p.locator("#kind");await kind.focus();

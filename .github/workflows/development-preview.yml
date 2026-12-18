@@ -19,6 +19,7 @@ jobs:
           node-version: '22'
       - run: npm test
       - run: npm run build
+      - run: node scripts/release-readiness.mjs
       - run: npm run build:site-preview
       - run: node scripts/audit-page-routing.mjs
       - run: node scripts/capture-keyword-evidence.mjs
@@ -26,7 +27,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: public-page-keyword-evidence
-          path: artifacts/keyword-evidence/
+          path: |
+            artifacts/keyword-evidence/
+            artifacts/release/
           if-no-files-found: error
           retention-days: 7
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1

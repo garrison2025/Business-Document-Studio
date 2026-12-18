@@ -12,7 +12,7 @@ const documents=[
 const route=slug=>'/workspace/'+slug+'/';
 export function brandHome(directoryMarkup=""){
  const options=documents.map(([name,,slug])=>'<option value="'+route(slug)+'">'+name+'</option>').join('');
- const cards=documents.map(([name,asset,slug])=>'<a class="stationery-document" href="'+route(slug)+'"><img src="/a7s-ui/brand/'+asset+'.webp" alt="" width="205" height="189" decoding="async"><span>'+name+'</span><span class="stationery-arrow" aria-hidden="true">→</span></a>').join('');
+ const cards=documents.map(([name,asset,slug])=>'<a class="stationery-document" href="'+route(slug)+'"><img src="/a7s-ui/brand/'+asset+'.webp" alt="" width="205" height="189" loading="lazy" decoding="async"><span>'+name+'</span><span class="stationery-arrow" aria-hidden="true">→</span></a>').join('');
  return `<div class="stationery-home">
  ${stationerMasthead(true)}
  <main id="main-content">
@@ -29,7 +29,7 @@ export function brandHome(directoryMarkup=""){
  <div class="stationery-collection-heading"><h2 id="stationery-collection-title">Choose a document</h2><a href="#tool-directory">All document makers <span aria-hidden="true">→</span></a></div>
  <div class="stationery-shelf">${cards}</div>
  </section>
- ${directoryMarkup?`<section id="tool-directory" class="stationery-directory" aria-labelledby="stationery-directory-title"><h2 id="stationery-directory-title">All document makers</h2>${directoryMarkup}</section>`:""}
+ ${directoryMarkup?`<section id="tool-directory" class="stationery-directory" aria-labelledby="stationery-directory-title"><h2 id="stationery-directory-title">All document makers</h2><div class="directory-search" hidden><label for="directory-query">Find a document maker</label><div><input id="directory-query" type="search" placeholder="Search by document, industry or format" autocomplete="off" maxlength="120"><button type="button" id="directory-clear">Clear</button></div><p id="directory-results" role="status" aria-live="polite"></p></div>${directoryMarkup}</section>`:""}
  <div class="stationery-workspace"><a href="/workspace/tracker.html">Invoice tracker</a><a href="/workspace/invoice-templates/">Choose an invoice template</a><a href="/workspace/">Open workspace</a><span>No sign-in. No uploads. Your data stays in this browser.</span></div>
  </main>
  </div><script type="module" src="/a7s-ui/brand/home.mjs"></script>`;
