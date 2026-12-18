@@ -23,7 +23,7 @@ export function brandHome(directoryMarkup=""){
  <p class="stationery-intro">Create professional invoices, estimates,<br class="stationery-break"> quotes and receipts in your browser.</p>
  <div class="stationery-launch"><select id="stationery-kind" aria-label="Document type">${options}</select><a class="stationery-button" id="stationery-create" href="/workspace/invoice-generator/">Create invoice <span aria-hidden="true">→</span></a><a class="stationery-browse" href="/invoice-templates/">Browse templates</a></div>
  </div>
- <img class="stationery-hero-image" src="/a7s-ui/brand/hero-documents.webp" alt="Examples of professional business invoices, estimates, purchase orders and receipts" width="1440" height="1012" fetchpriority="high" decoding="async">
+ <picture class="stationery-hero-art"><source media="(max-width: 720px)" sizes="100vw" srcset="/a7s-ui/brand/hero-documents-480.webp 480w, /a7s-ui/brand/hero-documents-840.webp 840w, /a7s-ui/brand/hero-documents-1200.webp 1200w, /a7s-ui/brand/hero-documents.webp 1440w"><img class="stationery-hero-image" src="/a7s-ui/brand/hero-documents.webp" alt="Examples of professional business invoices, estimates, purchase orders and receipts" width="1440" height="1012" fetchpriority="high" decoding="async"></picture>
  </section>
  <section class="stationery-collection" aria-labelledby="stationery-collection-title">
  <div class="stationery-collection-heading"><h2 id="stationery-collection-title">Choose a document</h2><a href="#tool-directory">All document makers <span aria-hidden="true">→</span></a></div>
