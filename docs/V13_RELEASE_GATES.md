@@ -1,6 +1,16 @@
 # V13 release-gate audit
 Baseline: user-approved V13 / V2.2 plan, sections 03–05, 09–11, 13–18. Scope stays 69 tools + one template directory + three merged presets, 917 candidate keywords. Source metrics and full keyword research remain outside this public repository. This is a gap ledger, not production acceptance.
 
+## G08: assembled Stationer performance lab
+
+The CI performance check now serves `npm run build`'s `dist/site` on loopback with the generated Pages response headers. The old separately built public/private previews are still used by their own regression tests, not as a stand-in for the deployed UI. The lab samples all 71 public entries (homepage plus 70 routes) and ten representative `/workspace/` entries in cold 390px Chromium, with 4× CPU slowdown and a 1.6 Mbps simulated downlink. It feeds back 50 real invoice rows and checks that editing a line recalculates the total.
+
+The lab fails on missing measurements or Stationer markup, runtime/resource errors, and public initial JS above 100 KiB estimated gzip. It reports single-run LCP and CLS against the V13 target values separately, without treating these noisy samples as a timing pass/fail for the release. The 50-line synchronous input-handler durations are not INP. No public traffic, real users, CDN latency, ads, or p75 field Core Web Vitals are represented. Eager export modules are itemized per route; the Quick Create editor still requests PDF/Office export modules on initial load, so on-demand exports are not accepted by this change.
+
+The first local run against main `68367c5` (Chromium 141.0.7390.37, 81 routes) had no hard failures. The homepage had the only lab target observation (LCP 2.572s, CLS 0.07813). The public template directory had the largest initial public JS (76,780 B gzip). The invoice editor loaded 242,224 B initial JS gzip; `pdf-font-data.mjs` alone was 148,916 B gzip. The template workspace loaded 3,199 B initial JS gzip and did not request those export assets initially. These are single-run baseline observations, not a release acceptance.
+
+Reproduce with `npm run build` and `node scripts/performance-lab.mjs` after installing the repository CI's Playwright/Chromium version. The evidence artifact is `artifacts/browser/performance-lab.json`.
+
 ## Current development evidence — d7c24d3
 
 [Development preview CI 49725915254](https://github.com/garrison2025/Business-Document-Studio/actions/runs/49725915254) passed on `development/v2-2` at `d7c24d35e80b7164f618a78ed201ff83d4295fae` (draft [PR #1](https://github.com/garrison2025/Business-Document-Studio/pull/1)). It covers unit tests, preview builds, routing and SEO preflight, browser smoke and engine matrix, lab performance, Office package structure, and PDF round-trip. [CI 49725217918](https://github.com/garrison2025/Business-Document-Studio/actions/runs/49725217918) verifies the preceding XLSX register/PDF-manifest revision. The following is development evidence, not a release decision.
