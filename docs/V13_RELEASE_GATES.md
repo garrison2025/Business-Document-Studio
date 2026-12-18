@@ -88,3 +88,38 @@ V0.45: V0.44 Office package audit 92/92 passed, three dynamic DOCX render fixtur
 V0.46: G08 cold-context throttled Chromium lab audit added for all public entries and seven representative private routes. LCP <=2500ms, CLS <=0.1 and public gzip JS <=100KiB checked; CSS/JS sizes and 50-row synchronous input handler recorded. Single sample, not field INP, no production CDN or ads. Pending CI evidence; no release approval.
 
 V0.47: V0.46 CI 49685767023 failed only reported performance threshold on private /invoice-templates/ (CLS 0.33281, LCP 388ms, JS gzip 166210 bytes). Initial gallery, classic preview and format-specific actions now build-time HTML; export modules loaded on click. No threshold change. Fresh CI required; Office/PDF steps skipped in failed run.
+
+## Stationer public usability and commercial readiness (2026-12-19)
+
+The assembled site includes a local, keyboard-accessible directory filter over the
+existing 70 tools, five factual support pages outside the SEO scope, better industry
+descriptions derived from real preset fields and charges, and more specific amount
+input errors. No calculation, ledger, export or storage schema changed.
+
+Run `npm run build && node scripts/release-readiness.mjs` to inspect each generated
+public/private route pair and the actual linked downloadable files. The report
+separates generated artifacts from full implementation/intent/production acceptance.
+The 70 route approval flags remain false by design until the remaining release gates
+are demonstrated. No live sitemap is emitted and no canonical host is presumed.
+
+### Search publication sequence (not enabled by this change)
+1. Confirm the production HTTPS domain and permanent redirect policy, then review
+   each intended page against a current US desktop SERP, its original content,
+   downloads and functional behavior. Record evidence per route; individually
+   approve the 14 conditional routes only after their intent gate passes.
+2. Generate self-referential canonical and og:url for the approved host and include
+   only accepted public routes in the sitemap. Apply both HTML and HTTP robots
+   rules consistently. Keep every workspace route, 404, and unaccepted public route
+   noindex. Crawl and inspect actual status/headers before submitting the sitemap.
+3. The current single origin must remain free of analytics, advertising and other
+   third-party scripts. For ads, first deploy a separate HTTPS workspace origin
+   using the existing two-origin build as a starting point, preserve restrictive
+   private CSP, and adapt the shared Stationer shell/links without passing any
+   document data across origins. Validate import/export of a synthetic backup and
+   test network calls, origin isolation, all private entry links and response
+   headers. Existing real users must export and verify backups before an origin
+   change. Only after evidence of isolation and approval may the public origin
+   receive a reviewed ad integration; do not place ads on the private origin.
+4. Verify real Microsoft Word/Excel and Google Docs/Sheets compatibility and live
+   browser/field performance rather than treating package structure or lab metrics
+   as complete release acceptance.

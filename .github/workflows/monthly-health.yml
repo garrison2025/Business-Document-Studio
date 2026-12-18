@@ -26,6 +26,8 @@ jobs:
         run: npm test
       - name: Build the Cloudflare Pages candidate
         run: npm run build
+      - name: Generate route readiness evidence
+        run: node scripts/release-readiness.mjs
       - name: Verify the deployable dist/site package
         run: |
           node --input-type=module <<'NODE'
