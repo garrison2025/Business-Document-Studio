@@ -7,7 +7,7 @@ Do not merge overlapping PRs independently.
 ## Implemented
 - Versioned workspace backup and atomic formal replacement workflow; reject unsupported attachment data before normalization rather than silently dropping it.
 - Reverse markup calculator when selling price is known.
-- Stable optional line identity survives reorder, backup and spreadsheet formula export; old documents retain their original positional ordering when no identities are present. Generic editor adds move/duplicate controls.
+- Stable optional line identity survives reorder, backup and spreadsheet formula export; old documents retain their original positional ordering when no identities are present. Generic and industry editors add move/duplicate controls.
 - Optional business/customer address, phone and email in generic editor, preview and document exports.
 - Reusable party contact shortcuts with backup round-trip, removal of stale contact fields when switching parties. Row action undo/redo (cleared when manually editing a row); searchable workspace style gallery.
 - Twelve selectable visual styles, preview/PDF/Word palette updates.
@@ -16,13 +16,13 @@ Do not merge overlapping PRs independently.
 - Build-time relative module resolution validation.
 
 ## Evidence
-Local node tests: 285 passed. Site preview builds 70 public and 70 workspace tool routes.
+Local node tests: 286 passed. Site preview builds 70 public and 70 workspace tool routes.
 Prior route/keyword/static SEO checks: 917 mappings, 161 download paths; 51 built modules and 148 resolved local imports.
 Real-browser regression on this integrated candidate still requires CI.
 
 ## Remaining release gates
 - Full attachment storage/round-trip (safe rejection is not attachment support).
-- Automated document numbering/reservation, industry-specific adjustments and line editing, comprehensive public directory filtering.
+- Automated document numbering/reservation, industry-specific adjustment workflow, comprehensive public directory filtering.
 - Native Office and browser/device visual/interaction coverage including export pagination and all styles.
 - Live search-intent/SERP validation and final canonical/sitemap/indexability review.
 - Advertising isolation design and release validation; do not enable ads in a sensitive local-document workspace.

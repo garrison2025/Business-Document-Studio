@@ -21,3 +21,11 @@ test("logo conversion, backup and explicit removal",()=>{
  const damaged=JSON.parse(makeDocumentBackup([e],[],day));damaged.documents[0].industryInput.logo="AAAA";
  assert.throws(()=>parseDocumentBackup(JSON.stringify(damaged),day),/Invalid PNG logo/);
 });
+
+test("industry document stable IDs keep minor-unit total and survive backup",()=>{
+ const a={...input.lines[0],id:"0000",description:"Taxable",quantity:"1",price:".05",taxRate:"10"},b={...a,id:"0001",description:"Exempt",taxRate:"0"};
+ const d={...input,discount:".01",lines:[a,b]},before=canonicalIndustry(d),after=canonicalIndustry({...d,lines:[b,a]});
+ assert.equal(before.compiled.totals.total,"0.09");assert.equal(after.compiled.totals.total,"0.09");
+ const record=newIndustry({...d,lines:[b,a]},"stable-industry");const parsed=parseDocumentBackup(makeDocumentBackup([record],[],day),day);
+ assert.deepEqual(parsed.documents[0].industryInput.lines.map(l=>l.id),["0001","0000"]);
+});
