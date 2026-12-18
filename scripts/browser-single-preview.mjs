@@ -34,7 +34,11 @@ try{
   tint:"rgb(244, 232, 220)",ink:"rgb(37, 35, 35)",muted:"rgb(93, 84, 82)",brand:"rgb(180, 68, 15)"
  };
  async function checkScreenColors(where,selector,field,value){
-  const colors=await p.locator(selector).evaluateAll((elements,what)=>elements.map(x=>getComputedStyle(x)[what]),field);
+  // Media state/disabled bindings can be updated before Chromium's next style pass.
+  const colors=await p.locator(selector).evaluateAll(async(elements,what)=>{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   return elements.filter(x=>x.isConnected).map(x=>getComputedStyle(x)[what]);
+  },field);
   for(const got of colors)assert.equal(got,value,where+" "+selector+" "+field);
   return colors.length;
  }
@@ -89,6 +93,7 @@ try{
  await p.locator("#main-content:not([inert])").waitFor();
  assert.equal(await checkScreenColors("invoice workbench","#paper th","backgroundColor",warm.tint)>0,true);
  await p.emulateMedia({media:"print"});
+ await p.waitForFunction(()=>matchMedia("print").matches&&!matchMedia("screen").matches&&getComputedStyle(document.querySelector("#paper th")).backgroundColor==="rgb(32, 52, 73)",null,{timeout:5000});
  assert.equal(await checkScreenColors("invoice print","#paper th","backgroundColor","rgb(32, 52, 73)")>0,true);
  await p.emulateMedia({media:"screen"});
  await p.setViewportSize({width:320,height:540});
