@@ -16,8 +16,8 @@ function addTrackedEvent(record,event,asOf,{allowAdvance=false}={}){
  if(event.advanceDocumentId!==undefined){if(!allowAdvance||record.events.some(x=>x.advanceDocumentId))throw Error("Pre-issue deposit can only be linked once at issuance.");e.advanceDocumentId=event.advanceDocumentId;}
  if(event.kind==="credit"&&event.reason!==undefined){
   e.reason=text(event.reason,500);e.reference=text(event.reference,120);
-  const key=e.reference.normalize("NFKC").toLowerCase();
-  if(record.events.some(x=>x.kind==="credit"&&x.reference.normalize("NFKC").toLowerCase()===key))throw Error("Credit note reference already exists for this invoice.");
+  const key=e.reference.normalize("NFKC").trim().toLowerCase();
+  if(record.events.some(x=>x.kind==="credit"&&x.reference.normalize("NFKC").trim().toLowerCase()===key))throw Error("Credit note reference already exists for this invoice.");
  }
  const events=appendEvent(record,record.events,e,asOf);return {...record,events,revision:record.revision+1};
 }

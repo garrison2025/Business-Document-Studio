@@ -32,8 +32,10 @@ Do not merge overlapping PRs independently.
 
 - Standalone credit memo now offers amount-only and itemized modes, with exact invoice-engine discount/tax calculation, tax-inclusive or exclusive pricing, and a remaining-credit limit based on the user-entered original amount and prior credits. Editing invalidates explicit confirmation. Public credit-note route adds blank itemized DOCX and manual XLSX. These files rendered as one page each in LibreOffice; this workflow does not reconcile original invoice lines or write credits into the tracker. Added regressions for itemized totals and mode switching; fixed cash receipt browser test to reconfirm after editing purpose (expected safety behavior).
 
+- Tracker transaction confirmation is cleared when amount/date/method/reference/reason/original event changes, when refreshing, when invoice revisions change, and on every submission attempt. Switching invoice clears transaction and void fields; void edits clear their own confirmation. Refund/reversal selection is explicit if multiple original transactions exist. Normalization trims legacy reference whitespace in duplicate credit checks; new credits still require number and reason. Browser regression covers edited amounts, no unintended payment, cross-invoice changes, and changed void reasons.
+
 ## Evidence
-Local node tests: 303 passed. Site preview builds 70 public and 70 workspace tool routes.
+Local node tests: 304 passed. Site preview builds 70 public and 70 workspace tool routes.
 Latest route/SEO checks: 70/70 public and workspace routes, 183 download links; 56 built modules and 167 resolved local imports in both clean builds. All public routes remain non-indexable.
 Prior candidate (8b3de3c) passed the full GitHub CI including browser matrix, performance, Office package structure and PDF form round-trip. The new work reduction candidate requires its own CI.
 
