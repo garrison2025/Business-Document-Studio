@@ -19,3 +19,5 @@ test("restore refuses unsupported attachments before canonicalization drops them
  assert.deepEqual(parseDocumentBackup(v4,day).settings,{theme:"dark"});
  assert.throws(()=>parseDocumentBackup(JSON.stringify({...JSON.parse(v4),attachments:fixture}),day),/File attachments cannot be restored/);
 });
+
+test("shortcut contact data roundtrips in schema 6",()=>{const entry=party("customer","Client",{customerAddress:"1 Main St",customerEmail:"client@example.com",businessPhone:"never"});const raw=makeDocumentBackup([],[],day,[],{library:[entry],quickDraft:null});assert.equal(JSON.parse(raw).schemaVersion,6);assert.deepEqual(parseDocumentBackup(raw,day).library,[entry]);assert.equal(entry.businessPhone,undefined);assert.equal(entry.customerAddress,"1 Main St")});

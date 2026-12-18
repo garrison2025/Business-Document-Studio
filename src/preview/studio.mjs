@@ -23,6 +23,9 @@ const $=id=>document.getElementById(id), ids=["kind","currency","style","busines
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 const contactIds=Object.keys(contactFields);
 let logo,logoRevision=0;
+let undoLines=[],redoLines=[];
+function rememberLines(){undoLines.push(read().lines);if(undoLines.length>30)undoLines.shift();redoLines=[]}
+function restoreLines(from,to){if(!from.length)return;to.push(read().lines);const lines=from.pop();$("items").replaceChildren();lines.forEach(addLine);render()}
 function keepLineIds(){const rows=[...$("items").children],used=new Set(rows.map(r=>r.dataset.lineId).filter(Boolean));rows.forEach((r,i)=>{if(!r.dataset.lineId){let id=String(i).padStart(4,"0");if(used.has(id))id="z"+crypto.randomUUID();r.dataset.lineId=id;used.add(id)}})}
 let proposalSource=null,replacementSource=null,replacementPending=null;
 let documents=[];
@@ -38,7 +41,7 @@ function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
   const restoreFocus=e.detail===0&&document.activeElement===b;
   const adjacent=r.nextElementSibling||r.previousElementSibling;
   const items=$("items");
-  r.remove();if(!items.children.length)addLine();render();
+  rememberLines();r.remove();if(!items.children.length)addLine();render();
   if(restoreFocus){
    const description=(adjacent||items.firstElementChild)?.querySelector('[data-key="description"]');
    if(description){
@@ -50,14 +53,14 @@ function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
  };r.append(b);
  const edits=document.createElement("div");edits.className="line-edit-controls";
  for(const [name,label,action] of [["Move up","Move line up",()=>{const prev=r.previousElementSibling;if(prev){keepLineIds();r.parentElement.insertBefore(r,prev)}}],["Move down","Move line down",()=>{const next=r.nextElementSibling;if(next){keepLineIds();r.parentElement.insertBefore(next,r)}}],["Duplicate","Duplicate line",()=>{if($("items").children.length>=1000)return;keepLineIds();const line=read().lines[[...$("items").children].indexOf(r)];addLine({...line,id:"z"+crypto.randomUUID()});r.after($("items").lastElementChild)}]]){
-  const button=document.createElement("button");button.type="button";button.textContent=name;button.setAttribute("aria-label",label);button.onclick=()=>{action();render();button.focus({preventScroll:true})};edits.append(button);
+  const button=document.createElement("button");button.type="button";button.textContent=name;button.setAttribute("aria-label",label);button.onclick=()=>{rememberLines();action();render();button.focus({preventScroll:true})};edits.append(button);
  }r.append(edits);$("items").append(r)
 }
 function read(){return {...(logo?{logo}:{}),...Object.fromEntries(ids.map(id=>[id,$(id).value])),...Object.fromEntries(contactIds.filter(id=>$(id).value).map(id=>[id,$(id).value])),inclusive:$("inclusive").checked,example,lines:Array.from($("items").children,r=>{const l=Object.fromEntries(Array.from(r.querySelectorAll("input[data-key]"),i=>[i.dataset.key,i.value]));if(r.dataset.lineId)l.id=r.dataset.lineId;const mode=r.querySelector("[data-discount-mode]").value,value=r.querySelector("[data-discount-value]").value;if(mode==="amount")l.lineDiscount=value;else if(mode==="percent")l.discountPercent=value;return l})}}
 function calc(d){if(!["invoice","estimate","quote"].includes(d.kind)||!["USD","EUR","GBP","CAD","AUD","JPY","KWD"].includes(d.currency))throw Error("Invalid document type or currency.");dueDate({date:d.issueDate,net_days:0});dueDate({date:d.dueDate,net_days:0});if(d.dueDate<d.issueDate)throw Error("Due date / validity cannot precede issue date.");const dp=precision(d.currency);return invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp,details:true})}
 function render(){const d=current=read(),img=$("pvLogo");img.hidden=!logo;if(logo){const url="data:image/png;base64,"+logo;if(img.getAttribute("src")!==url)img.src=url}else img.removeAttribute("src");$("paper").className="paper "+d.style;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;$("pvExample").hidden=!example&&!isReplacementDraft();$("pvExample").textContent=isReplacementDraft()?"REPLACEMENT DRAFT — NOT ISSUED":"EXAMPLE — NOT A REAL TRANSACTION";for(const side of ["business","customer"]){const el=$(side==="business"?"pvBusinessContact":"pvCustomerContact");el.textContent=contactText(d,side);el.hidden=!el.textContent;}$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [(l.description||"Item")+(l.discountPercent!==undefined||l.lineDiscount!==undefined?" · discount "+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+" ("+snapshot.line_discounts[i]+")":""),l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Line discounts",snapshot.line_discount_total],["Document discount",snapshot.document_discount],["Shipping",snapshot.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=e.message||"Check amounts and dates."}for(const id of ["print","pdf","docx","xlsx","documentZip"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo||isReplacementDraft();$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||isReplacementDraft()||!formulaCompatible(d);$("xlsxFormula").title=d.lines.some(l=>l.lineDiscount!==undefined||l.discountPercent!==undefined)?"Line discounts: use Excel snapshot. Editable formulas do not support this mode.":"Editable formulas with allocated document discount; numeric range limits apply.";$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy||isReplacementDraft()&&!replacementWritesEnabled;updateDocumentControls();scheduleAutosave()}
 function blank(){return {kind:"invoice",currency:"USD",style:"classic",business:"",customer:"",number:"",issueDate:today(),dueDate:dueDate({date:today(),net_days:30}),discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"",quantity:"1",price:"0",taxRate:"0"}]}}
-function apply(d){logoRevision++;logo=d.logo;$("documentLogo").value="";$("logoStatus").textContent="";for(const id of ids)$(id).value=d[id];for(const id of contactIds)$(id).value=d[id]||"";$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
+function apply(d){undoLines=[];redoLines=[];logoRevision++;logo=d.logo;$("documentLogo").value="";$("logoStatus").textContent="";for(const id of ids)$(id).value=d[id];for(const id of contactIds)$(id).value=d[id]||"";$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
 function validate(d){return cleanDocument(d)}
 async function store(mode,fn){const conn=await openWorkspace();try{return await new Promise((resolve,reject)=>{const tx=conn.transaction("workspace",mode),req=fn(tx.objectStore("workspace"));tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error||Error("Transaction aborted"));tx.onerror=()=>reject(tx.error||Error("Storage failed"))})}finally{conn.close()}}
 const quickRaceMessage="The saved quick draft changed in another tab or was restored from backup. Your current form was not changed. To keep your edits separately, use Save in the document library. To reload the shared draft, use Restore.";
@@ -90,7 +93,8 @@ const isReplacementDraft=()=>activeDocument?.status==="draft"&&!!activeDocument.
 function ready(review=false){render();if(!snapshot||example||activeDocument?.voidInfo||isReplacementDraft()&&!review)return false;if(!current.business.trim()||!current.customer.trim()||!current.number.trim()||current.lines.some(l=>!l.description.trim())){const alert=$("error");alert.textContent="Enter both parties, a document number and every line description.";alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"});return false}return true}
 function download(bytes,type,ext){const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement("a");a.href=url;a.download=(current.number.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,60)||"document")+"."+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);status("File generated locally. Check your downloads.")}
 $("sample").onclick=()=>{if(activeDocument){status("Start a new document before loading an example.");return}if(example){apply(blank());return}if((current.business||current.customer||current.lines.some(l=>l.description))&&!confirm("Replace the current form with an example? The saved draft will not change."))return;apply({...blank(),example:true,style:"modern",business:"Northstar Services (example)",customer:"Example customer",number:"EXAMPLE-001",notes:"Illustrative example only.",lines:[{description:"Labor",quantity:"4",price:"80",taxRate:"0"},{description:"Materials",quantity:"1",price:"125",taxRate:"8"}]})};
-$("add").onclick=()=>{const hasIDs=[...$("items").children].some(r=>r.dataset.lineId);addLine();if(hasIDs)keepLineIds();render()};document.addEventListener("input",e=>{if(e.target.matches("input,textarea,select"))render()});document.addEventListener("change",e=>{if(e.target.matches("select,input[type=checkbox]"))render()});$("theme").onclick=async()=>{
+$("undoLines").onclick=()=>restoreLines(undoLines,redoLines);$("redoLines").onclick=()=>restoreLines(redoLines,undoLines);
+$("add").onclick=()=>{if($("items").children.length>=1000)return;rememberLines();const hasIDs=[...$("items").children].some(r=>r.dataset.lineId);addLine();if(hasIDs)keepLineIds();render()};document.addEventListener("input",e=>{if(e.target.matches("input,textarea,select")){if(e.target.closest("#items")){redoLines=[];undoLines=[]}render()}});document.addEventListener("change",e=>{if(e.target.matches("select,input[type=checkbox]"))render()});$("theme").onclick=async()=>{
  if(themeBusy||documentBusy)return;
  const previous=document.body.classList.contains("dark")?"dark":"light",next=previous==="dark"?"light":"dark";
  themeBusy=true;syncThemeButton();applyTheme(next);
@@ -164,7 +168,7 @@ async function refreshLibrary(){library=await listLibrary();fillLibrary()}
 async function libraryAction(fn){try{if(example)throw Error("Clear example mode before editing saved details.");await fn();await refreshLibrary();libStatus("Local library updated.")}catch(e){libStatus(e.name==="ConstraintError"?"Entry already exists. Remove it first to change saved values.":e.message)}}
 function selectedEntry(id){const e=library.find(x=>x.key===$(id).value);if(!e)throw Error("Select a saved entry first.");return e}
 for(const [kind,label] of [["business","Business"],["customer","Customer"]]){
- $("save"+label).onclick=()=>libraryAction(()=>addParty(kind,$(kind).value));
+ $("save"+label).onclick=()=>libraryAction(()=>addParty(kind,$(kind).value,read()));
  $("use"+label).onclick=()=>{
   try{
    if(example)throw Error("Clear example mode first.");
@@ -172,18 +176,18 @@ for(const [kind,label] of [["business","Business"],["customer","Customer"]]){
    const switchedBusiness=kind==="business"&&$(kind).value.trim().normalize("NFKC").toLowerCase()!==entry.name.normalize("NFKC").toLowerCase();
    const removedLogo=switchedBusiness&&Boolean(logo);
    if(switchedBusiness){
-    // A company shortcut stores a name only. Do not attach the old logo to a different business.
+    // A company shortcut does not store the logo. Do not attach the old logo to a different business.
     logoRevision++;logo=undefined;$("documentLogo").value="";
     $("logoStatus").textContent=removedLogo?"Logo removed when switching businesses.":"";
    }
-   $(kind).value=entry.name;render();
+   $(kind).value=entry.name;for(const id of contactIds.filter(id=>id.startsWith(kind)))$(id).value=entry[id]||"";render();
    libStatus("Saved "+kind+" applied."+(removedLogo?" The previous business logo was removed.":""));
   }catch(e){libStatus(e.message)}
  };
  $("delete"+label).onclick=()=>libraryAction(async()=>{const e=selectedEntry("saved"+label);if(!confirm("Remove this saved shortcut? Existing documents stay unchanged."))return;await deleteEntry(e.key)});
 }
 $("saveService").onclick=()=>libraryAction(()=>addCatalog(read().lines[0],$("currency").value));
-$("useService").onclick=()=>{try{if(example)throw Error("Clear example mode first.");const e=selectedEntry("savedService");if(e.currency!==$("currency").value)throw Error("Currency mismatch");if($("items").children.length>=1000)throw Error("Line limit reached.");addLine({description:e.description,quantity:"1",price:e.price,taxRate:e.taxRate});if([...$("items").children].some(r=>r.dataset.lineId))keepLineIds();render();libStatus("Saved service added.")}catch(e){libStatus(e.message)}};
+$("useService").onclick=()=>{try{if(example)throw Error("Clear example mode first.");const e=selectedEntry("savedService");if(e.currency!==$("currency").value)throw Error("Currency mismatch");if($("items").children.length>=1000)throw Error("Line limit reached.");rememberLines();addLine({description:e.description,quantity:"1",price:e.price,taxRate:e.taxRate});if([...$("items").children].some(r=>r.dataset.lineId))keepLineIds();render();libStatus("Saved service added.")}catch(e){libStatus(e.message)}};
 $("deleteService").onclick=()=>libraryAction(async()=>{const e=selectedEntry("savedService");if(!confirm("Remove this saved service? Existing documents stay unchanged."))return;await deleteEntry(e.key)});
 $("currency").addEventListener("change",fillLibrary);$("libraryPanel").addEventListener("toggle",()=>{if($("libraryPanel").open)refreshLibrary().catch(e=>libStatus(e.message))});
 
@@ -208,7 +212,7 @@ function updateDocumentControls(){
  $("documentLogo").disabled=locked||example||!!activeDocument?.workOrderId;$("clearLogo").disabled=$("documentLogo").disabled||!logo;
  $("kind").disabled=!!activeDocument||documentBusy;
  for(const id of [...ids.filter(x=>x!=="kind"),...contactIds])$(id).disabled=locked||!!activeDocument?.workOrderId&&!["number","issueDate","dueDate","style"].includes(id);
- $("inclusive").disabled=locked||!!activeDocument?.workOrderId;$("add").disabled=locked||!!activeDocument?.workOrderId;
+ $("inclusive").disabled=locked||!!activeDocument?.workOrderId;$("add").disabled=locked||!!activeDocument?.workOrderId;$("undoLines").disabled=$("add").disabled||!undoLines.length;$("redoLines").disabled=$("add").disabled||!redoLines.length;
  for(const e of $("items").querySelectorAll("input,button,select"))e.disabled=locked||!!activeDocument?.workOrderId||e.hasAttribute("data-discount-value")&&e.parentElement.parentElement.querySelector("[data-discount-mode]").value==="none";
  $("sample").disabled=!!activeDocument||documentBusy;$("save").disabled=!!activeDocument||documentBusy;$("restore").disabled=!!activeDocument||documentBusy;
  $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;

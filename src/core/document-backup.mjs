@@ -85,7 +85,7 @@ function validateGraph(documents,invoices,asOf){
 function workspaceData(entries,quickDraft){
  if(!Array.isArray(entries)||entries.length>MAX_RECORDS)throw Error("Invalid shortcut library or record count");
  const keys=new Set(),library=entries.map(v=>{
-  obj(v);const e=v.kind==="catalog"?catalog(v,v.currency):party(v.kind,v.name);
+  obj(v);const e=v.kind==="catalog"?catalog(v,v.currency):party(v.kind,v.name,v);
   if(v.key!==e.key||keys.has(e.key))throw Error("Invalid or duplicate saved shortcut key");keys.add(e.key);return e;
  });
  let draft=null;if(quickDraft!==null){obj(quickDraft);draft=cleanDocument(quickDraft);}
