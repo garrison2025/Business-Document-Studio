@@ -24,6 +24,9 @@
 .stationery-launch select{font:600 16px/1.25 Arial,sans-serif;min-height:50px;max-width:180px;padding:11px 35px 11px 15px;background:var(--paper);color:var(--ink);border:1px solid #9b9081;border-radius:6px}
 .stationery-launch .stationery-button{min-height:50px}
 .stationery-browse{margin-left:10px;border-bottom:1px solid currentColor;font-size:17px;white-space:nowrap}
+.stationery-hero-art{display:contents}
+/* The source selects a file; it must not occupy a grid or flex slot. */
+.stationery-hero-art>source{display:none}
 .stationery-hero-image{display:block;width:100%;height:100%;object-fit:cover;object-position:center;min-height:0;max-height:620px;mask-image:linear-gradient(to right,transparent 0%,black 8%,black 100%);}
 .stationery-collection{margin:0 var(--gutter);padding:20px 0 40px;border-top:1px solid var(--line)}
 .stationery-collection-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 28px}
