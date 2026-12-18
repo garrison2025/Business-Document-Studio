@@ -18,6 +18,7 @@ function canonicalIndustry(input){
  d.lines=input.lines.map(x=>{
   const line=Object.fromEntries(Object.entries({category:64,description:500,quantity:25,price:25,taxRate:25}).map(([k,n])=>[k,val(x?.[k],n)]));
   if(!p.charges.some(c=>c[0]===line.category))throw Error("Invalid industry category");
+  if(x.id!==undefined){if(typeof x.id!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(x.id))throw Error("Invalid line ID");line.id=x.id;}
   if(x.lineDiscount!==undefined&&x.lineDiscount!=="0")line.lineDiscount=val(x.lineDiscount,25);
   line.source=val(x.source||"manual",20);
   if(!["manual","profile","roof-area"].includes(line.source))throw Error("Invalid quantity source");
@@ -28,7 +29,7 @@ function canonicalIndustry(input){
  if(input.logo!==undefined){logoData(input.logo);d.logo=input.logo}
  const compiled=compileIndustry({...d,number:d.number.trim()?d.number:"UNNUMBERED DRAFT"});
  // Canonical projection retains exact computed amounts, not arbitrary metadata.
- const projection=cleanDocument({kind:compiled.kind,currency:compiled.currency,style:"classic",business:compiled.business,customer:compiled.customer,number:d.number.trim(),issueDate:compiled.date,dueDate:compiled.target,discount:compiled.discount,shipping:"0",shippingRate:"0",notes:compiled.notes,inclusive:compiled.inclusive,example:false,...(d.logo?{logo:d.logo}:{}),lines:compiled.lines.map(({description,quantity,price,taxRate,lineDiscount})=>({description,quantity,price,taxRate,...(lineDiscount!==undefined?{lineDiscount}:{})}))});
+ const projection=cleanDocument({kind:compiled.kind,currency:compiled.currency,style:"classic",business:compiled.business,customer:compiled.customer,number:d.number.trim(),issueDate:compiled.date,dueDate:compiled.target,discount:compiled.discount,shipping:"0",shippingRate:"0",notes:compiled.notes,inclusive:compiled.inclusive,example:false,...(d.logo?{logo:d.logo}:{}),lines:compiled.lines.map(({description,quantity,price,taxRate,lineDiscount,id})=>({description,quantity,price,taxRate,...(id!==undefined?{id}:{}),...(lineDiscount!==undefined?{lineDiscount}:{})}))});
  if(calculate(projection).total!==compiled.totals.total)throw Error("Industry total differs from tracker projection");
  return {input:d,projection,compiled};
 }
@@ -67,17 +68,28 @@ function deriveIndustry(old,target,id,date){
  const n=newIndustry({...d,path:route.path,number:"",date,target:dueDate({date,net_days:30})},id);
  return {...n,rootId:old.rootId,workflowKey:JSON.stringify([old.rootId,n.kind]),sourceDocumentId:old.id,sourceRevision:old.revision};
 }
-function progressContinuation(prior,id,date){
+function buildProgressContinuation(prior,id,date,allowVoidedHistory=false){
  const d=prior?.industryInput;
- if(prior?.status!=="issued"||prior.voidInfo||d?.path!=="/invoice/construction/"||d.mode!=="progress")throw Error("Select an active issued construction progress invoice.");
+ if(prior?.status!=="issued"||prior.voidInfo&&!allowVoidedHistory||d?.path!=="/invoice/construction/"||d.mode!=="progress")throw Error("Select an active issued construction progress invoice.");
  if(date<d.date)throw Error("The next billing date cannot precede the prior invoice.");
  const {progress:p}=canonicalIndustry(d).compiled;
  return {...newIndustry({...d,number:"",date,target:dueDate({date,net_days:30}),progress:{...d.progress,prior_gross:p.cumulative_gross,prior_held:p.held,release:"0"}},id),priorProgressId:prior.id};
 }
+function progressContinuation(prior,id,date){return buildProgressContinuation(prior,id,date)}
 function checkProgressContinuation(prior,next){
  const d=next.industryInput;
  if(!d||prior?.id!==next.priorProgressId||prior.id===next.id)throw Error("Missing prior progress invoice.");
- const expected=progressContinuation(prior,next.id,d.date).industryInput;
+ const historical=!!next.voidInfo;
+ if(prior.voidInfo&&(!historical||next.voidInfo.date>prior.voidInfo.date))throw Error("A voided prior invoice cannot support an active or later-voided billing period.");
+ const expected=buildProgressContinuation(prior,next.id,d.date,historical).industryInput;
  if(["path","mode","business","customer","currency"].some(key=>d[key]!==expected[key])||["site","contract"].some(key=>d.fields[key]!==expected.fields[key])||["contract","prior_gross","prior_held"].some(key=>d.progress[key]!==expected.progress[key]))throw Error("Linked progress invoices must retain the project and prior billed balances.");
 }
-export {progressContinuation,checkProgressContinuation,cleanIndustryHistory,canonicalIndustry,newIndustry,reviseIndustry,industryTargets,deriveIndustry};
+// Historical voids are retained; only non-void successors reserve the next period.
+function hasActiveProgressSuccessor(records,priorId,exceptId=null){
+ return records.some(r=>r.id!==exceptId&&r.priorProgressId===priorId&&!r.voidInfo);
+}
+function assertProgressVoid(records,priorId,voidDate){
+ if(hasActiveProgressSuccessor(records,priorId))throw Error("Resolve the linked later billing period before voiding its prior invoice.");
+ if(records.some(r=>r.priorProgressId===priorId&&r.voidInfo?.date>voidDate))throw Error("The prior invoice cannot be voided before its later billing period was voided.");
+}
+export {hasActiveProgressSuccessor,assertProgressVoid,progressContinuation,checkProgressContinuation,cleanIndustryHistory,canonicalIndustry,newIndustry,reviseIndustry,industryTargets,deriveIndustry};

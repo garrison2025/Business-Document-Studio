@@ -73,3 +73,16 @@ h2{font-size:clamp(20px,2vw,24px);line-height:1.28;letter-spacing:-.015em;overfl
 /* High contrast keyboard focus; respect reduced-motion preference. */
 :focus-visible{outline:3px solid #0e766e;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Public template filtering: no scripts, remote calls, or private data. */
+.industry-filter-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.industry-filter-controls label{display:grid;gap:6px;font-weight:650;min-width:0}
+.industry-filter-controls select{width:100%;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:8px;background:inherit;color:inherit;font:inherit;padding:6px 10px}
+.industry-filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.industry-filter-card{border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+.industry-filter-card h3{font-size:16px;margin:0 0 8px}
+.industry-file-links{display:flex;flex-wrap:wrap;gap:8px}
+.industry-file-links a{display:inline-flex;align-items:center;min-height:44px;font-size:14px}
+.industry-filter-empty{display:none}
+@media(max-width:760px){.industry-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:440px){.industry-filter-controls,.industry-filter-grid{grid-template-columns:minmax(0,1fr)}}

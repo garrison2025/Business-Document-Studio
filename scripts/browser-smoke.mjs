@@ -98,7 +98,7 @@ try{
  await page.locator("#issue").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("already exists"));
  await page.goto(base+"/tracker.html");
  await page.getByRole("button",{name:"View ledger"}).click();
- await page.locator("#amount").fill("20.00");await page.locator("#confirmed").check();await page.locator("#record").click();
+ await page.locator("#amount").fill("21.00");await page.locator("#confirmed").check();await page.locator("#amount").fill("20.00");assert.equal(await page.locator("#confirmed").isChecked(),false);await page.locator("#record").click();await page.waitForFunction(()=>document.querySelector("#trackerError").textContent.includes("Confirm the actual transaction"));assert.equal(await page.getByRole("button",{name:"Receipt",exact:true}).count(),0);await page.locator("#confirmed").check();await page.locator("#record").click();
  await page.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("44.92"));
  await page.locator("#eventKind").selectOption("refund");await page.locator("#amount").fill("5.00");await page.locator("#confirmed").check();await page.locator("#record").click();
  await page.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("49.92"));
@@ -161,13 +161,19 @@ try{
  await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Amount received: USD 100.00/);
  const [receipt]=await Promise.all([page.waitForEvent("download"),page.locator("#stWord").click()]);assert.equal(receipt.suggestedFilename(),"RC-QA.docx");
  const [receiptExcel]=await Promise.all([page.waitForEvent("download"),page.locator("#stExcel").click()]);assert.equal(receiptExcel.suggestedFilename(),"RC-QA.xlsx");
- await page.locator("#stKind").selectOption("cash");await page.locator("#stTendered").fill("120");await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Change returned: 20.00/);
+ await page.locator("#stKind").selectOption("cash");assert.ok(await page.locator("#stPurpose").isVisible());await page.locator("#stPurpose").fill("");await page.locator("#stTendered").fill("120");await page.locator("#stConfirmed").check();assert.ok(await page.locator("#stWord").isDisabled());await page.locator("#stPurpose").fill("QA cash purpose");assert.equal(await page.locator("#stConfirmed").isChecked(),false);await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/QA cash purpose/);assert.match(await page.locator("#stPaper").textContent(),/Change returned: 20.00/);
  await page.locator("#stKind").selectOption("rent");await page.locator("#stProperty").fill("Unit 1");await page.locator("#stRentDue").fill("150");await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Remaining rent: 50.00/);
  await page.locator("#stKind").selectOption("sales");await page.locator('[data-key="description"]').fill("Parts");await page.locator('[data-key="quantity"]').fill("2");await page.locator('[data-key="price"]').fill("50");await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Sale total: 100.00/);
  await page.locator("#stAdd").click();assert.equal(await page.locator("#stConfirmed").isChecked(),false);assert.equal(await page.locator("#stWord").isDisabled(),true);await page.getByRole("button",{name:"Remove item",exact:true}).last().click();await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Sale total: 100.00/);
  await page.locator("#stKind").selectOption("credit");await page.locator("#stOriginalTotal").fill("300");await page.locator("#stPriorCredit").fill("100");await page.locator("#stReason").fill("Returned item");await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Remaining creditable amount: 100.00/);assert.doesNotMatch(await page.locator("#stPaper").textContent(),/Amount received:/);
  await page.locator("#stPriorCredit").fill("201");await page.locator("#stConfirmed").check();assert.equal(await page.locator("#stWord").isDisabled(),true);
- await page.locator("#stPriorCredit").fill("100");await page.locator("#stConfirmed").check();await page.screenshot({path:"artifacts/browser/settlement-desktop.png",fullPage:true});await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/settlement-mobile.png",fullPage:true});
+ await page.locator("#stPriorCredit").fill("100");await page.locator("#stCreditMode").selectOption("itemized");assert.equal(await page.locator("#stAmount").getAttribute("readonly"),"");
+ await page.locator('[data-key="description"]').fill("Returned parts");await page.locator('[data-key="quantity"]').fill("2");await page.locator('[data-key="price"]').fill("50");await page.locator('[data-key="taxRate"]').fill("10");await page.locator("#stDiscount").fill("10");
+ assert.equal(await page.locator("#stAmount").inputValue(),"99.00");assert.ok(await page.locator("#stWord").isDisabled());
+ await page.locator("#stConfirmed").check();assert.match(await page.locator("#stPaper").textContent(),/Tax credited: USD 9.00/);assert.match(await page.locator("#stPaper").textContent(),/Remaining creditable amount: 101.00/);assert.doesNotMatch(await page.locator("#stPaper").textContent(),/Amount received:/);
+ const [creditFile]=await Promise.all([page.waitForEvent("download"),page.locator("#stExcel").click()]);const creditBytes=await readFile(await creditFile.path());assert.ok(creditBytes.includes(Buffer.from("Returned parts")));assert.ok(creditBytes.includes(Buffer.from("USD 99.00")));
+ await page.locator("#stPriorCredit").fill("202");await page.locator("#stConfirmed").check();assert.ok(await page.locator("#stWord").isDisabled());
+ await page.locator("#stPriorCredit").fill("100");await page.locator("#stCreditMode").selectOption("amount");assert.equal(await page.locator("#stAmount").inputValue(),"");await page.locator("#stAmount").fill("100");await page.locator("#stConfirmed").check();await page.screenshot({path:"artifacts/browser/settlement-desktop.png",fullPage:true});await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/settlement-mobile.png",fullPage:true});
  await page.setViewportSize({width:1440,height:1000});await page.goto(base+"/industry.html");
  await page.locator("#indPath").selectOption("/invoice/auto-repair/");
  for(const [id,value] of [["indNumber","IND-QA"],["indBusiness","QA Business"],["indCustomer","QA Customer"],["indScope","Test scope"]])await page.locator("#"+id).fill(value);
@@ -194,7 +200,7 @@ try{
  await page.goto(base+"/invoice-due-date-calculator/");await page.locator("#date").fill("2028-02-28");await page.locator("#terms").selectOption("custom");await page.locator("#days").fill("1");assert.match(await page.locator("#calcResults").textContent(),/2028-02-29/);
  await page.goto(base+"/markup-calculator/");await page.locator("#mode").selectOption("margin");await page.locator("#rate").fill("20");assert.match(await page.locator("#calcResults").textContent(),/Selling priceUSD 100.00/);await page.locator("#rate").fill("100");assert.equal(await page.locator("#copyResult").isDisabled(),true);await page.locator("#rate").fill("20");
  for(const slug of ["invoice-calculator","invoice-due-date-calculator","markup-calculator"]){await page.setViewportSize({width:320,height:844});await page.goto(base+"/"+slug+"/");assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/"+slug+"-mobile.png",fullPage:true})}
- await page.setViewportSize({width:1440,height:1000});await page.goto(base+"/invoice-templates/");assert.equal(await page.locator("[data-template]").count(),12);await page.locator('[data-template="contractor"]').click();assert.match(await page.locator("#templatePaper").textContent(),/Project \/ job reference/);await page.locator("#showExample").uncheck();assert.doesNotMatch(await page.locator("#templatePaper").textContent(),/Example Studio/);await page.screenshot({path:"artifacts/browser/templates-desktop.png",fullPage:true});
+ await page.setViewportSize({width:1440,height:1000});await page.goto(base+"/invoice-templates/");assert.equal(await page.locator("[data-template]").count(),12);await page.getByRole("searchbox",{name:"Filter designs"}).fill("contractor");assert.equal(await page.locator("[data-template]:visible").count(),1);await page.getByRole("searchbox",{name:"Filter designs"}).fill("");assert.equal(await page.locator("[data-template]:visible").count(),12);await page.locator('[data-template="contractor"]').click();assert.match(await page.locator("#templatePaper").textContent(),/Project \/ job reference/);await page.locator("#showExample").uncheck();assert.doesNotMatch(await page.locator("#templatePaper").textContent(),/Example Studio/);await page.screenshot({path:"artifacts/browser/templates-desktop.png",fullPage:true});
  for(const [slug,ext] of [["word","docx"],["excel","xlsx"],["google-docs","docx"],["google-sheets","xlsx"],["pdf","pdf"]]){await page.goto(base+"/invoice-templates/"+slug+"/");const [dl]=await Promise.all([page.waitForEvent("download"),page.locator("#download-"+ext).click()]);const b=await readFile(await dl.path());assert.equal(b.subarray(0,ext==="pdf"?8:2).toString(),ext==="pdf"?"%PDF-1.4":"PK");await dl.saveAs("artifacts/browser/"+slug+"-blank."+ext)}
  await page.goto(base+"/invoice-templates/pdf/");
  for(const paper of ["letter","a4"]){
@@ -224,16 +230,48 @@ try{
   assert.equal(await sp.locator("#status").textContent(),"Issued invoice added to tracker.");
   return id;
  }
- const voidDoc=await createSettlementInvoice("VOID-QA");await createSettlementInvoice("CREDIT-QA");
+ const voidDoc=await createSettlementInvoice("VOID-QA");await createSettlementInvoice("CREDIT-QA");await createSettlementInvoice("LINKED-QA");
  await sp.goto(base+"/tracker.html");await sp.locator("#search").fill("CREDIT-QA");await sp.getByRole("button",{name:"View ledger"}).click();
  await sp.locator("#eventKind").selectOption("credit");await sp.locator("#amount").fill("100");await sp.locator("#reference").fill("CN-QA");await sp.locator("#creditReason").fill("Price correction");await sp.locator("#confirmed").check();await sp.locator("#record").click();await sp.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("900.00"));
  await sp.getByRole("button",{name:"Credit note",exact:true}).click();assert.match(await sp.locator("#receipt").textContent(),/Original credit: USD 100.00/);
  const [creditExport]=await Promise.all([sp.waitForEvent("download"),sp.locator("#receiptWord").click()]);assert.match(creditExport.suggestedFilename(),/^credit-.*\.docx$/);
  await sp.locator("#amount").fill("100");await sp.locator("#reference").fill("CN-QA");await sp.locator("#creditReason").fill("Duplicate");await sp.locator("#confirmed").check();await sp.locator("#record").click();await sp.waitForFunction(()=>document.querySelector("#trackerError").textContent.includes("already exists"));assert.match(await sp.locator("#detailBalance").textContent(),/900.00/);
  assert.equal(await sp.locator("#voidPanel").isVisible(),false);
- await sp.locator("#search").fill("VOID-QA");await sp.getByRole("button",{name:"View ledger"}).click();await sp.locator("#voidPanel summary").click();await sp.locator("#voidBy").fill("Manager");await sp.locator("#voidReason").fill("Cancelled order");await sp.locator("#voidConfirmed").check();await sp.locator("#voidInvoice").click();await sp.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("0.00")&&document.querySelector("#detailBalance").textContent.includes("void"));assert.equal(await sp.locator("#transactionPanel").isVisible(),false);
+ await sp.locator("#confirmed").check();await sp.locator("#search").fill("VOID-QA");await sp.getByRole("button",{name:"View ledger"}).click();assert.equal(await sp.locator("#confirmed").isChecked(),false);assert.equal(await sp.locator("#amount").inputValue(),"");assert.equal(await sp.locator("#reference").inputValue(),"");assert.equal(await sp.locator("#creditReason").inputValue(),"");assert.equal(await sp.locator("#eventKind").inputValue(),"payment");await sp.locator("#voidPanel summary").click();await sp.locator("#voidBy").fill("Manager");await sp.locator("#voidReason").fill("Cancelled order");await sp.locator("#voidConfirmed").check();await sp.locator("#voidReason").fill("Cancelled order - amended");assert.equal(await sp.locator("#voidConfirmed").isChecked(),false);await sp.locator("#voidReason").fill("Cancelled order");await sp.locator("#voidConfirmed").check();await sp.locator("#voidInvoice").click();await sp.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("0.00")&&document.querySelector("#detailBalance").textContent.includes("void"));assert.equal(await sp.locator("#transactionPanel").isVisible(),false);
+ await sp.locator("#search").fill("LINKED-QA");await sp.getByRole("button",{name:"View ledger"}).click();
+ await sp.locator("#eventKind").selectOption("linked-credit");await sp.locator("#linkedCreditItems input").fill("0.5");
+ assert.equal(await sp.locator("#amount").inputValue(),"500.00");assert.equal(await sp.locator("#amount").getAttribute("readonly"),"");
+ await sp.locator("#reference").fill("CN-LINKED");await sp.locator("#creditReason").fill("Partial return");await sp.locator("#confirmed").check();await sp.locator("#record").click();await sp.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("500.00"));await sp.waitForFunction(()=>document.querySelector("#linkedCreditItems").textContent.includes("remaining 0.5"));
+ await sp.locator("#linkedCreditItems input").fill("0.6");assert.equal(await sp.locator("#amount").inputValue(),"");assert.match(await sp.locator("#linkedCreditStatus").textContent(),/exceeds/);
+ await sp.getByRole("button",{name:"Credit note",exact:true}).click();await sp.waitForFunction(()=>document.querySelector("#receipt").textContent.includes("Credited line net: USD 500.00"));assert.match(await sp.locator("#receipt").textContent(),/Work · 0.5/);
+ const [linkedExport]=await Promise.all([sp.waitForEvent("download"),sp.locator("#receiptExcel").click()]);assert.ok((await readFile(await linkedExport.path())).includes(Buffer.from("Work")));
+ await sp.locator("#backup").click();await sp.waitForFunction(()=>document.querySelector("#trackerError").textContent.includes("linked credits"));
+ await sp.locator("#eventKind").selectOption("credit-reversal");await sp.locator("#amount").fill("500");await sp.locator("#confirmed").check();await sp.locator("#record").click();await sp.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("1000.00"));
  await sp.goto(base+"/");await sp.locator("#documentPanel > summary").click();await sp.locator("#savedDocument").selectOption(voidDoc);await sp.locator("#openDocument").click();await sp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.match(await sp.locator("#documentInfo").textContent(),/Void/);assert.equal(await sp.locator("#pdf").isDisabled(),true);
- const [sb]=await Promise.all([sp.waitForEvent("download"),sp.locator("#exportDocumentBackup").click()]);const sbData=JSON.parse((await readFile(await sb.path())).toString());assert.equal(sbData.invoices.find(x=>x.number==="VOID-QA").status,"void");assert.equal(sbData.documents.find(x=>x.id===voidDoc).voidInfo.reason,"Cancelled order");assert.deepEqual(se,[]);await sc.close();
+ const [sb]=await Promise.all([sp.waitForEvent("download"),sp.locator("#exportDocumentBackup").click()]);const sbData=JSON.parse((await readFile(await sb.path())).toString());assert.equal(sbData.schemaVersion,9);assert.equal(sbData.invoices.find(x=>x.number==="LINKED-QA").events[0].linkedItems[0].quantity,"0.5");assert.equal(sbData.invoices.find(x=>x.number==="VOID-QA").status,"void");assert.equal(sbData.documents.find(x=>x.id===voidDoc).voidInfo.reason,"Cancelled order");assert.deepEqual(se,[]);await sc.close();
+ // Restore the actual schema-9 download into an empty browser workspace and
+ // verify the linked item history survives, not only the aggregate amount.
+ const linkedRestoreContext=await browser.newContext({viewport:{width:390,height:844}}),linkedRestorePage=await linkedRestoreContext.newPage(),linkedErrors=[];
+ linkedRestorePage.on("dialog",d=>d.accept());linkedRestorePage.on("pageerror",e=>linkedErrors.push(String(e)));
+ await linkedRestorePage.goto(base+"/");await linkedRestorePage.locator("#documentPanel > summary").click();
+ await chooseWorkspaceBackup(linkedRestorePage,{name:"linked-credit-workspace.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(sbData))});
+ await linkedRestorePage.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("Backup imported"));
+ await linkedRestorePage.goto(base+"/tracker.html");await linkedRestorePage.locator("#search").fill("LINKED-QA");await linkedRestorePage.getByRole("button",{name:"View ledger"}).click();
+ assert.match(await linkedRestorePage.locator("#detailBalance").textContent(),/1000.00/);
+ await linkedRestorePage.getByRole("button",{name:"Credit note",exact:true}).click();await linkedRestorePage.waitForFunction(()=>document.querySelector("#receipt").textContent.includes("Net credit: USD 0.00"));
+ assert.match(await linkedRestorePage.locator("#receipt").textContent(),/Work · 0.5/);
+ // Mixed cached pre-v9 entry points must fail even with a current DB adapter.
+ const linkedLegacyGate=await linkedRestorePage.evaluate(async()=>{const store=await import("./tracker-store.mjs"),db=await import("./workspace-db.mjs");
+  const reject=async fn=>{try{await fn();return false}catch(e){return /Reload the latest workspace/i.test(e.message)}};
+  return [await reject(()=>store.readWorkspaceInvoices()),await reject(()=>db.openWorkspace())]});
+ assert.deepEqual(linkedLegacyGate,[true,true]);
+ const linkedStalePage=await linkedRestoreContext.newPage();linkedStalePage.on("pageerror",e=>linkedErrors.push(String(e)));await linkedStalePage.goto(base+"/tracker.html");await linkedStalePage.locator("#search").fill("LINKED-QA");await linkedStalePage.getByRole("button",{name:"View ledger"}).click();
+ async function prepareLinked(p,ref){await p.locator("#eventKind").selectOption("linked-credit");await p.locator("#linkedCreditItems input").fill("1");assert.equal(await p.locator("#amount").inputValue(),"1000.00");await p.locator("#reference").fill(ref);await p.locator("#creditReason").fill("Returned after restore");await p.locator("#confirmed").check();}
+ await prepareLinked(linkedRestorePage,"CN-RESTORED");await prepareLinked(linkedStalePage,"CN-STALE");
+ await linkedRestorePage.locator("#record").click();await linkedRestorePage.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("0.00")&&document.querySelector("#detailBalance").textContent.includes("paid"));
+ await linkedStalePage.locator("#record").click();await linkedStalePage.waitForFunction(()=>document.querySelector("#trackerError").textContent.includes("changed in another tab"));assert.equal(await linkedStalePage.locator("#confirmed").isChecked(),false);
+ await linkedStalePage.locator("#refresh").click();await linkedStalePage.waitForFunction(()=>document.querySelector("#linkedCreditItems").textContent.includes("remaining 0"));assert.equal(await linkedStalePage.locator("#linkedCreditItems input").isDisabled(),true);
+ assert.deepEqual(linkedErrors,[]);await linkedRestoreContext.close();
  const qc=await browser.newContext({viewport:{width:390,height:844}}),qp=await qc.newPage(),qe=[];qp.on("dialog",d=>d.accept());qp.on("pageerror",e=>qe.push(String(e)));
  await qp.goto(base+"/");await qp.locator("#documentPanel > summary").click();await qp.locator("#kind").selectOption("quote");
  for(const [id,v] of [["business","Quote business"],["customer","Quote customer"],["number","Q-LIFE"]])await qp.locator("#"+id).fill(v);
@@ -255,11 +293,16 @@ try{
  await qp.locator("#workStart").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Work order created"));assert.equal(await qp.locator("#convertDocument").isDisabled(),true);
  for(const [id,v] of [["workNumber","C-1"],["workScope","Extra work"],["changeDescription","Additional labor"],["changeQty","2"],["changeRate","10"],["workBy","Customer"],["workReference","Approved change"]])await qp.locator("#"+id).fill(v);
  await qp.locator("#workAddChange").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Approved change order recorded"));assert.match(await qp.locator("#workInfo").textContent(),/USD 120.00/);
+ await qp.locator("#workChangeType").selectOption("reduce");await qp.locator("#workReduceTarget").selectOption("0");
+ assert.equal(await qp.locator("#changeRate").inputValue(),"100");
+ for(const [id,v] of [["workNumber","C-2"],["workScope","Approved lower rate"],["changeRate","75"],["workBy","Customer"],["workReference","Approved reduction"]])await qp.locator("#"+id).fill(v);
+ await qp.locator("#workAddChange").click();await qp.waitForFunction(()=>document.querySelector("#workInfo").textContent.includes("USD 95.00"));
+ assert.equal(await qp.locator('[data-key="price"]').first().inputValue(),"100");
  const [workDownload]=await Promise.all([qp.waitForEvent("download"),qp.locator("#workExport").click()]);assert.equal(workDownload.suggestedFilename(),"W-1.docx");
  await qp.locator("#workBy").fill("Manager");await qp.locator("#workReference").fill("Completion report");await qp.locator("#workComplete").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Work completion recorded"));
- await qp.locator("#workInvoice").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Work-linked invoice draft created"));assert.equal(await qp.locator("#kind").inputValue(),"invoice");assert.equal(await qp.locator("#number").inputValue(),"");assert.equal(await qp.locator("#totals dd").last().textContent(),"USD 120.00");assert.equal(await qp.locator('[data-key="price"]').first().isDisabled(),true);
+ await qp.locator("#workInvoice").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Work-linked invoice draft created"));assert.equal(await qp.locator("#kind").inputValue(),"invoice");assert.equal(await qp.locator("#number").inputValue(),"");assert.equal(await qp.locator("#totals dd").last().textContent(),"USD 95.00");assert.equal(await qp.locator('[data-key="price"]').first().isDisabled(),true);
  await qp.locator("#number").fill("I-WORK");await qp.locator("#saveDocument").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
- const [wb]=await Promise.all([qp.waitForEvent("download"),qp.locator("#exportDocumentBackup").click()]);const workBackup=JSON.parse((await readFile(await wb.path())).toString());assert.equal(workBackup.documents.find(x=>x.id===workQuoteId).workOrder.status,"invoiced");assert.equal(workBackup.invoices.length,0);
+ const [wb]=await Promise.all([qp.waitForEvent("download"),qp.locator("#exportDocumentBackup").click()]);const workBackup=JSON.parse((await readFile(await wb.path())).toString());assert.equal(workBackup.schemaVersion,7);assert.equal(workBackup.documents.find(x=>x.id===workQuoteId).workOrder.status,"invoiced");assert.equal(workBackup.documents.find(x=>x.id===workQuoteId).workOrder.changes[1].reduction.price,"75");assert.equal(workBackup.invoices.length,0);
  await qp.goto(base+"/tracker.html");assert.equal(await qp.getByRole("button",{name:"View ledger"}).count(),0);assert.deepEqual(qe,[]);await qc.close();
  const ops=await browser.newContext({viewport:{width:390,height:844}}),o=await ops.newPage(),oe=[];o.on("dialog",d=>d.accept());o.on("pageerror",e=>oe.push(String(e)));
  await o.goto(base+"/operations.html");await o.locator("#opLibrary summary").click();
@@ -323,7 +366,7 @@ try{
  for(const [id,value] of [["indNumber","R25-QA"],["indBusiness","Deposit business"],["indCustomer","Deposit client"],["indScope","Project work"]])await dp.locator("#"+id).fill(value);
  const rows=dp.locator("#indLines .industry-line");await rows.nth(2).getByRole("button",{name:"Remove"}).click();
  await rows.nth(0).locator('[data-key="category"]').selectOption("labor");await rows.nth(0).locator('[data-key="quantity"]').fill("3");await rows.nth(0).locator('[data-key="price"]').fill("60");
- await rows.nth(1).locator('[data-key="category"]').selectOption("materials");await rows.nth(1).locator('[data-key="quantity"]').fill("2");await rows.nth(1).locator('[data-key="price"]').fill("45");assert.match(await dp.locator("#indPaper").textContent(),/USD 270.00/);
+ await rows.nth(1).locator('[data-key="category"]').selectOption("materials");await rows.nth(1).locator('[data-key="quantity"]').fill("2");await rows.nth(1).locator('[data-key="price"]').fill("45");assert.match(await dp.locator("#indPaper").textContent(),/USD 270.00/);await rows.nth(0).getByRole("button",{name:"Move down"}).click();assert.match(await dp.locator("#indPaper").textContent(),/USD 270.00/);await rows.nth(0).getByRole("button",{name:"Move down"}).click();assert.match(await dp.locator("#indPaper").textContent(),/USD 270.00/);
  await dp.locator("#indSave").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document saved"));
  const depositDoc=await dp.locator("#indSaved").inputValue();
  await dp.locator("#indDepositPanel summary").click();await dp.locator("#indDepositAmount").fill("100");await dp.locator("#indDepositReference").fill("DEP-R25-QA");await dp.locator("#indDepositConfirmed").check();await dp.locator("#indDepositSave").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Confirmed deposit recorded"));
@@ -332,6 +375,41 @@ try{
  await dp.locator("#indIssue").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry invoice issued"));
  await dp.goto(base+"/");await dp.locator("#documentPanel > summary").click();const [depBackup]=await Promise.all([dp.waitForEvent("download"),dp.locator("#exportDocumentBackup").click()]);const depData=JSON.parse((await readFile(await depBackup.path())).toString()),depRecord=depData.documents.find(x=>x.id===depositDoc);assert.equal(depData.invoices.length,1);assert.equal(depData.invoices[0].total,"270.00");assert.equal(depData.invoices[0].events.length,1);assert.equal(depData.invoices[0].events[0].id,depRecord.advancePayment.id);assert.equal(depData.invoices[0].events[0].amount,"100.00");
  await dp.goto(base+"/tracker.html");await dp.getByRole("button",{name:"View ledger"}).click();assert.match(await dp.locator("#detailBalance").textContent(),/170.00/);assert.deepEqual(de,[]);await dc.close();
+ // Cross-document deposit reservation, tested through the actual IndexedDB stores.
+ const cc=await browser.newContext(),cp=await cc.newPage();await cp.goto(base+"/industry.html");
+ const collision=await cp.evaluate(async input=>{
+  const docs=await import("./document-store.mjs"),tracker=await import("./tracker-store.mjs");
+  const date=input.date,other=await tracker.saveIssued({kind:"invoice",number:"OTHER-QA",business:input.business,customer:"Other",currency:input.currency,total:"100.00",confirmed:true,issueDate:date,dueDate:date},date);
+  const draft=await docs.saveIndustry(input),reserved=await docs.saveContractorDeposit(draft,{date,amount:"100",method:"Bank transfer",reference:"DEP-R25-QA",confirmed:true},date);
+  const event={kind:"payment",date,amount:"100",confirmed:true,reference:"  dep-r25-qa  ",method:"Bank transfer"};
+  let before="",after="";
+  try{await tracker.recordEvent(other.id,0,event,date)}catch(e){before=e.message}
+  const issued=await docs.issueIndustry(reserved,reserved.industryInput,date);
+  try{await tracker.recordEvent(other.id,0,event,date)}catch(e){after=e.message}
+  const rows=await tracker.readWorkspaceInvoices();
+  return {before,after,otherEvents:rows.find(x=>x.id===other.id).events.length,depositEvents:rows.find(x=>x.id===issued.trackerId).events.length};
+ },depRecord.industryInput);
+ assert.match(collision.before,/Payment reference already recorded/);assert.match(collision.after,/Payment reference already recorded/);assert.equal(collision.otherEvents,0);assert.equal(collision.depositEvents,1);
+ await cc.close();
+ // Reverse-order progress correction in real IndexedDB; the voided bill stays in history.
+ const pc=await browser.newContext(),pp=await pc.newPage();pp.on("dialog",d=>d.accept());await pp.goto(base+"/industry.html");
+ const period=await pp.evaluate(async()=>{
+  const docs=await import("./document-store.mjs"),tracker=await import("./tracker-store.mjs");
+  const day=new Date().toISOString().slice(0,10),input={path:"/invoice/construction/",number:"PERIOD-1",business:"Construction QA",customer:"Project QA",date:day,target:day,currency:"USD",scope:"Work",notes:"",mode:"progress",discount:"0",inclusive:false,progressTax:"0",fields:{site:"Project",contract:"Contract"},progress:{contract:"10000",completion_percent:"50",prior_gross:"2000",prior_held:"0",retainage_percent:"10",taxRate:"0"},lines:[{category:"labor",description:"Work",quantity:"1",price:"0",taxRate:"0",source:"manual"}]};
+  const draft=await docs.saveIndustry(input),first=await docs.issueIndustry(draft,draft.industryInput,day);
+  const next=await docs.continueProgress(first,day),revised=await docs.saveIndustry({...next.industryInput,number:"PERIOD-2",progress:{...next.industryInput.progress,completion_percent:"70"}},next),second=await docs.issueIndustry(revised,revised.industryInput,day);
+  const evidence={date:day,by:"QA",reason:"Correct current period"};let blocked="",duplicate="";
+  try{await tracker.voidInvoice(first.trackerId,0,evidence,day)}catch(e){blocked=e.message}
+  await tracker.voidInvoice(second.trackerId,0,evidence,day);
+  const replacement=await docs.continueProgress(first,day);
+  try{await docs.continueProgress(first,day)}catch(e){duplicate=e.message}
+  const backup=JSON.parse(await docs.exportDocumentBackup(day));
+  return {blocked,duplicate,replacement:replacement.industryInput.progress,invoiceCount:backup.invoices.length,documentCount:backup.documents.length,voidId:second.id,voided:backup.documents.find(r=>r.id===second.id).voidInfo?.reason};
+ });
+ assert.match(period.blocked,/Resolve the linked later/);assert.match(period.duplicate,/active successor/);
+ assert.equal(period.replacement.prior_gross,"5000.00");assert.equal(period.replacement.prior_held,"300.00");assert.equal(period.invoiceCount,2);assert.equal(period.documentCount,3);assert.equal(period.voided,"Correct current period");
+ await pp.reload();await pp.locator("#indLibrary > summary").click();await pp.locator("#indSaved").selectOption(period.voidId);await pp.locator("#indOpen").click();await pp.waitForFunction(()=>document.querySelector("#indRecord").textContent.includes("Voided"));
+ assert.equal(await pp.locator("#indNextPeriod").isDisabled(),true);await pc.close();
  const industrial=await browser.newContext({viewport:{width:390,height:844}}),ip=await industrial.newPage(),ie=[];
  ip.on("dialog",d=>d.accept());ip.on("pageerror",e=>ie.push(String(e)));
  await ip.goto(base+"/industry.html");await ip.locator("#indLibrary > summary").click();await ip.locator("#indPath").selectOption("/estimate/auto-repair/");
@@ -422,6 +500,30 @@ try{
  await u.locator("#savedDocument").selectOption(rootId);await u.locator("#openDocument").click();await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await u.locator("#historyVersion option").count(),4);
  await u.locator("#savedDocument").selectOption(invoiceId);await u.locator("#openDocument").click();await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await u.locator("#number").inputValue(),"I-1");assert.equal(await u.locator("#number").isDisabled(),true);
  await u.goto(base+"/tracker.html");assert.equal(await u.getByRole("button",{name:"View ledger"}).count(),1);await u.getByRole("button",{name:"View ledger"}).click();assert.match(await u.locator("#detailBalance").textContent(),/80\.00/);
+ // Attachments: real file selection, exact download bytes, reload, backup/import and deletion.
+ const ax=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true}),ap=await ax.newPage();
+ ap.on("pageerror",e=>we.push(String(e)));ap.on("dialog",d=>d.accept());
+ await ap.goto(base+"/");await ap.locator("#documentPanel > summary").click();
+ await ap.locator("#business").fill("Attachment business");await ap.locator("#customer").fill("Attachment customer");await ap.locator("#number").fill("ATT-1");await ap.locator('[data-key="description"]').fill("Service");await ap.locator('[data-key="price"]').fill("100");
+ await ap.locator("#saveDocument").click();await ap.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
+ const aid=await ap.locator("#savedDocument").inputValue(),pdfBytes=Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n");
+ const file={name:"proof.pdf",mimeType:"application/pdf",buffer:pdfBytes};
+ await ap.locator("#attachmentFile").setInputFiles(file);await ap.waitForFunction(()=>document.querySelector("#attachmentStatus").textContent==="Attachments saved locally.");
+ await ap.locator("#attachmentFile").setInputFiles(file);await ap.waitForFunction(()=>document.querySelector("#attachmentStatus").textContent.includes("duplicate"));
+ const [ad]=await Promise.all([ap.waitForEvent("download"),ap.locator("#attachmentList").getByRole("button",{name:"Download"}).click()]);assert.deepEqual(await readFile(await ad.path()),pdfBytes);
+ await ap.reload();await ap.locator("#documentPanel > summary").click();await ap.locator("#savedDocument").selectOption(aid);await ap.locator("#openDocument").click();await ap.waitForFunction(()=>document.querySelector("#attachmentList").textContent.includes("proof.pdf"));
+ const png=await ap.evaluate(()=>{const c=document.createElement("canvas");c.width=c.height=12;c.getContext("2d").fillRect(0,0,12,12);return c.toDataURL().split(",")[1]});
+ const oversized=Buffer.from(png,"base64");oversized.writeUInt32BE(100000,16);
+ await ap.locator("#attachmentFile").setInputFiles({name:"oversized.png",mimeType:"image/png",buffer:oversized});await ap.waitForFunction(()=>document.querySelector("#attachmentStatus").textContent.includes("Resize it"));
+ assert.equal(await ap.locator("#attachmentList img").count(),0);
+ await ap.locator("#attachmentFile").setInputFiles({name:"photo.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});await ap.waitForFunction(()=>document.querySelector("#attachmentList img")?.naturalWidth===12);
+ const [ab]=await Promise.all([ap.waitForEvent("download"),ap.locator("#exportDocumentBackup").click()]);const backupBytes=await readFile(await ab.path()),attachmentBackup=JSON.parse(backupBytes);
+ assert.equal(attachmentBackup.schemaVersion,8);assert.equal(attachmentBackup.documents.find(r=>r.id===aid).attachments.length,2);
+ const ay=await browser.newContext({viewport:{width:390,height:844}}),ar=await ay.newPage();ar.on("dialog",d=>d.accept());ar.on("pageerror",e=>we.push(String(e)));
+ await ar.goto(base+"/");await ar.locator("#documentPanel > summary").click();await chooseWorkspaceBackup(ar,{name:"backup.json",mimeType:"application/json",buffer:backupBytes});await ar.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("Backup imported"));
+ await ar.locator("#savedDocument").selectOption(aid);await ar.locator("#openDocument").click();await ar.waitForFunction(()=>document.querySelector("#attachmentList").textContent.includes("proof.pdf"));
+ await ar.locator("#attachmentList").getByRole("button",{name:"Remove"}).first().click();await ar.waitForFunction(()=>!document.querySelector("#attachmentList").textContent.includes("proof.pdf"));assert.ok(await ar.locator("#attachmentList img").count());
+ await ay.close();await ax.close();
  assert.deepEqual(we,[]);await recovered.close();await workflow.close();
  console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");
  await ctx.close();

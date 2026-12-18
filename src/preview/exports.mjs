@@ -1,3 +1,5 @@
+import {templates} from "../core/templates.mjs";
+import {contactText} from "../core/documents.mjs";
 import {logoData} from "../core/document-logo.mjs";
 function utf8(str){const a=[];for(const ch of String(str)){let n=ch.codePointAt(0);if(n>=0xd800&&n<=0xdfff)n=0xfffd;if(n<128)a.push(n);else if(n<2048)a.push(192|(n>>6),128|(n&63));else if(n<65536)a.push(224|(n>>12),128|((n>>6)&63),128|(n&63));else a.push(240|(n>>18),128|((n>>12)&63),128|((n>>6)&63),128|(n&63));}return Uint8Array.from(a);}
 
@@ -14,10 +16,10 @@ function discountDetail(d,s,i){
  if(!Array.isArray(s.line_discounts)||typeof s.line_discounts[i]!=="string")throw Error("Missing line discount calculation snapshot");
  return " [Line discount: "+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+"; amount "+s.line_discounts[i]+"]";
 }
-function rowsOf(d,s){return [[d.kind.toUpperCase(),d.number],["From",d.business],["To",d.customer],["Issued",d.issueDate],[d.kind==="invoice"?"Due":"Valid until",d.dueDate],["Currency",d.currency],["Description","Quantity","Unit price","Tax %","Gross"],...d.lines.map((l,i)=>[l.description+discountDetail(d,s,i),l.quantity,l.price,l.taxRate,s.gross[i]]),["Subtotal","","","",s.subtotal],...(s.line_discount_total!==undefined?[["Line discounts","","","",s.line_discount_total]]:[]),["Document discount","","","",s.document_discount??d.discount],["Shipping","","","",d.shipping],["Shipping tax %","","","",d.shippingRate],["Tax ("+(d.inclusive?"included":"additional")+")","","","",s.tax],["Total","","","",s.total],["Notes",d.notes]];}
+function rowsOf(d,s){return [[d.kind.toUpperCase(),d.number],["From",[d.business,contactText(d,"business")].filter(Boolean).join("\n")],["To",[d.customer,contactText(d,"customer")].filter(Boolean).join("\n")],["Issued",d.issueDate],[d.kind==="invoice"?"Due":"Valid until",d.dueDate],["Currency",d.currency],["Description","Quantity","Unit price","Tax %","Gross"],...d.lines.map((l,i)=>[l.description+discountDetail(d,s,i),l.quantity,l.price,l.taxRate,s.gross[i]]),["Subtotal","","","",s.subtotal],...(s.line_discount_total!==undefined?[["Line discounts","","","",s.line_discount_total]]:[]),["Document discount","","","",s.document_discount??d.discount],["Shipping","","","",d.shipping],["Shipping tax %","","","",d.shippingRate],["Tax ("+(d.inclusive?"included":"additional")+")","","","",s.tax],["Total","","","",s.total],["Notes",d.notes]];}
 
 // Quick Create has three approved document styles; never infer a style from user text.
-const wordStyles={classic:{ink:"203449",fill:"E8EDF2",line:"D9E1EA",align:"left"},modern:{ink:"0E766E",fill:"E7F4F0",line:"D4E8E4",align:"left"},minimal:{ink:"334155",fill:"FFFFFF",line:"E2E8F0",align:"left"}};
+const wordStyles={...Object.fromEntries(templates.map(t=>[t.id,{ink:t.ink,fill:t.fill,line:"D9E1EA",align:t.align,density:t.density}])),classic:{ink:"203449",fill:"E8EDF2",line:"D9E1EA",align:"left"},modern:{ink:"0E766E",fill:"E7F4F0",line:"D4E8E4",align:"left"},minimal:{ink:"334155",fill:"FFFFFF",line:"E2E8F0",align:"left"}};
 function wordLogo(p,logo){
  let drawing="";
  if(logo){
@@ -36,7 +38,7 @@ function makeDocx(d,s){
  const tableStart='<w:tbl><w:tblPr><w:tblW w:w="'+full+'" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="6" w:color="'+style.ink+'"/><w:bottom w:val="single" w:sz="6" w:color="'+style.ink+'"/><w:insideH w:val="single" w:sz="4" w:color="'+style.line+'"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="90" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join("")+'</w:tblGrid>';
  const itemRow=(r,header=false)=>'<w:tr>'+(header?'<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>':'')+widths.map((w,i)=>'<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+(header?'<w:shd w:val="clear" w:fill="'+style.fill+'"/>':'')+'</w:tcPr>'+para(r[i]??"",{size:20,bold:header,ink:header?style.ink:"182438",align:i===0?"left":"right",after:30})+'</w:tc>').join("")+'</w:tr>';
  const amountRow=r=>{const total=r[0]==="Total",bg=total?'<w:shd w:val="clear" w:fill="'+style.fill+'"/>':'';return '<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="'+(full-widths[4])+'" w:type="dxa"/><w:gridSpan w:val="4"/>'+bg+'</w:tcPr>'+para(r[0],{bold:total,size:total?24:20,ink:total?style.ink:"182438",align:"right",after:30})+'</w:tc><w:tc><w:tcPr><w:tcW w:w="'+widths[4]+'" w:type="dxa"/>'+bg+'</w:tcPr>'+para(r[4]??"",{bold:total,size:total?24:20,ink:total?style.ink:"182438",align:"right",after:30})+'</w:tc></w:tr>'};
- let body=wordLogo(p,d.logo)+para(rows[0].join(": "),{size:36,bold:true,ink:style.ink,align:style.align,after:200,keep:true})+rows.slice(1,6).map(r=>para(r.join(": "))).join("");
+ let body=wordLogo(p,d.logo)+para(rows[0].join(": "),{size:36,bold:true,ink:style.ink,align:style.align,after:style.density==="airy"?320:style.density==="compact"?100:200,keep:true})+rows.slice(1,6).map(r=>para(r.join(": "))).join("");
  body+=tableStart+itemRow(rows[6],true)+rows.slice(7,7+d.lines.length).map(r=>itemRow(r)).join("")+"</w:tbl>";
  body+=para("",{after:40})+tableStart+rows.slice(7+d.lines.length,-1).map(amountRow).join("")+"</w:tbl>"+para("Notes: "+d.notes,{after:80});
  p["word/document.xml"]='<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="900" w:right="900" w:bottom="900" w:left="900" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';
@@ -75,18 +77,21 @@ function roundRatio(n,d){return n/d+(2n*(n%d)>=d?1n:0n)}
 function formulaPlan(d){
  if(!["USD","EUR","GBP","CAD","AUD","JPY","KWD"].includes(d.currency)||typeof d.inclusive!=="boolean"||!Array.isArray(d.lines)||!d.lines.length||d.lines.length>1000)throw Error("Unsupported formula document");
  const dp=d.currency==="JPY"?0:d.currency==="KWD"?3:2,unit=10n**BigInt(dp),money=v=>roundRatio(scaledInput(v,6,9000000000000n),1000000n/unit),rate=v=>scaledInput(v,6,100000000n);
- const lines=d.lines.map(l=>{
-  if(l.id!==undefined||l.discountPercent!==undefined||l.lineDiscount!==undefined&&l.lineDiscount!=="0")throw Error("Custom line IDs and line discounts are not supported by this editable workbook");
+ const ids=d.lines.map((l,i)=>l.id??String(i).padStart(4,"0"));
+ if(new Set(ids).size!==ids.length||ids.some(id=>typeof id!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(id)))throw Error("Invalid line identity");
+ const ordered=[...ids].sort();
+ const lines=d.lines.map((l,i)=>{
+  if(l.discountPercent!==undefined||l.lineDiscount!==undefined&&l.lineDiscount!=="0")throw Error("Line discounts are not supported by this editable workbook");
   const product=scaledInput(l.quantity,4,100000000000n)*scaledInput(l.price,4,100000000000n);
   if(product>FORMULA_PRODUCT_LIMIT)throw Error("Quantity / price product exceeds formula range");
-  return {product,gross:roundRatio(product,100000000n/unit),rate:rate(l.taxRate)};
+  return {tie:ordered.indexOf(ids[i])+1,product,gross:roundRatio(product,100000000n/unit),rate:rate(l.taxRate)};
  });
  const subtotal=lines.reduce((a,l)=>a+l.gross,0n),discount=money(d.discount),shipping=money(d.shipping),shippingRate=rate(d.shippingRate);
  if(subtotal+shipping>FORMULA_MINOR_LIMIT||discount>subtotal)throw Error("Editable workbook amount exceeds safe range or discount exceeds subtotal");
  const taxFor=(base,r)=>roundRatio(base*r,100000000n+(d.inclusive?r:0n));
  for(const l of lines){l.floor=subtotal?discount*l.gross/subtotal:0n;l.remainder=subtotal?discount*l.gross%subtotal:0n}
  const left=discount-lines.reduce((a,l)=>a+l.floor,0n);
- const rank=lines.map((l,i)=>({i,r:l.remainder})).sort((a,b)=>a.r===b.r?a.i-b.i:a.r>b.r?-1:1);
+ const rank=lines.map((l,i)=>({i,r:l.remainder})).sort((a,b)=>a.r===b.r?lines[a.i].tie-lines[b.i].tie:a.r>b.r?-1:1);
  rank.forEach(({i},j)=>{const l=lines[i];l.rank=BigInt(j+1);l.allocation=l.floor+(l.rank<=left?1n:0n);l.net=l.gross-l.allocation;l.tax=taxFor(l.net,l.rate)});
  const shipTax=taxFor(shipping,shippingRate),tax=lines.reduce((a,l)=>a+l.tax,shipTax),net=subtotal-discount,total=net+shipping+(d.inclusive?0n:tax);
  return {dp,unit,lines,subtotal,discount,shipping,shipTax,tax,net,total};
@@ -112,8 +117,8 @@ function makeFormulaXlsx(d,s){
  const taxFormula=(base,cell)=>{const rt=scaled(cell,1000000),den=d.inclusive?"(100000000+"+rt+")":"100000000";return "IF("+valid(cell,6,100)+",("+rounded(base+"*"+rt,den)+")/"+U+",NA())"};
  const range="$I$"+sub,discount="$I$"+disc;
  const rows=[
- [str(d.kind.toUpperCase()),str(d.number)],[str("From"),str(d.business)],[str("To"),str(d.customer)],[str("Issued"),str(d.issueDate)],[str(d.kind==="invoice"?"Due":"Valid until"),str(d.dueDate)],[str("Currency"),str(d.currency)],
- [str("Description"),str("Quantity"),str("Unit price"),str("Tax %"),str("Gross"),str("Allocated discount"),str("Net"),str(d.inclusive?"Tax included":"Tax"),str("Gross minor"),str("Floor"),str("Remainder"),str("Rank"),str("Scaled product")],
+ [str(d.kind.toUpperCase()),str(d.number)],[str("From"),str([d.business,contactText(d,"business")].filter(Boolean).join("\n"))],[str("To"),str([d.customer,contactText(d,"customer")].filter(Boolean).join("\n"))],[str("Issued"),str(d.issueDate)],[str(d.kind==="invoice"?"Due":"Valid until"),str(d.dueDate)],[str("Currency"),str(d.currency)],
+ [str("Description"),str("Quantity"),str("Unit price"),str("Tax %"),str("Gross"),str("Allocated discount"),str("Net"),str(d.inclusive?"Tax included":"Tax"),str("Gross minor"),str("Floor"),str("Remainder"),str("Rank"),str("Scaled product"),str("Stable tie order")],
  ...d.lines.map((l,i)=>{const n=8+i,v=lines[i],prod=scaled("B"+n,10000)+"*"+scaled("C"+n,10000);
  return [str(l.description),num(l.quantity),num(l.price),num(l.taxRate),f("I"+n+"/"+U,cash(v.gross)),
  f("(J"+n+"+IF(L"+n+"<="+discount+"-SUM($J$8:$J$"+last+"),1,0))/"+U,cash(v.allocation)),
@@ -122,8 +127,8 @@ function makeFormulaXlsx(d,s){
  f("IF(M"+n+"<=900000000000000,"+rounded("M"+n,String(100000000n/unit))+",NA())",String(v.gross)),
  f("IF("+range+"=0,0,QUOTIENT("+discount+"*I"+n+","+range+"))",String(v.floor)),
  f("IF("+range+"=0,0,MOD("+discount+"*I"+n+","+range+"))",String(v.remainder)),
- f('COUNTIF($K$8:$K$'+last+',">"&K'+n+')+COUNTIF($K$8:K'+n+',K'+n+')',String(v.rank)),
- f("IF(AND("+valid("B"+n,4,10000000)+","+valid("C"+n,4,10000000)+"),"+prod+",NA())",String(v.product))];}),
+ f('COUNTIF($K$8:$K$'+last+',">"&K'+n+')+COUNTIFS($K$8:$K$'+last+',K'+n+',$N$8:$N$'+last+',"<="&N'+n+')',String(v.rank)),
+ f("IF(AND("+valid("B"+n,4,10000000)+","+valid("C"+n,4,10000000)+"),"+prod+",NA())",String(v.product)),num(String(v.tie))];}),
  [str("Subtotal"),null,null,null,f(range+"/"+U,cash(plan.subtotal)),null,null,null,f("IF("+sum("I")+"+I"+ship+"<=9000000,"+sum("I")+",NA())",String(plan.subtotal))],
  [str("Document discount input"),num(d.discount),null,null,null,f(discount+"/"+U,cash(plan.discount)),null,null,f("IF("+valid("B"+disc,6,9000000)+",IF("+money("B"+disc)+"<="+range+","+money("B"+disc)+",NA()),NA())",String(plan.discount))],
  [str("Shipping input"),num(d.shipping),null,num(d.shippingRate),null,null,null,null,f("IF("+valid("B"+ship,6,9000000)+","+money("B"+ship)+",NA())",String(plan.shipping))],
@@ -131,11 +136,11 @@ function makeFormulaXlsx(d,s){
  [str("Total tax"),null,null,null,null,null,null,f("ROUND("+sum("H")+"+H"+shipTax+","+dp+")",cash(plan.tax))],
  [str("Total"),null,null,null,null,null,f("ROUND("+sum("G")+"+E"+shipTax+(d.inclusive?"":"+H"+tax)+","+dp+")",cash(plan.total))],
  [str("Notes"),str(d.notes)],
- [str("Edit quantity, price, tax, document discount and shipping. Allocation uses largest remainder; ties go to the first row.")],
+ [str("Edit quantity, price, tax, document discount and shipping. Allocation uses largest remainder; ties follow the original stable line order.")],
  [str("Workbook limits: 4 decimal places for quantity and price; 6 for tax and adjustments. Subtotal plus shipping <= "+cash(FORMULA_MINOR_LIMIT)+". Some quantity/price combinations have a lower product limit. Use snapshot for larger or more precise inputs. A #N/A error means an input is outside the supported range.")],
  [str("Excel and Sheets use spreadsheet arithmetic. Verify recalculated totals before issuing. Do not edit formula cells or insert/delete rows.")]];
  const data=rows.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((v,j)=>{if(!v)return "";const ref=String.fromCharCode(65+j)+(i+1);if(v.t==="f")return '<c r="'+ref+'"><f>'+xml(v.v)+'</f><v>'+xml(v.cache)+'</v></c>';if(v.t==="n")return '<c r="'+ref+'"><v>'+xml(String(v.v).replace(/^\./,'0.').replace(/\.$/,'').replace(/^0+(?=\d)/,''))+'</v></c>';return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v.v)+'</t></is></c>';}).join("")+'</row>').join("");
- p["xl/worksheets/sheet1.xml"]='<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="45" customWidth="1"/><col min="2" max="8" width="18" customWidth="1"/><col min="9" max="13" width="18" hidden="1" customWidth="1"/></cols><sheetData>'+data+'</sheetData><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>';
+ p["xl/worksheets/sheet1.xml"]='<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="45" customWidth="1"/><col min="2" max="8" width="18" customWidth="1"/><col min="9" max="14" width="18" hidden="1" customWidth="1"/></cols><sheetData>'+data+'</sheetData><pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>';
  workbookPrintFit(p);workbookLogo(p,d.logo);return zip(p);
 }
 export {wordLogo,workbookLogo,workbookPrintFit,utf8,xml,crc32,zip,makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx};

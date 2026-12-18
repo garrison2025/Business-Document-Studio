@@ -81,3 +81,10 @@ html[data-d1="editor"] .workspace-shortcuts a:hover{background:#ffcf91;color:#27
  html[data-d1="workspace"] main>.notice{background:#f8f0de;color:#4d3e2b;border-color:#ad8150}
  html[data-d1="workspace"] body:not(.dark) .template-card[aria-pressed="true"]{box-shadow:0 0 0 1px #a87843}
 }
+
+/* Keep template downloads within reach without changing the D1 visual identity. */
+html[data-d1="public"] .hero:has(a[href="#by-format"]){padding-block:clamp(18px,3vw,34px)}
+html[data-d1="public"] main:has(#by-format)>.details{padding-block:8px}
+html[data-d1="public"] main:has(#by-format)>.details section{padding-block:12px}
+html[data-d1] footer nav{display:inline-flex;gap:10px;flex-wrap:wrap;margin-left:12px}
+html[data-d1] footer nav a{color:var(--d1-text)}

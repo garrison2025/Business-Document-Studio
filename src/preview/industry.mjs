@@ -1,3 +1,6 @@
+import {mountAttachments} from "./attachments-ui.mjs";
+var attachmentPanel;
+import * as documentStore from "./document-store.mjs";
 import {logoEditor} from "./logo-editor.mjs";
 import {presetFor} from "./core/industry-presets.mjs";
 import {saveContractorDeposit} from "./document-store.mjs";
@@ -9,12 +12,15 @@ import {continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issue
 import {profiles,industryRoutes} from "./core/industry-config.mjs";
 import {compileIndustry,industryRows} from "./core/industry.mjs";
 import {downloadStructured} from "./structured-export.mjs";
+function assignNumberSafely(...args){if(typeof documentStore.assignAndSaveNumber!=="function")throw Error("Workspace files are from different versions. Reload the latest workspace; saved data has not been removed.");return documentStore.assignAndSaveNumber(...args)}
 const $=id=>document.getElementById(id),v=id=>$(id).value,today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
 function field(label,key,value="",type="text"){const l=el("label",label),i=el("input");i.dataset.key=key;i.value=value;i.maxLength=type==="text"?500:25;if(type==="date")i.type="date";else if(type!=="text")i.inputMode="decimal";l.append(i);return l}
 const route=()=>industryRoutes.find(r=>r.path===v("indPath")),profile=()=>profiles[route().industry];
 for(const r of industryRoutes){const o=el("option",profiles[r.industry].name+" · "+r.kind);o.value=r.path;$("indPath").append(o)}
-function addLine(data=null){if($("indLines").children.length>=500)return;const row=el("div");row.className="industry-line";const l=el("label","Charge type"),select=el("select");select.dataset.key="category";for(const [id,name,unit] of profile().charges){const o=el("option",name+" ("+unit+")");o.value=id;select.append(o)}l.append(select);const desc=field("Description","description",profile().charges[0][1]);row.append(l,desc,field("Quantity","quantity","1","decimal"),field("Unit price","price","0","decimal"),field("Tax %","taxRate","0","decimal"),field("Line discount (amount)","lineDiscount","0","decimal"));if(route().industry==="roofing"||profile().sources){const l=el("label","Quantity source"),sel=el("select");sel.dataset.key="source";for(const [id,t] of [["manual","Manual"],...(route().industry==="roofing"?[["roof-area","Adjusted roof area (materials only)"]]:[["profile","Use matching industry details"]])]){const o=el("option",t);o.value=id;sel.append(o)}l.append(sel);row.append(l)}select.onchange=()=>{const source=row.querySelector('[data-key="source"]');if(source)source.value="manual";desc.querySelector("input").value=profile().charges.find(x=>x[0]===select.value)[1];render()};const b=el("button","Remove");b.type="button";b.onclick=event=>{
+function retainIndustryIds(){const rows=[...$("indLines").children],used=new Set(rows.map(r=>r.dataset.lineId).filter(Boolean));rows.forEach((r,i)=>{if(!r.dataset.lineId){let id=String(i).padStart(4,"0");if(used.has(id))id="z"+crypto.randomUUID();r.dataset.lineId=id;used.add(id)}})}
+function industryLine(row){return {...fieldsOf(row),...(row.dataset.lineId?{id:row.dataset.lineId}:{})}}
+function addLine(data=null){if($("indLines").children.length>=500)return;const row=el("div");row.className="industry-line";if(data?.id)row.dataset.lineId=data.id;const l=el("label","Charge type"),select=el("select");select.dataset.key="category";for(const [id,name,unit] of profile().charges){const o=el("option",name+" ("+unit+")");o.value=id;select.append(o)}l.append(select);const desc=field("Description","description",profile().charges[0][1]);row.append(l,desc,field("Quantity","quantity","1","decimal"),field("Unit price","price","0","decimal"),field("Tax %","taxRate","0","decimal"),field("Line discount (amount)","lineDiscount","0","decimal"));if(route().industry==="roofing"||profile().sources){const l=el("label","Quantity source"),sel=el("select");sel.dataset.key="source";for(const [id,t] of [["manual","Manual"],...(route().industry==="roofing"?[["roof-area","Adjusted roof area (materials only)"]]:[["profile","Use matching industry details"]])]){const o=el("option",t);o.value=id;sel.append(o)}l.append(sel);row.append(l)}select.onchange=()=>{const source=row.querySelector('[data-key="source"]');if(source)source.value="manual";desc.querySelector("input").value=profile().charges.find(x=>x[0]===select.value)[1];render()};const b=el("button","Remove");b.type="button";b.onclick=event=>{
  const keyboard=event.detail===0&&document.activeElement===b;
  const next=keyboard?(row.nextElementSibling||row.previousElementSibling):null;
  row.remove();
@@ -28,17 +34,19 @@ function addLine(data=null){if($("indLines").children.length>=500)return;const r
    if(top<0||bottom>window.innerHeight)target.scrollIntoView({block:"center",inline:"nearest"});
   }
  }
-};row.append(b);$("indLines").append(row);if(data)for(const i of row.querySelectorAll("[data-key]"))if(data[i.dataset.key]!==undefined)i.value=data[i.dataset.key]}
+};row.append(b);
+const actions=el("div");actions.className="industry-row-actions";for(const [label,move] of [["Move up",()=>{const prev=row.previousElementSibling;if(prev){retainIndustryIds();row.parentElement.insertBefore(row,prev)}}],["Move down",()=>{const next=row.nextElementSibling;if(next){retainIndustryIds();row.parentElement.insertBefore(next,row)}}],["Duplicate",()=>{if($("indLines").children.length>=500)return;retainIndustryIds();addLine({...industryLine(row),id:"z"+crypto.randomUUID()});row.after($("indLines").lastElementChild)}]]){const button=el("button",label);button.type="button";button.onclick=()=>{move();render();button.focus({preventScroll:true})};actions.append(button)}row.append(actions);
+$("indLines").append(row);if(data)for(const i of row.querySelectorAll("[data-key]"))if(data[i.dataset.key]!==undefined)i.value=data[i.dataset.key]}
 const fieldsOf=n=>Object.fromEntries([...n.querySelectorAll("[data-key]")].map(i=>[i.dataset.key,i.value]));
 const logo=logoEditor($("indLogo"),$("indLogoClear"),$("indLogoStatus"),()=>{render();scheduleAuto();});
-function read(){return {...(logo.get()?{logo:logo.get()}:{}),path:v("indPath"),number:v("indNumber"),business:v("indBusiness"),customer:v("indCustomer"),date:v("indDate"),target:v("indTarget"),currency:v("indCurrency"),fields:fieldsOf($("indFields")),scope:v("indScope"),notes:v("indNotes"),mode:v("indMode"),progress:fieldsOf($("indProgress")),progressTax:$("indProgress").querySelector('[data-key="taxRate"]')?.value||"0",lines:[...$("indLines").children].map(fieldsOf),discount:v("indDiscount"),inclusive:$("indInclusive").checked}}
+function read(){return {...(logo.get()?{logo:logo.get()}:{}),path:v("indPath"),number:v("indNumber"),business:v("indBusiness"),customer:v("indCustomer"),date:v("indDate"),target:v("indTarget"),currency:v("indCurrency"),fields:fieldsOf($("indFields")),scope:v("indScope"),notes:v("indNotes"),mode:v("indMode"),progress:fieldsOf($("indProgress")),progressTax:$("indProgress").querySelector('[data-key="taxRate"]')?.value||"0",lines:[...$("indLines").children].map(industryLine),discount:v("indDiscount"),inclusive:$("indInclusive").checked}}
 let current=null,active=null,busy=false,autoTimer,autoSaveInterruptedId=null;
 function render(){const box=$("indPaper");box.replaceChildren();box.classList.remove("preview-empty");try{current=compileIndustry(read());if(active?.status==="issued"){current={...current,status:active.voidInfo?"void":"issued",notice:active.voidInfo?"Voided invoice. Original record retained.":"Issued invoice snapshot. Payment status is tracked separately."}}if(quoteLocked(active)){current={...current,status:quoteState(active),notice:"Quote status recorded locally. No payment is implied."}}const d=rowsForCurrent();logo.attach(box);box.append(el("h2",current.title.toUpperCase()));for(const r of d.rows.slice(1))box.append(el("p",r.join(": ")));const t=el("table"),head=el("thead"),tr=el("tr");for(const cell of d.items[0])tr.append(el("th",cell));head.append(tr);t.append(head);const body=el("tbody");for(const row of d.items.slice(1)){const r=el("tr");for(const cell of row)r.append(el("td",cell));body.append(r)}t.append(body);box.append(t);for(const row of d.totals){const p=el("p",row.join(": "));if(row[0]==="Total")p.className="op-total";box.append(p)}if(d.notes)box.append(el("p","Notes: "+d.notes));box.append(el("p",d.notice));$("indError").textContent=""}catch(e){current=null;box.classList.add("preview-empty");box.append(el("h2","Your document preview"),el("p","Enter the document number, business, customer and applicable industry details. Review quantities, rates and taxes."),el("p","No document is generated until the required details are valid."));$("indError").textContent=e.message}for(const id of ["indWord","indPrint","indExcel"])$(id).disabled=!current||!!active?.voidInfo;controls()}
 function syncMode(){const p=v("indMode")==="progress";$("indProgress").hidden=!p;$("indItems").hidden=p;render()}
 function setup(){const r=route(),p=profile();$("indFields").replaceChildren(...p.fields.map(([k,label,type])=>field(label,k,"",type||"text")));$("indLines").replaceChildren();addLine();$("indMode").value="items";$("indModeWrap").hidden=!(r.kind==="invoice"&&r.industry==="construction");$("indProgress").replaceChildren(...[["Contract amount","contract","0"],["Approved changes","approved_change","0"],["Cumulative completion %","completion_percent","0"],["Prior gross billing","prior_gross","0"],["Retainage %","retainage_percent","0"],["Prior retainage held","prior_held","0"],["Retainage release","release","0"],["Tax %","taxRate","0"]].map(([l,k,value])=>field(l,k,value,"decimal")));$("indTargetLabel").textContent=r.kind==="invoice"?"Due date":"Valid until";const preset=presetFor(r.path);$("indPreset").hidden=!preset;$("indPreset").textContent=preset?"Apply "+preset.label+" preset":"";syncMode()}
 if(industryRoutes.some(r=>r.path===document.body.dataset.preset))$("indPath").value=document.body.dataset.preset;
 let previous=v("indPath");$("indPath").onchange=()=>{if(active){$("indPath").value=previous;return}if(!confirm("Switch industry tool? Industry fields and charge rows will be reset.")){$("indPath").value=previous;return}previous=v("indPath");logo.set(undefined);setup()};
-$("indMode").onchange=syncMode;$("indAdd").onclick=()=>{addLine();render()};for(const event of ["input","change"])$("indEditor").addEventListener(event,e=>{if(!["indPath","indMode"].includes(e.target.id))render()});
+$("indMode").onchange=syncMode;$("indAdd").onclick=()=>{const hasIds=[...$("indLines").children].some(r=>r.dataset.lineId);addLine();if(hasIds)retainIndustryIds();render()};for(const event of ["input","change"])$("indEditor").addEventListener(event,e=>{if(!["indPath","indMode"].includes(e.target.id))render()});
 $("indPrint").onclick=()=>{render();if(current)window.print()};
 for(const [id,format] of [["indWord","docx"],["indExcel","xlsx"]])$(id).onclick=()=>{render();if(!current)return;try{downloadStructured(rowsForCurrent(),current.number,format);$("indStatus").textContent="Document generated locally."}catch(e){$("indStatus").textContent=e.message}};
 $("indDate").value=today();$("indTarget").value=today();setup();
@@ -60,7 +68,7 @@ function controls(){
  $("indRestore").disabled=historySelect.disabled;
  $("indNextPeriod").disabled=busy||active?.status!=="issued"||!!active.voidInfo||active.industryInput.mode!=="progress";
  logo.controls();
- $("indSave").disabled=locked;
+ $("indSave").disabled=locked;$("indAssignNumber").disabled=locked||!!v("indNumber").trim()||!v("indBusiness").trim();
  $("indNew").disabled=busy;$("indOpen").disabled=busy;$("indSaved").disabled=busy;
  $("indCopy").disabled=busy||!active||changed;
  $("indDelete").disabled=locked||!active||!!active.sourceDocumentId||!!active.advancePayment;
@@ -69,10 +77,10 @@ function controls(){
  if($("indConvertTarget").dataset.path!==key){$("indConvertTarget").dataset.path=key;$("indConvertTarget").replaceChildren(...targets.map(r=>new Option(r.kind,r.path)))}
  $("indConvertTarget").disabled=busy||changed||!targets.length;
  $("indConvert").disabled=busy||changed||!targets.length||!active?.document.number.trim();
- $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();
+ $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?(active.voidInfo?"Voided · Read-only":"Issued · Read-only"):"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();attachmentPanel?.refresh();
 }
 let saved=[];
-async function refresh(){saved=(await listDocuments()).filter(r=>r.industryInput);const select=$("indSaved"),id=active?.id||select.value;select.replaceChildren(new Option("Choose a saved industry document",""));for(const r of saved)select.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));if(saved.some(r=>r.id===id))select.value=id}
+async function refresh(){saved=(await listDocuments()).filter(r=>r.industryInput);const select=$("indSaved"),id=active?.id||select.value;select.replaceChildren(new Option("Choose a saved industry document",""));for(const r of saved)select.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.voidInfo?"void":r.status),r.id));if(saved.some(r=>r.id===id))select.value=id}
 function applyRecord(r){
  if(active?.id!==r.id)stopAuto();
  active=r;autoSaveInterruptedId=null;const d=r.industryInput;logo.set(d.logo);$("indPath").value=d.path;previous=d.path;setup();
@@ -132,6 +140,7 @@ $("indNextPeriod").onclick=()=>action(async()=>{
  const date=today()<active.document.issueDate?active.document.issueDate:today();
  const next=await continueProgress(active,date);applyRecord(next);await refresh();message("Next billing period draft created.");
 });
+$("indAssignNumber").onclick=()=>action(async()=>{const r=await assignNumberSafely(read(),active,true);applyRecord(r);message("Number "+r.document.number+" assigned; draft saved on this device.");await refresh()});
 $("indSave").onclick=()=>action(async()=>{active=await saveIndustry(read(),active);applyRecord(active);await refresh();message("Industry document saved.")});
 $("indOpen").onclick=()=>action(async()=>{const id=$("indSaved").value;if(!confirm("Replace current editor contents? Unsaved edits will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved industry document.");applyRecord(r);message("Industry document opened.")});
 $("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};
@@ -183,3 +192,14 @@ $("indPreset").onclick=()=>{
  for(const [category,description] of p.charges.length?p.charges:profile().charges.map(x=>[x[0],x[1]]))addLine({category,description,quantity:"1",price:"0",taxRate:"0",source:"manual"});
  render();
 };
+
+attachmentPanel=mountAttachments($("indLibrary"),{
+ record:()=>active,
+ editable:()=>!!active&&active.status==="draft"&&!quoteLocked(active)&&!busy&&!dirty(),
+ commit:async(expected,files)=>{
+  if(busy||dirty()||active?.id!==expected.id||active.revision!==expected.revision)throw Error("Reopen the current saved draft.");
+  if(typeof documentStore.saveDraftAttachments!=="function")throw Error("Workspace version differs. Reload the latest page.");
+  busy=true;clearTimeout(autoTimer);autoTimer=undefined;render();
+  try{applyRecord(await documentStore.saveDraftAttachments(expected,files,today()));await refresh()}finally{busy=false;render()}
+ }
+});

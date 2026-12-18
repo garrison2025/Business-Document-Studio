@@ -37,7 +37,7 @@ function compileIndustry(d){
    const spec=profile.charges.find(c=>c[0]===l.category);if(!spec)throw Error("Invalid industry charge.");
    let q=l.quantity;if(l.source==="roof-area"){if(route.industry!=="roofing"||l.category!=="material")throw Error("Invalid roof quantity source");q=roofArea(fields.area,fields.waste||"0");}else if(l.source==="profile")q=derivedQuantity(profile,l.category,fields);else if(l.source&&l.source!=="manual")throw Error("Invalid quantity source");
    if(units(q)<=0n)throw Error("Quantity must be positive.");
-   return {description:text(l.description,500,true),quantity:q,price:l.price,taxRate:l.taxRate,...(l.lineDiscount!==undefined?{lineDiscount:l.lineDiscount}:{}),category:l.category,unit:spec[2],source:l.source||"manual"};
+   return {description:text(l.description,500,true),quantity:q,price:l.price,taxRate:l.taxRate,...(l.id!==undefined?{id:l.id}:{}),...(l.lineDiscount!==undefined?{lineDiscount:l.lineDiscount}:{}),category:l.category,unit:spec[2],source:l.source||"manual"};
   });
  }
  const totals=invoice({lines,discount:d.mode==="progress"?"0":d.discount,shipping:"0",shipping_rate:"0",inclusive:d.inclusive,dp,details:true});

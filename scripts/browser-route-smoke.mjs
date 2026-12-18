@@ -55,11 +55,21 @@ try{
   if(priorityContent[r.path]){const ids=["blank-word","receipt-example",...(pdfPaths.includes(r.path)?["blank-pdf"]:[]),...(xlsxPaths.includes(r.path)?["blank-excel"]:[])];for(const id of ids)assert.equal(await page.locator("#"+id).count(),1,r.path+" "+id);for(const id of r.path==="/invoice-templates/"?["by-format","by-industry"]:ids){assert.equal(await page.locator('.receipt-actions a[href="#'+id+'"]').count(),1,r.path+" "+id);assert.equal(await page.locator("#"+id).count(),1,r.path+" "+id)}assert.ok(await page.locator(".receipt-actions").isVisible());}
   if([...receiptPaths,...coreDocumentPaths,...focusedIndustryPaths].includes(r.path)){for(const id of ["blank-word","blank-pdf","receipt-example"]){assert.equal(await page.locator('.receipt-actions a[href="#'+id+'"]').count(),1);assert.equal(await page.locator("#"+id).count(),1)}await page.setViewportSize({width:360,height:800});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"core document public 360px overflow");await page.screenshot({path:"artifacts/browser/"+r.path.split("/")[1]+"-360.png",fullPage:true});await page.setViewportSize({width:390,height:844})}
   if(r.path==="/invoice-templates/"){
-   assert.equal(await page.locator(".directory-formats article").count(),5);assert.equal(await page.locator(".industry-directory details").count(),5);
-   for(const d of await page.locator(".industry-directory details").all())await d.locator("summary").click();
-   assert.equal(await page.locator(".industry-directory a[download]").count(),32);
-   await checkWidths("expanded template directory","public");
-   assert.ok(await page.locator(".industry-directory a[download]").first().isVisible());
+   assert.equal(await page.locator(".directory-formats article").count(),5);assert.equal(await page.locator(".industry-filter-card").count(),32);
+   await page.locator("#template-industry").selectOption("auto-repair");
+   await page.locator("#template-format").selectOption("word");
+   assert.equal(await page.locator(".industry-filter-card:visible").count(),1);
+   assert.equal(await page.locator(".industry-filter-card a[download]:visible").count(),1);
+   assert.equal(await page.locator(".industry-filter-card a[download]:visible").getAttribute("href"),"/invoice/auto-repair/blank-template.docx");
+   await page.locator("#template-format").selectOption("pdf");
+   assert.equal(await page.locator(".industry-filter-card a[download]:visible").getAttribute("href"),"/invoice/auto-repair/blank-letter.pdf");
+   await page.locator("#template-format").selectOption("excel");
+   assert.equal(await page.locator(".industry-filter-card:visible").count(),0);
+   assert.ok(await page.locator(".industry-filter-empty").isVisible());
+   await page.locator("#template-industry").selectOption("all");
+   await page.locator("#template-format").selectOption("all");
+   assert.equal(await page.locator(".industry-filter-card:visible").count(),32);
+   await checkWidths("filtered template directory","public");
   }
   const specialistTotals={"/invoice/rental/":"USD 1200.00","/invoice/web-development/":"USD 900.00","/estimate/cleaning/":"USD 200.00"};if(specialistTotals[r.path]){assert.equal(await page.locator(".specialist-example").count(),1);assert.ok((await page.locator(".specialist-example").textContent()).includes(specialistTotals[r.path]));}
   const files=[];
@@ -76,6 +86,7 @@ try{
   }
   if(pdfPaths.includes(r.path))for(const paper of ["letter","a4"])files.push(["blank-"+paper+".pdf","printable","structured-"+r.path.split("/").filter(Boolean).join("-")+"-"+paper+".pdf"]);
   if(xlsxPaths.includes(r.path))files.push(["blank-template.xlsx","manual"]);
+  if(r.path==="/credit-note/")files.push(["itemized-credit-template.docx","word"],["itemized-credit-template.xlsx","manual"]);
   if(r.path==="/invoice-templates/pdf/")for(const paper of ["letter","a4"])for(const kind of ["fillable","printable","example"])files.push([kind+"-"+paper+".pdf",kind,"public-"+kind+"-"+paper+".pdf"]);
   for(const [filename,type,artifact] of files){
    const href=r.path+filename,download='a[download][href="'+href+'"]';

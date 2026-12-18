@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-single-preview.mjs",
+    "build": "node scripts/build-single-preview.mjs && node scripts/check-module-paths.mjs dist/site",
     "test": "node --test test/*.test.mjs",
     "build:preview": "node scripts/build-preview.mjs",
-    "build:site-preview": "npm run build:preview && node scripts/build-public-preview.mjs",
+    "build:site-preview": "npm run build:preview && node scripts/build-public-preview.mjs && node scripts/check-module-paths.mjs dist/private-preview",
     "build:hosted-preview": "node scripts/hosted-preview-preflight.mjs --build"
   }
 }

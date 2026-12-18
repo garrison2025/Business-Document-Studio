@@ -7,7 +7,7 @@ test("additional core pages have real task-specific fictional samples and blank 
  const row=(p,k)=>priorityDocument(p,true).rows.find(r=>r[0]===k)?.[1];
  assert.equal(row("/cash-receipt/","Change returned"),"10.00");
  assert.equal(row("/credit-note/","Remaining creditable amount"),"700.00");
- assert.equal(row("/sales-receipt/","Amount received"),"USD 66.00");
+ assert.equal(priorityDocument("/sales-receipt/",true).totals.find(r=>r[0]==="Amount received")[1],"USD 66.00");
  assert.equal(priorityDocument("/delivery-note/",true).items[1].at(-1),"1");
  assert.deepEqual(priorityDocument("/purchase-order/",true).totals.at(-1),["Total","USD 125.00"]);
  assert.deepEqual(priorityDocument("/proforma-invoice/",true).totals.at(-1),["Total","USD 125.00"]);
@@ -36,3 +36,5 @@ test("remaining industry examples calculate independent exact amounts and quanti
  for(const [path,total,q] of cases){const d=priorityDocument(path,true);assert.deepEqual(d.totals.at(-1),["Total","USD "+total],path);assert.equal(d.items[1][1],q,path)}
  assert.equal(priorityDocument("/invoice/hotel/",true).items[2][1],"3");
 });
+
+test("standalone itemized credit template and fictional example retain exact amounts",async()=>{const {itemizedCreditDocument}=await import("../src/config/additional-content.mjs");const b=itemizedCreditDocument(),d=itemizedCreditDocument(true);assert.ok(b.rows.slice(1).every(x=>x[1]===""));assert.equal(b.items.length,6);assert.ok(b.items.slice(1).every(row=>row.every(x=>x==="")));assert.deepEqual(d.rows.find(x=>x[0]==="Credit amount"),["Credit amount","USD 99.00"]);assert.deepEqual(d.rows.find(x=>x[0]==="Tax credited"),["Tax credited","USD 9.00"]);assert.deepEqual(d.rows.find(x=>x[0]==="Remaining creditable amount"),["Remaining creditable amount","701.00"])});

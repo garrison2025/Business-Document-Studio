@@ -1,0 +1,142 @@
+{
+  "date": "2026-12-18",
+  "method": "Web search result samples for exact representative queries; targeted supplementary queries where indicated. Not a complete US localized Google top-ten ranking, no traffic/KD/CPC revalidation, no indexing authorization.",
+  "samples": [
+    {
+      "path": "/cash-receipt/",
+      "query": "cash payment receipt template",
+      "sources": [
+        {
+          "url": "https://eforms.com/receipt/cash/",
+          "type": "printable and editable template"
+        },
+        {
+          "url": "https://receiptworks.com/templates/cash-payment",
+          "type": "editable receipt with change field"
+        }
+      ],
+      "task": "Download a printable or editable cash receipt; record payer, purpose, date, amount and change.",
+      "change": "Add direct blank Letter and A4 PDF downloads alongside Word; require payment purpose in the cash editor and outputs, with an unsigned optional receiver-signature line."
+    },
+    {
+      "path": "/delivery-note/",
+      "query": "delivery note template",
+      "sources": [
+        {
+          "url": "https://www.jotform.com/form-templates/delivery-note",
+          "type": "delivery form with signature confirmation"
+        },
+        {
+          "url": "https://www.langpdf.com/templates/delivery-note/",
+          "type": "shipment PDF with signature area"
+        },
+        {
+          "url": "https://www.invoxa.com/invoice-templates/delivery-note-template/",
+          "type": "supplementary query: editable Word/Excel and printable delivery template"
+        }
+      ],
+      "task": "Print or edit a shipment note, recording ordered/dispatched quantities and later receiver acknowledgment.",
+      "change": "Add printable Letter/A4 PDF and manual Excel, plus unsigned receiver name, signature and actual receipt date. No digital acceptance claimed."
+    },
+    {
+      "path": "/credit-note/",
+      "query": "credit memo template",
+      "sources": [
+        {
+          "url": "https://www.smartsheet.com/credit-debit-memos-notes",
+          "type": "itemized Excel and printable templates"
+        },
+        {
+          "url": "https://stripe.com/resources/more/credit-and-debit-memos-101-what-businesses-need-to-know",
+          "type": "original invoice, credited items and reason"
+        }
+      ],
+      "task": "Create a credit memo referencing an original invoice and documenting the reason and amounts.",
+      "change": "Added standalone itemized credit, blank Word/manual Excel, and tracker quantity-linked credits calculated from original line price, discounts and tax. Shipping and progress invoices excluded; no mixed amount-only credits; full latest linked credit reversal only."
+    },
+    {
+      "path": "/proforma-invoice/",
+      "query": "proforma invoice generator",
+      "sources": [
+        {
+          "url": "https://tallysolutions.com/business-tools-templates/proforma-invoice-generator/",
+          "type": "online generator, region-specific tax fields"
+        },
+        {
+          "url": "https://www.waffleinvoice.com/tools/proforma-invoice-generator",
+          "type": "supplementary query: online preliminary invoice and PDF"
+        },
+        {
+          "url": "https://www.billdu.com/template-proforma-invoice/",
+          "type": "supplementary query: generator and templates"
+        }
+      ],
+      "task": "Prepare preliminary itemized pricing, validity and terms; export without implying final invoice or payment.",
+      "change": "Existing local generator, Word, manual Excel and print cover general-purpose intent. Country-specific customs and tax fields not approved or verified."
+    },
+    {
+      "path": "/receipt-generator/",
+      "query": "receipt maker",
+      "sources": [
+        {
+          "url": "https://vencru.com/receipt-maker/",
+          "type": "online itemized receipt and PDF"
+        },
+        {
+          "url": "https://receiptgenerator.io/receipt-maker",
+          "type": "live preview and print-ready PDF"
+        }
+      ],
+      "task": "Create an actual payment receipt online with preview and download; itemized sales use a distinct receipt type.",
+      "change": "Existing private editor, Word and blank Letter/A4 PDF, and links to itemized sales and tracker cover general legitimate payment intent. Corrected PDF section description. No imitation of merchant-branded receipts."
+    },
+    {
+      "path": "/rent-receipt/",
+      "query": "rent receipt template",
+      "sources": [
+        {
+          "url": "https://www.generalblue.com/rental-receipt/p/tvq1vv3mq",
+          "type": "printable rental receipt and signature field"
+        },
+        {
+          "url": "https://www.studentlife.utoronto.ca/wp-content/uploads/Rent-Receipt.pdf",
+          "type": "rental period, actual payment and balance fields"
+        }
+      ],
+      "task": "Document actual rent received, property, rental period, parties and outstanding rent; print or edit the blank form.",
+      "change": "Added optional unsigned landlord/agent signature to blank Word, PDF and editor exports; clarified print section."
+    },
+    {
+      "path": "/sales-receipt/",
+      "query": "sales receipt template",
+      "sources": [
+        {
+          "url": "https://www.hubspot.com//resources/templates/sales-receipt",
+          "type": "itemized receipt with PDF/Excel formats"
+        },
+        {
+          "url": "https://www.generalblue.com/sales-receipt-template/p/tcc43mj73",
+          "type": "itemized printable PDF, Word and Excel"
+        }
+      ],
+      "task": "Create an itemized actual sales receipt and download editable or printable blank form.",
+      "change": "Added blank Letter/A4 PDF and manual XLSX, not formula workbook, beside existing DOCX and exact local editor."
+    },
+    {
+      "path": "/invoice-templates/",
+      "query": "invoicing templates",
+      "sources": [
+        {
+          "url": "https://invoicemaker.com/templates/",
+          "type": "format and category discovery with direct downloads"
+        },
+        {
+          "url": "https://www.waveapps.com/invoice-templates",
+          "type": "industry-based templates and multiple formats"
+        }
+      ],
+      "task": "Choose an invoice template by format and industry and obtain a usable file.",
+      "change": "Existing five format entries, direct downloads and industry filter satisfy navigation intent. Competitor template counts and native Google-copy formats not replicated."
+    }
+  ]
+}

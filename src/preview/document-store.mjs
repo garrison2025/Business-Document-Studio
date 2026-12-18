@@ -1,10 +1,17 @@
+import {assertPaymentReference} from "./core/deposit-references.mjs";
+import {validateAttachments} from "./core/attachments.mjs";
+import {nextDocumentNumber} from "./core/document-number.mjs";
+import {protectReplacementNumbers} from "./core/formal-replacement.mjs";
 import {recordDeposit,depositEvent,depositKey} from "./core/advance-payment.mjs";
 import {addTrackedEvent} from "./core/tracker.mjs";
 import {startWorkOrder,updateWork,convertWork} from "./core/work-workflow.mjs";
 import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
-import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
-import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings} from "./core/document-backup.mjs";
-import {open} from "./tracker-store.mjs";
+import {hasActiveProgressSuccessor,progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
+import * as backup from "./core/document-backup.mjs";
+const {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings}=backup;
+function requireBackupV9(){if(backup.workspaceBackupCompatibility!==9)throw Error("Backup files are from different versions. Reload the latest workspace; saved data has not been removed.");}
+import * as workspaceDb from "./workspace-db.mjs";
+const open=()=>typeof workspaceDb.openWorkspaceV9==="function"?workspaceDb.openWorkspaceV9():Promise.reject(Error("Reload the latest workspace; saved data has not been removed."));
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
 export async function tx(names,mode,work){
@@ -22,6 +29,22 @@ function saveDocument(input,active=null){return tx(["documents"],"readwrite",(t,
  if(!active){const r=newDocument(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
  q(s.get(active.id),old=>{if(old?.industryInput)throw Error("Use industry workspace.");const r=reviseDocument(old,active.revision,input);q(s.put(r),()=>done(r))});
 })}
+// Explicit auto-number action saves the current draft and consumes its number
+// atomically. Both stores are locked across tabs; no counter is maintained outside backups.
+export function assignAndSaveNumber(input,active=null,industry=false){
+ return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+  const s=t.objectStore("documents"),invoices=t.objectStore("invoices");
+  const d=industry?canonicalIndustry(input).projection:input;
+  q(s.getAll(),docs=>q(invoices.getAll(),rows=>{
+   const previous=active?docs.find(r=>r.id===active.id):null;
+   if(active&&(!previous||previous.revision!==active.revision||previous.formalReplacement||!!previous.industryInput!==industry))throw Error("Reopen the current draft before assigning a number.");
+   const number=nextDocumentNumber(d,docs,rows),next={...input,number};
+   const record=industry?(active?reviseIndustry(previous,active.revision,next):newIndustry(next,crypto.randomUUID())):(active?reviseDocument(previous,active.revision,next):newDocument(next,crypto.randomUUID()));
+   if(record.priorProgressId)checkProgressContinuation(docs.find(r=>r.id===record.priorProgressId),record);
+   q(active?s.put(record):s.add(record),()=>done(record));
+  }));
+ });
+}
 function deriveDocument(active,target,date){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
@@ -32,23 +55,26 @@ function deriveDocument(active,target,date){return tx(["documents"],"readwrite",
 function deleteDocument(active){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  if(old.status!=="draft"||quoteLocked(old)||old.sourceDocumentId||old.advancePayment)throw Error("Issued or linked documents cannot be deleted.");
+  if(old.status!=="draft"||quoteLocked(old)||old.sourceDocumentId||old.advancePayment||old.formalReplacement)throw Error("Issued or linked documents cannot be deleted.");
   q(s.index("sourceDocumentId").count(old.id),count=>{if(count)throw Error("Document is a conversion source and cannot be deleted.");q(s.delete(old.id),()=>done(true))});
  });
 })}
 function issueDocument(active,input,asOf,industryInput=null){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents"),invoices=t.objectStore("invoices");q(s.get(active.id),old=>{
+  if(old?.formalReplacement)throw Error("Review and confirm the replacement before issuing.");
   if(old?.industryInput){if(!industryInput||JSON.stringify(canonicalIndustry(industryInput).input)!==JSON.stringify(old.industryInput))throw Error("Save industry changes before issuing.")}else if(industryInput)throw Error("Invalid industry record");
   const d=prepareIssue(old,active.revision,input);let r=createTrackedInvoice(d,crypto.randomUUID(),asOf);
   Object.assign(r,{businessKey:r.business.normalize("NFKC").toLowerCase(),numberKey:r.number.normalize("NFKC").toLowerCase(),sourceDocumentId:d.sourceDocumentId,sourceRoot:d.sourceRoot});
   const issued={...old,status:"issued",revision:old.revision+1,trackerId:r.id,history:old.industryInput?[]:archiveRevision(old)};
-  const commit=()=>q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
+  const commit=()=>q(invoices.index("replacementNumber").getAll(r.numberKey),existing=>{
+   protectReplacementNumbers(existing,[r]);q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
+  });
   const write=()=>{if(!old.priorProgressId)return commit();q(s.getAll(),records=>{
    checkProgressContinuation(records.find(d=>d.id===old.priorProgressId),old);
-   if(records.some(d=>d.id!==old.id&&d.priorProgressId===old.priorProgressId&&d.status==="issued"))throw Error("A successor has already been issued for this progress invoice.");
+   if(hasActiveProgressSuccessor(records,old.priorProgressId,old.id))throw Error("An active successor already exists for this progress invoice.");
    commit();
   })};
-  if(old.advancePayment){const e=depositEvent(old,asOf);q(invoices.getAll(),rows=>{if(rows.some(x=>x.events.some(p=>p.id===e.id||p.advanceDocumentId!==undefined&&depositKey({...p,business:x.business,currency:x.currency})===depositKey(old.advancePayment))))throw Error("Deposit already linked to an issued invoice.");r=addTrackedEvent(r,e,asOf,{allowAdvance:true});write()})}else write();
+  if(old.advancePayment){const e=depositEvent(old,asOf);q(invoices.getAll(),rows=>{if(rows.some(x=>x.events.some(p=>p.id===e.id)))throw Error("Deposit already linked to an issued invoice.");assertPaymentReference(old.advancePayment,[],rows,{deposit:true});r=addTrackedEvent(r,e,asOf,{allowAdvance:true});write()})}else write();
  });
 })}
 export {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument};
@@ -65,13 +91,25 @@ function snapshotStores(t,q,done){
  const w=t.objectStore("workspace");
  q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>done(documents,invoices,operations,{library,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})})))))));
 }
-function exportDocumentBackup(asOf){return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(makeDocumentBackup(documents,invoices,asOf,operations,workspace))))}
+// Keep attachments on the saved record, not the billing snapshot or its history.
+export function saveDraftAttachments(active,files,asOf){
+ requireBackupV9();
+ const attachments=files.length?validateAttachments(files):[];
+ return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>{
+  const current=documents.find(r=>r.id===active?.id);
+  if(!current||current.revision!==active.revision||current.status!=="draft"||quoteLocked(current)||current.formalReplacement)throw Error("Attachments can only be changed on the current editable saved draft.");
+  const record={...current,revision:current.revision+1};if(attachments.length)record.attachments=attachments;else delete record.attachments;
+  makeDocumentBackup(documents.map(r=>r.id===record.id?record:r),invoices,asOf,operations,workspace);
+  q(t.objectStore("documents").put(record),()=>done(record));
+ }));
+}
+function exportDocumentBackup(asOf){requireBackupV9();return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(makeDocumentBackup(documents,invoices,asOf,operations,workspace))))}
 function previewDocumentImport(raw,asOf){
- const incoming=parseDocumentBackup(raw,asOf);
+ requireBackupV9();const incoming=parseDocumentBackup(raw,asOf);
  return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace))));
 }
 function importDocumentBackup(raw,asOf){
- const incoming=parseDocumentBackup(raw,asOf);
+ requireBackupV9();const incoming=parseDocumentBackup(raw,asOf);
  return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>{
   const rows=mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace),before=makeDocumentBackup(documents,invoices,asOf,operations,workspace),w=t.objectStore("workspace");
   // Recovery snapshot and all imported rows are committed together or not at all.
@@ -113,7 +151,7 @@ function continueProgress(active,date){return tx(["documents"],"readwrite",(t,q,
  const s=t.objectStore("documents");q(s.getAll(),records=>{
   const old=records.find(d=>d.id===active.id);
   if(old?.revision!==active.revision)throw Error("The prior invoice changed. Reopen it first.");
-  if(records.some(d=>d.priorProgressId===old.id))throw Error("A successor already exists. Reopen the existing draft or invoice.");
+  if(hasActiveProgressSuccessor(records,old.id))throw Error("An active successor already exists. Reopen the existing draft or invoice.");
   const next=progressContinuation(old,crypto.randomUUID(),date);q(s.add(next),()=>done(next));
  });
 })}

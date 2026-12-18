@@ -27,6 +27,8 @@ function operationRows(d){
  const head=[["Document",d.title.toUpperCase()],["Number",d.number],[d.kind==="purchase"?"Buyer":"From / sender",d.from],[d.kind==="purchase"?"Supplier":"To / recipient",d.to],["Date",d.date],["Reference",d.reference],["Delivery address / destination",d.address]];
  if(!delivery)head.push([d.kind==="purchase"?"Expected delivery":"Valid until",d.target],["Currency",d.currency]);
  const rows=delivery?[[ "Description","Ordered","Previously dispatched","This dispatch","Remaining"],...d.lines.map(l=>[l.description,l.ordered,l.prior,l.delivered,l.remaining])]:[["Description","Qty","Unit price","Tax %","Gross"],...d.lines.map(l=>[l.description,l.quantity,l.price,l.taxRate,l.gross]),["Subtotal",d.totals.subtotal],["Discount",d.discount],["Shipping",d.shipping],["Shipping tax %",d.shippingRate],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]];
+ // These are intentionally blank paper fields, never a recorded acceptance event.
+ if(delivery)rows.push(["Receiver name (after delivery)","____________________"],["Receiver signature (after delivery)","____________________"],["Actual receipt date","____________________"]);
  return {head,rows,notes:d.notes,notice:d.notice};
 }
 export {compileOperation,operationRows,units,fmt};
