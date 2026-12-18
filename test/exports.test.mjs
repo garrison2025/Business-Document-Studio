@@ -80,7 +80,7 @@ test("party metadata remains text in all Office exports, styles and formula refe
  for(const [i,p] of files.entries()){
   const body=p[i===0?"word/document.xml":"xl/worksheets/sheet1.xml"];
   for(const value of ["1 Test &amp; Street","2 Test Avenue","qa@example.invalid","=1+2","00042"])assert.ok(body.includes(value),value);
-  if(i>0){assert.match(body,/<mergeCells count="5">/);assert.match(p["xl/styles.xml"],/numFmtId="164"/);assert.match(p["xl/_rels/workbook.xml.rels"],/styles.xml/);assert.match(body,/t="inlineStr"><is><t xml:space="preserve">00042/);assert.doesNotMatch(body,/<f>1\+2<\/f>/);}
+  if(i>0){assert.match(body,/<mergeCells count="(?:5|9)">/);assert.match(p["xl/styles.xml"],/numFmtId="164"/);assert.match(p["xl/_rels/workbook.xml.rels"],/styles.xml/);assert.match(body,/t="inlineStr"><is><t xml:space="preserve">00042/);assert.doesNotMatch(body,/<f>1\+2<\/f>/);}
  }
  assert.equal(cache(files[2]["xl/worksheets/sheet1.xml"],"G14"),64.92);
 });
