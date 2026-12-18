@@ -171,6 +171,151 @@ try{
   await stale.waitForFunction(()=>document.querySelector("#status").textContent==="Saved draft deleted.");
   assert.equal(await draftValue(current),undefined,"explicit observed Delete still works");
  }finally{await draftContext.close()}
+
+ // A write error disables auto-save but must not let a refresh discard the draft silently.
+ const interrupted=await browser.newContext({viewport:{width:390,height:740}});
+ try{
+  const tab=await interrupted.newPage();
+  await tab.goto(base+"/workspace/invoice-generator/");
+  await tab.locator("#main-content:not([inert])").waitFor();
+  await tab.locator("#documentPanel > summary").click();
+  const saved="Saved before the simulated storage interruption",pending="Editor text not yet saved";
+  const notes=tab.locator("#notes"),auto=tab.locator("#autoSave"),libraryStatus=tab.locator("#documentStatus");
+  for(const [id,value] of [["business","Synthetic QA"],["customer","Synthetic contact"],["number","SYNTHQA-AUTO-FAIL"],["notes",saved]])await tab.locator("#"+id).fill(value);
+  await tab.locator('#items [data-key="description"]').first().fill("Synthetic line");
+  await tab.locator('#items [data-key="price"]').first().fill("87.25");
+  await tab.locator("#saveDocument").click();
+  await libraryStatus.getByText("Document saved on this device.",{exact:true}).waitFor();
+  const id=await tab.locator("#savedDocument").inputValue();
+  const read=()=>tab.evaluate(async id=>(await (await import("/workspace/document-store.mjs")).listDocuments()).find(r=>r.id===id),id);
+  const before=await read();assert.equal(before.document.notes,saved);
+  await auto.check();
+  // Use one document-only, one-shot failure. No browser storage is actually filled.
+  await tab.evaluate(id=>{
+   const runtime=IDBObjectStore.prototype,put=runtime.put;
+   runtime.put=function(value){
+    if(this.name==="documents"&&value.id===id){runtime.put=put;throw new DOMException("Synthetic storage interruption","QuotaExceededError")}
+    return put.apply(this,arguments);
+   };
+  },id);
+  await notes.fill(pending);
+  await tab.locator("#autoSaveStatus").getByText(/Automatic save stopped.*Synthetic storage interruption/).waitFor();
+  assert.equal(await auto.isChecked(),false);
+  assert.equal(await notes.inputValue(),pending);
+  assert.deepEqual(await read(),before,"a failed automatic save leaves the previous version intact");
+  const dialogs=[],onDialog=async d=>{dialogs.push(d.type());await d.dismiss()};
+  tab.on("dialog",onDialog);
+  try{await tab.reload({waitUntil:"domcontentloaded",timeout:5500})}
+  catch(e){if(!dialogs.includes("beforeunload")||!/ERR_ABORTED|Timeout/.test(e.message))throw e}
+  finally{tab.off("dialog",onDialog)}
+  assert.deepEqual(dialogs,["beforeunload"],"refresh must warn after an automatic save fails");
+  assert.equal(await notes.inputValue(),pending,"Canceling refresh keeps the unsaved editor text");
+  await tab.locator("#saveDocument").click();
+  await libraryStatus.getByText("Document saved on this device.",{exact:true}).waitFor();
+  const after=await read();assert.equal(after.revision,before.revision+1);assert.equal(after.document.notes,pending);
+  const blocked=await tab.evaluate(()=>{const event=new Event("beforeunload",{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented});
+  assert.equal(blocked,false,"successful manual save clears the refresh warning");
+  assert.deepEqual(await tab.evaluate(()=>import("/workspace/tracker-store.mjs").then(m=>m.allInvoices())),[]);
+  console.log("Failed auto-save refresh warning preserves unsaved edits; manual retry clears it.");
+ }finally{await interrupted.close()}
+
+ // Industry tools have their own drafts and auto-save implementation.
+ const interruptedIndustry=await browser.newContext({viewport:{width:390,height:740}});
+ try{
+  const draft=await interruptedIndustry.newPage();
+  const industryRoute=base+"/workspace/invoice/hvac/", serial=draft.locator('#indFields [data-key="serial"]'),notes=draft.locator("#indNotes");
+  const notice=draft.locator("#indLibraryStatus"),auto=draft.locator("#indAutoSave");
+  await draft.goto(industryRoute);await draft.locator("#indLibrary > summary").click();
+  for(const [id,text] of [["indBusiness","Synthetic HVAC contractor"],["indCustomer","Synthetic customer"],["indNumber","SYNTHQA-HVAC-STORAGE"],["indNotes","Saved HVAC notes"]])await draft.locator("#"+id).fill(text);
+  await serial.fill("SYNTHQA-SERIAL-BEFORE");
+  await draft.locator('#indLines [data-key="price"]').first().fill("87.25");
+  const save=async()=>{await draft.locator("#indSave").click();await notice.getByText("Industry document saved.",{exact:true}).waitFor()};
+  await save();const id=await draft.locator("#indSaved").inputValue();assert.ok(id);
+  const read=()=>draft.evaluate(async id=>(await (await import("/workspace/document-store.mjs")).listDocuments()).find(r=>r.id===id),id);
+  const before=await read();assert.equal(before.industryInput.fields.serial,"SYNTHQA-SERIAL-BEFORE");
+  await auto.check();
+  // One native IndexedDB operation fails in this empty test profile; don't fill storage.
+  await draft.evaluate(id=>{
+   const store=IDBObjectStore.prototype,put=store.put;
+   store.put=function(value){
+    if(this.name==="documents"&&value.id===id){store.put=put;throw new DOMException("Synthetic HVAC write interruption","QuotaExceededError")}
+    return put.apply(this,arguments);
+   };
+  },id);
+  await serial.fill("SYNTHQA-SERIAL-AFTER");await notes.fill("Unsaved HVAC notes");
+  await draft.locator("#indAutoStatus").getByText(/Automatic save stopped.*Synthetic HVAC write interruption/).waitFor();
+  assert.equal(await auto.isChecked(),false);assert.deepEqual(await read(),before);
+  const rejectedReload=[],onDialog=async d=>{rejectedReload.push(d.type());await d.dismiss()};
+  draft.on("dialog",onDialog);
+  try{await draft.reload({waitUntil:"domcontentloaded",timeout:5500})}
+  catch(e){if(!rejectedReload.includes("beforeunload")||!/ERR_ABORTED|Timeout/.test(e.message))throw e}
+  finally{draft.off("dialog",onDialog)}
+  assert.deepEqual(rejectedReload,["beforeunload"],"industry refresh must warn after a failed automatic save");
+  assert.equal(await serial.inputValue(),"SYNTHQA-SERIAL-AFTER");assert.equal(await notes.inputValue(),"Unsaved HVAC notes");
+  await save();const after=await read();assert.equal(after.revision,before.revision+1);
+  const permittedReload=[],catchWarning=async d=>{permittedReload.push(d.type());await d.accept()};
+  draft.on("dialog",catchWarning);
+  try{await draft.reload({waitUntil:"domcontentloaded"})}finally{draft.off("dialog",catchWarning)}
+  assert.deepEqual(permittedReload,[],"successful retry clears the warning");
+  await draft.locator("#indLibrary > summary").click();await draft.locator("#indSaved").selectOption(id);
+  draft.once("dialog",d=>d.accept());await draft.locator("#indOpen").click();
+  await notice.getByText("Industry document opened.",{exact:true}).waitFor();
+  assert.equal(await serial.inputValue(),"SYNTHQA-SERIAL-AFTER");assert.equal(await notes.inputValue(),"Unsaved HVAC notes");
+  assert.deepEqual(await read(),after);
+  assert.deepEqual(await draft.evaluate(()=>import("/workspace/tracker-store.mjs").then(m=>m.allInvoices())),[]);
+  console.log("HVAC draft retry survives refresh after automatic save interruption.");
+ }finally{await interruptedIndustry.close()}
+
+ // Canceling replacement or refreshing the library must not consume a queued save.
+ const libraryDrafts=await browser.newContext({viewport:{width:390,height:740}});
+ try{
+  const tab=await libraryDrafts.newPage(),el=id=>tab.locator("#ind"+id),notes=el("Notes"),list=el("Saved"),notice=el("LibraryStatus"),auto=el("AutoSave"),autoNotice=el("AutoStatus");
+  tab.on("pageerror",e=>errors.push(e.message));
+  tab.on("request",r=>{
+   const u=r.url();if(!u.startsWith(base+"/")&&!u.startsWith("blob:"))external.push(u);
+   if(r.method()!=="GET"||r.postData())post.push(u);
+   if(/SYNTHQA|Synthetic/i.test(u))leaked.push(u);
+  });
+  const disclosure=tab.locator("#indLibrary > summary"),ready=()=>tab.waitForFunction(()=>!document.querySelector("#indSave").disabled);
+  const message=t=>notice.getByText(t,{exact:true}).waitFor();
+  const documents=()=>tab.evaluate(()=>import("/workspace/document-store.mjs").then(m=>m.listDocuments()));
+  const find=(rows,id)=>rows.find(r=>r.id===id);
+  const choose=async(id,accept)=>{
+   await list.selectOption(id);tab.once("dialog",d=>accept?d.accept():d.dismiss());await el("Open").click();await ready();
+   if(accept)await message("Industry document opened.");
+  };
+  const save=async suffix=>{
+   for(const [id,value] of [["Number","SYNTHQA-LIBRARY-"+suffix],["Business","Synthetic HVAC contractor"],["Customer","Synthetic customer"],["Notes","Saved "+suffix]])await el(id).fill(value);
+   await tab.locator('#indLines [data-key="price"]').first().fill("71.25");
+   await el("Save").click();await message("Industry document saved.");return list.inputValue();
+  };
+  const pending=()=>autoNotice.getByText(/automatic save pending/).waitFor({state:"attached"});
+  const savedRevision=()=>autoNotice.getByText(/Automatically saved revision/).waitFor({timeout:7000});
+  await tab.goto(base+"/workspace/invoice/hvac/");await disclosure.click();await ready();
+  const first=await save("A");tab.once("dialog",d=>d.accept());await el("New").click();const second=await save("B");
+  assert.ok(first&&second&&first!==second);
+  await choose(first,true);await auto.check();
+  await notes.fill("Kept after canceling replacement");await pending();await choose(second,false);await savedRevision();
+  assert.equal(find(await documents(),first).document.notes,"Kept after canceling replacement");
+  await disclosure.click();
+  await notes.fill("Kept after opening the document library");await pending();await disclosure.click();await savedRevision();
+  const preserved=await documents();assert.equal(find(preserved,first).document.notes,"Kept after opening the document library");
+  assert.equal(find(preserved,second).document.notes,"Saved B");
+  await notes.fill("Discarded only after confirmed draft switch");await pending();await choose(second,true);
+  assert.equal(await auto.isChecked(),false);assert.equal(await notes.inputValue(),"Saved B");
+  await tab.reload({waitUntil:"domcontentloaded"});await disclosure.click();await ready();await choose(first,true);
+  assert.equal(await notes.inputValue(),"Kept after opening the document library");
+  for(const [button,ext] of [["Word","docx"],["Excel","xlsx"]]){
+   const [file]=await Promise.all([tab.waitForEvent("download"),el(button).click()]);
+   assert.equal(file.suggestedFilename(),"SYNTHQA-LIBRARY-A."+ext);
+   const bytes=await readFile(await file.path());assert.equal(bytes.readUInt32LE(0),0x04034b50);
+   assert.ok(bytes.includes("Kept after opening the document library")&&bytes.includes("71.25"));
+   assert.equal(bytes.includes("Discarded only after confirmed draft switch"),false);
+  }
+  assert.deepEqual(await documents(),preserved);
+  assert.deepEqual(await tab.evaluate(()=>import("/workspace/tracker-store.mjs").then(m=>m.allInvoices())),[]);
+  console.log("Canceled switch and library refresh preserve pending writes; reload and DOCX/XLSX keep the correct HVAC draft and leave the ledger untouched.");
+ }finally{await libraryDrafts.close()}
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
  console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}
