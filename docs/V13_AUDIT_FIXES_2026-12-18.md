@@ -17,7 +17,7 @@ Do not merge overlapping PRs independently.
 
 ## Evidence
 Local node tests: 286 passed. Site preview builds 70 public and 70 workspace tool routes.
-Prior route/keyword/static SEO checks: 917 mappings, 161 download paths; 51 built modules and 148 resolved local imports.
+Prior route/keyword/static SEO checks: 917 mappings, 161 download paths; 51 built modules and 149 resolved local imports in each clean build.
 Real-browser regression on this integrated candidate still requires CI.
 
 ## Remaining release gates
