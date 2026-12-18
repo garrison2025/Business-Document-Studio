@@ -122,11 +122,24 @@ window.addEventListener("beforeunload",e=>{
  if(($("indAutoSave").checked||active?.id===autoSaveInterruptedId)&&dirty()){e.preventDefault();e.returnValue=""}
 });
 $("indLibrary").addEventListener("toggle",()=>{if($("indLibrary").open)action(refresh)});
-$("indRestore").onclick=()=>action(async()=>{
- const target=active?.industryHistory?.find(h=>String(h.revision)===$("indHistory").value);
- if(!target||!confirm("Restore this revision as a new draft revision? Unsaved edits will be replaced."))return;
- active=await saveIndustry(target.input,active);applyRecord(active);await refresh();message("Industry revision restored.");
-});
+$("indRestore").onclick=async event=>{
+ const button=event.currentTarget,keyboard=event.detail===0&&document.activeElement===button;
+ let restored=false;
+ await action(async()=>{
+  const target=active?.industryHistory?.find(h=>String(h.revision)===$("indHistory").value);
+  if(!target||!confirm("Restore this revision as a new draft revision? Unsaved edits will be replaced."))return;
+  active=await saveIndustry(target.input,active);applyRecord(active);restored=true;await refresh();message("Industry revision restored.");
+ });
+ // Keep the user in history without stealing focus if they moved it during the save.
+ if(keyboard&&$("indLibrary").open&&[document.body,button].includes(document.activeElement)){
+  const target=restored||button.disabled?$("indHistory"):button;
+  if(!target.disabled){
+   target.focus({preventScroll:true});
+   const {top,bottom}=target.getBoundingClientRect();
+   if(top<0||bottom>innerHeight)target.scrollIntoView({block:"nearest",inline:"nearest"});
+  }
+ }
+};
 $("indNextPeriod").onclick=()=>action(async()=>{
  if(!confirm("Create a linked draft for the next billing period? No invoice will be issued."))return;
  const date=today()<active.document.issueDate?active.document.issueDate:today();

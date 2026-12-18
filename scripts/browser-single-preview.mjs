@@ -1,3 +1,4 @@
+import {checkHistoryRestoreFocus} from "./check-history-restore-focus.mjs";
 import {checkIndustryProgressConflict} from "./check-industry-progress-conflict.mjs";
 import assert from "node:assert/strict";
 import {checkProposedNoteNavigation} from "./check-proposed-note-navigation.mjs";
@@ -472,6 +473,8 @@ try{
   assert.equal(await draftValue(current),undefined,"explicit observed Delete still works");
  }finally{await draftContext.close()}
 
+ await checkHistoryRestoreFocus(browser,base);
+ console.log("Invoice and HVAC history restore keep keyboard focus on cancel or accept at 320/390px; original revisions and ledger preserved.");
  await checkIndustryProgressConflict(browser,base);
  console.log("Stale progress billing confirmation directs the user to reopen the newer draft and leaves the workspace backup unchanged.");
  await checkProposedNoteNavigation(browser,base);
