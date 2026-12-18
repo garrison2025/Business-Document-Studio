@@ -34,9 +34,11 @@ Do not merge overlapping PRs independently.
 
 - Tracker transaction confirmation is cleared when amount/date/method/reference/reason/original event changes, when refreshing, when invoice revisions change, and on every submission attempt. Switching invoice clears transaction and void fields; void edits clear their own confirmation. Refund/reversal selection is explicit if multiple original transactions exist. Normalization trims legacy reference whitespace in duplicate credit checks; new credits still require number and reason. Browser regression covers edited amounts, no unintended payment, cross-invoice changes, and changed void reasons.
 
+- Linked item credit calculation foundation (not yet connected to UI or persistence): immutable original line price, tax basis and original allocated line/document discounts; cumulative quantity rounding to exact original net and tax, including JPY/KWD and fractional quantities; rejects excessive/duplicate quantities, void/draft/progress invoices. Shipping excluded from item credits. Replay rejects tampered amounts, mixed manual/itemized credits and partial/non-LIFO linked credit reversals. Storage/schema upgrade, original-document transaction binding, backup validation and UI remain mandatory before enabling the feature.
+
 ## Evidence
-Local node tests: 304 passed. Site preview builds 70 public and 70 workspace tool routes.
-Latest route/SEO checks: 70/70 public and workspace routes, 183 download links; 56 built modules and 167 resolved local imports in both clean builds. All public routes remain non-indexable.
+Local node tests: 309 passed. Site preview builds 70 public and 70 workspace tool routes.
+Latest route/SEO checks: 70/70 public and workspace routes, 183 download links; 57 built modules and 168 resolved local imports in both clean builds. All public routes remain non-indexable.
 Prior candidate (8b3de3c) passed the full GitHub CI including browser matrix, performance, Office package structure and PDF form round-trip. The new work reduction candidate requires its own CI.
 
 ## Remaining release gates
