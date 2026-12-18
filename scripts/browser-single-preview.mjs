@@ -31,7 +31,7 @@ try{
   if(/SYNTHQA|Synthetic/i.test(u))leaked.push(u);
  });
  const warm={
-  tint:"rgb(242, 239, 231)",ink:"rgb(29, 28, 26)",muted:"rgb(92, 88, 82)",brand:"rgb(143, 36, 41)"
+  tint:"rgb(242, 239, 231)",ink:"rgb(29, 28, 26)",muted:"rgb(92, 88, 82)",brand:"rgb(157, 8, 12)"
  };
  async function checkScreenColors(where,selector,field,value){
   // Media state/disabled bindings can be updated before Chromium's next style pass.
@@ -63,9 +63,49 @@ try{
  await p.getByRole("link",{name:"Open workspace",exact:true}).click();assert.equal(p.url(),base+"/workspace/");
  const rootMenu=p.locator(".workspace-menu > summary");await rootMenu.click();
  await p.getByRole("link",{name:"Public tool directory",exact:true}).click();assert.equal(p.url(),base+"/");
+ // Sample every visual family at real width boundaries. The full route
+ // inventory is independently checked below, not inferred from a sample.
+ for(const width of [320,390,768,1440]){
+  await p.setViewportSize({width,height:900});
+  for(const [name,path] of [
+   ["invoice-guide","/invoice-generator/"],["industry-guide","/invoice/hvac/"],
+   ["calculator-guide","/invoice-calculator/"],["receipt-guide","/sales-receipt/"],
+   ["template-library","/invoice-templates/"],["invoice-editor","/workspace/invoice-generator/"],
+   ["industry-editor","/workspace/invoice/hvac/"],["calculator-editor","/workspace/invoice-calculator/"],
+   ["receipt-editor","/workspace/sales-receipt/"],["style-picker","/workspace/invoice-templates/"],
+   ["tracker","/workspace/tracker.html"],["purchase-order","/workspace/purchase-order/"]
+  ]){
+   await p.goto(base+path);await p.evaluate(()=>document.fonts.ready);
+   const ui=await p.evaluate(()=>{
+    const heading=document.querySelector("main h1"),mark=document.querySelector(".stationery-brand>span"),nav=document.querySelector(".stationery-shell .stationery-button");
+    return {h1:heading&&getComputedStyle(heading).fontFamily,mark:mark&&getComputedStyle(mark).color,nav:nav&&getComputedStyle(nav).backgroundColor,h1s:document.querySelectorAll("main h1").length,overflow:document.documentElement.scrollWidth>innerWidth}
+   });
+   assert.match(ui.h1,/BDS Display/i,name+" "+width+" heading font");
+   assert.equal(ui.mark,"rgb(157, 8, 12)",name+" "+width+" mark");
+   assert.equal(ui.nav,ui.mark,name+" "+width+" action color");
+   assert.equal(ui.h1s,1,name+" "+width+" heading count");
+   assert.equal(ui.overflow,false,name+" "+width+" overflow");
+   if(name.endsWith("-guide")){
+    assert.equal(await p.locator(".hero").evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)",name+" "+width+" ruled hero");
+    assert.equal(await p.locator(".hero a.primary").first().evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(157, 8, 12)",name+" "+width+" tool CTA");
+   }
+   await p.screenshot({path:"artifacts/browser/stationer-"+name+"-"+width+".png"});
+  }
+ }
+ await p.setViewportSize({width:390,height:844});
+ await p.goto(base+"/invoice-generator/");
+ const more=p.getByText("More tools",{exact:true});
+ await more.press("Enter");
+ assert.equal(await p.getByRole("navigation",{name:"Document tool links"}).getByRole("link",{name:"Receipts",exact:true}).getAttribute("href"),"/receipt-generator/");
+ await more.press("Enter");
+ assert.equal(await p.getByRole("navigation",{name:"Document tool links",includeHidden:true}).isVisible(),false);
+ console.log("Stationer 12 families x 4 sizes; image/font/primary action/navigation checks passed.");
  for(const {path} of routes){
   const publicResponse=await p.goto(base+path);
   assert.equal(publicResponse.status(),200,path);
+  assert.equal(await p.locator(".stationery-shell .stationery-brand:visible").count(),1,path);
+  assert.equal(await p.locator('link[href="/a7s-ui/brand/stationer-tools.css"]').count(),1,path);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,path+" mobile overflow");
   assert.equal(publicResponse.headers()["x-robots-tag"],"noindex, nofollow",path);
   assert.match(publicResponse.headers()["content-security-policy"],/connect-src 'none'/);
   if(path==="/invoice-templates/"){
@@ -105,7 +145,7 @@ try{
    assert.deepEqual(await readFile(await word.path()),await readFile(root+"/estimate/plumbing/blank-template.docx"));
    await p.getByRole("button",{name:/Back to list/}).click();
   }else assert.equal(await p.locator("script").count(),0,path);
-  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(250, 248, 243)",path);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(249, 242, 233)",path);
   samplesChecked+=await checkScreenColors(path,".sample th","backgroundColor",warm.tint);
   await checkScreenColors(path,".sample th","color",warm.ink);
   const link=p.getByRole("link",{name:"Open in workspace",exact:true});
@@ -113,8 +153,10 @@ try{
   assert.equal(await link.getAttribute("href"),expected,path);
   const response=await p.goto(base+expected);
   assert.equal(response.status(),200,expected);
+  assert.equal(await p.locator(".stationery-shell .stationery-brand:visible").count(),1,expected);
+  assert.equal(await p.locator('link[href="/a7s-ui/brand/stationer-tools.css"]').count(),1,expected);
   assert.equal(response.headers()["x-robots-tag"],"noindex, nofollow",expected);
-  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(250, 248, 243)",expected);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(249, 242, 233)",expected);
   if(["/invoice-generator/","/estimate-generator/","/quote-generator/"].includes(path))assert.equal(await p.locator("#kind").inputValue(),path.slice(1).split("-")[0],expected+" initial document kind");
   await p.locator("nav[aria-label='Workspace tools']").waitFor({state:"attached"});
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').first().getAttribute("href"),"/",expected);
@@ -135,6 +177,7 @@ try{
  await p.locator("#main-content:not([inert])").waitFor();
  assert.equal(await checkScreenColors("invoice workbench","#paper th","backgroundColor","rgb(242, 239, 231)")>0,true);
  await p.emulateMedia({media:"print"});
+ assert.equal(await p.locator(".stationery-shell").isVisible(),false,"screen masthead must not print");
  await p.waitForFunction(()=>matchMedia("print").matches&&!matchMedia("screen").matches&&getComputedStyle(document.querySelector("#paper th")).backgroundColor==="rgb(32, 52, 73)",null,{timeout:5000});
  assert.equal(await checkScreenColors("invoice print","#paper th","backgroundColor","rgb(32, 52, 73)")>0,true);
  await p.emulateMedia({media:"screen"});

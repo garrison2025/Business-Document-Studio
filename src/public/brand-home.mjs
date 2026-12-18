@@ -1,3 +1,4 @@
+import {stationerMasthead} from "./stationer-shell.mjs";
 // BDS Modern Stationer: selected concept translated into static markup.
 // Existing workspace routes and full directory remain authoritative.
 const documents=[
@@ -13,10 +14,7 @@ export function brandHome(directoryMarkup=""){
  const options=documents.map(([name,,slug])=>'<option value="'+route(slug)+'">'+name+'</option>').join('');
  const cards=documents.map(([name,asset,slug])=>'<a class="stationery-document" href="'+route(slug)+'"><img src="/a7s-ui/brand/'+asset+'.webp" alt="" width="205" height="189" decoding="async"><span>'+name+'</span><span class="stationery-arrow" aria-hidden="true">→</span></a>').join('');
  return `<div class="stationery-home">
- <header class="stationery-header">
- <a class="stationery-brand" href="/" aria-label="Business Document Studio home"><span>BDS.</span><strong>Business<br>Document Studio</strong></a>
- <nav aria-label="Main navigation"><a href="#tool-directory">Document makers</a><a href="/invoice-templates/">Templates</a><a href="/workspace/tracker.html">My documents</a><a class="stationery-button" href="/workspace/">Create document</a></nav>
- </header>
+ ${stationerMasthead(true)}
  <main id="main-content">
  <section class="stationery-hero" aria-labelledby="stationery-title">
  <div class="stationery-copy">
