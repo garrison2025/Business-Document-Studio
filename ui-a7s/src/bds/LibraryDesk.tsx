@@ -69,7 +69,7 @@ export function LibraryDesk() {
               }}>‹ Back to list</button><p>EXAMPLE PREVIEW</p><h2 id="active-file-title">{active.title}</h2></div>
               <div className="bds-file-actions">
                 {[...active.downloads].sort((a,b)=>Number(b.label==='Word')-Number(a.label==='Word')).map(file => <a key={file.href} href={file.href} download aria-label={`Download blank ${active.title} as ${file.label}`}>Download {file.label}</a>)}
-                <a className="bds-file-primary" href={active.editor} aria-label={active.layout ? 'Open invoice style picker' : `Create ${active.title} online`}>{active.layout ? 'Open style picker' : 'Create online'}</a>
+                <a className="bds-file-primary" href={active.layout ? `/workspace/invoice-generator/?design=${encodeURIComponent(active.id.slice(6))}` : active.editor} aria-label={`Create ${active.title} online`}>Create online</a>
               </div>
             </div>
             <figure className="bds-file-paper">
@@ -79,7 +79,7 @@ export function LibraryDesk() {
                 <p>FICTIONAL EXAMPLE</p>
                 <dl>{active.sample.rows.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
                 {active.sample.total && <div><dt>Example total</dt><dd>{active.sample.total}</dd></div>}</dl>
-              </div> : <p className="bds-compact-sample">{active.layout ? 'This entry downloads the exact Word design. The style picker lets you preview all designs.' : 'Open the template page for its example and format details.'}</p>}
+              </div> : <p className="bds-compact-sample">{active.layout ? 'Edit this style with your own invoice details, or download its blank Word file.' : 'Open the template page for its example and format details.'}</p>}
               <figcaption><a href={active.example} aria-label={active.featured ? undefined : `Preview ${active.title} example`}>{active.layout?'Open Word template page':'Open full example'} ↗</a></figcaption>
             </figure>
           </> : <div className="bds-file-toolbar"><h2 id="active-file-title">No template selected</h2></div>}

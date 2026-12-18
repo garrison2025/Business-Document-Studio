@@ -8872,9 +8872,9 @@ function y() {
 									children: ["Download ", e.label]
 								}, e.href)), /* @__PURE__ */ (0, p.jsx)("a", {
 									className: "bds-file-primary",
-									href: x.editor,
-									"aria-label": x.layout ? "Open invoice style picker" : `Create ${x.title} online`,
-									children: x.layout ? "Open style picker" : "Create online"
+									href: x.layout ? `/workspace/invoice-generator/?design=${encodeURIComponent(x.id.slice(6))}` : x.editor,
+									"aria-label": `Create ${x.title} online`,
+									children: "Create online"
 								})]
 							})]
 						}), /* @__PURE__ */ (0, p.jsxs)("figure", {
@@ -8892,7 +8892,7 @@ function y() {
 								children: [/* @__PURE__ */ (0, p.jsx)("p", { children: "FICTIONAL EXAMPLE" }), /* @__PURE__ */ (0, p.jsxs)("dl", { children: [x.sample.rows.map(([e, t]) => /* @__PURE__ */ (0, p.jsxs)("div", { children: [/* @__PURE__ */ (0, p.jsx)("dt", { children: e }), /* @__PURE__ */ (0, p.jsx)("dd", { children: t })] }, e)), x.sample.total && /* @__PURE__ */ (0, p.jsxs)("div", { children: [/* @__PURE__ */ (0, p.jsx)("dt", { children: "Example total" }), /* @__PURE__ */ (0, p.jsx)("dd", { children: x.sample.total })] })] })]
 							}) : /* @__PURE__ */ (0, p.jsx)("p", {
 								className: "bds-compact-sample",
-								children: x.layout ? "This entry downloads the exact Word design. The style picker lets you preview all designs." : "Open the template page for its example and format details."
+								children: x.layout ? "Edit this style with your own invoice details, or download its blank Word file." : "Open the template page for its example and format details."
 							}), /* @__PURE__ */ (0, p.jsx)("figcaption", { children: /* @__PURE__ */ (0, p.jsxs)("a", {
 								href: x.example,
 								"aria-label": x.featured ? void 0 : `Preview ${x.title} example`,

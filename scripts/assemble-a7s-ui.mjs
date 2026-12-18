@@ -33,6 +33,7 @@ export async function assembleA7s(stage){
      body+='<script type="module" src="/workspace/studio.mjs"></script><script type="module" src="/workspace/workspace-menu.mjs"></script>'
    }
    styles.push('/a7s-ui/a7s-workbench.css')
+   if(kind) styles.push('/workspace/invoice-styles.css')
    if(path==='invoice-templates') styles.push('/a7s-ui/a7s-library-desk.css')
    let head=before.match(/<head>([\s\S]*?)<\/head>/)[1].replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b(?=[^>]*rel="stylesheet")[^>]*>/gi,'')
    assert(head.includes('noindex,nofollow'))
