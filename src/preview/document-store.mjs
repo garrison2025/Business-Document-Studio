@@ -3,7 +3,7 @@ import {addTrackedEvent} from "./core/tracker.mjs";
 import {startWorkOrder,updateWork,convertWork} from "./core/work-workflow.mjs";
 import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
-import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup} from "./core/document-backup.mjs";
+import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings} from "./core/document-backup.mjs";
 import {open} from "./tracker-store.mjs";
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
@@ -53,9 +53,17 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
 })}
 export {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument};
 
-const workspaceStores=["documents","invoices","operations","entries","workspace"];
+const workspaceStores=["documents","invoices","operations","entries","workspace"],themeKey="settings:theme:v1";
+function readWorkspaceTheme(){
+ return tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get(themeKey),theme=>done(theme===undefined?undefined:workspaceSettings({theme}).theme)));
+}
+function saveWorkspaceTheme(theme){
+ const checked=workspaceSettings({theme});
+ return tx(["workspace"],"readwrite",(t,q,done)=>q(t.objectStore("workspace").put(checked.theme,themeKey),()=>done(checked.theme)));
+}
 function snapshotStores(t,q,done){
- q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(t.objectStore("workspace").get("current"),draft=>done(documents,invoices,operations,{library,quickDraft:draft??null}))))));
+ const w=t.objectStore("workspace");
+ q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>done(documents,invoices,operations,{library,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})})))))));
 }
 function exportDocumentBackup(asOf){return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(makeDocumentBackup(documents,invoices,asOf,operations,workspace))))}
 function previewDocumentImport(raw,asOf){
@@ -73,11 +81,12 @@ function importDocumentBackup(raw,asOf){
   for(const r of rows.operations)q(t.objectStore("operations").add(r),()=>{});
   for(const r of rows.library)q(t.objectStore("entries").add(r),()=>{});
   if(rows.quickDraft!==null)q(w.add(rows.quickDraft,"current"),()=>{});
-  done({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null});
+  if(rows.settings&&workspace.settings===undefined)q(w.add(rows.settings.theme,themeKey),()=>{});
+  done({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,...(rows.settings?{theme:rows.settings.theme}:{})});
  }));
 }
 function previousWorkspaceBackup(){return tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get("preImport"),done))}
-export {exportDocumentBackup,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup};
+export {exportDocumentBackup,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,readWorkspaceTheme,saveWorkspaceTheme};
 
 function restoreRevision(active,revision){
  return tx(["documents"],"readwrite",(t,q,done)=>{

@@ -11,7 +11,7 @@ import {changeWork} from "./document-store.mjs";
 import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {parseDocumentBackup} from "./core/document-backup.mjs";
-import {tx as workspaceTx,listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
+import {tx as workspaceTx,listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,readWorkspaceTheme,saveWorkspaceTheme,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
 import {cleanDocument,conversionTargets} from "./core/documents.mjs";
 import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
@@ -80,7 +80,14 @@ async function withQuickAction(label,fn){
 function ready(){render();if(!snapshot||example||activeDocument?.voidInfo)return false;if(!current.business.trim()||!current.customer.trim()||!current.number.trim()||current.lines.some(l=>!l.description.trim())){const alert=$("error");alert.textContent="Enter both parties, a document number and every line description.";alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"});return false}return true}
 function download(bytes,type,ext){const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement("a");a.href=url;a.download=(current.number.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,60)||"document")+"."+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);status("File generated locally. Check your downloads.")}
 $("sample").onclick=()=>{if(activeDocument){status("Start a new document before loading an example.");return}if(example){apply(blank());return}if((current.business||current.customer||current.lines.some(l=>l.description))&&!confirm("Replace the current form with an example? The saved draft will not change."))return;apply({...blank(),example:true,style:"modern",business:"Northstar Services (example)",customer:"Example customer",number:"EXAMPLE-001",notes:"Illustrative example only.",lines:[{description:"Labor",quantity:"4",price:"80",taxRate:"0"},{description:"Materials",quantity:"1",price:"125",taxRate:"8"}]})};
-$("add").onclick=()=>{addLine();render()};document.addEventListener("input",e=>{if(e.target.matches("input,textarea,select"))render()});document.addEventListener("change",e=>{if(e.target.matches("select,input[type=checkbox]"))render()});$("theme").onclick=()=>{const dark=document.body.classList.toggle("dark");$("theme").setAttribute("aria-pressed",String(dark))};for(const [id,v] of [["editTab",false],["previewTab",true]])$(id).onclick=()=>{document.body.classList.toggle("show-preview",v);$("editTab").setAttribute("aria-pressed",String(!v));$("previewTab").setAttribute("aria-pressed",String(v))};
+$("add").onclick=()=>{addLine();render()};document.addEventListener("input",e=>{if(e.target.matches("input,textarea,select"))render()});document.addEventListener("change",e=>{if(e.target.matches("select,input[type=checkbox]"))render()});$("theme").onclick=async()=>{
+ if(themeBusy||documentBusy)return;
+ const previous=document.body.classList.contains("dark")?"dark":"light",next=previous==="dark"?"light":"dark";
+ themeBusy=true;syncThemeButton();applyTheme(next);
+ try{await saveWorkspaceTheme(next)}
+ catch(e){status("Theme changed for this page only. The preference was not saved: "+e.message)}
+ finally{themeBusy=false;syncThemeButton()}
+};for(const [id,v] of [["editTab",false],["previewTab",true]])$(id).onclick=()=>{document.body.classList.toggle("show-preview",v);$("editTab").setAttribute("aria-pressed",String(!v));$("previewTab").setAttribute("aria-pressed",String(v))};
 $("save").onclick=()=>withQuickAction("Save",async()=>{
  if(activeDocument)throw Error("Use Save in document library for this linked document.");
  const d=validate(read());if(d.example)throw Error("Clear the example before saving.");
@@ -222,7 +229,12 @@ async function refreshDocuments(){
 }
 function openDocument(r){if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;autoSaveInterruptedId=null;apply(r.document);$("savedDocument").value=r.id}
 const docMessage=v=>$("documentStatus").textContent=v;
-async function documentAction(fn,feedback=docMessage){if(documentBusy)return;documentBusy=true;feedback("");render();try{await fn()}catch(e){feedback(e.message)}finally{documentBusy=false;render()}}
+let themeBusy=true;
+function syncThemeButton(){$("theme").disabled=themeBusy||documentBusy}
+function applyTheme(theme){const dark=theme==="dark";document.body.classList.toggle("dark",dark);$("theme").setAttribute("aria-pressed",String(dark))}
+syncThemeButton();
+readWorkspaceTheme().then(applyTheme,e=>status("Theme preference was unavailable: "+e.message)).finally(()=>{themeBusy=false;syncThemeButton()});
+async function documentAction(fn,feedback=docMessage){if(documentBusy)return;documentBusy=true;syncThemeButton();feedback("");render();try{await fn()}catch(e){feedback(e.message)}finally{documentBusy=false;syncThemeButton();render()}}
 $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)documentAction(refreshDocuments)});
 $("saveDocument").onclick=()=>documentAction(async()=>{activeDocument=await saveDocument(read(),activeDocument);await refreshDocuments();openDocument(activeDocument);docMessage("Document saved on this device.")});
 $("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
@@ -271,7 +283,7 @@ function downloadWorkspaceBackup(raw,filename){
 }
 $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
  const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today());downloadWorkspaceBackup(raw,"document-library-backup.json");
- docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+". Store it securely."+ (parsed.detached?" Some tracker invoices have no saved source document.":""));
+ docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version 4)":"")+". Store it securely."+ (parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
 $("downloadPreImport").onclick=()=>documentAction(async()=>{const raw=await previousWorkspaceBackup();if(!raw)throw Error("No pre-import recovery snapshot saved.");downloadWorkspaceBackup(raw,"workspace-before-last-import.json");docMessage("Pre-import recovery snapshot exported. It is not encrypted.");});
 function restoreStorageError(error){
@@ -287,7 +299,7 @@ function backupImportMessage(text){
 }
 function describeReadOrPreviewError(error){
  if(error instanceof SyntaxError)return Error("This backup could not be read as JSON. No saved data changed. Choose an intact library backup exported by Business Document Studio.");
- if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Business Document Studio library JSON (versions 1, 2 or 3) within the record limit. No saved data changed.");
+ if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Business Document Studio library JSON (versions 1 through 4) within the record limit. No saved data changed.");
  return restoreStorageError(error);
 }
 $("importDocumentBackup").onclick=()=>$("documentBackupFile").click();
@@ -298,9 +310,10 @@ $("documentBackupFile").onchange=()=>{
   let raw,rows;
   try{raw=await file.text()}catch{throw Error("This backup file could not be opened. No saved data changed. Choose the file again or try a saved copy.")}
   try{rows=await previewDocumentImport(raw,today())}catch(e){throw describeReadOrPreviewError(e)}
-  if(!rows.documents.length&&!rows.invoices.length&&!rows.operations.length&&!rows.library.length&&!rows.quickDraft)throw Error("Backup is empty.");
-  if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices and "+rows.operations.length+" operations, "+rows.library.length+" shortcuts, "+(rows.quickDraft?"one quick draft":"no quick draft")+"? Conflict preflight passed. Conflicts at commit abort the entire import. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":""))){backupImportMessage("Import canceled. No saved data changed.");return;}
+  if(!rows.documents.length&&!rows.invoices.length&&!rows.operations.length&&!rows.library.length&&!rows.quickDraft&&!rows.settings)throw Error("Backup is empty.");
+  if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices and "+rows.operations.length+" operations, "+rows.library.length+" shortcuts, "+(rows.quickDraft?"one quick draft":"no quick draft")+(rows.settings?", and the "+rows.settings.theme+" theme":"")+"? Conflict preflight passed. Conflicts at commit abort the entire import. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":""))){backupImportMessage("Import canceled. No saved data changed.");return;}
   let result;try{result=await importDocumentBackup(raw,today())}catch(e){throw restoreStorageError(e)}
+  if(result.theme)applyTheme(result.theme);
   try{await refreshDocuments();await refreshLibrary()}catch(e){backupImportMessage("Backup imported; list refresh failed: "+e.message);return}
   backupImportMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices, "+result.operations+" operations, "+result.library+" shortcuts, "+(result.quickDraft?"one quick draft":"no quick draft")+". Pre-import snapshot saved locally.");
  },backupImportMessage);
