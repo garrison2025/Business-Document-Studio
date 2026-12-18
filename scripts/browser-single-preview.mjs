@@ -113,6 +113,21 @@ try{
   assert.match(publicResponse.headers()["content-security-policy"],/connect-src 'none'/);
   if(path==="/invoice-templates/"){
    assert.deepEqual(await p.locator("script").evaluateAll(s=>s.map(x=>x.getAttribute("src"))),["/a7s-ui/library-island.mjs"]);
+   const trail=p.getByRole("navigation",{name:"Breadcrumb",exact:true});
+   await trail.waitFor();
+   assert.equal(await trail.locator("ol").getAttribute("itemtype"),"https://schema.org/BreadcrumbList");
+   assert.deepEqual(await trail.getByRole("listitem").evaluateAll(items=>items.map(item=>[
+    item.getAttribute("itemtype"),item.querySelector('[itemprop="name"]').textContent,
+    item.querySelector('meta[itemprop="position"]').content,item.getAttribute("aria-current")
+   ])),[
+    ["https://schema.org/ListItem","All tools","1",null],
+    ["https://schema.org/ListItem","Templates","2","page"]
+   ]);
+   const allTools=trail.getByRole("link",{name:"All tools",exact:true});
+   assert.equal(await allTools.getAttribute("href"),"/");
+   assert.equal(await allTools.getAttribute("itemprop"),"item");
+   await allTools.press("Enter");assert.equal(p.url(),base+"/");
+   await p.goto(base+path);
    const checkIndex=JSON.parse(await readFile("ui-a7s/src/bds/library-index.json","utf8"));
    for(const width of [320,390]){
     await p.setViewportSize({width,height:844});

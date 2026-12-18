@@ -34,7 +34,19 @@ export function LibraryDesk() {
     <WorkspaceRail active="library" />
     <main id="main-content" className="bds-library-work">
       <header className="bds-library-title">
-        <div><p>WORKSPACE / TEMPLATES</p><h1>Template library</h1></div>
+        <div>
+          <nav className="bds-library-breadcrumb" aria-label="Breadcrumb">
+            <ol role="list" itemScope itemType="https://schema.org/BreadcrumbList">
+              <li itemProp="itemListElement" itemScope itemType="https://schema.org/ListItem">
+                <a itemProp="item" href="/"><span itemProp="name">All tools</span></a><meta itemProp="position" content="1" />
+              </li>
+              <li itemProp="itemListElement" itemScope itemType="https://schema.org/ListItem" aria-current="page">
+                <span aria-hidden="true"> / </span><span itemProp="name">Templates</span><meta itemProp="position" content="2" />
+              </li>
+            </ol>
+          </nav>
+          <h1>Template library</h1>
+        </div>
         <nav aria-label="Full directory"><a href="#by-format">By format ↗</a><a href="#by-industry">By industry ↗</a><a href="/workspace/invoice-templates/" aria-label="Open in workspace">Invoice styles ↗</a></nav>
       </header>
       <div className="bds-library-split" data-mobile-view={mobile}>
