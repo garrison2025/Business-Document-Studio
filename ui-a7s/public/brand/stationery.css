@@ -69,7 +69,7 @@ html[data-d1="home"] .stationery-home .stationery-directory :is(.quick-card,.too
 .stationery-home .stationery-directory :is(.quick-card,.tool) span{font:400 14px/1.55 Arial,sans-serif;color:#59524a;overflow-wrap:anywhere;max-width:64ch}
 .stationery-home .stationery-directory :is(.quick-card,.tool)::after{content:"→";position:absolute;right:0;top:17px;color:var(--red);font:18px/1.3 Arial,sans-serif}
 html[data-d1="home"] .stationery-home .stationery-directory .directory-nav>a{display:flex;align-items:center;justify-content:space-between;gap:12px;font:400 clamp(17px,1.45vw,22px)/1.3 var(--display);padding:14px 0;overflow-wrap:anywhere}
-.stationery-home .stationery-directory .directory-nav>a>span{color:var(--red);font:600 13px/1.4 Arial,sans-serif}
+.stationery-home .stationery-directory .directory-nav>a>span{color:var(--red);font:600 13px/1.4 Arial,sans-serif;white-space:nowrap;flex-shrink:0}
 html[data-d1="home"] .stationery-home .stationery-directory :is(.quick-card,.tool,.directory-nav>a):hover{background:#f0e6d9;border-color:var(--line);color:var(--red)}
 .stationery-home .stationery-directory :is(.quick-card,.tool):hover strong{color:var(--red)}
 .stationery-home .stationery-directory .directory-group{scroll-margin-top:18px}
