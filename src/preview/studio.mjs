@@ -370,13 +370,26 @@ function showHistory(){
  $("historySummary").textContent=h?("Revision "+h.revision+" · "+(h.document.customer||"No customer")+" · "+h.document.currency+" "+calc(h.document).total+" · "+h.document.lines.length+" line(s) · "+h.document.issueDate+(h.document.notes?" · Notes: "+h.document.notes.slice(0,120):"")):"No historical version selected.";
 }
 $("historyVersion").onchange=()=>{showHistory();updateHistory(docDirty())};
-$("restoreRevision").onclick=()=>documentAction(async()=>{
- if(!activeDocument||docDirty()||$("historyVersion").value==="")throw Error("Save or discard current edits and choose a previous revision.");
- const revision=Number($("historyVersion").value);
- if(!confirm("Restore the contents of revision "+revision+" as a new revision? The document identity and source links stay unchanged."))return;
- const r=await restoreRevision(activeDocument,revision);openDocument(r);await refreshDocuments();
- docMessage("Historical version restored as revision "+r.revision+".");
-});
+$("restoreRevision").onclick=async event=>{
+ const button=event.currentTarget,keyboard=event.detail===0&&document.activeElement===button;
+ let restored=false;
+ await documentAction(async()=>{
+  if(!activeDocument||docDirty()||$("historyVersion").value==="")throw Error("Save or discard current edits and choose a previous revision.");
+  const revision=Number($("historyVersion").value);
+  if(!confirm("Restore the contents of revision "+revision+" as a new revision? The document identity and source links stay unchanged."))return;
+  const r=await restoreRevision(activeDocument,revision);openDocument(r);restored=true;await refreshDocuments();
+  docMessage("Historical version restored as revision "+r.revision+".");
+ });
+ // The busy state disables the activated button. Recover only lost keyboard focus.
+ if(keyboard&&$("documentPanel").open&&[document.body,button].includes(document.activeElement)){
+  const target=restored||button.disabled?$("historyVersion"):button;
+  if(!target.disabled){
+   target.focus({preventScroll:true});
+   const {top,bottom}=target.getBoundingClientRect();
+   if(top<0||bottom>innerHeight)target.scrollIntoView({block:"nearest",inline:"nearest"});
+  }
+ }
+};
 function scheduleAutosave(){
  clearTimeout(autoTimer);autoTimer=null;
  if(!$("autoSave").checked||!activeDocument||activeDocument.status!=="draft"||quoteLocked(activeDocument)||example||documentBusy||!docDirty())return;
