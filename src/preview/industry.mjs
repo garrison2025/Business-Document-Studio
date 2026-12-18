@@ -77,10 +77,10 @@ function controls(){
  if($("indConvertTarget").dataset.path!==key){$("indConvertTarget").dataset.path=key;$("indConvertTarget").replaceChildren(...targets.map(r=>new Option(r.kind,r.path)))}
  $("indConvertTarget").disabled=busy||changed||!targets.length;
  $("indConvert").disabled=busy||changed||!targets.length||!active?.document.number.trim();
- $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();attachmentPanel?.refresh();
+ $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?(active.voidInfo?"Voided · Read-only":"Issued · Read-only"):"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();attachmentPanel?.refresh();
 }
 let saved=[];
-async function refresh(){saved=(await listDocuments()).filter(r=>r.industryInput);const select=$("indSaved"),id=active?.id||select.value;select.replaceChildren(new Option("Choose a saved industry document",""));for(const r of saved)select.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));if(saved.some(r=>r.id===id))select.value=id}
+async function refresh(){saved=(await listDocuments()).filter(r=>r.industryInput);const select=$("indSaved"),id=active?.id||select.value;select.replaceChildren(new Option("Choose a saved industry document",""));for(const r of saved)select.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.voidInfo?"void":r.status),r.id));if(saved.some(r=>r.id===id))select.value=id}
 function applyRecord(r){
  if(active?.id!==r.id)stopAuto();
  active=r;autoSaveInterruptedId=null;const d=r.industryInput;logo.set(d.logo);$("indPath").value=d.path;previous=d.path;setup();

@@ -68,17 +68,28 @@ function deriveIndustry(old,target,id,date){
  const n=newIndustry({...d,path:route.path,number:"",date,target:dueDate({date,net_days:30})},id);
  return {...n,rootId:old.rootId,workflowKey:JSON.stringify([old.rootId,n.kind]),sourceDocumentId:old.id,sourceRevision:old.revision};
 }
-function progressContinuation(prior,id,date){
+function buildProgressContinuation(prior,id,date,allowVoidedHistory=false){
  const d=prior?.industryInput;
- if(prior?.status!=="issued"||prior.voidInfo||d?.path!=="/invoice/construction/"||d.mode!=="progress")throw Error("Select an active issued construction progress invoice.");
+ if(prior?.status!=="issued"||prior.voidInfo&&!allowVoidedHistory||d?.path!=="/invoice/construction/"||d.mode!=="progress")throw Error("Select an active issued construction progress invoice.");
  if(date<d.date)throw Error("The next billing date cannot precede the prior invoice.");
  const {progress:p}=canonicalIndustry(d).compiled;
  return {...newIndustry({...d,number:"",date,target:dueDate({date,net_days:30}),progress:{...d.progress,prior_gross:p.cumulative_gross,prior_held:p.held,release:"0"}},id),priorProgressId:prior.id};
 }
+function progressContinuation(prior,id,date){return buildProgressContinuation(prior,id,date)}
 function checkProgressContinuation(prior,next){
  const d=next.industryInput;
  if(!d||prior?.id!==next.priorProgressId||prior.id===next.id)throw Error("Missing prior progress invoice.");
- const expected=progressContinuation(prior,next.id,d.date).industryInput;
+ const historical=!!next.voidInfo;
+ if(prior.voidInfo&&(!historical||next.voidInfo.date>prior.voidInfo.date))throw Error("A voided prior invoice cannot support an active or later-voided billing period.");
+ const expected=buildProgressContinuation(prior,next.id,d.date,historical).industryInput;
  if(["path","mode","business","customer","currency"].some(key=>d[key]!==expected[key])||["site","contract"].some(key=>d.fields[key]!==expected.fields[key])||["contract","prior_gross","prior_held"].some(key=>d.progress[key]!==expected.progress[key]))throw Error("Linked progress invoices must retain the project and prior billed balances.");
 }
-export {progressContinuation,checkProgressContinuation,cleanIndustryHistory,canonicalIndustry,newIndustry,reviseIndustry,industryTargets,deriveIndustry};
+// Historical voids are retained; only non-void successors reserve the next period.
+function hasActiveProgressSuccessor(records,priorId,exceptId=null){
+ return records.some(r=>r.id!==exceptId&&r.priorProgressId===priorId&&!r.voidInfo);
+}
+function assertProgressVoid(records,priorId,voidDate){
+ if(hasActiveProgressSuccessor(records,priorId))throw Error("Resolve the linked later billing period before voiding its prior invoice.");
+ if(records.some(r=>r.priorProgressId===priorId&&r.voidInfo?.date>voidDate))throw Error("The prior invoice cannot be voided before its later billing period was voided.");
+}
+export {hasActiveProgressSuccessor,assertProgressVoid,progressContinuation,checkProgressContinuation,cleanIndustryHistory,canonicalIndustry,newIndustry,reviseIndustry,industryTargets,deriveIndustry};

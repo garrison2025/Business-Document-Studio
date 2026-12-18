@@ -1,3 +1,4 @@
+import {assertProgressVoid} from "./core/industry-workflow.mjs";
 import {assertPaymentReference,assertDepositMerge} from "./core/deposit-references.mjs";
 import {protectReplacementNumbers} from "./core/formal-replacement.mjs";
 import {invoiceKey} from "./core/tracker-csv.mjs";
@@ -49,7 +50,7 @@ async function voidInvoice(id,revision,details,asOf){
     if(doc.status!=="issued"||doc.trackerId!==old.id||doc.rootId!==old.sourceRoot||doc.voidInfo)throw Error("Linked invoice state mismatch.");
     const commit=()=>q(documents.put({...doc,voidInfo:next.voidInfo}),write);
     if(doc.industryInput?.mode!=="progress")return commit();
-    q(documents.getAll(),records=>{if(records.some(r=>r.priorProgressId===doc.id))throw Error("Resolve the linked later billing period before voiding its prior invoice.");commit()});
+    q(documents.getAll(),records=>{assertProgressVoid(records,doc.id,next.voidInfo.date);commit()});
    });
   });
  })}finally{db.close()}

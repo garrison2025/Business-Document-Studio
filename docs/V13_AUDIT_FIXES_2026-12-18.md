@@ -26,8 +26,10 @@ Do not merge overlapping PRs independently.
 
 - Prevent confirmed contractor deposits from being entered as ordinary payments on another invoice (before and after issue), including incoming backup merges against existing deposits or ordinary payments. Checks use normalized reference, business and currency, under one read/write transaction for the affected stores. Ordinary non-deposit shared remittances are still supported; old complete backups remain exportable/recoverable, so historical reference collisions are not silently modified.
 
+- Construction progress correction: a voided successor no longer blocks a corrected next period or a reverse-order void of its predecessor. At most one non-void successor is allowed; dates, carried gross/retention, immutable issued history and tracker links are validated. Older backup readers reject this expanded historical graph safely; use the latest workspace for restore. Voided industry records now show their actual status in the library and editor.
+
 ## Evidence
-Local node tests: 298 passed. Site preview builds 70 public and 70 workspace tool routes.
+Local node tests: 299 passed. Site preview builds 70 public and 70 workspace tool routes.
 Prior route/keyword/static SEO checks: 917 mappings, 176 download paths; 52 built modules and 150 resolved local imports in each clean build.
 Prior candidate (8b3de3c) passed the full GitHub CI including browser matrix, performance, Office package structure and PDF form round-trip. The new work reduction candidate requires its own CI.
 

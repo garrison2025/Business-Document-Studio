@@ -353,6 +353,25 @@ try{
  },depRecord.industryInput);
  assert.match(collision.before,/Payment reference already recorded/);assert.match(collision.after,/Payment reference already recorded/);assert.equal(collision.otherEvents,0);assert.equal(collision.depositEvents,1);
  await cc.close();
+ // Reverse-order progress correction in real IndexedDB; the voided bill stays in history.
+ const pc=await browser.newContext(),pp=await pc.newPage();pp.on("dialog",d=>d.accept());await pp.goto(base+"/industry.html");
+ const period=await pp.evaluate(async()=>{
+  const docs=await import("./document-store.mjs"),tracker=await import("./tracker-store.mjs");
+  const day=new Date().toISOString().slice(0,10),input={path:"/invoice/construction/",number:"PERIOD-1",business:"Construction QA",customer:"Project QA",date:day,target:day,currency:"USD",scope:"Work",notes:"",mode:"progress",discount:"0",inclusive:false,progressTax:"0",fields:{site:"Project",contract:"Contract"},progress:{contract:"10000",completion_percent:"50",prior_gross:"2000",prior_held:"0",retainage_percent:"10",taxRate:"0"},lines:[{category:"labor",description:"Work",quantity:"1",price:"0",taxRate:"0",source:"manual"}]};
+  const draft=await docs.saveIndustry(input),first=await docs.issueIndustry(draft,draft.industryInput,day);
+  const next=await docs.continueProgress(first,day),revised=await docs.saveIndustry({...next.industryInput,number:"PERIOD-2",progress:{...next.industryInput.progress,completion_percent:"70"}},next),second=await docs.issueIndustry(revised,revised.industryInput,day);
+  const evidence={date:day,by:"QA",reason:"Correct current period"};let blocked="",duplicate="";
+  try{await tracker.voidInvoice(first.trackerId,0,evidence,day)}catch(e){blocked=e.message}
+  await tracker.voidInvoice(second.trackerId,0,evidence,day);
+  const replacement=await docs.continueProgress(first,day);
+  try{await docs.continueProgress(first,day)}catch(e){duplicate=e.message}
+  const backup=JSON.parse(await docs.exportDocumentBackup(day));
+  return {blocked,duplicate,replacement:replacement.industryInput.progress,invoiceCount:backup.invoices.length,documentCount:backup.documents.length,voidId:second.id,voided:backup.documents.find(r=>r.id===second.id).voidInfo?.reason};
+ });
+ assert.match(period.blocked,/Resolve the linked later/);assert.match(period.duplicate,/active successor/);
+ assert.equal(period.replacement.prior_gross,"5000.00");assert.equal(period.replacement.prior_held,"300.00");assert.equal(period.invoiceCount,2);assert.equal(period.documentCount,3);assert.equal(period.voided,"Correct current period");
+ await pp.reload();await pp.locator("#indLibrary > summary").click();await pp.locator("#indSaved").selectOption(period.voidId);await pp.locator("#indOpen").click();await pp.waitForFunction(()=>document.querySelector("#indRecord").textContent.includes("Voided"));
+ assert.equal(await pp.locator("#indNextPeriod").isDisabled(),true);await pc.close();
  const industrial=await browser.newContext({viewport:{width:390,height:844}}),ip=await industrial.newPage(),ie=[];
  ip.on("dialog",d=>d.accept());ip.on("pageerror",e=>ie.push(String(e)));
  await ip.goto(base+"/industry.html");await ip.locator("#indLibrary > summary").click();await ip.locator("#indPath").selectOption("/estimate/auto-repair/");

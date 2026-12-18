@@ -6,7 +6,7 @@ import {recordDeposit,depositEvent,depositKey} from "./core/advance-payment.mjs"
 import {addTrackedEvent} from "./core/tracker.mjs";
 import {startWorkOrder,updateWork,convertWork} from "./core/work-workflow.mjs";
 import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
-import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
+import {hasActiveProgressSuccessor,progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
 import * as backup from "./core/document-backup.mjs";
 const {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings}=backup;
 function requireBackupV8(){if(backup.workspaceBackupCompatibility!==8)throw Error("Backup files are from different versions. Reload the latest workspace; saved data has not been removed.");}
@@ -70,7 +70,7 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
   });
   const write=()=>{if(!old.priorProgressId)return commit();q(s.getAll(),records=>{
    checkProgressContinuation(records.find(d=>d.id===old.priorProgressId),old);
-   if(records.some(d=>d.id!==old.id&&d.priorProgressId===old.priorProgressId&&d.status==="issued"))throw Error("A successor has already been issued for this progress invoice.");
+   if(hasActiveProgressSuccessor(records,old.priorProgressId,old.id))throw Error("An active successor already exists for this progress invoice.");
    commit();
   })};
   if(old.advancePayment){const e=depositEvent(old,asOf);q(invoices.getAll(),rows=>{if(rows.some(x=>x.events.some(p=>p.id===e.id)))throw Error("Deposit already linked to an issued invoice.");assertPaymentReference(old.advancePayment,[],rows,{deposit:true});r=addTrackedEvent(r,e,asOf,{allowAdvance:true});write()})}else write();
@@ -150,7 +150,7 @@ function continueProgress(active,date){return tx(["documents"],"readwrite",(t,q,
  const s=t.objectStore("documents");q(s.getAll(),records=>{
   const old=records.find(d=>d.id===active.id);
   if(old?.revision!==active.revision)throw Error("The prior invoice changed. Reopen it first.");
-  if(records.some(d=>d.priorProgressId===old.id))throw Error("A successor already exists. Reopen the existing draft or invoice.");
+  if(hasActiveProgressSuccessor(records,old.id))throw Error("An active successor already exists. Reopen the existing draft or invoice.");
   const next=progressContinuation(old,crypto.randomUUID(),date);q(s.add(next),()=>done(next));
  });
 })}
