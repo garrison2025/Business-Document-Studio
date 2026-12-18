@@ -35,6 +35,21 @@ jobs:
       - run: node scripts/browser-smoke.mjs
       - run: node scripts/browser-route-smoke.mjs
       - run: node scripts/browser-matrix.mjs
+      # Build the last pre-replacement Stationer release as the V4 migration fixture.
+      - uses: actions/checkout@v4
+        with:
+          ref: 68367c5cb79e5a4b81e8d6ae1e16ebc9215ae1ca
+          path: .compat/v4
+          persist-credentials: false
+      - run: npm --prefix .compat/v4 run build
+      - run: node scripts/build-formal-replacement-pause.mjs
+      - name: Check explicit V4/V5 opt-in, rollback and two-tab issuance
+        env:
+          BDS_LEGACY_DIST: .compat/v4/dist/site
+        run: |
+          for engine in chromium firefox webkit; do
+            node scripts/browser-formal-replacement.mjs "$engine" || exit 1
+          done
       - run: node scripts/performance-lab.mjs
       - run: python scripts/audit-office-packages.py
       - run: python -m pip install --disable-pip-version-check PyMuPDF==1.26.7

@@ -1,6 +1,8 @@
 // Local paired backup UI. Existing v3 library import/export are deliberately separate.
 import {tx} from "./document-store.mjs";
-import {makeDocumentBackup,parseDocumentBackup} from "./core/document-backup.mjs";
+import * as backup from "./core/document-backup.mjs";
+const {makeDocumentBackup,parseDocumentBackup}=backup;
+function compatibleBackup(){if(backup.workspaceBackupCompatibility!==5)throw Error("Reload the latest workspace before preparing a backup. Saved data has not been removed.");}
 import {eligibleOriginal,createCorrection,correctionContext} from "./core/correction-draft.mjs";
 import {openArchive,checkArchive,appendSnapshot} from "./core/sealed-note-archive.mjs";
 import {planMemoRestore,captureTrustedCheckpoint} from "./core/paired-restore.mjs";
@@ -105,6 +107,7 @@ function read(t,q,key,done){
  for(const [i,r] of calls.entries())q(r,value=>{state[i]=value;if(i===calls.length-1)done(state)});
 }
 async function prepare(backupV3,memoArchive,previousCheckpoint){
+ compatibleBackup();
  const id=JSON.parse(memoArchive)?.original?.id;
  if(typeof id!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw Error("Select a valid memo archive.");
  const key=memoKey(id),date=today();
@@ -134,12 +137,14 @@ function safeDownload(content,name){
  a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 async function prepareExport(opened,note,displayOnly){
+ compatibleBackup();
  if(!eligibleOriginal(opened))throw Error("Open a saved issued invoice in the document library first.");
  const date=today(),[docs,invoices,ops,library,quickDraft,,memo]=await tx(stores,"readonly",(t,q,done)=>read(t,q,memoKey(opened.id),done));
  const raw=makeDocumentBackup(docs,invoices,date,ops,{library,quickDraft:quickDraft??null});
  const parsed=parseDocumentBackup(raw,date),source=parsed.documents.find(d=>d.id===opened.id),ledger=parsed.invoices.find(t=>t.id===opened.trackerId);
  const ctx=await correctionContext(opened,source,ledger,date);
  const old=memo?await checkArchive(memo.archive,{source,ledger,date,trustedHead:memo.head}):null;
+ if(!displayOnly&&docs.some(r=>r.formalReplacement))throw Error("Use the full library backup for formal replacement links. An ordinary review note can still be downloaded separately.");
  if(displayOnly){
   if(!old?.a.entries.length)throw Error("No restored review memo is saved for this invoice.");
   return old.lastNote;

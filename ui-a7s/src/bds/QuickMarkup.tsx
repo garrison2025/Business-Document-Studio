@@ -309,6 +309,12 @@ export function QuickMarkup({ publicTool, kind }: { publicTool?: string; kind: '
                 </div>
                 <p id={"noteFeedback"} className={"tiny"} role={"status"} tabIndex={-1}></p>
               </details>
+<section id="formalReplacementPanel" hidden aria-labelledby="formalReplacementTitle"><h3 id="formalReplacementTitle">Invoice replacement</h3>
+<p id="formalReplacementInfo" className="tiny"></p><div id="formalReplacementStart" hidden>
+<p className="tiny">Only for an ordinary invoice already voided without local transactions. The original remains read-only and the new draft starts without a number. Creating your first linked replacement enables version 5 on this device. Older app versions can no longer open this workspace. Export your library backup first if needed. Nothing is sent.</p>
+<label className="check"><input id="replacementDraftAttest" type="checkbox" /> I confirm the original has no external payment, receipt, credit, offset or reconciliation.</label>
+<button id="createReplacementDraft" type="button">Create linked replacement draft</button></div>
+<button id="openReplacementRelation" type="button" hidden>Open linked invoice</button></section>
               <p id={"documentInfo"} className={"tiny"}></p>
               <p id={"documentStatus"} role={"status"}></p>
             </details>
@@ -405,5 +411,13 @@ export function QuickMarkup({ publicTool, kind }: { publicTool?: string; kind: '
         </div>
       </div>
     </main>
+<dialog id="formalReplacementReview" aria-labelledby="formalReplacementReviewTitle">
+<h2 id="formalReplacementReviewTitle">Review replacement invoice</h2>
+<p className="tiny">Nothing has been issued or sent. Confirm only after reviewing this saved replacement. The original and its number remain void and unchanged.</p>
+<dl id="formalReplacementSummary"></dl>
+<details><summary>Review line items and notes</summary><ol id="formalReplacementItems"></ol><p id="formalReplacementNotes"></p></details>
+<label className="check"><input id="replacementIssueAttest" type="checkbox" /> I confirm again that the original has no external payment, receipt, credit, offset or reconciliation.</label>
+<div className="libraryButtons"><button id="replacementCancel" type="button" autoFocus>Cancel</button><button id="replacementConfirm" type="button" disabled>Confirm and issue replacement</button></div>
+</dialog>
   </>
 }

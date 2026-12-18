@@ -1,11 +1,13 @@
 import {stylesForDocument,isDocumentStyle,isAdvancedStyle} from "./core/invoice-styles.mjs";
+import {canStartReplacement} from "./core/formal-replacement.mjs";
+import {replacementWritesEnabled,saveReplacementDraft,reviewReplacementIssue,issueReplacement} from "./replacement-store.mjs";
 import {mountCompanyBrands} from "./company-brand-ui.mjs";
 import {mountPairedBackup} from "./paired-backup-ui.mjs";
 import {eligibleOriginal,correctionContext,createCorrection,checkCorrection,correctionLimit} from "./core/correction-draft.mjs";
 import {makeDocumentZip} from "./document-zip.mjs";
 import {makePdf} from "./pdf.mjs";
 import {logoData,encodeCanvasLogo} from "./core/document-logo.mjs";
-import {open as openWorkspace} from "./tracker-store.mjs";
+import {openWorkspace} from "./workspace-db.mjs";
 import {workRows,workProjection} from "./core/work-workflow.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 import {changeWork} from "./document-store.mjs";
@@ -21,7 +23,8 @@ import {makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx} from "./exports.mjs
 const $=id=>document.getElementById(id), ids=["kind","currency","style","business","customer","number","issueDate","dueDate","discount","shipping","shippingRate","notes"];
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 let logo,logoRevision=0;
-let proposalSource = null;
+let proposalSource=null,replacementSource=null,replacementPending=null;
+let documents=[];
 let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null,autoSaveInterruptedId=null,quickBusy=false;
 const status=s=>$("status").textContent=s, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
 function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
@@ -71,7 +74,7 @@ function syncStyleOptions(kind, requested=$("style").value){
  menu.value=isDocumentStyle(kind,requested)?requested:"classic";
 }
 function render(){syncStyleOptions($("kind").value);const d=current=read(),img=$("pvLogo");syncDeskKind(d.kind);img.hidden=!logo;if(logo){const url="data:image/png;base64,"+logo;if(img.getAttribute("src")!==url)img.src=url}else img.removeAttribute("src");const paper=$("paper");paper.className="paper "+d.style;
- if(d.kind==="invoice"&&isAdvancedStyle(d.style))paper.dataset.invoiceDesign=d.style;else delete paper.dataset.invoiceDesign;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [(l.description||"Item")+(l.discountPercent!==undefined||l.lineDiscount!==undefined?" · discount "+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+" ("+snapshot.line_discounts[i]+")":""),l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Line discounts",snapshot.line_discount_total],["Document discount",snapshot.document_discount],["Shipping",snapshot.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=e.message||"Check amounts and dates."}for(const id of ["print","pdf","docx","xlsx","documentZip"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo;$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||!formulaCompatible(d);$("xlsxFormula").title=d.lines.some(l=>l.lineDiscount!==undefined||l.discountPercent!==undefined)?"Line discounts: use Excel snapshot. Editable formulas do not support this mode.":"Editable formulas with allocated document discount; numeric range limits apply.";$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;updateDocumentControls();scheduleAutosave()}
+ if(d.kind==="invoice"&&isAdvancedStyle(d.style))paper.dataset.invoiceDesign=d.style;else delete paper.dataset.invoiceDesign;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;$("pvExample").hidden=!example&&!isReplacementDraft();$("pvExample").textContent=isReplacementDraft()?"REPLACEMENT DRAFT — NOT ISSUED":"EXAMPLE — NOT A REAL TRANSACTION";$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [(l.description||"Item")+(l.discountPercent!==undefined||l.lineDiscount!==undefined?" · discount "+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+" ("+snapshot.line_discounts[i]+")":""),l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Line discounts",snapshot.line_discount_total],["Document discount",snapshot.document_discount],["Shipping",snapshot.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=e.message||"Check amounts and dates."}for(const id of ["print","pdf","docx","xlsx","documentZip"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo||isReplacementDraft();$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||isReplacementDraft()||!formulaCompatible(d);$("xlsxFormula").title=d.lines.some(l=>l.lineDiscount!==undefined||l.discountPercent!==undefined)?"Line discounts: use Excel snapshot. Editable formulas do not support this mode.":"Editable formulas with allocated document discount; numeric range limits apply.";$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy||isReplacementDraft()&&!replacementWritesEnabled;updateDocumentControls();scheduleAutosave()}
 function blank(){return {kind:"invoice",currency:"USD",style:"classic",business:"",customer:"",number:"",issueDate:today(),dueDate:dueDate({date:today(),net_days:30}),discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"",quantity:"1",price:"0",taxRate:"0"}]}}
 function apply(d){logoRevision++;logo=d.logo;$("documentLogo").value="";$("logoStatus").textContent="";for(const id of ids)if(id!=="style")$(id).value=d[id];syncStyleOptions(d.kind,d.style);$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
 function validate(d){return cleanDocument(d)}
@@ -102,7 +105,8 @@ async function withQuickAction(label,fn){
  quickBusy=true;
  try{await fn()}catch(e){status(label+" failed: "+e.message)}finally{quickBusy=false}
 }
-function ready(){render();if(!snapshot||example||activeDocument?.voidInfo)return false;if(!current.business.trim()||!current.customer.trim()||!current.number.trim()||current.lines.some(l=>!l.description.trim())){const alert=$("error");alert.textContent="Enter both parties, a document number and every line description.";alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"});return false}return true}
+const isReplacementDraft=()=>activeDocument?.status==="draft"&&!!activeDocument.formalReplacement;
+function ready(review=false){render();if(!snapshot||example||activeDocument?.voidInfo||isReplacementDraft()&&!review)return false;if(!current.business.trim()||!current.customer.trim()||!current.number.trim()||current.lines.some(l=>!l.description.trim())){const alert=$("error");alert.textContent="Enter both parties, a document number and every line description.";alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"});return false}return true}
 function download(bytes,type,ext){const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement("a");a.href=url;a.download=(current.number.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,60)||"document")+"."+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);status("File generated locally. Check your downloads.")}
 $("sample").onclick=()=>{if(activeDocument){status("Start a new document before loading an example.");return}if(example){apply(blank());return}if((current.business||current.customer||current.lines.some(l=>l.description))&&!confirm("Replace the current form with an example? The saved draft will not change."))return;apply({...blank(),example:true,style:"modern",business:"Northstar Services (example)",customer:"Example customer",number:"EXAMPLE-001",notes:"Illustrative example only.",lines:[{description:"Labor",quantity:"4",price:"80",taxRate:"0"},{description:"Materials",quantity:"1",price:"125",taxRate:"8"}]})};
 $("add").onclick=()=>{addLine();render()};document.addEventListener("input",e=>{if(e.target.matches("input,textarea,select"))render()});document.addEventListener("change",e=>{if(e.target.matches("select,input[type=checkbox]"))render()});$("theme").onclick=async()=>{
@@ -170,7 +174,7 @@ async function downloadBundle(kind){
 }
 $("pdf").onclick=()=>downloadBundle("pdf");
 $("documentZip").onclick=()=>downloadBundle("zip");
-$("issue").onclick=async()=>{if(!ready()||current.kind!=="invoice")return;if(!confirm("Confirm that this invoice has actually been issued. This stores a local tracker record; it does not send the invoice."))return;const b=$("issue");b.disabled=true;try{if(activeDocument){documentBusy=true;render();activeDocument=await issueDocument(activeDocument,current,today());apply(activeDocument.document);try{await refreshDocuments()}catch(e){docMessage("Issued; library list refresh failed: "+e.message)}}else await saveIssued({...current,total:snapshot.total,confirmed:true},today());status("Issued invoice added to tracker.")}catch(e){status("Tracker save failed: "+e.message)}finally{documentBusy=false;render()}};
+$("issue").onclick=async()=>{if(isReplacementDraft()){await openReplacementReview();return}if(!ready()||current.kind!=="invoice")return;if(!confirm("Confirm that this invoice has actually been issued. This stores a local tracker record; it does not send the invoice."))return;const b=$("issue");b.disabled=true;try{if(activeDocument){documentBusy=true;render();activeDocument=await issueDocument(activeDocument,current,today());apply(activeDocument.document);try{await refreshDocuments()}catch(e){docMessage("Issued; library list refresh failed: "+e.message)}}else await saveIssued({...current,total:snapshot.total,confirmed:true},today());status("Issued invoice added to tracker.")}catch(e){status("Tracker save failed: "+e.message)}finally{documentBusy=false;render()}};
 $("print").onclick=()=>{if(ready())window.print()};const initialKind=["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice";
 const requestedStyle=new URLSearchParams(location.search).get("design");
 apply({...blank(),kind:initialKind,style:isDocumentStyle(initialKind,requestedStyle)?requestedStyle:"classic"});
@@ -238,8 +242,8 @@ function updateDocumentControls(){
  $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;
  $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;$("downloadPreImport").disabled=documentBusy;
  $("saveDocument").disabled=example||issued||documentBusy;
- $("copyDocument").disabled=!activeDocument||dirty||documentBusy;
- $("deleteDocument").disabled=!activeDocument||issued||documentBusy||!!activeDocument?.sourceDocumentId;
+ $("copyDocument").disabled=!activeDocument||dirty||documentBusy||!!activeDocument.formalReplacement;
+ $("deleteDocument").disabled=!activeDocument||issued||documentBusy||!!activeDocument?.sourceDocumentId||!!activeDocument?.formalReplacement;
  const targets=activeDocument&&!activeDocument.workOrder&&(!quoteLocked(activeDocument)||quoteState(activeDocument)==="accepted")?conversionTargets(activeDocument.kind):[];
  $("convertDocument").disabled=!targets.length||dirty||documentBusy;
  $("convertTarget").disabled=!targets.length||dirty||documentBusy;
@@ -251,17 +255,83 @@ function updateDocumentControls(){
  for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=locked||!!activeDocument?.workOrderId;
  $("autoSave").disabled=!activeDocument||issued||documentBusy;
  if(issued&&$("autoSave").checked){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off for issued documents."}
- updateNoteProposal();
+ updateNoteProposal();updateReplacementControls();
  updateHistory(dirty);updateQuoteControls();updateWorkControls();
 }
-let documents=[];
 async function refreshDocuments(){
  documents=(await listDocuments()).filter(r=>!r.industryInput);const select=$("savedDocument"),previous=activeDocument?.id||select.value;
  select.replaceChildren(new Option("Choose a saved document",""));
- for(const r of documents)select.append(new Option(r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.document.customer||"No customer")+" · "+r.status,r.id));
+ for(const r of documents)select.append(new Option(r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.document.customer||"No customer")+" · "+(r.voidInfo?"void":r.status)+(r.formalReplacement?" · Replacement":""),r.id));
  if(documents.some(r=>r.id===previous))select.value=previous;
 }
 function openDocument(r){if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;autoSaveInterruptedId=null;apply(r.document);$("savedDocument").value=r.id}
+function updateReplacementControls(){
+ const r=activeDocument,forward=r&&documents.find(x=>x.formalReplacement?.originalId===r.id),link=r?.formalReplacement;
+ const panel=$("formalReplacementPanel");
+ $("issue").textContent=isReplacementDraft()?"Review replacement before issuing":"Add issued invoice to tracker";
+ if(!panel)return; // Some cached shells predate the replacement panel.
+ const start=$("formalReplacementStart"),attest=$("replacementDraftAttest"),related=$("openReplacementRelation");
+ const eligible=canStartReplacement(r),mayStart=eligible&&!forward&&replacementWritesEnabled;
+ if(r!==replacementSource){replacementSource=r;attest.checked=false;}
+ panel.hidden=!eligible&&!link;start.hidden=!mayStart;
+ $("createReplacementDraft").disabled=!mayStart||documentBusy||!attest.checked;
+ attest.disabled=documentBusy;
+ related.hidden=!forward&&!link;related.disabled=documentBusy||docDirty();
+ related.textContent=link?"Open voided original":"Open existing replacement";
+ $("formalReplacementInfo").textContent=link?
+  ("Replaces voided invoice "+link.originalNumber+". "+(isReplacementDraft()?(replacementWritesEnabled?"Save edits and assign a fresh number before review. Invoice files are available only after issue.":"Issuing replacements is paused. The draft and link stay saved."):"The original record stays unchanged.")):
+  forward?("One linked replacement "+(forward.document.number||"draft")+" already exists."):(replacementWritesEnabled?"":"Creating replacements is paused.");
+ if($("formalReplacementReview").open)$("replacementConfirm").disabled=documentBusy||!replacementPending||!$("replacementIssueAttest").checked;
+}
+async function openReplacementReview(){
+ if(!replacementWritesEnabled||!$("formalReplacementReview")||!ready(true)||!isReplacementDraft())return;
+ return documentAction(async()=>{
+  const opened=activeDocument,input=current,review=await reviewReplacementIssue(opened,input,today());
+  replacementPending={opened,input,review};
+  const summary=$("formalReplacementSummary"),d=review.input,v=review.ledger;
+  summary.replaceChildren();
+  for(const [label,value] of [["Voided original",v.number+" · "+v.currency+" "+v.total+" · "+v.voidInfo.date],["New invoice number",d.number],["Business / Customer",d.business+" → "+d.customer],["Issue / due date",d.issueDate+" / "+d.dueDate],["Replacement total",d.currency+" "+d.total],["Document discount",d.discount],["Shipping / tax rate",d.shipping+" / "+d.shippingRate+"%"]]){
+   const term=document.createElement("dt"),desc=document.createElement("dd");term.textContent=label;desc.textContent=value;summary.append(term,desc);
+  }
+  $("formalReplacementItems").replaceChildren(...d.lines.map(line=>{
+   const item=document.createElement("li");item.textContent=line.description+" — "+line.quantity+" × "+line.price+" · Tax "+line.taxRate+"%"+(line.discountPercent!==undefined?" · Discount "+line.discountPercent+"%":line.lineDiscount!==undefined?" · Discount "+line.lineDiscount:"");return item;
+  }));
+  $("formalReplacementNotes").textContent=d.notes;
+  $("replacementIssueAttest").checked=false;$("replacementConfirm").disabled=true;
+  $("formalReplacementReview").showModal();$("replacementCancel").focus();
+ },text=>{if(text){status(text);const target=$("status");target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:"center"});}});
+}
+if($("formalReplacementPanel")){
+ $("replacementDraftAttest").onclick=updateReplacementControls;
+ $("replacementIssueAttest").onclick=updateReplacementControls;
+ $("createReplacementDraft").onclick=()=>documentAction(async()=>{
+  const draft=await saveReplacementDraft(activeDocument,today(),$("replacementDraftAttest").checked);
+  openDocument(draft);
+  try{await refreshDocuments()}catch(e){docMessage("The linked draft is saved but the library did not refresh: "+e.message);return;}
+  docMessage("Linked replacement draft saved. No invoice was issued and the original remains void.");
+  $("number").focus();
+ });
+ $("openReplacementRelation").onclick=()=>{
+  if(docDirty())return;
+  documentAction(async()=>{
+   const opened=activeDocument;await refreshDocuments();
+   const related=documents.find(r=>opened?.formalReplacement?r.id===opened.formalReplacement.originalId:r.formalReplacement?.originalId===opened?.id);
+   if(!related)throw Error("Linked invoice no longer available. Reopen the library or check the complete backup.");
+   openDocument(related);docMessage("Linked invoice opened.");
+  });
+ };
+ $("replacementCancel").onclick=()=>$("formalReplacementReview").close();
+ $("formalReplacementReview").addEventListener("close",()=>{replacementPending=null;$("replacementIssueAttest").checked=false;});
+ $("replacementConfirm").onclick=event=>{
+  if(!event.isTrusted||!replacementPending||!$("replacementIssueAttest").checked||documentBusy)return;
+  const pending=replacementPending;replacementPending=null;$("formalReplacementReview").close();
+  documentAction(async()=>{
+   const issued=await issueReplacement(pending.opened,pending.input,pending.review,today(),true);
+   openDocument(issued);try{await refreshDocuments()}catch(e){status("Replacement was issued locally, but the library did not refresh: "+e.message);return;}
+   status("Replacement issued locally. The original remains void. Nothing was sent.");
+  },status);
+ };
+}
 const docMessage=v=>$("documentStatus").textContent=v;
 let themeBusy=true;
 function syncThemeButton(){$("theme").disabled=themeBusy||documentBusy}
@@ -317,7 +387,7 @@ function downloadWorkspaceBackup(raw,filename){
 }
 $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
  const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today());downloadWorkspaceBackup(raw,"document-library-backup.json");
- docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version 4)":"")+". Store it securely."+ (parsed.detached?" Some tracker invoices have no saved source document.":""));
+ docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", "+parsed.settings.theme+" theme":"")+(parsed.documents.some(r=>r.formalReplacement)?", with formal replacement links (version 5)":parsed.settings?" (version 4)":"")+". Store it securely."+ (parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
 $("downloadPreImport").onclick=()=>documentAction(async()=>{const raw=await previousWorkspaceBackup();if(!raw)throw Error("No pre-import recovery snapshot saved.");downloadWorkspaceBackup(raw,"workspace-before-last-import.json");docMessage("Pre-import recovery snapshot exported. It is not encrypted.");});
 function restoreStorageError(error){
@@ -333,7 +403,7 @@ function backupImportMessage(text){
 }
 function describeReadOrPreviewError(error){
  if(error instanceof SyntaxError)return Error("This backup could not be read as JSON. No saved data changed. Choose an intact library backup exported by Business Document Studio.");
- if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Business Document Studio library JSON (versions 1 through 4) within the record limit. No saved data changed.");
+ if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Business Document Studio library JSON (versions 1 through 5) within the record limit. No saved data changed.");
  return restoreStorageError(error);
 }
 $("importDocumentBackup").onclick=()=>$("documentBackupFile").click();
@@ -345,7 +415,7 @@ $("documentBackupFile").onchange=()=>{
   try{raw=await file.text()}catch{throw Error("This backup file could not be opened. No saved data changed. Choose the file again or try a saved copy.")}
   try{rows=await previewDocumentImport(raw,today())}catch(e){throw describeReadOrPreviewError(e)}
   if(!rows.documents.length&&!rows.invoices.length&&!rows.operations.length&&!rows.library.length&&!rows.quickDraft&&!rows.settings)throw Error("Backup is empty.");
-  if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices and "+rows.operations.length+" operations, "+rows.library.length+" shortcuts, "+(rows.quickDraft?"one quick draft":"no quick draft")+(rows.settings?", and the "+rows.settings.theme+" theme":"")+"? Conflict preflight passed. Conflicts at commit abort the entire import. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":""))){backupImportMessage("Import canceled. No saved data changed.");return;}
+  if(!confirm("Import "+rows.documents.length+" saved documents and "+rows.invoices.length+" tracker invoices and "+rows.operations.length+" operations, "+rows.library.length+" shortcuts, "+(rows.quickDraft?"one quick draft":"no quick draft")+(rows.settings?", and the "+rows.settings.theme+" theme":"")+"? Conflict preflight passed. Conflicts at commit abort the entire import. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(rows.documents.some(d=>d.formalReplacement)?" Restoring these linked replacements enables version 5 local storage. Older versions can no longer open it. Export a backup first if needed.":"")+(rows.detached?" "+rows.detached+" tracker invoices have no source document in this backup.":""))){backupImportMessage("Import canceled. No saved data changed.");return;}
   let result;try{result=await importDocumentBackup(raw,today())}catch(e){throw restoreStorageError(e)}
   if(result.theme)applyTheme(result.theme);
   try{await refreshDocuments();await refreshLibrary()}catch(e){backupImportMessage("Backup imported; list refresh failed: "+e.message);return}

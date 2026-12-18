@@ -1,19 +1,40 @@
+import {protectReplacementNumbers} from "./core/formal-replacement.mjs";
 import {invoiceKey} from "./core/tracker-csv.mjs";
 import {migrateLegacy} from "./workspace-migration.mjs";
 import {mergeBackup,parseBackup} from "./core/backup.mjs";
 import {createTrackedInvoice,addTrackedEvent,voidTrackedInvoice} from "./core/tracker.mjs";
 // Store one record per invoice. Unique business+number index rejects duplicate invoices;
 // update within a single readwrite transaction, with revision checks across tabs.
-function open(){return new Promise((resolve,reject)=>{const r=indexedDB.open("bds-private-tracker",4);r.onupgradeneeded=e=>{const db=r.result;if(e.oldVersion<1){const s=db.createObjectStore("invoices",{keyPath:"id"});s.createIndex("businessNumber",["businessKey","numberKey"],{unique:true})}if(e.oldVersion<2){r.transaction.objectStore("invoices").createIndex("sourceRoot","sourceRoot",{unique:true});const s=db.createObjectStore("documents",{keyPath:"id"});s.createIndex("workflowKey","workflowKey",{unique:true});s.createIndex("sourceDocumentId","sourceDocumentId")}if(e.oldVersion<3)db.createObjectStore("operations",{keyPath:"id"});if(e.oldVersion<4){db.createObjectStore("entries",{keyPath:"key"});db.createObjectStore("workspace")}};r.onsuccess=async()=>{const db=r.result;db.onversionchange=()=>db.close();try{await migrateLegacy(db);resolve(db)}catch(e){db.close();reject(e)}};r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Storage blocked by another tab"))})}
-async function tx(mode,operation){const db=await open();try{return await new Promise((resolve,reject)=>{const t=db.transaction("invoices",mode),s=t.objectStore("invoices");let result,err;const fail=e=>{err=e;try{t.abort()}catch{reject(e)}};t.oncomplete=()=>resolve(result);t.onabort=()=>reject(err||t.error||Error("Storage transaction aborted"));t.onerror=()=>{};try{operation(s,v=>result=v,fail)}catch(e){fail(e)}})}finally{db.close()}}
-function allInvoices(){return tx("readonly",(s,done,fail)=>{const r=s.getAll();r.onsuccess=()=>done(r.result);r.onerror=()=>fail(r.error)})}
-function saveIssued(input,asOf){const record=createTrackedInvoice(input,crypto.randomUUID(),asOf);record.businessKey=record.business.normalize("NFKC").toLowerCase();record.numberKey=record.number.normalize("NFKC").toLowerCase();return tx("readwrite",(s,done,fail)=>{const r=s.add(record);r.onsuccess=()=>done(record);r.onerror=()=>fail(Error(r.error?.name==="ConstraintError"?"Invoice number already exists for this business.":"Invoice could not be saved."))})}
+const incompatible=()=>Error("Workspace files are from different versions. Reload the latest workspace; saved data has not been removed.");
+function open(){return Promise.reject(incompatible());} // Previous module versions must never open a new schema through this legacy entry point.
+function openVersion(version){return new Promise((resolve,reject)=>{
+ let canceled=false,blockedTimer;
+ const r=indexedDB.open("bds-private-tracker",version);r.onupgradeneeded=e=>{
+ clearTimeout(blockedTimer);if(canceled){r.transaction.abort();return} // A reported blocked request must not later upgrade silently.
+ const db=r.result;if(e.oldVersion<1){const s=db.createObjectStore("invoices",{keyPath:"id"});s.createIndex("businessNumber",["businessKey","numberKey"],{unique:true})}if(e.oldVersion<2){r.transaction.objectStore("invoices").createIndex("sourceRoot","sourceRoot",{unique:true});const s=db.createObjectStore("documents",{keyPath:"id"});s.createIndex("workflowKey","workflowKey",{unique:true});s.createIndex("sourceDocumentId","sourceDocumentId")}if(e.oldVersion<3)db.createObjectStore("operations",{keyPath:"id"});if(e.oldVersion<4){db.createObjectStore("entries",{keyPath:"key"});db.createObjectStore("workspace")}if(e.oldVersion<5&&e.newVersion>=5){r.transaction.objectStore("documents").createIndex("replacementOriginal","formalReplacement.originalId",{unique:true});r.transaction.objectStore("invoices").createIndex("replacementNumber","numberKey")}};r.onsuccess=async()=>{clearTimeout(blockedTimer);const db=r.result;if(canceled){db.close();return}db.onversionchange=()=>db.close();try{await migrateLegacy(db);resolve(db)}catch(e){db.close();reject(e)}};r.onerror=()=>{clearTimeout(blockedTimer);reject(r.error)};r.onblocked=()=>{
+  // Normal live tabs close their handles on versionchange. Let their in-flight
+  // transactions finish before treating the request as genuinely blocked.
+  blockedTimer=setTimeout(()=>{canceled=true;reject(Error("Close older workspace tabs before retrying. Existing data has not been removed."))},750);
+ };
+})}
+async function openReplacementWorkspace(enableFormal=false){
+ // V4 remains the default. An already upgraded DB can be reopened, never downgraded.
+ if(!enableFormal)try{return await openVersion(4)}catch(e){if(e?.name!=="VersionError")throw e}
+ try{return await openVersion(5)}catch(e){
+  if(e?.name==="VersionError")throw Error("This workspace is newer than this page. Reload the latest workspace; existing data has not been removed.");
+  throw e;
+ }
+}
+async function tx(mode,operation){const db=await openReplacementWorkspace();try{return await new Promise((resolve,reject)=>{const t=db.transaction("invoices",mode),s=t.objectStore("invoices");let result,err;const fail=e=>{err=e;try{t.abort()}catch{reject(e)}};t.oncomplete=()=>resolve(result);t.onabort=()=>reject(err||t.error||Error("Storage transaction aborted"));t.onerror=()=>{};try{operation(s,v=>result=v,fail)}catch(e){fail(e)}})}finally{db.close()}}
+function readWorkspaceInvoices(){return tx("readonly",(s,done,fail)=>{const r=s.getAll();r.onsuccess=()=>done(r.result);r.onerror=()=>fail(r.error)})}
+async function allInvoices(){const rows=await readWorkspaceInvoices();if(rows.some(r=>r.formalReplacement))throw incompatible();return rows;}
+function saveIssued(input,asOf){const record=createTrackedInvoice(input,crypto.randomUUID(),asOf);record.businessKey=record.business.normalize("NFKC").toLowerCase();record.numberKey=record.number.normalize("NFKC").toLowerCase();return tx("readwrite",(s,done,fail)=>{const insert=()=>{const r=s.add(record);r.onsuccess=()=>done(record);r.onerror=()=>fail(Error(r.error?.name==="ConstraintError"?"Invoice number already exists for this business.":"Invoice could not be saved."))};if(!s.indexNames.contains("replacementNumber"))return insert();const c=s.index("replacementNumber").getAll(record.numberKey);c.onerror=()=>fail(c.error);c.onsuccess=()=>{try{protectReplacementNumbers(c.result,[record]);insert()}catch(e){fail(e)}}})}
 function recordEvent(id,revision,event,asOf){return tx("readwrite",(s,done,fail)=>{const r=s.get(id);r.onerror=()=>fail(r.error);r.onsuccess=()=>{try{const v=r.result;if(!v||v.revision!==revision)throw Error("Invoice changed in another tab. Refresh and retry.");if(event.kind==="credit"&&(typeof event.reason!=="string"||!event.reason.trim()||typeof event.reference!=="string"||!event.reference.trim()))throw Error("Credit note number and reason are required.");const next=addTrackedEvent(v,{...event,id:crypto.randomUUID()},asOf);const w=s.put(next);w.onsuccess=()=>done(next);w.onerror=()=>fail(w.error)}catch(e){fail(e)}}})}
 function importBackup(raw,asOf){const incoming=parseBackup(raw,asOf);return tx("readwrite",(s,done,fail)=>{const q=s.getAll();q.onerror=()=>fail(q.error);q.onsuccess=()=>{try{const rows=mergeBackup(q.result,incoming);for(const row of rows){const w=s.add(row);w.onerror=()=>fail(w.error)}done(rows.length)}catch(e){fail(e)}}})}
-export {open,allInvoices,saveIssued,recordEvent,importBackup};
+export {open,openReplacementWorkspace,allInvoices,readWorkspaceInvoices,saveIssued,recordEvent,importBackup};
 
 async function voidInvoice(id,revision,details,asOf){
- const db=await open();
+ const db=await openReplacementWorkspace();
  try{return await new Promise((resolve,reject)=>{
   const t=db.transaction(["invoices","documents"],"readwrite"),invoices=t.objectStore("invoices"),documents=t.objectStore("documents");let result,error;
   const fail=e=>{error=e;try{t.abort()}catch{reject(e)}};
@@ -40,6 +61,7 @@ function addCsvInvoices(inputs,asOf){
  return tx("readwrite",(store,done,fail)=>{
   const req=store.getAll();req.onerror=()=>fail(req.error);
   req.onsuccess=()=>{try{
+   protectReplacementNumbers(req.result,rows);
    const known=new Set(req.result.map(invoiceKey));
    for(const row of rows){const key=invoiceKey(row);if(known.has(key))throw Error("An invoice already exists. Preview the CSV again; nothing was imported.");known.add(key)}
    for(const row of rows){const write=store.add(row);write.onerror=()=>fail(write.error)}
