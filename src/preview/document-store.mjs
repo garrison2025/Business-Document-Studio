@@ -38,7 +38,11 @@ function deleteDocument(active){return tx(["documents"],"readwrite",(t,q,done)=>
 })}
 function issueDocument(active,input,asOf,industryInput=null){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents"),invoices=t.objectStore("invoices");q(s.get(active.id),old=>{
-  if(old?.industryInput){if(!industryInput||JSON.stringify(canonicalIndustry(industryInput).input)!==JSON.stringify(old.industryInput))throw Error("Save industry changes before issuing.")}else if(industryInput)throw Error("Invalid industry record");
+  if(old?.industryInput){
+   // A newer saved revision must be reopened, not "fixed" by saving the stale editor.
+   if(old.revision!==active.revision)throw Error("This industry invoice changed in another tab. Reopen the current document before issuing.");
+   if(!industryInput||JSON.stringify(canonicalIndustry(industryInput).input)!==JSON.stringify(old.industryInput))throw Error("Save industry changes before issuing.");
+  }else if(industryInput)throw Error("Invalid industry record");
   const d=prepareIssue(old,active.revision,input);let r=createTrackedInvoice(d,crypto.randomUUID(),asOf);
   Object.assign(r,{businessKey:r.business.normalize("NFKC").toLowerCase(),numberKey:r.number.normalize("NFKC").toLowerCase(),sourceDocumentId:d.sourceDocumentId,sourceRoot:d.sourceRoot});
   const issued={...old,status:"issued",revision:old.revision+1,trackerId:r.id,history:old.industryInput?[]:archiveRevision(old)};

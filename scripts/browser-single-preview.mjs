@@ -1,3 +1,4 @@
+import {checkIndustryProgressConflict} from "./check-industry-progress-conflict.mjs";
 import assert from "node:assert/strict";
 import {checkProposedNoteNavigation} from "./check-proposed-note-navigation.mjs";
 import {createHash} from "node:crypto";
@@ -471,6 +472,8 @@ try{
   assert.equal(await draftValue(current),undefined,"explicit observed Delete still works");
  }finally{await draftContext.close()}
 
+ await checkIndustryProgressConflict(browser,base);
+ console.log("Stale progress billing confirmation directs the user to reopen the newer draft and leaves the workspace backup unchanged.");
  await checkProposedNoteNavigation(browser,base);
  console.log("Unsaved review note survives a canceled reload; reverting restores normal navigation and the issued invoice/ledger stay unchanged.");
 
