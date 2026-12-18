@@ -35,6 +35,16 @@ jobs:
       - run: node scripts/browser-smoke.mjs
       - run: node scripts/browser-route-smoke.mjs
       - run: node scripts/browser-matrix.mjs
+      - name: Build immutable pre-replacement baseline
+        run: |
+          git fetch --depth=1 origin 00d9d6a4e95fff609805d8a880409a8b955a5c0b
+          git worktree add --detach "$RUNNER_TEMP/bds-legacy" 00d9d6a4e95fff609805d8a880409a8b955a5c0b
+          (cd "$RUNNER_TEMP/bds-legacy" && npm run build)
+      - name: Formal replacement migration and rollback regression
+        run: |
+          for engine in chromium firefox webkit; do
+            BDS_LEGACY_DIST="$RUNNER_TEMP/bds-legacy/dist/site" node scripts/browser-formal-replacement.mjs "$engine"
+          done
       - run: node scripts/performance-lab.mjs
       - run: python scripts/audit-office-packages.py
       - run: python -m pip install --disable-pip-version-check PyMuPDF==1.26.7
