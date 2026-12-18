@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {checkProposedNoteNavigation} from "./check-proposed-note-navigation.mjs";
 import {createHash} from "node:crypto";
 import {invoiceStyles} from "../src/core/invoice-styles.mjs";
 import {createServer} from "node:http";
@@ -374,6 +375,9 @@ try{
   await stale.waitForFunction(()=>document.querySelector("#status").textContent==="Saved draft deleted.");
   assert.equal(await draftValue(current),undefined,"explicit observed Delete still works");
  }finally{await draftContext.close()}
+
+ await checkProposedNoteNavigation(browser,base);
+ console.log("Unsaved review note survives a canceled reload; reverting restores normal navigation and the issued invoice/ledger stay unchanged.");
 
  // A write error disables auto-save but must not let a refresh discard the draft silently.
  const interrupted=await browser.newContext({viewport:{width:390,height:740}});
