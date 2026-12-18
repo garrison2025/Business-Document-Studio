@@ -50,7 +50,7 @@ export function planLinkedCredit(record,requests,prior=[]){
 // balances unknowable and is deliberately prohibited.
 export function replayLinkedCredits(record,events){
  if(!Array.isArray(events)||events.length>10000)throw Error("Invalid credit history");
- let prior=[],active=[],itemized=false,manual=false;
+ let prior=[],active=[],history=[],itemized=false,manual=false;
  const all=new Set();
  for(const e of events){
   if(e.kind!=="credit"&&e.linkedItems!==undefined)throw Error("Only credit events may contain linked items");
@@ -62,12 +62,37 @@ export function replayLinkedCredits(record,events){
    const plan=planLinkedCredit(record,e.linkedItems,prior);
    const p=precisions[plan.currency];
    if(typeof e.amount!=="string"||!/^\d+(?:\.\d+)?$/.test(e.amount)||minor(e.amount,p)!==minor(plan.amount,p)||e.amount!==plan.amount)throw Error("Linked credit amount differs from original invoice allocation");
-   active.push({id:e.id,amount:plan.amount,prior,plan});prior=plan.prior;itemized=true;
+   active.push({id:e.id,amount:plan.amount,prior,plan});history.push({id:e.id,plan});prior=plan.prior;itemized=true;
   }else if(e.kind==="credit-reversal"&&itemized){
    const latest=active.at(-1);
-   if(e.confirmed!==true||!latest||e.reversesId!==latest.id||e.amount!==latest.amount)throw Error("Reverse the latest linked item credit in full");
+   const p=precisions[record.document.currency],valid=typeof e.amount==="string"&&/^\d+(?:\.\d+)?$/.test(e.amount)&&(e.amount.split(".")[1]||"").length<=p;
+   if(e.confirmed!==true||!latest||e.reversesId!==latest.id||!valid||minor(e.amount,p)!==minor(latest.amount,p))throw Error("Reverse the latest linked item credit in full");
    prior=latest.prior;active.pop();
   }
  }
- return {prior,active:active.map(x=>({id:x.id,plan:x.plan})),itemized,manual};
+ return {prior,active:active.map(x=>({id:x.id,plan:x.plan})),history,itemized,manual};
+}
+
+
+// Bind to the actual issued tracker entry, not just an arbitrary invoice with
+// the same amount. All callers must use the current document in the same tx.
+export function assertLinkedSource(tracker,record){
+ const {total,currency}=originalCreditLines(record),d=record.document;
+ if(tracker.status!=="issued"||tracker.sourceDocumentId!==record.id||tracker.sourceRoot!==record.rootId||record.trackerId!==tracker.id||tracker.total!==total||tracker.currency!==currency||tracker.number!==d.number.trim()||tracker.business!==d.business.trim()||tracker.customer!==d.customer.trim()||tracker.issueDate!==d.issueDate||tracker.dueDate!==d.dueDate)throw Error("Linked credit original invoice does not match its tracker record");
+}
+export function hasLinkedCredits(record){return record.events.some(e=>e.linkedItems!==undefined)}
+export function linkedCreditRequests(values){
+ if(!Array.isArray(values)||!values.length||values.length>1000)throw Error("Select original credit items");
+ return values.map(v=>{
+  if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).length!==2||!Object.hasOwn(v,"id")||!Object.hasOwn(v,"quantity")||typeof v.id!=="string"||!v.id||v.id.length>100||quantity(v.quantity)<=0n)throw Error("Invalid linked credit item");
+  return {id:v.id,quantity:qty(quantity(v.quantity))};
+ });
+}
+
+export function availableLinkedLines(tracker,record){
+ assertLinkedSource(tracker,record);
+ const original=originalCreditLines(record),history=replayLinkedCredits(record,tracker.events);
+ if(history.manual)throw Error("Existing amount-only credits prevent linked item credits");
+ const used=new Map(history.prior.map(x=>[x.id,quantity(x.quantity)]));
+ return original.lines.map(l=>({...l,remaining:qty(quantity(l.quantity)-(used.get(l.id)||0n))}));
 }

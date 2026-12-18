@@ -9,7 +9,7 @@ import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {hasActiveProgressSuccessor,progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
 import * as backup from "./core/document-backup.mjs";
 const {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings}=backup;
-function requireBackupV8(){if(backup.workspaceBackupCompatibility!==8)throw Error("Backup files are from different versions. Reload the latest workspace; saved data has not been removed.");}
+function requireBackupV9(){if(backup.workspaceBackupCompatibility!==9)throw Error("Backup files are from different versions. Reload the latest workspace; saved data has not been removed.");}
 import {openWorkspace as open} from "./workspace-db.mjs";
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
@@ -92,7 +92,7 @@ function snapshotStores(t,q,done){
 }
 // Keep attachments on the saved record, not the billing snapshot or its history.
 export function saveDraftAttachments(active,files,asOf){
- requireBackupV8();
+ requireBackupV9();
  const attachments=files.length?validateAttachments(files):[];
  return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>{
   const current=documents.find(r=>r.id===active?.id);
@@ -102,13 +102,13 @@ export function saveDraftAttachments(active,files,asOf){
   q(t.objectStore("documents").put(record),()=>done(record));
  }));
 }
-function exportDocumentBackup(asOf){requireBackupV8();return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(makeDocumentBackup(documents,invoices,asOf,operations,workspace))))}
+function exportDocumentBackup(asOf){requireBackupV9();return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(makeDocumentBackup(documents,invoices,asOf,operations,workspace))))}
 function previewDocumentImport(raw,asOf){
- requireBackupV8();const incoming=parseDocumentBackup(raw,asOf);
+ requireBackupV9();const incoming=parseDocumentBackup(raw,asOf);
  return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace))));
 }
 function importDocumentBackup(raw,asOf){
- requireBackupV8();const incoming=parseDocumentBackup(raw,asOf);
+ requireBackupV9();const incoming=parseDocumentBackup(raw,asOf);
  return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>{
   const rows=mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace),before=makeDocumentBackup(documents,invoices,asOf,operations,workspace),w=t.objectStore("workspace");
   // Recovery snapshot and all imported rows are committed together or not at all.

@@ -1,3 +1,4 @@
+import {hasLinkedCredits} from "./linked-credit.mjs";
 import {assertDepositMerge} from "./deposit-references.mjs";
 import {validateAttachments} from "./attachments.mjs";
 import {party,catalog} from "./library.mjs";
@@ -10,7 +11,7 @@ import {hasActiveProgressSuccessor,checkProgressContinuation,cleanIndustryHistor
 import {cleanDocument,calculate,conversionTargets,cleanHistory} from "./documents.mjs";
 import {replacementLink,validateReplacement,protectReplacementNumbers} from "./formal-replacement.mjs";
 import {parseBackup,mergeBackup} from "./backup.mjs";
-export const workspaceBackupCompatibility=8;
+export const workspaceBackupCompatibility=9;
 const MAX_BYTES=10*1024*1024,MAX_RECORDS=5000;
 function obj(v){if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).some(k=>["__proto__","constructor","prototype"].includes(k)))throw Error("Invalid or unsafe backup object");return v}
 function id(v){if(typeof v!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))throw Error("Invalid document identity");return v}
@@ -19,7 +20,7 @@ function rejectAttachments(v){
  if(Object.hasOwn(v,"attachments"))throw Error("File attachments cannot be restored by this version. Keep the original backup. No saved data changed.");
  return v;
 }
-function scanAttachments(v){const allowed=new Set(v.schemaVersion===8&&Array.isArray(v.documents)?v.documents:[]),stack=[v];while(stack.length){const next=stack.pop();if(next&&typeof next==="object"){if(!allowed.has(next))rejectAttachments(next);for(const child of Object.values(next))stack.push(child)}}}
+function scanAttachments(v){const allowed=new Set(v.schemaVersion>=8&&Array.isArray(v.documents)?v.documents:[]),stack=[v];while(stack.length){const next=stack.pop();if(next&&typeof next==="object"){if(!allowed.has(next))rejectAttachments(next);for(const child of Object.values(next))stack.push(child)}}}
 function hasExtendedData(v){const stack=[v];while(stack.length){const next=stack.pop();if(!next||typeof next!=="object")continue;if(typeof next.style==="string"&&!["classic","modern","minimal"].includes(next.style)||Array.isArray(next.lines)&&next.lines.some(l=>l&&Object.hasOwn(l,"id"))||["businessAddress","businessPhone","businessEmail","customerAddress","customerPhone","customerEmail"].some(k=>Object.hasOwn(next,k)&&next[k]!==""))return true;for(const child of Object.values(next))stack.push(child)}return false}
 const hasAttachments=docs=>docs.some(r=>r&&Object.hasOwn(r,"attachments"));
 const hasReductions=docs=>docs.some(r=>Array.isArray(r?.workOrder?.changes)&&r.workOrder.changes.some(c=>c&&Object.hasOwn(c,"reduction")));
@@ -105,11 +106,13 @@ function parseDocumentBackup(raw,asOf){
  if(typeof raw!=="string"||new TextEncoder().encode(raw).byteLength>MAX_BYTES)throw Error("Document backup exceeds 10 MB");
  const data=obj(JSON.parse(raw));
  scanAttachments(data);
- if(![1,2,3,4,5,6,7,8].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
- const files=data.schemaVersion===8;
- if(files!==hasAttachments(data.documents))throw Error("Attachments require backup version 8. No saved data changed.");
+ if(![1,2,3,4,5,6,7,8,9].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
+ const linked=data.schemaVersion===9;
+ if(linked!==data.invoices.some(r=>Array.isArray(r?.events)&&hasLinkedCredits(r)))throw Error("Linked item credits require backup version 9");
+ const files=hasAttachments(data.documents);
+ if(!linked&&(data.schemaVersion===8)!==files)throw Error("Attachments require backup version 8. No saved data changed.");
  const reduced=hasReductions(data.documents);
- if(!files&&(data.schemaVersion===7)!==reduced)throw Error("Approved work reductions require backup version 7. No saved data changed.");
+ if(!linked&&!files&&(data.schemaVersion===7)!==reduced)throw Error("Approved work reductions require backup version 7. No saved data changed.");
  const extended=data.schemaVersion>=6;
  if(data.schemaVersion===6&&!hasExtendedData(data))throw Error("Version 6 requires extended document data.");
  if(!extended&&hasExtendedData(data))throw Error("Stable line identities and contact details require backup version 6. No saved data changed.");
@@ -117,7 +120,8 @@ function parseDocumentBackup(raw,asOf){
  if(!formal&&(Object.hasOwn(data,"formalReplacements")||[...data.documents,...data.invoices].some(r=>r&&Object.hasOwn(r,"formalReplacement"))))
   throw Error("Formal replacement links require workspace backup version 5.");
  const documents=data.documents.map(v=>canonical(v,asOf));
- const invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf,{allowFormalReplacement:formal});
+ const invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf,{allowFormalReplacement:formal,linkedDocuments:linked?new Map(documents.map(d=>[d.id,d])):null});
+ if(linked&&data.invoices.reduce((n,r)=>n+r.events.filter(e=>e.linkedItems!==undefined).length,0)!==invoices.reduce((n,r)=>n+r.events.filter(e=>e.linkedItems!==undefined).length,0))throw Error("Linked credits were not preserved. Reload the latest workspace.");
  if(formal||extended){
   const schema=["type","schemaVersion","documents","invoices","operations","library","quickDraft","settings","formalReplacements"];
   if(Object.keys(data).some(k=>!schema.includes(k)))throw Error("Unsupported formal replacement backup fields.");
@@ -136,10 +140,10 @@ function parseDocumentBackup(raw,asOf){
 function makeDocumentBackup(documents,invoices,asOf,operations=[],workspace=null){
  const formalReplacements=documents.filter(r=>r.formalReplacement).map(r=>r.id).sort();
  const formal=formalReplacements.length>0||invoices.some(r=>r.formalReplacement);
- const files=hasAttachments(documents),reduced=hasReductions(documents),extended=files||reduced||hasExtendedData({documents,operations,workspace});
+ const linked=invoices.some(hasLinkedCredits),files=hasAttachments(documents),reduced=hasReductions(documents),extended=linked||files||reduced||hasExtendedData({documents,operations,workspace});
  const extra=workspace===null?(formal||extended?{library:[],quickDraft:null}:{}):workspaceData(workspace.library,workspace.quickDraft);
  if(workspace?.settings!==undefined)extra.settings=workspaceSettings(workspace.settings);
- const raw=JSON.stringify({type:"bds-document-library",schemaVersion:files?8:reduced?7:extended?6:formal?5:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra,...(formal?{formalReplacements}:{})});
+ const raw=JSON.stringify({type:"bds-document-library",schemaVersion:linked?9:files?8:reduced?7:extended?6:formal?5:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra,...(formal?{formalReplacements}:{})});
  parseDocumentBackup(raw,asOf);return raw;
 }
 function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existingOperations=[],asOf,existingWorkspace=null){

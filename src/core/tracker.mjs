@@ -1,3 +1,4 @@
+import {assertLinkedSource,hasLinkedCredits,linkedCreditRequests,replayLinkedCredits,planLinkedCredit} from "./linked-credit.mjs";
 import {projectLedger,appendEvent,makeReceipt} from "./ledger.mjs";
 import {dueDate} from "./calculations.mjs";
 const dp={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};
@@ -10,7 +11,7 @@ function createTrackedInvoice(input,id,asOf){
  if(inv.issueDate>asOf)throw Error("Issue date cannot be in the future");
  projectLedger(inv,[],asOf);return inv;
 }
-function addTrackedEvent(record,event,asOf,{allowAdvance=false}={}){
+function addTrackedEvent(record,event,asOf,{allowAdvance=false,sourceDocument=null}={}){
  if(event.date>asOf)throw Error("Only already-confirmed events may be recorded");
  const e={id:event.id,invoiceId:record.id,currency:record.currency,kind:event.kind,date:event.date,amount:event.amount,confirmed:event.confirmed===true,reversesId:event.reversesId||"",method:typeof event.method==="string"?event.method.slice(0,80):"",reference:typeof event.reference==="string"?event.reference.slice(0,120):""};
  if(event.advanceDocumentId!==undefined){if(!allowAdvance||record.events.some(x=>x.advanceDocumentId))throw Error("Pre-issue deposit can only be linked once at issuance.");e.advanceDocumentId=event.advanceDocumentId;}
@@ -18,6 +19,16 @@ function addTrackedEvent(record,event,asOf,{allowAdvance=false}={}){
   e.reason=text(event.reason,500);e.reference=text(event.reference,120);
   const key=e.reference.normalize("NFKC").trim().toLowerCase();
   if(record.events.some(x=>x.kind==="credit"&&x.reference.normalize("NFKC").trim().toLowerCase()===key))throw Error("Credit note reference already exists for this invoice.");
+ }
+ if(event.linkedItems!==undefined){
+  if(event.kind!=="credit"||!sourceDocument||!e.reason)throw Error("Linked items require the original issued invoice and credit reason");
+  assertLinkedSource(record,sourceDocument);
+  e.linkedItems=linkedCreditRequests(event.linkedItems);
+ }
+ if(e.linkedItems!==undefined||hasLinkedCredits(record)){
+  if(!sourceDocument)throw Error("Original invoice required to update linked credits");
+  assertLinkedSource(record,sourceDocument);
+  replayLinkedCredits(sourceDocument,[...record.events,e]);
  }
  const events=appendEvent(record,record.events,e,asOf);return {...record,events,revision:record.revision+1};
 }
@@ -55,8 +66,17 @@ function receiptRows(record,paymentId,asOf){
  const v=receiptFor(record,paymentId,asOf);
  return {rows:[["Document","Payment receipt"],["Receipt reference",v.id],["Invoice",v.invoiceNumber],["Received by",v.business],["Received from",v.customer],["Payment date",v.paymentDate],["Original payment",v.currency+" "+v.receivedAmount],["Refunds recorded",v.currency+" "+v.refundedAmount],["Method",v.method],["Reference",v.reference]],items:[],notes:"",notice:"Original confirmed payment and refunds recorded as of "+asOf+". Reprinting does not create a new payment."};
 }
-function creditRows(record,eventId,asOf){
+function creditRows(record,eventId,asOf,sourceDocument=null){
  const v=creditFor(record,eventId,asOf);
- return {rows:[["Document","Credit note"],["Credit note reference",v.number],["Ledger event ID",v.id],["Invoice",v.invoiceNumber],["Issued by",v.business],["Customer",v.customer],["Credit date",v.date],["Reason",v.reason],["Original invoice total",v.currency+" "+v.originalTotal],["Original credit",v.currency+" "+v.amount],["Credit reversals recorded",v.currency+" "+v.reversedAmount],["Net credit",v.currency+" "+v.netCredit],["Current outstanding",v.currency+" "+v.outstanding]],items:[],notes:"",notice:"Credit adjustment and current ledger snapshot as of "+asOf+". Not a receipt or proof of cash refund. Reprinting does not apply another credit."};
+ const event=record.events.find(e=>e.id===eventId);
+ let plan=null;if(event.linkedItems!==undefined){assertLinkedSource(record,sourceDocument);plan=replayLinkedCredits(sourceDocument,record.events).history.find(x=>x.id===eventId).plan;}
+ return {rows:[["Document","Credit note"],["Credit note reference",v.number],["Ledger event ID",v.id],["Invoice",v.invoiceNumber],["Issued by",v.business],["Customer",v.customer],["Credit date",v.date],["Reason",v.reason],["Original invoice total",v.currency+" "+v.originalTotal],["Original credit",v.currency+" "+v.amount],["Credit reversals recorded",v.currency+" "+v.reversedAmount],["Net credit",v.currency+" "+v.netCredit],["Current outstanding",v.currency+" "+v.outstanding],...(plan?[["Credited line net",v.currency+" "+plan.net],[plan.inclusive?"Tax included in credit":"Tax credited",v.currency+" "+plan.tax]]:[])],items:plan?[["Original item","Qty","Unit price","Tax %","Credit"],...plan.items.map(x=>[x.description,x.quantity,x.unitPrice,x.taxRate,x.amount])]:[],notes:"",notice:"Credit adjustment and current ledger snapshot as of "+asOf+". Not a receipt or proof of cash refund. Reprinting does not apply another credit."};
 }
 export {createTrackedInvoice,addTrackedEvent,trackerSummary,receiptFor,creditFor,receiptRows,creditRows,voidTrackedInvoice,validateVoidInfo};
+
+export function previewTrackedCredit(record,sourceDocument,requests){
+ assertLinkedSource(record,sourceDocument);
+ const history=replayLinkedCredits(sourceDocument,record.events);
+ if(history.manual)throw Error("Existing amount-only credits prevent reliable item credit allocation");
+ return planLinkedCredit(sourceDocument,linkedCreditRequests(requests),history.prior);
+}
