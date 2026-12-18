@@ -1,0 +1,5 @@
+@font-face{font-family:BDS Display;src:url('/a7s-ui/brand/display.woff') format('woff');font-display:swap;font-weight:400}
+@media screen{
+/* Style the application chrome only; never modify the generated/printed document. */
+.bds-studio-brand strong,.bds-studio-brand>span,.bds-library-title h1,.bds-library-title h2,.bds-file-toolbar h2,html[data-d1="editor"] .bds-composer .document-desk .heading h1{font-family:"BDS Display",Georgia,serif;font-weight:400}
+}

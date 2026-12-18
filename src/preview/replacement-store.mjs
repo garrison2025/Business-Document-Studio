@@ -6,16 +6,23 @@ import {createReplacementDraft,previewReplacementIssue} from "./core/formal-repl
 export const replacementWritesEnabled=true; // A paused build keeps V5 reads/backups and rejects new replacement writes.
 const allowWrite=()=>{if(!replacementWritesEnabled)throw Error("Formal replacement creation and issuance are temporarily paused. Your saved records and backups remain available.");};
 const stores=["documents","invoices"];
-function withRows(mode,fn){return tx(stores,mode,(t,q,done)=>{
+function withRows(mode,fn,enableFormal=false){return tx(stores,mode,(t,q,done)=>{
  const documents=t.objectStore("documents"),invoices=t.objectStore("invoices");
  q(documents.getAll(),docs=>q(invoices.getAll(),rows=>fn({documents,invoices,docs,rows,q,done})));
-})}
-export function saveReplacementDraft(opened,asOf,acknowledged){return withRows("readwrite",({documents,docs,rows,q,done})=>{
+},enableFormal)}
+export async function saveReplacementDraft(opened,asOf,acknowledged){
+ allowWrite();
+ await withRows("readonly",({docs,rows,done})=>{
+  const source=docs.find(d=>d.id===opened?.id),ledger=rows.find(r=>r.id===source?.trackerId);
+  createReplacementDraft(opened,source,ledger,docs,crypto.randomUUID(),asOf,acknowledged);
+  done(true);
+ });
+ return withRows("readwrite",({documents,docs,rows,q,done})=>{
  allowWrite();
  const source=docs.find(d=>d.id===opened?.id),ledger=rows.find(r=>r.id===source?.trackerId);
  const draft=createReplacementDraft(opened,source,ledger,docs,crypto.randomUUID(),asOf,acknowledged);
  q(documents.add(draft),()=>done(draft));
-})}
+},true)}
 export function reviewReplacementIssue(opened,input,asOf){return withRows("readonly",({docs,rows,done})=>{
  const {data,source,ledger}=previewReplacementIssue(opened,docs.find(d=>d.id===opened.id),input,docs,rows,asOf);
  done({input:data,source,ledger,reviewDate:asOf});

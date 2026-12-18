@@ -10,9 +10,16 @@ function requireBackupV5(){if(backup.workspaceBackupCompatibility!==5)throw Erro
 import {openWorkspace as open} from "./workspace-db.mjs";
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
-export async function tx(names,mode,work){
- const db=await open();try{return await new Promise((resolve,reject)=>{
-  const t=db.transaction(names,mode);let result,error;
+export async function tx(names,mode,work,enableFormal=false){
+ // Another tab can upgrade V4 immediately after our open completed. Retry
+ // only acquiring a transaction, never replay work that may have written.
+ let db,t;
+ for(let n=0;!t;n++){
+  try{db=await open(enableFormal);t=db.transaction(names,mode)}
+  catch(e){db?.close();db=undefined;if(n||e?.name!=="InvalidStateError")throw e}
+ }
+ try{return await new Promise((resolve,reject)=>{
+  let result,error;
   const fail=e=>{if(error)return;error=e||Error("Document transaction failed");try{t.abort()}catch{reject(error)}};
   const req=(r,fn)=>{r.onsuccess=()=>{try{fn(r.result)}catch(e){fail(e)}};r.onerror=()=>fail(r.error?.name==="ConstraintError"?Error("A document of this type already exists for this workflow, or the invoice number is already used."):r.error)};
   t.oncomplete=()=>resolve(result);t.onabort=()=>reject(error||t.error||Error("Document transaction aborted"));t.onerror=()=>{};
@@ -46,9 +53,9 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
   const d=prepareIssue(old,active.revision,input);let r=createTrackedInvoice(d,crypto.randomUUID(),asOf);
   Object.assign(r,{businessKey:r.business.normalize("NFKC").toLowerCase(),numberKey:r.number.normalize("NFKC").toLowerCase(),sourceDocumentId:d.sourceDocumentId,sourceRoot:d.sourceRoot});
   const issued={...old,status:"issued",revision:old.revision+1,trackerId:r.id,history:old.industryInput?[]:archiveRevision(old)};
-  const commit=()=>q(invoices.index("replacementNumber").getAll(r.numberKey),existing=>{
-   protectReplacementNumbers(existing,[r]);q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
-  });
+  const insert=()=>q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
+  const commit=()=>invoices.indexNames.contains("replacementNumber")?
+   q(invoices.index("replacementNumber").getAll(r.numberKey),existing=>{protectReplacementNumbers(existing,[r]);insert()}):insert();
   const write=()=>{if(!old.priorProgressId)return commit();q(s.getAll(),records=>{
    checkProgressContinuation(records.find(d=>d.id===old.priorProgressId),old);
    if(records.some(d=>d.id!==old.id&&d.priorProgressId===old.priorProgressId&&d.status==="issued"))throw Error("A successor has already been issued for this progress invoice.");
@@ -76,8 +83,10 @@ function previewDocumentImport(raw,asOf){
  requireBackupV5();const incoming=parseDocumentBackup(raw,asOf);
  return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace))));
 }
-function importDocumentBackup(raw,asOf){
- requireBackupV5();const incoming=parseDocumentBackup(raw,asOf);
+async function importDocumentBackup(raw,asOf){
+ requireBackupV5();const incoming=parseDocumentBackup(raw,asOf),enableFormal=incoming.documents.some(d=>d.formalReplacement);
+ // Preflight the same immutable raw input before schema opt-in; check conflicts again inside the write.
+ if(enableFormal)await previewDocumentImport(raw,asOf);
  return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>{
   const rows=mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace),before=makeDocumentBackup(documents,invoices,asOf,operations,workspace),w=t.objectStore("workspace");
   // Recovery snapshot and all imported rows are committed together or not at all.
@@ -89,7 +98,7 @@ function importDocumentBackup(raw,asOf){
   if(rows.quickDraft!==null)q(w.add(rows.quickDraft,"current"),()=>{});
   if(rows.settings&&workspace.settings===undefined)q(w.add(rows.settings.theme,themeKey),()=>{});
   done({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,...(rows.settings?{theme:rows.settings.theme}:{})});
- }));
+ }),enableFormal);
 }
 function previousWorkspaceBackup(){return tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get("preImport"),done))}
 export {exportDocumentBackup,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,readWorkspaceTheme,saveWorkspaceTheme};

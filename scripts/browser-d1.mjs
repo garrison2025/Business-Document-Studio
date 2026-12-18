@@ -36,10 +36,10 @@ try{
   assert.equal(rootResponse.headers()["x-robots-tag"],"noindex, nofollow");
   assert.match(rootResponse.headers()["content-security-policy"],/connect-src 'none'/);
   assert.equal(await p.locator("script").count(),0);
-  assert.equal(await p.locator("h1").textContent(),"The document ledger.");
+  assert.equal(await p.locator("h1").textContent(),"Business documents, ready to use.");
   assert.equal(await p.locator(".tool").count(),70);
   assert.ok(await widthOk(),"home overflow "+mode);
-  assert.equal(await p.locator("#d1-estimate").isChecked(),true);
+  assert.equal(await p.locator("#d1-invoice").isChecked(),true);
   if(mode!=="narrow")await p.screenshot({path:"artifacts/d1/home-"+mode+".png"});
   for(const [id,name] of [["estimate","an estimate"],["invoice","an invoice"],["receipt","a receipt"]]){
    const label=p.locator('label[for="d1-'+id+'"]');
@@ -77,8 +77,16 @@ try{
   console.log(mode+" targeted contrast",JSON.stringify(contrast));
   assert.equal(await p.locator("#kind").inputValue(),"invoice");
   assert.equal(await p.locator("#business").inputValue(),"");
-  await p.locator("#theme").click();assert.equal(await p.locator("#theme").getAttribute("aria-pressed"),"true");
-  await p.locator("#theme").click();assert.equal(await p.locator("#theme").getAttribute("aria-pressed"),"false");
+  assert.equal(await p.locator("#theme").isVisible(),false);
+  const uiPalette=()=>p.locator("body").evaluate(b=>[getComputedStyle(b).backgroundColor,getComputedStyle(b).colorScheme]);
+  assert.deepEqual(await uiPalette(),["rgb(251, 248, 242)","light"]);
+  // Simulate an existing backed-up preference using the original untouched user preference path.
+  await p.evaluate(()=>document.querySelector("#theme").click());
+  await p.waitForFunction(()=>!document.querySelector("#theme").disabled&&document.body.classList.contains("dark"));
+  assert.deepEqual(await uiPalette(),["rgb(251, 248, 242)","light"]);
+  await p.reload();await p.locator("#main-content:not([inert])").waitFor();
+  await p.waitForFunction(()=>document.body.classList.contains("dark"));
+  assert.deepEqual(await uiPalette(),["rgb(251, 248, 242)","light"]);
   for(const [id,v] of [["business","Synthetic D1 Workshop"],["customer","Synthetic D1 Customer"],["number","SYNTH-D1"]])await p.locator("#"+id).fill(v);
   await p.locator('[data-key="description"]').fill("Synthetic design services");
   await p.locator('[data-key="quantity"]').fill("2");

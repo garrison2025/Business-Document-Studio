@@ -39,6 +39,8 @@ try{
   const p=await c.newPage();p.on("pageerror",e=>{errors.push(String(e));console.error(e.message);});p.on("dialog",d=>d.accept());return p;
  };
  const l=(p,id)=>p.locator("#"+id);
+ // Asking for no DB version reads its actual current schema without an upgrade.
+ const schema=p=>p.evaluate(()=>new Promise((ok,no)=>{const r=indexedDB.open("bds-private-tracker");r.onerror=()=>no(r.error);r.onsuccess=()=>{const db=r.result,v=db.version;db.close();ok(v)}}));
  const waitReview=async p=>{try{await l(p,"formalReplacementReview").waitFor({timeout:5000})}catch(e){throw Error("Review unavailable. Status: "+await l(p,"status").textContent()+"; editor: "+await l(p,"documentStatus").textContent()+"; form: "+await l(p,"error").textContent(),{cause:e});}};
  const has=(p,id,match)=>l(p,id).filter({hasText:match}).waitFor({timeout:9000});
  const openPanel=async p=>{
@@ -72,7 +74,12 @@ try{
  const context=await createContext(),legacy=await createPage(context),p=await createPage(context),other=await createPage(context);
  const originalId=await createIssued(p,first);
  await voidInvoice(p,first);const unlinkedId=await createIssued(p,second);await voidInvoice(p,second);
- await legacy.goto(edit);await openPanel(legacy);await l(legacy,"theme").click();
+ await legacy.goto(edit);await openPanel(legacy);
+ // The Stationer editor hides the older theme switch. Load a real v4-shaped
+ // settings-only backup through the normal import control; do not poke IndexedDB.
+ const priorSettings={type:"bds-document-library",schemaVersion:4,documents:[],invoices:[],operations:[],library:[],quickDraft:null,settings:{theme:"dark"}};
+ await l(legacy,"documentBackupFile").setInputFiles({name:"synthetic-v4-settings.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(priorSettings))});
+ await has(legacy,"backupImportStatus","Backup imported:");
  await legacy.waitForFunction(()=>!document.getElementById("theme").disabled&&document.body.classList.contains("dark"));
  await openDoc(legacy,originalId);
  const beforeRaw=await download(legacy),before=JSON.parse(beforeRaw);
@@ -83,16 +90,26 @@ try{
  await other.goto(edit);await openDoc(p,originalId);await openDoc(other,originalId);
  assert.equal(await l(p,"formalReplacementStart").isVisible(),true);
  assert.equal(await l(p,"createReplacementDraft").isDisabled(),true);
+ assert.equal(await schema(p),4,"visiting the new editor and opening a voided original must not migrate V4");
+ assert.equal(await download(p),beforeRaw);
+ // A V4 tab deliberately holds its handle open: a blocked opt-in must not
+ // upgrade in the background once that tab is closed, until the user retries.
+ await legacy.evaluate(()=>new Promise((ok,no)=>{const r=indexedDB.open("bds-private-tracker",4);r.onerror=()=>no(r.error);r.onsuccess=()=>{window.testHeldV4=r.result;ok(true)}}));
+ await l(p,"replacementDraftAttest").check();await l(p,"createReplacementDraft").click();
+ await has(p,"documentStatus","Close older workspace tabs");
+ await legacy.evaluate(()=>window.testHeldV4.close());
+ assert.equal(await schema(p),4,"blocked request upgraded the workspace after it reported failure");
+ assert.equal(await download(p),beforeRaw);
  await Promise.all([l(p,"replacementDraftAttest").check(),l(other,"replacementDraftAttest").check()]);
  await Promise.all([l(p,"createReplacementDraft").click(),l(other,"createReplacementDraft").click()]);
- for(const tab of [p,other])await has(tab,"documentStatus",/No invoice was issued|A replacement already exists/);
+ for(const tab of [p,other])try{await has(tab,"documentStatus",/No invoice was issued|A replacement already exists/)}catch(e){throw Error("Concurrent creation outcome: "+await l(tab,"documentStatus").textContent(),{cause:e})}
  const winner=(await l(p,"documentStatus").textContent()).includes("No invoice was issued")?p:other,loser=winner===p?other:p;
  assert.equal(await l(winner,"number").inputValue(),"");assert.equal(await l(winner,"pdf").isDisabled(),true);
  assert.match(await l(winner,"pvExample").textContent(),/REPLACEMENT DRAFT/);
  assert.equal(await l(winner,"pvExample").getAttribute("hidden"),null);
  assert.equal(await l(winner,"copyDocument").isDisabled(),true);assert.equal(await l(winner,"deleteDocument").isDisabled(),true);
  const replacementId=await l(winner,"savedDocument").inputValue(),savedDraft=JSON.parse(await download(winner));
- assert.equal(savedDraft.schemaVersion,5);assert.equal(savedDraft.invoices.length,2);assert.equal(savedDraft.documents.length,3);
+ assert.equal(await schema(winner),5);assert.equal(savedDraft.schemaVersion,5);assert.equal(savedDraft.invoices.length,2);assert.equal(savedDraft.documents.length,3);
  assert.deepEqual(savedDraft.settings,{theme:"dark"});
  assert.deepEqual(savedDraft.documents.find(d=>d.id===originalId),before.documents.find(d=>d.id===originalId));
  assert.deepEqual(savedDraft.invoices,before.invoices);
@@ -112,6 +129,22 @@ try{
  await l(winner,"replacementCancel").click();
  assert.equal(await l(winner,"formalReplacementReview").isVisible(),false);
  assert.equal(JSON.parse(await download(winner)).invoices.length,2);
+ // Abort the second write after the new tracker record was provisionally added.
+ // The originating IDB transaction must roll both records back.
+ const preIssueRaw=await download(winner);
+ await winner.evaluate(()=>{
+  const put=IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put=function(row,...rest){
+   if(this.name==="documents"&&row.formalReplacement&&row.status==="issued"){
+    IDBObjectStore.prototype.put=put;
+    throw new DOMException("Synthetic replacement storage interruption","QuotaExceededError");
+   }
+   return put.call(this,row,...rest);
+  };
+ });
+ await l(winner,"issue").click();await waitReview(winner);await l(winner,"replacementIssueAttest").check();
+ await l(winner,"replacementConfirm").click();await has(winner,"status","Synthetic replacement storage interruption");
+ assert.equal(await download(winner),preIssueRaw,"failure after adding the new ledger entry must revert the entire issue");
  await loser.reload();await openDoc(loser,replacementId);
  for(const t of [winner,loser]){await l(t,"issue").click();await waitReview(t);assert.equal(await l(t,"replacementConfirm").isDisabled(),true);await l(t,"replacementIssueAttest").check();}
  await Promise.all([l(winner,"replacementConfirm").click(),l(loser,"replacementConfirm").click()]);
@@ -166,7 +199,14 @@ try{
  const importBackup=raw=>l(restored,"documentBackupFile").setInputFiles({name:"synthetic-backup.json",mimeType:"application/json",buffer:Buffer.from(raw)});
  const corrupt=JSON.parse(fullRaw);delete corrupt.invoices.find(r=>r.number===replacement).formalReplacement;
  await importBackup(JSON.stringify(corrupt));await has(restored,"backupImportStatus","link do not match");
+ assert.equal(await schema(restored),4,"corrupt data must not change DB version");
+ restored.removeAllListeners("dialog");let warning="";
+ restored.once("dialog",async d=>{warning=d.message();await d.dismiss()});
+ await importBackup(fullRaw);await has(restored,"backupImportStatus","Import canceled");
+ assert.match(warning,/version 5 local storage/);assert.equal(await schema(restored),4,"canceling a valid replacement backup must not upgrade");
+ restored.on("dialog",d=>d.accept());
  await importBackup(fullRaw);await has(restored,"backupImportStatus","Backup imported:");
+ assert.equal(await schema(restored),5);
  await openDoc(restored,replacementId);await has(restored,"formalReplacementInfo","Replaces voided invoice");
  assert.equal(await restored.locator("body").evaluate(b=>b.classList.contains("dark")),true);
  const restarted=JSON.parse(await download(restored));
@@ -178,6 +218,6 @@ try{
  await l(restored,"search").fill(replacement);await restored.getByRole("button",{name:"View ledger"}).click();await has(restored,"detailBalance","USD 125.75");
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log(JSON.stringify({engine,version:browser.version(),width,legacySchema:4,dbDowngrade:versionError,backupSchema:5,
-  oneDraftDespiteRace:true,oneIssueDespiteRace:true,cancelNoWrite:true,forcedReview:true,immutableOriginal:true,
+  ordinaryVisitsKeepV4:true,blockedUpgradeCanceled:true,canceledImportKeepsV4:true,oneDraftDespiteRace:true,oneIssueDespiteRace:true,failedSecondWriteRollsBack:true,cancelNoWrite:true,forcedReview:true,immutableOriginal:true,
   rollbackExportByteEqual:true,pausedWritesRejected:2,staleAssetCombinationsFailClosed:4,themeRoundTrip:true,corruptLinkRejected:true,restoredOutstanding:"USD 125.75",requestsOutsideLocalOrigin:0}));
 }finally{await browser?.close();await new Promise(r=>server.close(r));}

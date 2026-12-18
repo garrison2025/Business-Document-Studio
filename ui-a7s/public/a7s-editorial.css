@@ -1,0 +1,61 @@
+@media screen {
+/* A7s Builder app tokens, MIT. See A7s-LICENSE.txt. */
+/* A7s Builder · Editorial Rice-Paper & Crimson Seal Design System (--a7s-* tokens) */
+:root {
+  --a7s-paper: #FAF8F3;
+  --a7s-vellum: #F2EFE7;
+  --a7s-surface: #FFFDF9;
+  --a7s-ink: #1D1C1A;
+  --a7s-ink-muted: #5C5852;
+  --a7s-hairline: rgba(29, 28, 26, 0.11);
+  --a7s-hairline-strong: rgba(29, 28, 26, 0.24);
+  --a7s-wash: rgba(29, 28, 26, 0.05);
+  --a7s-seal: #8F2429;
+  --a7s-seal-text: #8F2429;
+  --a7s-seal-soft: rgba(143, 36, 41, 0.07);
+  --a7s-ink-hover: #35332F;
+  --a7s-on-ink: #FAF8F3;
+  --a7s-corner: 12px;
+  --a7s-corner-lg: 18px;
+  --a7s-shadow: 0 10px 30px rgba(29, 28, 26, 0.05), 0 1px 3px rgba(29, 28, 26, 0.04);
+  --a7s-shadow-sm: 0 2px 10px rgba(29, 28, 26, 0.04), 0 1px 2px rgba(29, 28, 26, 0.03);
+  --a7s-serif: Newsreader, "Songti SC", "STSong", "Noto Serif SC", "Hiragino Mincho ProN", Georgia, serif;
+  --a7s-sans: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans", "Microsoft YaHei", sans-serif;
+  --a7s-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+  color: var(--a7s-ink);
+  background: var(--a7s-paper);
+  font-family: var(--a7s-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:root{color-scheme:light}
+body{margin:0}
+::selection{background:var(--a7s-seal-soft)}
+html[data-d1],html[data-d1] body,html[data-d1] body.dark{
+ --bds-bg:var(--a7s-paper);--bds-white:var(--a7s-surface);
+ --bds-ink:var(--a7s-ink);--bds-muted:var(--a7s-ink-muted);--bds-edge:var(--a7s-hairline);
+ --bds-tint:var(--a7s-vellum);--bds-brand:var(--a7s-seal);--bds-focus:var(--a7s-seal);
+ --bds-control:var(--a7s-hairline-strong);--editorial-serif:var(--a7s-serif);
+ --editorial-soft:var(--a7s-vellum);--editorial-border:var(--a7s-hairline);
+}
+@media screen{
+ html[data-d1] :is(a.primary,button.primary):not(:disabled),html[data-d1="editor"] :is(#saveDocument,#pdf):not(:disabled){
+  background:var(--a7s-ink);color:var(--a7s-on-ink);border-color:var(--a7s-ink);border-radius:6px;
+ }
+ html[data-d1] :is(a.primary,button.primary):not(:disabled):hover,html[data-d1="editor"] :is(#saveDocument,#pdf):not(:disabled):hover{
+  background:var(--a7s-ink-hover);border-color:var(--a7s-ink-hover);
+ }
+ html[data-d1="editor"] .document-desk{--desk-line:var(--a7s-hairline);--desk-copy:var(--a7s-ink-muted);--desk-surface:var(--a7s-vellum);}
+ html[data-d1="editor"] .document-desk .desk-controls,
+ html[data-d1="editor"] .document-desk #editor{background:var(--a7s-surface);}
+}
+
+}
+@media screen{
+ .desk-primary-wrap{flex:0 1 auto;}
+ .desk-save-state{font-size:11px;line-height:1.3;margin-top:6px;min-height:1.3em;color:var(--a7s-ink-muted);}
+ .desk-save-state #error:not(:empty){display:block;color:var(--a7s-seal);max-width:38ch;}
+}

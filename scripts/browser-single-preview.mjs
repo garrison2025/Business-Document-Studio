@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {invoiceStyles} from "../src/core/invoice-styles.mjs";
 import {createServer} from "node:http";
-import {readFile} from "node:fs/promises";
+import {readFile,mkdir} from "node:fs/promises";
 import {extname,resolve} from "node:path";
 import {chromium} from "playwright";
 const root=resolve("dist/site");
@@ -8,7 +10,7 @@ const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
 const headers=Object.fromEntries((await readFile(root+"/_headers","utf8")).trim().split("\n").slice(1).map(s=>{
  const i=s.indexOf(":");return [s.slice(0,i).trim(),s.slice(i+1).trim()];
 }));
-const type={".html":"text/html; charset=utf-8",".css":"text/css",".mjs":"text/javascript",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
+const type={".html":"text/html; charset=utf-8",".css":"text/css",".png":"image/png",".webp":"image/webp",".woff":"font/woff",".mjs":"text/javascript",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
 const server=createServer(async(req,res)=>{
  try{
   const p=new URL(req.url,"http://local").pathname.replace(/\/$/,"/index.html"),f=resolve(root,"."+p);
@@ -21,7 +23,7 @@ const base="http://127.0.0.1:"+server.address().port;
 let browser;
 try{
  browser=await chromium.launch(process.env.BDS_CHROMIUM_PATH?{executablePath:process.env.BDS_CHROMIUM_PATH}:{});
- const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
+ const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"}),p=await ctx.newPage();
  const bad=[],errors=[],external=[],post=[],leaked=[];
  p.on("pageerror",e=>errors.push(e.message));
  p.on("response",r=>{if(r.status()>=400&&!r.url().endsWith("/favicon.ico"))bad.push(r.url())});
@@ -30,28 +32,157 @@ try{
   if(r.method()!=="GET"||r.postData())post.push(u);
   if(/SYNTHQA|Synthetic/i.test(u))leaked.push(u);
  });
+ const warm={
+  tint:"rgb(242, 239, 231)",ink:"rgb(29, 28, 26)",muted:"rgb(92, 88, 82)",brand:"rgb(157, 8, 12)"
+ };
+ async function checkScreenColors(where,selector,field,value){
+  // Media state/disabled bindings can be updated before Chromium's next style pass.
+  const colors=await p.locator(selector).evaluateAll(async(elements,what)=>{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   return elements.filter(x=>x.isConnected).map(x=>getComputedStyle(x)[what]);
+  },field);
+  for(const got of colors)assert.equal(got,value,where+" "+selector+" "+field);
+  return colors.length;
+ }
+ let samplesChecked=0,placeholdersChecked=0;
  await p.goto(base+"/");
+ await mkdir("artifacts/browser",{recursive:true});
+ for(const width of [320,390,768,1440,2048]){
+  await p.setViewportSize({width,height:900});
+  await p.locator("#stationery-directory-title").waitFor();
+  await p.evaluate(()=>document.fonts.ready);
+  await p.locator(".stationery-hero-image").evaluate(img=>img.decode());
+  assert.equal(await p.locator(".stationery-home main #tool-directory .tool").count(),70);
+  assert.equal(await p.locator(".stationery-home main #tool-directory .directory-nav a").count(),6);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"home overflow "+width);
+  assert.ok(await p.locator("#tool-directory").evaluate(e=>e.getBoundingClientRect().left>=20),"directory gutter");
+  assert.equal(await p.locator("#tool-directory .tool").first().evaluate(e=>getComputedStyle(e).borderRadius),"0px");
+  if(width===390||width===1440)await p.locator("#tool-directory").screenshot({path:"artifacts/browser/stationery-directory-"+width+".png"});
+ }
+ await p.setViewportSize({width:390,height:844});
+ await p.locator("#stationery-kind").selectOption("/workspace/quote-generator/");
+ assert.equal(await p.locator("#stationery-create").getAttribute("href"),"/workspace/quote-generator/");
  await p.getByRole("link",{name:"Open workspace",exact:true}).click();assert.equal(p.url(),base+"/workspace/");
  const rootMenu=p.locator(".workspace-menu > summary");await rootMenu.click();
  await p.getByRole("link",{name:"Public tool directory",exact:true}).click();assert.equal(p.url(),base+"/");
+ // Sample every visual family at real width boundaries. The full route
+ // inventory is independently checked below, not inferred from a sample.
+ for(const width of [320,390,768,1440]){
+  await p.setViewportSize({width,height:900});
+  for(const [name,path] of [
+   ["invoice-guide","/invoice-generator/"],["industry-guide","/invoice/hvac/"],
+   ["calculator-guide","/invoice-calculator/"],["receipt-guide","/sales-receipt/"],
+   ["template-library","/invoice-templates/"],["invoice-editor","/workspace/invoice-generator/"],
+   ["industry-editor","/workspace/invoice/hvac/"],["calculator-editor","/workspace/invoice-calculator/"],
+   ["receipt-editor","/workspace/sales-receipt/"],["style-picker","/workspace/invoice-templates/"],
+   ["tracker","/workspace/tracker.html"],["purchase-order","/workspace/purchase-order/"]
+  ]){
+   await p.goto(base+path);await p.evaluate(()=>document.fonts.ready);
+   const ui=await p.evaluate(()=>{
+    const heading=document.querySelector("main h1"),mark=document.querySelector(".stationery-brand>span"),nav=document.querySelector(".stationery-shell .stationery-button");
+    return {h1:heading&&getComputedStyle(heading).fontFamily,mark:mark&&getComputedStyle(mark).color,nav:nav&&getComputedStyle(nav).backgroundColor,h1s:document.querySelectorAll("main h1").length,overflow:document.documentElement.scrollWidth>innerWidth}
+   });
+   assert.match(ui.h1,/BDS Display/i,name+" "+width+" heading font");
+   assert.equal(ui.mark,"rgb(157, 8, 12)",name+" "+width+" mark");
+   assert.equal(ui.nav,ui.mark,name+" "+width+" action color");
+   assert.equal(ui.h1s,1,name+" "+width+" heading count");
+   assert.equal(ui.overflow,false,name+" "+width+" overflow");
+   if(name.endsWith("-guide")){
+    assert.equal(await p.locator(".hero").evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)",name+" "+width+" ruled hero");
+    assert.equal(await p.locator(".hero a.primary").first().evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(157, 8, 12)",name+" "+width+" tool CTA");
+   }
+   await p.screenshot({path:"artifacts/browser/stationer-"+name+"-"+width+".png"});
+  }
+ }
+ await p.setViewportSize({width:390,height:844});
+ await p.goto(base+"/invoice-generator/");
+ const more=p.getByText("More tools",{exact:true});
+ await more.press("Enter");
+ assert.equal(await p.getByRole("navigation",{name:"Document tool links"}).getByRole("link",{name:"Receipts",exact:true}).getAttribute("href"),"/receipt-generator/");
+ await more.press("Enter");
+ assert.equal(await p.getByRole("navigation",{name:"Document tool links",includeHidden:true}).isVisible(),false);
+ console.log("Stationer 12 families x 4 sizes; image/font/primary action/navigation checks passed.");
  for(const {path} of routes){
   const publicResponse=await p.goto(base+path);
   assert.equal(publicResponse.status(),200,path);
+  assert.equal(await p.locator(".stationery-shell .stationery-brand:visible").count(),1,path);
+  assert.equal(await p.locator('link[href="/a7s-ui/brand/stationer-tools.css"]').count(),1,path);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,path+" mobile overflow");
   assert.equal(publicResponse.headers()["x-robots-tag"],"noindex, nofollow",path);
   assert.match(publicResponse.headers()["content-security-policy"],/connect-src 'none'/);
-  assert.equal(await p.locator("script").count(),0,path);
+  if(path==="/invoice-templates/"){
+   assert.deepEqual(await p.locator("script").evaluateAll(s=>s.map(x=>x.getAttribute("src"))),["/a7s-ui/library-island.mjs"]);
+   const checkIndex=JSON.parse(await readFile("ui-a7s/src/bds/library-index.json","utf8"));
+   for(const width of [320,390]){
+    await p.setViewportSize({width,height:844});
+    const search=p.getByRole("searchbox",{name:"Search templates"});
+    await p.getByRole("button",{name:`Browse all ${checkIndex.length} templates`}).click();
+    assert.equal(await p.locator(".bds-file-list li").count(),checkIndex.length);
+    await search.fill("HVac");
+    await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===2);
+    for(const kind of ["invoice","estimate"]){
+     await p.locator("#library-kind").selectOption(kind);
+     await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===1);
+     await p.getByRole("button",{name:new RegExp("HVAC "+kind)}).press("Enter");
+     await p.getByRole("heading",{name:"HVAC "+kind,exact:true}).waitFor();
+     await p.waitForFunction(()=>document.activeElement.classList.contains("bds-file-stage"));
+     assert.match(await p.locator(".bds-compact-sample").textContent(),/FICTIONAL EXAMPLE.*USD 424\.00/);
+     assert.equal(await p.getByRole("link",{name:`Create HVAC ${kind} online`}).getAttribute("href"),`/workspace/${kind}/hvac/`);
+     assert.equal(await p.getByRole("link",{name:`Preview HVAC ${kind} example`}).getAttribute("href"),`/${kind}/hvac/`);
+     const downloads=await p.locator(".bds-file-actions [download]").evaluateAll(a=>a.map(x=>x.getAttribute("href")).sort());
+     assert.deepEqual(downloads,[`/${kind}/hvac/blank-a4.pdf`,`/${kind}/hvac/blank-letter.pdf`,`/${kind}/hvac/blank-template.docx`]);
+     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+     await p.getByRole("button",{name:/Back to list/}).press("Enter");
+     await p.waitForFunction(()=>document.activeElement.id==="library-search");
+    }
+    await p.locator("#library-kind").selectOption("receipt");
+    await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===0);
+    await p.getByRole("button",{name:"Clear",exact:true}).click();
+    await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===6);
+    assert.equal(await search.inputValue(),"");
+   }
+   await p.getByRole("button",{name:/Plumbing Estimate/}).press("Enter");
+   const [word]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download blank Plumbing Estimate as Word"}).click()]);
+   assert.equal(await word.failure(),null);
+   assert.deepEqual(await readFile(await word.path()),await readFile(root+"/estimate/plumbing/blank-template.docx"));
+   await p.getByRole("button",{name:/Back to list/}).click();
+  }else assert.equal(await p.locator("script").count(),0,path);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(249, 242, 233)",path);
+  samplesChecked+=await checkScreenColors(path,".sample th","backgroundColor",warm.tint);
+  await checkScreenColors(path,".sample th","color",warm.ink);
   const link=p.getByRole("link",{name:"Open in workspace",exact:true});
   const expected="/workspace"+path;
   assert.equal(await link.getAttribute("href"),expected,path);
   const response=await p.goto(base+expected);
   assert.equal(response.status(),200,expected);
+  assert.equal(await p.locator(".stationery-shell .stationery-brand:visible").count(),1,expected);
+  assert.equal(await p.locator('link[href="/a7s-ui/brand/stationer-tools.css"]').count(),1,expected);
   assert.equal(response.headers()["x-robots-tag"],"noindex, nofollow",expected);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(249, 242, 233)",expected);
+  if(["/invoice-generator/","/estimate-generator/","/quote-generator/"].includes(path))assert.equal(await p.locator("#kind").inputValue(),path.slice(1).split("-")[0],expected+" initial document kind");
   await p.locator("nav[aria-label='Workspace tools']").waitFor({state:"attached"});
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').first().getAttribute("href"),"/",expected);
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').filter({hasText:/^Back to this tool$/}).getAttribute("href"),path,expected);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,expected+" mobile overflow");
   for(const source of await p.locator("script[src]").evaluateAll(els=>els.map(x=>x.src)))assert.ok(source.startsWith(base+"/workspace/"),source);
+  placeholdersChecked+=await checkScreenColors(expected,".preview-empty","backgroundColor",warm.tint);
+  await checkScreenColors(expected,".preview-empty p","color",warm.muted);
+  await checkScreenColors(expected,".op-preview th","backgroundColor",warm.tint);
+  await checkScreenColors(expected,"button.primary:disabled","backgroundColor","rgb(238, 232, 224)");
+  await checkScreenColors(expected,"#copyResult:not(:disabled),body[data-format=word] #download-docx,body[data-format=pdf] #download-pdf,body[data-format=excel] #download-xlsx","backgroundColor",warm.brand);
+
  }
+ assert.ok(samplesChecked>30&&placeholdersChecked>30,"shared palette coverage fell unexpectedly");
+ console.log("Computed screen palette matched for "+samplesChecked+" public table cells and "+placeholdersChecked+" workspace placeholders.");
+ await p.setViewportSize({width:1440,height:900});
+ await p.goto(base+"/workspace/invoice-generator/");
+ await p.locator("#main-content:not([inert])").waitFor();
+ assert.equal(await checkScreenColors("invoice workbench","#paper th","backgroundColor","rgb(242, 239, 231)")>0,true);
+ await p.emulateMedia({media:"print"});
+ assert.equal(await p.locator(".stationery-shell").isVisible(),false,"screen masthead must not print");
+ await p.waitForFunction(()=>matchMedia("print").matches&&!matchMedia("screen").matches&&getComputedStyle(document.querySelector("#paper th")).backgroundColor==="rgb(32, 52, 73)",null,{timeout:5000});
+ assert.equal(await checkScreenColors("invoice print","#paper th","backgroundColor","rgb(32, 52, 73)")>0,true);
+ await p.emulateMedia({media:"screen"});
  await p.setViewportSize({width:320,height:540});
  for(const kind of ["purchase-order","delivery-note"]){
   await p.goto(base+"/workspace/"+kind+"/");
@@ -97,6 +228,53 @@ try{
  await p.goto(base+"/invoice-templates/");
  const [publicFile]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download Classic DOCX",exact:true}).click()]);
  assert.equal(publicFile.suggestedFilename(),"invoice-classic.docx");
+
+ // Genuine filled exports: all registered invoice styles, not the static Word directory.
+ const results={docx:new Set(),pdf:new Set()};
+ // Separate context per four designs avoids Chromium’s ten-download anti-spam limit.
+ for(let offset=0;offset<invoiceStyles.length;offset+=4){
+ const styleContext=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+ const stylePage=await styleContext.newPage();
+ try{
+  await stylePage.goto(base+"/workspace/invoice-templates/");
+  await stylePage.locator('[data-template="letterhead"]').click();
+  const startStyle=stylePage.getByRole("link",{name:"Create an invoice in this style"});
+  assert.equal(await startStyle.getAttribute("href"),"/workspace/invoice-generator/?design=letterhead");
+  await startStyle.click();
+  await stylePage.locator("#main-content:not([inert])").waitFor();
+  assert.equal(await stylePage.locator("#style").inputValue(),"letterhead");
+  assert.equal(await stylePage.locator("#style option").count(),12);
+  for(const [id,value] of [["business","Synthetic Release QA"],["customer","Renée García"],["number","SYNTHQA-STYLE"]])await stylePage.locator("#"+id).fill(value);
+  await stylePage.locator('#items [data-key="description"]').first().fill("Actual invoice content");
+  await stylePage.locator('#items [data-key="price"]').first().fill("93.50");
+  for(const style of invoiceStyles.slice(offset,offset+4)){
+   await stylePage.locator("#style").selectOption(style.id);
+   assert.equal(await stylePage.locator("#paper").evaluate((node,id)=>node.classList.contains(id),style.id),true);
+   assert.equal(await stylePage.locator("#totals dd").last().textContent(),"USD 93.50");
+   for(const ext of ["docx","pdf"]){
+    const [file]=await Promise.all([stylePage.waitForEvent("download",{timeout:12000}),stylePage.locator("#"+ext).click()]).catch(async error=>{throw Error(style.id+" "+ext+": "+await stylePage.locator("#status").textContent()+" / "+await stylePage.locator("#error").textContent(),{cause:error})});
+    assert.equal(file.suggestedFilename(),"SYNTHQA-STYLE."+ext);
+    const bytes=await readFile(await file.path());
+    assert.equal(bytes.subarray(0,ext==="pdf"?5:2).toString(),ext==="pdf"?"%PDF-":"PK");
+    assert.ok(bytes.includes("SYNTHQA-STYLE")&&bytes.includes("93.50"));
+    results[ext].add(createHash("sha256").update(bytes).digest("hex"));
+   }
+  }
+  if(offset+4>=invoiceStyles.length){
+  await stylePage.locator("#documentPanel > summary").click();
+  await stylePage.locator("#saveDocument").click();
+  await stylePage.waitForFunction(()=>document.querySelector("#documentStatus").textContent==="Document saved on this device.");
+  const stored=await stylePage.evaluate(()=>import("/workspace/document-store.mjs").then(x=>x.listDocuments()));
+  assert.equal(stored.find(x=>x.document.number==="SYNTHQA-STYLE").document.style,"print-friendly");
+  await stylePage.goto(base+"/workspace/quote-generator/?design=letterhead");
+  await stylePage.locator("#main-content:not([inert])").waitFor();
+  assert.deepEqual(await stylePage.locator("#style option").evaluateAll(o=>o.map(e=>e.value)),["classic","modern","minimal"]);
+  assert.equal(await stylePage.locator("#style").inputValue(),"classic");
+  }
+ }finally{await styleContext.close()}
+ }
+ assert.equal(results.docx.size,12);assert.equal(results.pdf.size,12);
+ console.log("All twelve selected, previewed, and exported true filled DOCX/PDF; new style persisted and quote remains on the original three.");
  await p.goto(base+"/invoice-generator/");
  await p.getByRole("link",{name:"Open in workspace",exact:true}).click();assert.equal(p.url(),base+"/workspace/invoice-generator/");
  await p.locator(".workspace-menu > summary").click();
@@ -106,6 +284,31 @@ try{
  assert.equal(await p.locator("#kind").inputValue(),"invoice");
  for(const [id,v] of [["business","Synthetic QA"],["customer","Synthetic Contact"],["number","SYNTHQA-1"]])await p.locator("#"+id).fill(v);
  await p.locator('[data-key="description"]').fill("Local test line");await p.locator('[data-key="price"]').fill("93.50");
+ for(const w of [320,390]){
+  await p.setViewportSize({width:w,height:740});
+  const kind=p.locator("#kind");await kind.focus();
+  const href=p.url(),historyLength=await p.evaluate(()=>history.length);
+  for(const [key,expected,heading,hint,due] of [
+   ["End","quote","Create a quote","QUO-001","Valid until"],
+   ["ArrowUp","estimate","Create an estimate","EST-001","Valid until"],
+   ["Home","invoice","Create an invoice","INV-001","Due date"],
+  ]){
+   await kind.press(key);
+   assert.equal(await kind.inputValue(),expected);
+   assert.equal(await p.locator("#desk-kind-title").textContent(),heading);
+   assert.equal(await p.locator("#desk-kind-crumb").textContent(),"WORKSPACE / "+expected.toUpperCase());
+   assert.equal(await p.locator("#pvKind").textContent(),expected.toUpperCase());
+   assert.equal(await p.locator("#dueLabel").textContent(),due);
+   assert.deepEqual(await p.locator("[data-desk-kind][aria-current]").evaluateAll(links=>links.map(a=>[a.dataset.deskKind,a.getAttribute("aria-current")])),[[expected,expected==="invoice"?"page":"true"]]);
+   assert.equal(await p.locator("#desk-return-tool").getAttribute("href"),"/"+expected+"-generator/");
+   assert.equal(await p.locator("#number").getAttribute("placeholder"),hint);
+   assert.equal(await p.locator("#number").inputValue(),"SYNTHQA-1");
+   assert.equal(await p.locator("#totals dd").last().textContent(),"USD 93.50");
+   assert.equal(p.url(),href);assert.equal(await p.evaluate(()=>history.length),historyLength);
+   assert.equal(await p.evaluate(()=>document.activeElement.id),"kind");
+  }
+ }
+
  await p.setViewportSize({width:320,height:540});
  const lineDescriptions=p.locator('#items [data-key="description"]');
  for(const value of ["Temporary QA line","Next QA line"]){await p.locator("#add").press("Enter");await lineDescriptions.last().fill(value)}
