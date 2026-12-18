@@ -1,3 +1,4 @@
+import {isDocumentStyle} from "./invoice-styles.mjs";
 import {logoData} from "./document-logo.mjs";
 import {quoteLocked,assertQuoteConversion} from "./quote-lifecycle.mjs";
 import {invoice,dueDate} from "./calculations.mjs";
@@ -8,7 +9,7 @@ function id(v){if(typeof v!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))throw E
 function cleanDocument(input){
  if(!input||input.example||typeof input.inclusive!=="boolean"||!Array.isArray(input.lines)||!input.lines.length||input.lines.length>1000)throw Error("Invalid document or fictional example");
  const d=Object.fromEntries(Object.entries(fields).map(([k,max])=>[k,value(input[k],max)]));
- if(!kinds.includes(d.kind)||!Object.hasOwn(prec,d.currency)||!["classic","modern","minimal"].includes(d.style))throw Error("Invalid document type, style or currency");
+ if(!kinds.includes(d.kind)||!Object.hasOwn(prec,d.currency)||!isDocumentStyle(d.kind,d.style))throw Error("Invalid document type, style or currency");
  dueDate({date:d.issueDate,net_days:0});dueDate({date:d.dueDate,net_days:0});if(d.dueDate<d.issueDate)throw Error("Due date precedes issue date");
  d.inclusive=input.inclusive;d.example=false;d.lines=input.lines.map(l=>{
   const row={description:value(l?.description,500),quantity:value(l?.quantity,25),price:value(l?.price,25),taxRate:value(l?.taxRate,25)};

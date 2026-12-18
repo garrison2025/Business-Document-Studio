@@ -1,3 +1,4 @@
+import {documentStyle,isAdvancedStyle} from "../core/invoice-styles.mjs";
 import {logoData} from "../core/document-logo.mjs";
 function utf8(str){const a=[];for(const ch of String(str)){let n=ch.codePointAt(0);if(n>=0xd800&&n<=0xdfff)n=0xfffd;if(n<128)a.push(n);else if(n<2048)a.push(192|(n>>6),128|(n&63));else if(n<65536)a.push(224|(n>>12),128|((n>>6)&63),128|(n&63));else a.push(240|(n>>18),128|((n>>12)&63),128|((n>>6)&63),128|(n&63));}return Uint8Array.from(a);}
 
@@ -16,8 +17,6 @@ function discountDetail(d,s,i){
 }
 function rowsOf(d,s){return [[d.kind.toUpperCase(),d.number],["From",d.business],["To",d.customer],["Issued",d.issueDate],[d.kind==="invoice"?"Due":"Valid until",d.dueDate],["Currency",d.currency],["Description","Quantity","Unit price","Tax %","Gross"],...d.lines.map((l,i)=>[l.description+discountDetail(d,s,i),l.quantity,l.price,l.taxRate,s.gross[i]]),["Subtotal","","","",s.subtotal],...(s.line_discount_total!==undefined?[["Line discounts","","","",s.line_discount_total]]:[]),["Document discount","","","",s.document_discount??d.discount],["Shipping","","","",d.shipping],["Shipping tax %","","","",d.shippingRate],["Tax ("+(d.inclusive?"included":"additional")+")","","","",s.tax],["Total","","","",s.total],["Notes",d.notes]];}
 
-// Quick Create has three approved document styles; never infer a style from user text.
-const wordStyles={classic:{ink:"203449",fill:"E8EDF2",line:"D9E1EA",align:"left"},modern:{ink:"0E766E",fill:"E7F4F0",line:"D4E8E4",align:"left"},minimal:{ink:"334155",fill:"FFFFFF",line:"E2E8F0",align:"left"}};
 function wordLogo(p,logo){
  let drawing="";
  if(logo){
@@ -30,13 +29,13 @@ function wordLogo(p,logo){
  return drawing;
 }
 function makeDocx(d,s){
- const p=packageParts("word/document.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"),rows=rowsOf(d,s),style=wordStyles[d.style]||wordStyles.classic;
+ const p=packageParts("word/document.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"),rows=rowsOf(d,s),style=documentStyle(d.kind,d.style),advanced=isAdvancedStyle(style.id);
  const para=(value,{bold=false,size=22,ink="182438",align="left",after=80,keep=false}={})=>String(value??"").split(/\r\n|\n|\r/).map(t=>'<w:p><w:pPr>'+(keep?'<w:keepNext/>':'')+'<w:spacing w:after="'+after+'" w:line="276" w:lineRule="auto"/><w:jc w:val="'+align+'"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>'+(bold?'<w:b/>':'')+'<w:color w:val="'+ink+'"/><w:sz w:val="'+size+'"/></w:rPr><w:t xml:space="preserve">'+xml(t)+'</w:t></w:r></w:p>').join("");
- const widths=[3960,1320,1920,1320,1920],full=10440;
- const tableStart='<w:tbl><w:tblPr><w:tblW w:w="'+full+'" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="6" w:color="'+style.ink+'"/><w:bottom w:val="single" w:sz="6" w:color="'+style.ink+'"/><w:insideH w:val="single" w:sz="4" w:color="'+style.line+'"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="90" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join("")+'</w:tblGrid>';
+ const widths=[3960,1320,1920,1320,1920],full=10440, vertical=advanced?(style.density==="compact"?44:style.density==="airy"?128:90):90;
+ const tableStart='<w:tbl><w:tblPr><w:tblW w:w="'+full+'" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="'+style.border+'" w:color="'+style.ink+'"/><w:bottom w:val="single" w:sz="'+style.border+'" w:color="'+style.ink+'"/><w:insideH w:val="single" w:sz="4" w:color="'+style.line+'"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="'+vertical+'" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="'+vertical+'" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join("")+'</w:tblGrid>';
  const itemRow=(r,header=false)=>'<w:tr>'+(header?'<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>':'')+widths.map((w,i)=>'<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+(header?'<w:shd w:val="clear" w:fill="'+style.fill+'"/>':'')+'</w:tcPr>'+para(r[i]??"",{size:20,bold:header,ink:header?style.ink:"182438",align:i===0?"left":"right",after:30})+'</w:tc>').join("")+'</w:tr>';
  const amountRow=r=>{const total=r[0]==="Total",bg=total?'<w:shd w:val="clear" w:fill="'+style.fill+'"/>':'';return '<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="'+(full-widths[4])+'" w:type="dxa"/><w:gridSpan w:val="4"/>'+bg+'</w:tcPr>'+para(r[0],{bold:total,size:total?24:20,ink:total?style.ink:"182438",align:"right",after:30})+'</w:tc><w:tc><w:tcPr><w:tcW w:w="'+widths[4]+'" w:type="dxa"/>'+bg+'</w:tcPr>'+para(r[4]??"",{bold:total,size:total?24:20,ink:total?style.ink:"182438",align:"right",after:30})+'</w:tc></w:tr>'};
- let body=wordLogo(p,d.logo)+para(rows[0].join(": "),{size:36,bold:true,ink:style.ink,align:style.align,after:200,keep:true})+rows.slice(1,6).map(r=>para(r.join(": "))).join("");
+ let body=wordLogo(p,d.logo)+para(rows[0].join(": "),{size:style.titleSize,bold:true,ink:style.ink,align:style.align,after:200,keep:true})+rows.slice(1,6).map(r=>para(r.join(": "))).join("");
  body+=tableStart+itemRow(rows[6],true)+rows.slice(7,7+d.lines.length).map(r=>itemRow(r)).join("")+"</w:tbl>";
  body+=para("",{after:40})+tableStart+rows.slice(7+d.lines.length,-1).map(amountRow).join("")+"</w:tbl>"+para("Notes: "+d.notes,{after:80});
  p["word/document.xml"]='<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="900" w:right="900" w:bottom="900" w:left="900" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';
