@@ -84,7 +84,7 @@ try{
    await descriptions.last().fill(value);
   }
   for(const [index,value] of [[1,"Last QA item"],[1,"First QA item"],[0,defaultDescription]]){
-   await rows.locator("button").nth(index).press("Enter");
+   await rows.getByRole("button",{name:rootId==="indLines"?"Remove":"Remove item",exact:true}).nth(index).press("Enter");
    assert.deepEqual(await p.evaluate(()=>{
     const field=document.activeElement,area=field.getBoundingClientRect();
     return {key:field.dataset.key,value:field.value,visible:area.top>=0&&area.bottom<=innerHeight};
