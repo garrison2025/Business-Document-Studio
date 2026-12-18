@@ -18,7 +18,7 @@ function compileSettlement(d,asOf){
  }
  const method=d.kind==="cash"?"Cash":str(d.method,80);
  const base={...common,amount:fmt(amount,dp),method,notice:"Acknowledges a user-confirmed actual payment. This document does not process payments or update the invoice tracker."};
- if(d.kind==="cash"){const tendered=minor(d.tendered,dp);if(tendered<amount)throw Error("Cash tendered is less than the amount received");return {...base,tendered:fmt(tendered,dp),change:fmt(tendered-amount,dp)}}
+ if(d.kind==="cash"){const tendered=minor(d.tendered,dp);if(tendered<amount)throw Error("Cash tendered is less than the amount received");return {...base,purpose:str(d.purpose,500),tendered:fmt(tendered,dp),change:fmt(tendered-amount,dp)}}
  if(d.kind==="rent"){const start=date(d.periodStart),end=date(d.periodEnd);if(end<start)throw Error("Rent period end cannot precede start");const rent=minor(d.rentDue,dp);if(amount>rent)throw Error("Payment exceeds rent for this period; record other amounts separately");return {...base,property:str(d.property,500),periodStart:start,periodEnd:end,rentDue:fmt(rent,dp),remaining:fmt(rent-amount,dp),notice:base.notice+" Balance is for this stated period only; enter the rent outstanding before this payment."}}
  if(d.kind==="sales"){
   if(!Array.isArray(d.lines)||!d.lines.length||d.lines.length>500)throw Error("Enter sales items");
@@ -32,7 +32,7 @@ function compileSettlement(d,asOf){
 function settlementRows(v){
  const credit=v.kind==="credit",rows=[["Document",v.title.toUpperCase()],["Number",v.number],[credit?"Issued by":"Received by",v.from],[credit?"Customer":"Received from",v.to],["Date",v.date],["Currency",v.currency],["Reference",v.reference]];
  if(credit){rows.push(["Original invoice date",v.originalDate],["Original invoice total",v.originalTotal],["Prior credits",v.priorCredit],["Credit reason",v.reason],["Credit amount",v.currency+" "+v.amount],["Remaining creditable amount",v.remainingCreditable]);}
- else {rows.push(["Payment method",v.method]);if(v.kind==="receipt")rows.push(["Payment for",v.purpose]);if(v.kind==="cash")rows.push(["Cash tendered",v.tendered],["Change returned",v.change]);if(v.kind==="rent")rows.push(["Property",v.property],["Rent period",v.periodStart+" to "+v.periodEnd],["Rent outstanding before payment",v.rentDue],["Remaining rent",v.remaining]);if(v.kind==="sales")rows.push(["Subtotal",v.subtotal],["Discount",v.discount],[v.inclusive?"Tax included":"Tax",v.tax],["Sale total",v.total]);rows.push(["Amount received",v.currency+" "+v.amount]);}
+ else {rows.push(["Payment method",v.method]);if(v.kind==="receipt"||v.kind==="cash")rows.push(["Payment for",v.purpose]);if(v.kind==="cash")rows.push(["Cash tendered",v.tendered],["Change returned",v.change]);if(v.kind==="rent")rows.push(["Property",v.property],["Rent period",v.periodStart+" to "+v.periodEnd],["Rent outstanding before payment",v.rentDue],["Remaining rent",v.remaining]);if(v.kind==="sales")rows.push(["Subtotal",v.subtotal],["Discount",v.discount],[v.inclusive?"Tax included":"Tax",v.tax],["Sale total",v.total]);rows.push(["Amount received",v.currency+" "+v.amount]);if(v.kind==="cash")rows.push(["Receiver signature (optional)","____________________"]);}
  return {rows,items:v.lines?[["Description","Quantity","Unit price","Tax %","Gross"],...v.lines.map(l=>[l.description,l.quantity,l.price,l.taxRate,l.gross])]:[],notes:v.notes,notice:v.notice};
 }
 export {compileSettlement,settlementRows};

@@ -28,8 +28,10 @@ Do not merge overlapping PRs independently.
 
 - Construction progress correction: a voided successor no longer blocks a corrected next period or a reverse-order void of its predecessor. At most one non-void successor is allowed; dates, carried gross/retention, immutable issued history and tracker links are validated. Older backup readers reject this expanded historical graph safely; use the latest workspace for restore. Voided industry records now show their actual status in the library and editor.
 
+- Representative search sample review: cash receipt now requires purpose and offers direct A4/Letter printable PDF; delivery note adds unsigned receiver fields, A4/Letter printable PDFs and manual XLSX. All four PDFs independently opened, text/bounds and one-page layout verified; new/updated Word and Excel downloads opened with LibreOffice. All 70 public route mappings continue to be non-indexable. Search evidence preserved in V13_SEARCH_INTENT_SAMPLES_2026-12-18.json; not a full localized Google top-ten or traffic verification.
+
 ## Evidence
-Local node tests: 299 passed. Site preview builds 70 public and 70 workspace tool routes.
+Local node tests: 301 passed. Site preview builds 70 public and 70 workspace tool routes.
 Prior route/keyword/static SEO checks: 917 mappings, 176 download paths; 52 built modules and 150 resolved local imports in each clean build.
 Prior candidate (8b3de3c) passed the full GitHub CI including browser matrix, performance, Office package structure and PDF form round-trip. The new work reduction candidate requires its own CI.
 
@@ -37,6 +39,6 @@ Prior candidate (8b3de3c) passed the full GitHub CI including browser matrix, pe
 - Attachment interaction passed in hosted Chromium smoke test for candidate 0d52e17 (run 50228119064); rerun with raster safety and verify native devices. Local Chromium runtime unavailable.
 - Industry-specific work order workflow beyond Quick Create quotes, if required. Existing manual drafts may still use arbitrary numbers; invoice issuance enforces uniqueness, auto-number allocation is transaction-protected.
 - Microsoft Office and native-device visual/interaction validation remain; actual LibreOffice rendering verified all 81 static Word/Excel downloads (74 DOCX, 7 XLSX). The tracker initially split into 8 pages, including blank pages. New A3 landscape width-fit and repeated header renders it as two pages with all column labels, while preserving the formulas and 100 editable rows. Optional repeatable gate: python scripts/audit-office-render.py (soffice + PyMuPDF).
-- Live search-intent/SERP validation and final canonical/sitemap/indexability review.
+- Live US localized full SERP validation and final canonical/sitemap/indexability review. Four new web-search samples logged separately from historical 26; 40 routes lack either kind of sample. No indexing changes.
 - Advertising isolation design and release validation; do not enable ads in a sensitive local-document workspace.
 - Confirm final production origin and deploy only after the applicable gates pass.
