@@ -80,3 +80,5 @@ main{padding-bottom:40px}
  #reviewMemoBackup .fields > label > :is(input,select):focus-visible,#savedDocument:focus-visible{outline-offset:-3px}
  #memoCleanupItem{width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-overflow:ellipsis}
 }
+
+.document-details{min-width:0;margin-top:4px}.document-details>summary{cursor:pointer;color:var(--muted);font-size:13px;padding:8px 0;font-weight:600}.document-details>.fields{margin:8px 0}.paper-party-detail{display:block;font-size:11px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;color:#526176;margin:4px 0}

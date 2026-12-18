@@ -402,6 +402,12 @@ try{
  await p.locator("#main-content:not([inert])").waitFor();
  assert.equal(await p.locator("#kind").inputValue(),"invoice");
  for(const [id,v] of [["business","Synthetic QA"],["customer","Synthetic Contact"],["number","SYNTHQA-1"]])await p.locator("#"+id).fill(v);
+ await p.locator(".document-details > summary").click();
+ const optionalDetails=[["businessAddress","1 Fictional Street"],["businessContact","qa@example.invalid"],["customerAddress","2 Fictional Avenue"],["customerContact","+1 555 0100"],["purchaseOrderNumber","00042"]];
+ for(const [id,v] of optionalDetails)await p.locator("#"+id).fill(v);
+ assert.match(await p.locator("#pvBusinessDetails").textContent(),/1 Fictional Street/);
+ assert.match(await p.locator("#pvPurchaseOrder").textContent(),/00042/);
+ await p.locator(".document-details > summary").click();
  await p.locator('[data-key="description"]').fill("Local test line");await p.locator('[data-key="price"]').fill("93.50");
  const quantity=p.locator('[data-key="quantity"]');
  await quantity.fill("-1");
@@ -454,11 +460,13 @@ try{
  await p.reload();await p.locator("#main-content:not([inert])").waitFor();await p.locator("#restore").click();await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("Draft restored"));
  assert.equal(await p.locator("#number").inputValue(),"SYNTHQA-1");
  assert.equal(await p.locator("#totals > div:last-child dd").textContent(),"USD 93.50");
+ for(const [id,v] of optionalDetails)assert.equal(await p.locator("#"+id).inputValue(),v);
  await ctx.setOffline(true);
- for(const [id,ext] of [["docx","docx"],["xlsx","xlsx"],["pdf","pdf"]]){
+ for(const [id,ext] of [["docx","docx"],["xlsx","xlsx"],["xlsxFormula","xlsx"],["pdf","pdf"]]){
   const [d]=await Promise.all([p.waitForEvent("download"),p.locator("#"+id).click()]);
   assert.equal(d.suggestedFilename(),"SYNTHQA-1."+ext);
   const b=await readFile(await d.path());assert.equal(b.subarray(0,ext==="pdf"?5:2).toString(),ext==="pdf"?"%PDF-":"PK");
+  assert.ok(b.includes(Buffer.from("1 Fictional Street")),"address missing from "+id);assert.ok(b.includes(Buffer.from("00042")),"PO number missing from "+id);
  }
  const draftContext=await browser.newContext({viewport:{width:390,height:844}});
  try{

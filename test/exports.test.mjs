@@ -10,7 +10,7 @@ test("Excel OOXML snapshot and escaped text",()=>{const p=inspect(makeXlsx(d,s))
 import {invoice} from "../src/core/calculations.mjs";
 function snapshot(doc){const dp=doc.currency==="JPY"?0:doc.currency==="KWD"?3:2;return {...invoice({lines:doc.lines,discount:doc.discount,shipping:doc.shipping,shipping_rate:doc.shippingRate,inclusive:doc.inclusive,dp}),gross:doc.lines.map(l=>invoice({lines:[[l.quantity,l.price,"0"]],dp}).total)}}
 function sheet(doc){return inspect(makeFormulaXlsx(doc,snapshot(doc)))["xl/worksheets/sheet1.xml"]}
-function cache(sh,ref){const m=sh.match(new RegExp('<c r="'+ref+'"><f>[^<]*</f><v>([^<]+)</v></c>'));assert.ok(m,"missing cache "+ref);return Number(m[1])}
+function cache(sh,ref){const m=sh.match(new RegExp('<c r="'+ref+'"(?: s="[0-9]+")?><f>[^<]*</f><v>([^<]+)</v></c>'));assert.ok(m,"missing cache "+ref);return Number(m[1])}
 test("editable Excel has fixed integer formulas, hidden helpers and exact cached totals",()=>{
  const p=inspect(makeFormulaXlsx(d,s)),sh=p["xl/worksheets/sheet1.xml"];
  assert.match(sh,/QUOTIENT/);assert.match(sh,/COUNTIF/);assert.match(sh,/hidden="1"/);
@@ -72,4 +72,15 @@ test("filled Word exports keep only the displayed tax row with the final total",
    assert.doesNotMatch(rows[tax-1]+rows[tax+1],/<w:keepNext\/>/);
   }
  }
+});
+
+test("party metadata remains text in all Office exports, styles and formula references stay valid",()=>{
+ const details={...d,businessAddress:"1 Test & Street",customerAddress:"2 Test Avenue",businessContact:"qa@example.invalid",customerContact:"=1+2",purchaseOrderNumber:"00042"};
+ const files=[inspect(makeDocx(details,s)),inspect(makeXlsx(details,s)),inspect(makeFormulaXlsx(details,s))];
+ for(const [i,p] of files.entries()){
+  const body=p[i===0?"word/document.xml":"xl/worksheets/sheet1.xml"];
+  for(const value of ["1 Test &amp; Street","2 Test Avenue","qa@example.invalid","=1+2","00042"])assert.ok(body.includes(value),value);
+  if(i>0){assert.match(body,/<mergeCells count="5">/);assert.match(p["xl/styles.xml"],/numFmtId="164"/);assert.match(p["xl/_rels/workbook.xml.rels"],/styles.xml/);assert.match(body,/t="inlineStr"><is><t xml:space="preserve">00042/);assert.doesNotMatch(body,/<f>1\+2<\/f>/);}
+ }
+ assert.equal(cache(files[2]["xl/worksheets/sheet1.xml"],"G14"),64.92);
 });

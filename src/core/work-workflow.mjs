@@ -1,3 +1,4 @@
+import {detailRows} from "./document-details.mjs";
 import {cleanDocument,calculate,newDocument} from "./documents.mjs";
 import {dueDate} from "./calculations.mjs";
 const id=v=>{if(typeof v!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(v))throw Error("Invalid work identity");return v};
@@ -59,7 +60,7 @@ function checkWorkInvoice(q,invoice){
 function workRows(q,changeId=null){
  const w=q.workOrder,d=q.document,c=changeId?w.changes.find(x=>x.id===changeId):null;if(changeId&&!c)throw Error("Choose an approved change");
  const base=calculate(d),total=calculate(workProjection(q,w));
- const rows=[["Document",c?"Approved change order":"Work order"],["Number",c?c.number:w.number],["Source quote",d.number],["From",d.business],["To",d.customer],["Assignee",w.assignee],["Status",c?"Approved":w.status],["Scope",c?c.scope:w.scope],["Confirmation date",c?c.approval.date:w.started.date],["Confirmed by",c?c.approval.by:w.started.by],["Reference",c?c.approval.reference:w.started.reference]];
+ const rows=[["Document",c?"Approved change order":"Work order"],["Number",c?c.number:w.number],["Source quote",d.number],["From",d.business],["To",d.customer],...detailRows(d),["Assignee",w.assignee],["Status",c?"Approved":w.status],["Scope",c?c.scope:w.scope],["Confirmation date",c?c.approval.date:w.started.date],["Confirmed by",c?c.approval.by:w.started.by],["Reference",c?c.approval.reference:w.started.reference]];
  if(!c){for(const x of w.changes)rows.push(["Approved change "+x.number,x.scope]);if(w.completed)rows.push(["Completed",w.completed.date+" · "+w.completed.by+" · "+w.completed.reference]);}
  const lines=c?[c.line]:workProjection(q,w).lines;
  return {rows,items:[["Description","Qty","Unit price","Tax %"],...lines.map(l=>[l.description+(l.discountPercent!==undefined?" [Discount "+l.discountPercent+"%]":l.lineDiscount!==undefined?" [Discount "+d.currency+" "+l.lineDiscount+"]":""),l.quantity,l.price,l.taxRate])],totals:c?[]:[["Original quote",d.currency+" "+base.total],["Revised contract total",d.currency+" "+total.total]],notes:"Additional charges are recalculated with the original quote discount, shipping and tax method.",notice:"Local work confirmation; not a tax invoice, payment receipt or electronic signature."};
