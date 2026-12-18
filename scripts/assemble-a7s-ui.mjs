@@ -1,3 +1,4 @@
+import {stationerInnerPage} from "../src/public/stationer-shell.mjs"
 import assert from 'node:assert/strict'
 import { cp, mkdir, readFile, writeFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -44,19 +45,23 @@ export async function assembleA7s(stage){
  const picker=join(stage,'workspace/invoice-templates/index.html'),plain=await readFile(picker,'utf8')
  assert(/<body[^>]*>/.test(plain))
  await writeFile(picker,plain.replace('<body','<body class="bds-template-picker"').replace('</head>','<link rel="stylesheet" href="/a7s-ui/a7s-editorial-detail.css"><link rel="stylesheet" href="/a7s-ui/a7s-editorial.css"><link rel="stylesheet" href="/a7s-ui/a7s-template-picker.css"></head>'))
- // The accepted preview also carried its screen-only palette through legacy
- // pages. Apply CSS only: never replace their bodies or data/export engines.
- const sharedLinks='<link rel="stylesheet" href="/a7s-ui/a7s-editorial-detail.css"><link rel="stylesheet" href="/a7s-ui/a7s-editorial.css">'
- async function styleRemaining(directory){
+ // Final HTML uses one Stationer shell. Existing tool content, engines
+ // and print styles remain underlying sources.
+ const fallback='<link rel="stylesheet" href="/a7s-ui/a7s-editorial-detail.css"><link rel="stylesheet" href="/a7s-ui/a7s-editorial.css">';
+ const brand='<link rel="stylesheet" href="/a7s-ui/brand/stationery.css"><link rel="stylesheet" href="/a7s-ui/brand/stationer-tools.css">';
+ async function shells(directory){
   for(const e of await readdir(directory,{withFileTypes:true})){
    const f=join(directory,e.name);
-   if(e.isDirectory()){await styleRemaining(f);continue}
-   if(!e.isFile()||!e.name.endsWith('.html'))continue
-   const text=await readFile(f,'utf8')
-   if(text.includes('/a7s-ui/a7s-editorial.css'))continue
-   assert(text.includes('</head>'),f)
-   await writeFile(f,text.replace('</head>',sharedLinks+'</head>'))
+   if(e.isDirectory()){await shells(f);continue}
+   if(!e.isFile()||!e.name.endsWith('.html')||f===join(stage,'index.html'))continue;
+   const html=await readFile(f,'utf8');
+   assert(html.includes('</head>'),f);
+   const mode=f===join(stage,'invoice-templates/index.html')?'library':paths.slice(2).some(path=>f===join(stage,path,'index.html'))?'editor':f.startsWith(join(stage,'workspace')+'/')?'workspace':'tool';
+   const css=(html.includes('/a7s-ui/a7s-editorial.css')?'':fallback)+brand;
+   const result=stationerInnerPage(html,mode).replace('</head>',css+'</head>');
+   assert.equal(result.split('class="stationery-brand"').length,2,'one Stationer masthead '+f);
+   await writeFile(f,result);
   }
  }
- await styleRemaining(stage)
+ await shells(stage)
 }
