@@ -8730,7 +8730,50 @@ function y() {
 			children: [
 				/* @__PURE__ */ (0, p.jsxs)("header", {
 					className: "bds-library-title",
-					children: [/* @__PURE__ */ (0, p.jsxs)("div", { children: [/* @__PURE__ */ (0, p.jsx)("p", { children: "WORKSPACE / TEMPLATES" }), /* @__PURE__ */ (0, p.jsx)("h1", { children: "Template library" })] }), /* @__PURE__ */ (0, p.jsxs)("nav", {
+					children: [/* @__PURE__ */ (0, p.jsxs)("div", { children: [/* @__PURE__ */ (0, p.jsx)("nav", {
+						className: "bds-library-breadcrumb",
+						"aria-label": "Breadcrumb",
+						children: /* @__PURE__ */ (0, p.jsxs)("ol", {
+							role: "list",
+							itemScope: !0,
+							itemType: "https://schema.org/BreadcrumbList",
+							children: [/* @__PURE__ */ (0, p.jsxs)("li", {
+								itemProp: "itemListElement",
+								itemScope: !0,
+								itemType: "https://schema.org/ListItem",
+								children: [/* @__PURE__ */ (0, p.jsx)("a", {
+									itemProp: "item",
+									href: "/",
+									children: /* @__PURE__ */ (0, p.jsx)("span", {
+										itemProp: "name",
+										children: "All tools"
+									})
+								}), /* @__PURE__ */ (0, p.jsx)("meta", {
+									itemProp: "position",
+									content: "1"
+								})]
+							}), /* @__PURE__ */ (0, p.jsxs)("li", {
+								itemProp: "itemListElement",
+								itemScope: !0,
+								itemType: "https://schema.org/ListItem",
+								"aria-current": "page",
+								children: [
+									/* @__PURE__ */ (0, p.jsx)("span", {
+										"aria-hidden": "true",
+										children: " / "
+									}),
+									/* @__PURE__ */ (0, p.jsx)("span", {
+										itemProp: "name",
+										children: "Templates"
+									}),
+									/* @__PURE__ */ (0, p.jsx)("meta", {
+										itemProp: "position",
+										content: "2"
+									})
+								]
+							})]
+						})
+					}), /* @__PURE__ */ (0, p.jsx)("h1", { children: "Template library" })] }), /* @__PURE__ */ (0, p.jsxs)("nav", {
 						"aria-label": "Full directory",
 						children: [
 							/* @__PURE__ */ (0, p.jsx)("a", {
