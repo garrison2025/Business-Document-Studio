@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
-import {readFile} from "node:fs/promises";
+import {readFile,mkdir} from "node:fs/promises";
 import {extname,resolve} from "node:path";
 import {chromium} from "playwright";
 const root=resolve("dist/site");
@@ -8,7 +8,7 @@ const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
 const headers=Object.fromEntries((await readFile(root+"/_headers","utf8")).trim().split("\n").slice(1).map(s=>{
  const i=s.indexOf(":");return [s.slice(0,i).trim(),s.slice(i+1).trim()];
 }));
-const type={".html":"text/html; charset=utf-8",".css":"text/css",".png":"image/png",".mjs":"text/javascript",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
+const type={".html":"text/html; charset=utf-8",".css":"text/css",".png":"image/png",".webp":"image/webp",".woff":"font/woff",".mjs":"text/javascript",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
 const server=createServer(async(req,res)=>{
  try{
   const p=new URL(req.url,"http://local").pathname.replace(/\/$/,"/index.html"),f=resolve(root,"."+p);
@@ -44,6 +44,22 @@ try{
  }
  let samplesChecked=0,placeholdersChecked=0;
  await p.goto(base+"/");
+ await mkdir("artifacts/browser",{recursive:true});
+ for(const width of [320,390,768,1440,2048]){
+  await p.setViewportSize({width,height:900});
+  await p.locator("#stationery-directory-title").waitFor();
+  await p.evaluate(()=>document.fonts.ready);
+  await p.locator(".stationery-hero-image").evaluate(img=>img.decode());
+  assert.equal(await p.locator(".stationery-home main #tool-directory .tool").count(),70);
+  assert.equal(await p.locator(".stationery-home main #tool-directory .directory-nav a").count(),6);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"home overflow "+width);
+  assert.ok(await p.locator("#tool-directory").evaluate(e=>e.getBoundingClientRect().left>=20),"directory gutter");
+  assert.equal(await p.locator("#tool-directory .tool").first().evaluate(e=>getComputedStyle(e).borderRadius),"0px");
+  if(width===390||width===1440)await p.locator("#tool-directory").screenshot({path:"artifacts/browser/stationery-directory-"+width+".png"});
+ }
+ await p.setViewportSize({width:390,height:844});
+ await p.locator("#stationery-kind").selectOption("/workspace/quote-generator/");
+ assert.equal(await p.locator("#stationery-create").getAttribute("href"),"/workspace/quote-generator/");
  await p.getByRole("link",{name:"Open workspace",exact:true}).click();assert.equal(p.url(),base+"/workspace/");
  const rootMenu=p.locator(".workspace-menu > summary");await rootMenu.click();
  await p.getByRole("link",{name:"Public tool directory",exact:true}).click();assert.equal(p.url(),base+"/");

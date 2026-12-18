@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { cp, mkdir, readFile, writeFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { brandHome } from '../src/public/brand-home.mjs'
 
 // The source triplet (A7s routes, reproducible generated fragments, assets) is
 // deliberately separate from the unchanged local document engines and exports.
@@ -22,7 +23,7 @@ export async function assembleA7s(stage){
      styles.push('/site.css','/d1.css','/a7s-ui/a7s-editorial-detail.css','/a7s-ui/a7s-editorial.css','/a7s-ui/a7s-desk.css')
      const directory=before.match(/(<section class="group"[\s\S]*?)<\/main>/)
      assert(directory&&directory[1].includes('id="calculators"'))
-     body+='<section id="tool-directory" class="wrap" aria-label="Full tool directory">'+directory[1]+'</section>'
+     body=brandHome(directory[1])
    }else if(path==='invoice-templates'){
      styles.push('/site.css','/d1.css','/a7s-ui/a7s-editorial-detail.css','/a7s-ui/a7s-editorial.css')
      body='<div id="bds-library-island">'+body+'</div><script type="module" src="/a7s-ui/library-island.mjs"></script>'
@@ -32,8 +33,9 @@ export async function assembleA7s(stage){
      attrs=' data-preset="'+kind+'"'
      body+='<script type="module" src="/workspace/studio.mjs"></script><script type="module" src="/workspace/workspace-menu.mjs"></script>'
    }
-   styles.push('/a7s-ui/a7s-workbench.css')
+   styles.push('/a7s-ui/a7s-workbench.css','/a7s-ui/brand/brand-continuity.css')
    if(path==='invoice-templates') styles.push('/a7s-ui/a7s-library-desk.css')
+   if(path==='') styles.push('/a7s-ui/brand/stationery.css')
    let head=before.match(/<head>([\s\S]*?)<\/head>/)[1].replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b(?=[^>]*rel="stylesheet")[^>]*>/gi,'')
    assert(head.includes('noindex,nofollow'))
    head+=styles.map(href=>'<link rel="stylesheet" href="'+href+'">').join('')
