@@ -427,6 +427,27 @@ try{
  await u.locator("#savedDocument").selectOption(rootId);await u.locator("#openDocument").click();await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await u.locator("#historyVersion option").count(),4);
  await u.locator("#savedDocument").selectOption(invoiceId);await u.locator("#openDocument").click();await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await u.locator("#number").inputValue(),"I-1");assert.equal(await u.locator("#number").isDisabled(),true);
  await u.goto(base+"/tracker.html");assert.equal(await u.getByRole("button",{name:"View ledger"}).count(),1);await u.getByRole("button",{name:"View ledger"}).click();assert.match(await u.locator("#detailBalance").textContent(),/80\.00/);
+ // Attachments: real file selection, exact download bytes, reload, backup/import and deletion.
+ const ax=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true}),ap=await ax.newPage();
+ ap.on("pageerror",e=>we.push(String(e)));ap.on("dialog",d=>d.accept());
+ await ap.goto(base+"/");await ap.locator("#documentPanel > summary").click();
+ await ap.locator("#business").fill("Attachment business");await ap.locator("#customer").fill("Attachment customer");await ap.locator("#number").fill("ATT-1");await ap.locator('[data-key="description"]').fill("Service");await ap.locator('[data-key="price"]').fill("100");
+ await ap.locator("#saveDocument").click();await ap.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
+ const aid=await ap.locator("#savedDocument").inputValue(),pdfBytes=Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n");
+ const file={name:"proof.pdf",mimeType:"application/pdf",buffer:pdfBytes};
+ await ap.locator("#attachmentFile").setInputFiles(file);await ap.waitForFunction(()=>document.querySelector("#attachmentStatus").textContent==="Attachments saved locally.");
+ await ap.locator("#attachmentFile").setInputFiles(file);await ap.waitForFunction(()=>document.querySelector("#attachmentStatus").textContent.includes("duplicate"));
+ const [ad]=await Promise.all([ap.waitForEvent("download"),ap.locator("#attachmentList").getByRole("button",{name:"Download"}).click()]);assert.deepEqual(await readFile(await ad.path()),pdfBytes);
+ await ap.reload();await ap.locator("#documentPanel > summary").click();await ap.locator("#savedDocument").selectOption(aid);await ap.locator("#openDocument").click();await ap.waitForFunction(()=>document.querySelector("#attachmentList").textContent.includes("proof.pdf"));
+ const png=await ap.evaluate(()=>{const c=document.createElement("canvas");c.width=c.height=12;c.getContext("2d").fillRect(0,0,12,12);return c.toDataURL().split(",")[1]});
+ await ap.locator("#attachmentFile").setInputFiles({name:"photo.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});await ap.waitForFunction(()=>document.querySelector("#attachmentList img")?.naturalWidth===12);
+ const [ab]=await Promise.all([ap.waitForEvent("download"),ap.locator("#exportDocumentBackup").click()]);const backupBytes=await readFile(await ab.path()),attachmentBackup=JSON.parse(backupBytes);
+ assert.equal(attachmentBackup.schemaVersion,8);assert.equal(attachmentBackup.documents.find(r=>r.id===aid).attachments.length,2);
+ const ay=await browser.newContext({viewport:{width:390,height:844}}),ar=await ay.newPage();ar.on("dialog",d=>d.accept());ar.on("pageerror",e=>we.push(String(e)));
+ await ar.goto(base+"/");await ar.locator("#documentPanel > summary").click();await chooseWorkspaceBackup(ar,{name:"backup.json",mimeType:"application/json",buffer:backupBytes});await ar.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("Backup imported"));
+ await ar.locator("#savedDocument").selectOption(aid);await ar.locator("#openDocument").click();await ar.waitForFunction(()=>document.querySelector("#attachmentList").textContent.includes("proof.pdf"));
+ await ar.locator("#attachmentList").getByRole("button",{name:"Remove"}).first().click();await ar.waitForFunction(()=>!document.querySelector("#attachmentList").textContent.includes("proof.pdf"));assert.ok(await ar.locator("#attachmentList img").count());
+ await ay.close();await ax.close();
  assert.deepEqual(we,[]);await recovered.close();await workflow.close();
  console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");
  await ctx.close();

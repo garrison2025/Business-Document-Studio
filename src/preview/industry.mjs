@@ -1,3 +1,5 @@
+import {mountAttachments} from "./attachments-ui.mjs";
+var attachmentPanel;
 import * as documentStore from "./document-store.mjs";
 import {logoEditor} from "./logo-editor.mjs";
 import {presetFor} from "./core/industry-presets.mjs";
@@ -75,7 +77,7 @@ function controls(){
  if($("indConvertTarget").dataset.path!==key){$("indConvertTarget").dataset.path=key;$("indConvertTarget").replaceChildren(...targets.map(r=>new Option(r.kind,r.path)))}
  $("indConvertTarget").disabled=busy||changed||!targets.length;
  $("indConvert").disabled=busy||changed||!targets.length||!active?.document.number.trim();
- $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();
+ $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();attachmentPanel?.refresh();
 }
 let saved=[];
 async function refresh(){saved=(await listDocuments()).filter(r=>r.industryInput);const select=$("indSaved"),id=active?.id||select.value;select.replaceChildren(new Option("Choose a saved industry document",""));for(const r of saved)select.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));if(saved.some(r=>r.id===id))select.value=id}
@@ -190,3 +192,14 @@ $("indPreset").onclick=()=>{
  for(const [category,description] of p.charges.length?p.charges:profile().charges.map(x=>[x[0],x[1]]))addLine({category,description,quantity:"1",price:"0",taxRate:"0",source:"manual"});
  render();
 };
+
+attachmentPanel=mountAttachments($("indLibrary"),{
+ record:()=>active,
+ editable:()=>!!active&&active.status==="draft"&&!quoteLocked(active)&&!busy&&!dirty(),
+ commit:async(expected,files)=>{
+  if(busy||dirty()||active?.id!==expected.id||active.revision!==expected.revision)throw Error("Reopen the current saved draft.");
+  if(typeof documentStore.saveDraftAttachments!=="function")throw Error("Workspace version differs. Reload the latest page.");
+  busy=true;clearTimeout(autoTimer);autoTimer=undefined;render();
+  try{applyRecord(await documentStore.saveDraftAttachments(expected,files,today()));await refresh()}finally{busy=false;render()}
+ }
+});

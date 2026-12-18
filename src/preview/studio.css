@@ -113,3 +113,5 @@ main{padding-bottom:40px}
 .paper.print-friendly{border:1px solid #666;box-shadow:none}.paper.print-friendly th{background:white;color:black;border-block:1px solid black}
 
 #workChangeFields [hidden]{display:none!important}
+
+.attachment-panel{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}.attachment-panel p{font-size:13px;overflow-wrap:anywhere}.attachment-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.attachment-row img{max-width:100px;max-height:80px;object-fit:contain}.attachment-row span{flex:1;min-width:100px;overflow-wrap:anywhere}.attachment-panel input{max-width:100%;min-width:0}

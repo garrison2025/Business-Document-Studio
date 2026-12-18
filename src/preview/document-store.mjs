@@ -1,3 +1,4 @@
+import {validateAttachments} from "./core/attachments.mjs";
 import {nextDocumentNumber} from "./core/document-number.mjs";
 import {protectReplacementNumbers} from "./core/formal-replacement.mjs";
 import {recordDeposit,depositEvent,depositKey} from "./core/advance-payment.mjs";
@@ -7,7 +8,7 @@ import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
 import * as backup from "./core/document-backup.mjs";
 const {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings}=backup;
-function requireBackupV7(){if(backup.workspaceBackupCompatibility!==7)throw Error("Backup files are from different versions. Reload the latest workspace; saved data has not been removed.");}
+function requireBackupV8(){if(backup.workspaceBackupCompatibility!==8)throw Error("Backup files are from different versions. Reload the latest workspace; saved data has not been removed.");}
 import {openWorkspace as open} from "./workspace-db.mjs";
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
@@ -88,13 +89,25 @@ function snapshotStores(t,q,done){
  const w=t.objectStore("workspace");
  q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>done(documents,invoices,operations,{library,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})})))))));
 }
-function exportDocumentBackup(asOf){requireBackupV7();return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(makeDocumentBackup(documents,invoices,asOf,operations,workspace))))}
+// Keep attachments on the saved record, not the billing snapshot or its history.
+export function saveDraftAttachments(active,files,asOf){
+ requireBackupV8();
+ const attachments=files.length?validateAttachments(files):[];
+ return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>{
+  const current=documents.find(r=>r.id===active?.id);
+  if(!current||current.revision!==active.revision||current.status!=="draft"||quoteLocked(current)||current.formalReplacement)throw Error("Attachments can only be changed on the current editable saved draft.");
+  const record={...current,revision:current.revision+1};if(attachments.length)record.attachments=attachments;else delete record.attachments;
+  makeDocumentBackup(documents.map(r=>r.id===record.id?record:r),invoices,asOf,operations,workspace);
+  q(t.objectStore("documents").put(record),()=>done(record));
+ }));
+}
+function exportDocumentBackup(asOf){requireBackupV8();return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(makeDocumentBackup(documents,invoices,asOf,operations,workspace))))}
 function previewDocumentImport(raw,asOf){
- requireBackupV7();const incoming=parseDocumentBackup(raw,asOf);
+ requireBackupV8();const incoming=parseDocumentBackup(raw,asOf);
  return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace))));
 }
 function importDocumentBackup(raw,asOf){
- requireBackupV7();const incoming=parseDocumentBackup(raw,asOf);
+ requireBackupV8();const incoming=parseDocumentBackup(raw,asOf);
  return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>{
   const rows=mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace),before=makeDocumentBackup(documents,invoices,asOf,operations,workspace),w=t.objectStore("workspace");
   // Recovery snapshot and all imported rows are committed together or not at all.

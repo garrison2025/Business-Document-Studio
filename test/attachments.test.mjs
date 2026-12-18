@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {sha256,makeAttachment,validateAttachments,fileBytes,fileLimit} from "../src/core/attachments.mjs";
+import {makeDocumentBackup,parseDocumentBackup} from "../src/core/document-backup.mjs";
+import {newDocument} from "../src/core/documents.mjs";
+const day="2026-12-18",pdf=Buffer.from("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n");
+const file=makeAttachment("proof.pdf","application/pdf",pdf);
+const record=newDocument({kind:"invoice",currency:"USD",style:"classic",business:"Acme",customer:"Client",number:"DRAFT",issueDate:day,dueDate:day,discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"Service",quantity:"1",price:"50",taxRate:"0"}]},"doc1");
+test("SHA-256 matches Node over block boundaries",()=>{for(const n of [0,1,55,56,63,64,65,1000,65536]){const bytes=Buffer.from(Array.from({length:n},(_,i)=>i%251));assert.equal(sha256(bytes),createHash("sha256").update(bytes).digest("hex"))}});
+test("PDF preserves bytes and rejects invalid data, duplicate, type and filenames",()=>{assert.deepEqual(Buffer.from(fileBytes(file.data)),pdf);for(const x of [[file,file],[{...file,size:99}],[{...file,sha256:"0".repeat(64)}],[{...file,name:"../proof.pdf"}],[{...file,type:"text/html"}]])assert.throws(()=>validateAttachments(x));assert.throws(()=>makeAttachment("bad.pdf","application/pdf",Buffer.from("not pdf")));assert.throws(()=>makeAttachment("huge.pdf","application/pdf",Buffer.alloc(fileLimit+1)))});
+test("attachment backup version 8 round trips and rejects tampering or older versions",()=>{const raw=makeDocumentBackup([{...record,attachments:[file]}],[],day);const archive=JSON.parse(raw);assert.equal(archive.schemaVersion,8);assert.deepEqual(parseDocumentBackup(raw,day).documents[0].attachments,[file]);for(const change of [a=>a.schemaVersion=7,a=>a.documents[0].attachments[0].size++,a=>a.documents[0].document.attachments=[file],a=>a.documents[0].attachments=[]]){const bad=structuredClone(archive);change(bad);assert.throws(()=>parseDocumentBackup(JSON.stringify(bad),day))}});

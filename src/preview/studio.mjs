@@ -1,3 +1,5 @@
+import {mountAttachments} from "./attachments-ui.mjs";
+var attachmentPanel;
 import * as documentStore from "./document-store.mjs";
 import {canStartReplacement} from "./core/formal-replacement.mjs";
 import {replacementWritesEnabled,saveReplacementDraft,reviewReplacementIssue,issueReplacement} from "./replacement-store.mjs";
@@ -234,7 +236,7 @@ function updateDocumentControls(){
  $("autoSave").disabled=!activeDocument||issued||documentBusy;
  if(issued&&$("autoSave").checked){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off for issued documents."}
  updateNoteProposal();updateReplacementControls();
- updateHistory(dirty);updateQuoteControls();updateWorkControls();
+ updateHistory(dirty);updateQuoteControls();updateWorkControls();attachmentPanel?.refresh();
 }
 async function refreshDocuments(){
  documents=(await listDocuments()).filter(r=>!r.industryInput);const select=$("savedDocument"),previous=activeDocument?.id||select.value;
@@ -543,6 +545,16 @@ mountCompanyBrands($("libraryPanel"),{
  apply:profile=>{
   logoRevision++;logo=profile.logo;$("documentLogo").value="";$("business").value=profile.name;
   $("logoStatus").textContent="Saved company logo applied.";render();
+ }
+});
+attachmentPanel=mountAttachments($("documentPanel"),{
+ record:()=>activeDocument,
+ editable:()=>!!activeDocument&&activeDocument.status==="draft"&&!quoteLocked(activeDocument)&&!activeDocument.formalReplacement&&!documentBusy&&!docDirty(),
+ commit:async(expected,files)=>{
+  if(documentBusy||docDirty()||activeDocument?.id!==expected.id||activeDocument.revision!==expected.revision)throw Error("Reopen the current saved draft.");
+  if(typeof documentStore.saveDraftAttachments!=="function")throw Error("Workspace version differs. Reload the latest page.");
+  documentBusy=true;render();
+  try{openDocument(await documentStore.saveDraftAttachments(expected,files,today()));await refreshDocuments()}finally{documentBusy=false;render()}
  }
 });
 const workspace=$("main-content");workspace.removeAttribute("aria-busy");workspace.inert=false;
