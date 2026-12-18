@@ -1,3 +1,5 @@
+import {templates} from "../core/templates.mjs";
+import {contactText} from "../core/documents.mjs";
 import {safePdfText,escapePdfText,installPdfFonts} from "./pdf-fonts.mjs";
 function makePdf(doc,snapshot,{paper="letter",logoPixels=null}={}){
  if(!["letter","a4"].includes(paper))throw Error("Unsupported paper size.");
@@ -11,13 +13,14 @@ function makePdf(doc,snapshot,{paper="letter",logoPixels=null}={}){
  const max=Math.floor((W-M*2)/6), start=H-M, bottom=58;
  let lines=[],y=start;
  const line=(v,size=10,bold=false,x=M)=>{if(v.length*size*.6>W-M-x+.01)throw Error("PDF text width exceeded.");lines.push("BT /"+(bold?"F2":"F1")+" "+size+" Tf 1 0 0 1 "+x+" "+y+" Tm ("+esc(v)+") Tj ET");y-=size+6;};
- const rule=()=>{lines.push("0.82 0.86 0.89 RG 0.7 w "+M+" "+y+" m "+(W-M)+" "+y+" l S");y-=12;};
+ const ink=(templates.find(t=>t.id===doc.style)?.ink||"203449").match(/../g).map(v=>(parseInt(v,16)/255).toFixed(3)).join(" ");
+ const rule=()=>{lines.push(ink+" RG 0.7 w "+M+" "+y+" m "+(W-M)+" "+y+" l S");y-=12;};
  // Continuation headers must have bounded height, even when the document number is long.
  const header=(first=false)=>{
   line(doc.kind.toUpperCase()+(first?"":" - CONTINUED"),18,true);
   if(first){
    if(image){const scale=Math.min(1,108/image.width,54/image.height),w=(image.width*scale).toFixed(2),h=(image.height*scale).toFixed(2);lines.push("q "+w+" 0 0 "+h+" "+M+" "+(y-Number(h))+" cm /Logo Do Q");y-=Number(h)+10;}
-   const metadata=["Document: "+doc.number,"From: "+doc.business,"To: "+doc.customer,
+   const metadata=["Document: "+doc.number,"From: "+doc.business,...(contactText(doc,"business")?[contactText(doc,"business")]:[]),"To: "+doc.customer,...(contactText(doc,"customer")?[contactText(doc,"customer")]:[]),
     "Issue date: "+doc.issueDate+"   "+(doc.kind==="invoice"?"Due: ":"Valid until: ")+doc.dueDate,"Currency: "+doc.currency];
    for(const value of metadata)for(const l of wrap(value,max)){ensure(16);line(l);}
    ensure(20);y-=8;

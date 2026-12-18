@@ -6,11 +6,19 @@ import {validateQuoteLifecycle} from "./quote-lifecycle.mjs";
 import {validateOperations} from "./operation-workflow.mjs";
 import {checkProgressContinuation,cleanIndustryHistory,canonicalIndustry,industryTargets} from "./industry-workflow.mjs";
 import {cleanDocument,calculate,conversionTargets,cleanHistory} from "./documents.mjs";
+import {replacementLink,validateReplacement,protectReplacementNumbers} from "./formal-replacement.mjs";
 import {parseBackup,mergeBackup} from "./backup.mjs";
+export const workspaceBackupCompatibility=6;
 const MAX_BYTES=10*1024*1024,MAX_RECORDS=5000;
 function obj(v){if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).some(k=>["__proto__","constructor","prototype"].includes(k)))throw Error("Invalid or unsafe backup object");return v}
 function id(v){if(typeof v!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))throw Error("Invalid document identity");return v}
 function rev(v){if(!Number.isSafeInteger(v)||v<0||v>=Number.MAX_SAFE_INTEGER)throw Error("Invalid document revision");return v}
+function rejectAttachments(v){
+ if(Object.hasOwn(v,"attachments"))throw Error("File attachments cannot be restored by this version. Keep the original backup. No saved data changed.");
+ return v;
+}
+function scanAttachments(v){const stack=[v];while(stack.length){const next=stack.pop();if(next&&typeof next==="object"){rejectAttachments(next);for(const child of Object.values(next))stack.push(child)}}}
+function hasExtendedData(v){const stack=[v];while(stack.length){const next=stack.pop();if(!next||typeof next!=="object")continue;if(typeof next.style==="string"&&!["classic","modern","minimal"].includes(next.style)||Array.isArray(next.lines)&&next.lines.some(l=>l&&Object.hasOwn(l,"id"))||["businessAddress","businessPhone","businessEmail","customerAddress","customerPhone","customerEmail"].some(k=>Object.hasOwn(next,k)&&next[k]!==""))return true;for(const child of Object.values(next))stack.push(child)}return false}
 function canonical(v,asOf){
  obj(v);const document=cleanDocument(obj(v.document)),rootId=id(v.rootId),recordId=id(v.id);
  if(v.kind!==document.kind||!["draft","issued"].includes(v.status))throw Error("Invalid document state");
@@ -30,9 +38,11 @@ function canonical(v,asOf){
   r.trackerId=id(v.trackerId);
   if(v.voidInfo!==undefined)r.voidInfo=validateVoidInfo({issueDate:document.issueDate},v.voidInfo,asOf);
  }else if(v.trackerId!==undefined||v.voidInfo!==undefined)throw Error("Draft cannot link to an issued tracker record");
+ if(v.formalReplacement!==undefined)r.formalReplacement=replacementLink(v.formalReplacement,r.status==="issued");
  return r;
 }
-function validateGraph(documents,invoices){
+function validateGraph(documents,invoices,asOf){
+ protectReplacementNumbers([],invoices);
  const byId=new Map(),workflow=new Set(),trackerById=new Map(invoices.map(r=>[r.id,r])),trackerByRoot=new Map(invoices.filter(r=>r.sourceRoot).map(r=>[r.sourceRoot,r])),roots=new Set();
  for(const r of documents){if(byId.has(r.id)||workflow.has(r.workflowKey))throw Error("Duplicate document or conversion workflow");byId.set(r.id,r);workflow.add(r.workflowKey);roots.add(r.rootId)}
  const workIds=new Set(byId.keys()),depositIds=new Set(),depositKeys=new Set(),ledgerIds=new Set(invoices.flatMap(x=>x.events.map(e=>e.id)));
@@ -40,6 +50,10 @@ function validateGraph(documents,invoices){
 
  for(const r of documents)if(r.workOrder){for(const x of [r.workOrder,...r.workOrder.changes]){if(workIds.has(x.id))throw Error("Duplicate work identity");workIds.add(x.id)}}
  for(const r of documents){
+  if(r.formalReplacement){
+   const f=r.formalReplacement;
+   validateReplacement(r,byId.get(f.originalId),trackerById.get(f.originalTrackerId),documents,asOf);
+  }
   if(r.workOrderId)checkWorkInvoice(byId.get(r.sourceDocumentId)||{},r);
   if(r.workOrder){const w=r.workOrder,linked=documents.find(x=>x.rootId===r.rootId&&x.kind==="invoice");if(w.status==="invoiced"){if(!linked)throw Error("Missing work invoice");checkWorkInvoice(r,linked)}else if(linked||trackerByRoot.has(r.rootId))throw Error("Work order conflicts with an existing invoice");}
   if(r.priorProgressId){
@@ -54,11 +68,13 @@ function validateGraph(documents,invoices){
   if(r.status==="issued"){
    const t=trackerById.get(r.trackerId),d=r.document;
    if(!t||JSON.stringify(t.voidInfo)!==JSON.stringify(r.voidInfo)||t.sourceRoot!==r.rootId||t.sourceDocumentId!==r.id||t.total!==calculate(d).total||t.business!==d.business.trim()||t.customer!==d.customer.trim()||t.number!==d.number.trim()||t.currency!==d.currency||t.issueDate!==d.issueDate||t.dueDate!==d.dueDate)throw Error("Issued document and tracker record do not match");
+   if(JSON.stringify(t.formalReplacement)!==JSON.stringify(r.formalReplacement))throw Error("Formal replacement and tracker link do not match.");
    const linked=t.events.filter(e=>e.advanceDocumentId!==undefined);if(r.advancePayment){const p=r.advancePayment,e=linked[0];if(linked.length!==1||!e||e.id!==p.id||e.advanceDocumentId!==r.id||e.amount!==p.amount||e.date!==p.date||e.method!==p.method||e.reference!==p.reference)throw Error("Deposit and linked ledger payment differ.");}else if(linked.length)throw Error("Missing source deposit");
   }else if(r.kind==="invoice"&&trackerByRoot.has(r.rootId))throw Error("Draft conflicts with an already issued workflow");
  }
  let detached=0;
  for(const t of invoices){
+  if(t.formalReplacement&&!byId.get(t.sourceDocumentId)?.formalReplacement)throw Error("Formal replacement is missing its source records.");
   if(!t.sourceRoot)continue;
   if(!roots.has(t.sourceRoot)){if(byId.has(t.sourceDocumentId))throw Error("Tracker source identity conflict");detached++;continue}
   const d=byId.get(t.sourceDocumentId);
@@ -83,20 +99,38 @@ function workspaceSettings(value){
 function parseDocumentBackup(raw,asOf){
  if(typeof raw!=="string"||new TextEncoder().encode(raw).byteLength>MAX_BYTES)throw Error("Document backup exceeds 10 MB");
  const data=obj(JSON.parse(raw));
- if(![1,2,3,4].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
- const documents=data.documents.map(v=>canonical(v,asOf)),invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf);
+ scanAttachments(data);
+ if(![1,2,3,4,5,6].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
+ const extended=data.schemaVersion===6;
+ if(extended&&!hasExtendedData(data))throw Error("Version 6 requires extended document data.");
+ if(!extended&&hasExtendedData(data))throw Error("Stable line identities and contact details require backup version 6. No saved data changed.");
+ const formal=data.schemaVersion===5||extended&&Object.hasOwn(data,"formalReplacements");
+ if(!formal&&(Object.hasOwn(data,"formalReplacements")||[...data.documents,...data.invoices].some(r=>r&&Object.hasOwn(r,"formalReplacement"))))
+  throw Error("Formal replacement links require workspace backup version 5.");
+ const documents=data.documents.map(v=>canonical(v,asOf));
+ const invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf,{allowFormalReplacement:formal});
+ if(formal||extended){
+  const schema=["type","schemaVersion","documents","invoices","operations","library","quickDraft","settings","formalReplacements"];
+  if(Object.keys(data).some(k=>!schema.includes(k)))throw Error("Unsupported formal replacement backup fields.");
+  const expected=documents.filter(r=>r.formalReplacement).map(r=>r.id).sort();
+  if(formal&&(!expected.length||JSON.stringify(data.formalReplacements)!==JSON.stringify(expected)))
+   throw Error("Formal replacement backup index is missing or does not match its records.");
+ }
  const operations=data.schemaVersion>=2?validateOperations(data.operations,asOf):[];
  if(data.schemaVersion===1&&data.operations!==undefined)throw Error("Operations require backup version 2");
  if(data.schemaVersion<3&&(data.library!==undefined||data.quickDraft!==undefined))throw Error("Workspace shortcuts require backup version 3 or later");
- if(data.schemaVersion<4&&data.settings!==undefined)throw Error("Workspace settings require backup version 4.");
+ if(data.schemaVersion<4&&data.settings!==undefined)throw Error("Workspace settings require backup version 4 or later.");
  const extra=data.schemaVersion>=3?workspaceData(data.library,data.quickDraft):{library:[],quickDraft:null};
- if(data.schemaVersion===4)extra.settings=workspaceSettings(data.settings);
- return {documents,invoices,operations,detached:validateGraph(documents,invoices),...extra};
+ if(data.schemaVersion===4||(formal||extended)&&data.settings!==undefined)extra.settings=workspaceSettings(data.settings);
+ return {documents,invoices,operations,detached:validateGraph(documents,invoices,asOf),...extra};
 }
 function makeDocumentBackup(documents,invoices,asOf,operations=[],workspace=null){
- const extra=workspace===null?{}:workspaceData(workspace.library,workspace.quickDraft);
+ const formalReplacements=documents.filter(r=>r.formalReplacement).map(r=>r.id).sort();
+ const formal=formalReplacements.length>0||invoices.some(r=>r.formalReplacement);
+ const extended=hasExtendedData({documents,operations,workspace});
+ const extra=workspace===null?(formal||extended?{library:[],quickDraft:null}:{}):workspaceData(workspace.library,workspace.quickDraft);
  if(workspace?.settings!==undefined)extra.settings=workspaceSettings(workspace.settings);
- const raw=JSON.stringify({type:"bds-document-library",schemaVersion:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra});
+ const raw=JSON.stringify({type:"bds-document-library",schemaVersion:extended?6:formal?5:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra,...(formal?{formalReplacements}:{})});
  parseDocumentBackup(raw,asOf);return raw;
 }
 function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existingOperations=[],asOf,existingWorkspace=null){
@@ -105,7 +139,7 @@ function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existin
  if(incoming.documents.some(r=>existingIds.has(r.id))||[...incomingRoots].some(r=>existingRoots.has(r)))throw Error("Backup conflicts with an existing document or workflow. No records imported.");
  mergeBackup(existingInvoices,incoming.invoices);
  if(existingDocuments.length+incoming.documents.length>MAX_RECORDS||existingInvoices.length+incoming.invoices.length>MAX_RECORDS)throw Error("Combined record limit exceeded. No records imported.");
- validateGraph([...existingDocuments,...incoming.documents],[...existingInvoices,...incoming.invoices]);
+ validateGraph([...existingDocuments,...incoming.documents],[...existingInvoices,...incoming.invoices],asOf);
  if(existingOperations.length||incoming.operations?.length){const ids=new Set(existingOperations.map(r=>r.id)),incomingIds=new Set((incoming.operations||[]).map(r=>r.id));if((incoming.operations||[]).some(r=>ids.has(r.id)||r.sourceId&&!incomingIds.has(r.sourceId)))throw Error("Operation backup conflicts with existing records");validateOperations([...existingOperations,...(incoming.operations||[])],asOf)}
  if(existingWorkspace!==null){
   const current=workspaceData(existingWorkspace.library,existingWorkspace.quickDraft),next=workspaceData(incoming.library||[],incoming.quickDraft??null);

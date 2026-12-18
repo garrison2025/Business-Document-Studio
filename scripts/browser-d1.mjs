@@ -36,7 +36,7 @@ try{
   assert.equal(rootResponse.headers()["x-robots-tag"],"noindex, nofollow");
   assert.match(rootResponse.headers()["content-security-policy"],/connect-src 'none'/);
   assert.equal(await p.locator("script").count(),0);
-  assert.equal(await p.locator("h1").textContent(),"The document ledger.");
+  assert.equal(await p.locator("h1").textContent(),"Free business document tools.");
   assert.equal(await p.locator(".tool").count(),70);
   assert.ok(await widthOk(),"home overflow "+mode);
   assert.equal(await p.locator("#d1-estimate").isChecked(),true);
