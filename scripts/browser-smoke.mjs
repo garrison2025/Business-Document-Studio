@@ -337,6 +337,22 @@ try{
  await dp.locator("#indIssue").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry invoice issued"));
  await dp.goto(base+"/");await dp.locator("#documentPanel > summary").click();const [depBackup]=await Promise.all([dp.waitForEvent("download"),dp.locator("#exportDocumentBackup").click()]);const depData=JSON.parse((await readFile(await depBackup.path())).toString()),depRecord=depData.documents.find(x=>x.id===depositDoc);assert.equal(depData.invoices.length,1);assert.equal(depData.invoices[0].total,"270.00");assert.equal(depData.invoices[0].events.length,1);assert.equal(depData.invoices[0].events[0].id,depRecord.advancePayment.id);assert.equal(depData.invoices[0].events[0].amount,"100.00");
  await dp.goto(base+"/tracker.html");await dp.getByRole("button",{name:"View ledger"}).click();assert.match(await dp.locator("#detailBalance").textContent(),/170.00/);assert.deepEqual(de,[]);await dc.close();
+ // Cross-document deposit reservation, tested through the actual IndexedDB stores.
+ const cc=await browser.newContext(),cp=await cc.newPage();await cp.goto(base+"/industry.html");
+ const collision=await cp.evaluate(async input=>{
+  const docs=await import("./document-store.mjs"),tracker=await import("./tracker-store.mjs");
+  const date=input.date,other=await tracker.saveIssued({kind:"invoice",number:"OTHER-QA",business:input.business,customer:"Other",currency:input.currency,total:"100.00",confirmed:true,issueDate:date,dueDate:date},date);
+  const draft=await docs.saveIndustry(input),reserved=await docs.saveContractorDeposit(draft,{date,amount:"100",method:"Bank transfer",reference:"DEP-R25-QA",confirmed:true},date);
+  const event={kind:"payment",date,amount:"100",confirmed:true,reference:"  dep-r25-qa  ",method:"Bank transfer"};
+  let before="",after="";
+  try{await tracker.recordEvent(other.id,0,event,date)}catch(e){before=e.message}
+  const issued=await docs.issueIndustry(reserved,reserved.industryInput,date);
+  try{await tracker.recordEvent(other.id,0,event,date)}catch(e){after=e.message}
+  const rows=await tracker.readWorkspaceInvoices();
+  return {before,after,otherEvents:rows.find(x=>x.id===other.id).events.length,depositEvents:rows.find(x=>x.id===issued.trackerId).events.length};
+ },depRecord.industryInput);
+ assert.match(collision.before,/Payment reference already recorded/);assert.match(collision.after,/Payment reference already recorded/);assert.equal(collision.otherEvents,0);assert.equal(collision.depositEvents,1);
+ await cc.close();
  const industrial=await browser.newContext({viewport:{width:390,height:844}}),ip=await industrial.newPage(),ie=[];
  ip.on("dialog",d=>d.accept());ip.on("pageerror",e=>ie.push(String(e)));
  await ip.goto(base+"/industry.html");await ip.locator("#indLibrary > summary").click();await ip.locator("#indPath").selectOption("/estimate/auto-repair/");

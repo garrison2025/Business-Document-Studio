@@ -24,8 +24,10 @@ Do not merge overlapping PRs independently.
 
 - Raster input preflight guards all uploaded logos and attachments: exact PNG/JPEG/WebP format, 8192px edge and 24 MP ceiling before browser decode, animated PNG/WebP rejected; a secondary post-decode guard covers orientation changes. The legacy branding dimensions and attachment output cap are unchanged.
 
+- Prevent confirmed contractor deposits from being entered as ordinary payments on another invoice (before and after issue), including incoming backup merges against existing deposits or ordinary payments. Checks use normalized reference, business and currency, under one read/write transaction for the affected stores. Ordinary non-deposit shared remittances are still supported; old complete backups remain exportable/recoverable, so historical reference collisions are not silently modified.
+
 ## Evidence
-Local node tests: 297 passed. Site preview builds 70 public and 70 workspace tool routes.
+Local node tests: 298 passed. Site preview builds 70 public and 70 workspace tool routes.
 Prior route/keyword/static SEO checks: 917 mappings, 176 download paths; 52 built modules and 150 resolved local imports in each clean build.
 Prior candidate (8b3de3c) passed the full GitHub CI including browser matrix, performance, Office package structure and PDF form round-trip. The new work reduction candidate requires its own CI.
 

@@ -1,3 +1,4 @@
+import {assertDepositMerge} from "./deposit-references.mjs";
 import {validateAttachments} from "./attachments.mjs";
 import {party,catalog} from "./library.mjs";
 import {validateDeposit,depositEvent,depositKey} from "./advance-payment.mjs";
@@ -145,6 +146,7 @@ function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existin
  const existingIds=new Set(existingDocuments.map(r=>r.id)),existingRoots=new Set([...existingDocuments.map(r=>r.rootId),...existingInvoices.map(r=>r.sourceRoot).filter(Boolean)]);
  const incomingRoots=new Set([...incoming.documents.map(r=>r.rootId),...incoming.invoices.map(r=>r.sourceRoot).filter(Boolean)]);
  if(incoming.documents.some(r=>existingIds.has(r.id))||[...incomingRoots].some(r=>existingRoots.has(r)))throw Error("Backup conflicts with an existing document or workflow. No records imported.");
+ assertDepositMerge(existingDocuments,existingInvoices,incoming.documents,incoming.invoices);
  mergeBackup(existingInvoices,incoming.invoices);
  if(existingDocuments.length+incoming.documents.length>MAX_RECORDS||existingInvoices.length+incoming.invoices.length>MAX_RECORDS)throw Error("Combined record limit exceeded. No records imported.");
  validateGraph([...existingDocuments,...incoming.documents],[...existingInvoices,...incoming.invoices],asOf);

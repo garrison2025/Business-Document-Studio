@@ -1,3 +1,4 @@
+import {assertPaymentReference} from "./core/deposit-references.mjs";
 import {validateAttachments} from "./core/attachments.mjs";
 import {nextDocumentNumber} from "./core/document-number.mjs";
 import {protectReplacementNumbers} from "./core/formal-replacement.mjs";
@@ -72,7 +73,7 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
    if(records.some(d=>d.id!==old.id&&d.priorProgressId===old.priorProgressId&&d.status==="issued"))throw Error("A successor has already been issued for this progress invoice.");
    commit();
   })};
-  if(old.advancePayment){const e=depositEvent(old,asOf);q(invoices.getAll(),rows=>{if(rows.some(x=>x.events.some(p=>p.id===e.id||p.advanceDocumentId!==undefined&&depositKey({...p,business:x.business,currency:x.currency})===depositKey(old.advancePayment))))throw Error("Deposit already linked to an issued invoice.");r=addTrackedEvent(r,e,asOf,{allowAdvance:true});write()})}else write();
+  if(old.advancePayment){const e=depositEvent(old,asOf);q(invoices.getAll(),rows=>{if(rows.some(x=>x.events.some(p=>p.id===e.id)))throw Error("Deposit already linked to an issued invoice.");assertPaymentReference(old.advancePayment,[],rows,{deposit:true});r=addTrackedEvent(r,e,asOf,{allowAdvance:true});write()})}else write();
  });
 })}
 export {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument};
