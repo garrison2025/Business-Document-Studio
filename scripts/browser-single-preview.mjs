@@ -129,6 +129,86 @@ try{
    await allTools.press("Enter");assert.equal(p.url(),base+"/");
    await p.goto(base+path);
    const checkIndex=JSON.parse(await readFile("ui-a7s/src/bds/library-index.json","utf8"));
+   {
+    // Read actual download URLs, independently of the React matcher and display labels.
+    const tests=[
+     ["docx","Word (DOCX)",f=>f.endsWith(".docx")],
+     ["xlsx","Excel (XLSX)",f=>f.endsWith(".xlsx")],
+     ["pdf","PDF",f=>f.endsWith(".pdf")],
+     ["google-docs","Google Docs import",f=>f.startsWith("/invoice-templates/google-docs/")&&f.endsWith(".docx")],
+     ["google-sheets","Google Sheets import",f=>f.startsWith("/invoice-templates/google-sheets/")&&f.endsWith(".xlsx")]
+    ];
+    const search=p.getByRole("searchbox",{name:"Search templates"});
+    const industry=p.getByRole("combobox",{name:"Industry"}),format=p.getByRole("combobox",{name:"File format"});
+    const kind=p.getByRole("combobox",{name:"Type"}),reset=p.getByRole("button",{name:"Clear",exact:true});
+    const status=p.locator(".bds-file-filter [role=status]");
+    const titles=()=>p.locator(".bds-file-list button strong").allTextContents();
+    const links=()=>p.locator(".bds-file-actions [download]").evaluateAll(a=>a.map(x=>x.getAttribute("href")));
+    for(const item of checkIndex)for(const file of item.downloads){
+     assert.match(file.href,/\.(docx|xlsx|pdf)$/);
+     assert.ok((await readFile(root+file.href)).length>0,file.href);
+    }
+    for(const width of [320,390,1440]){
+     await p.setViewportSize({width,height:844});
+     await search.press("Tab");assert.equal(await p.evaluate(()=>document.activeElement.textContent),"Clear");
+     await p.keyboard.press("Tab");assert.equal(await p.evaluate(()=>document.activeElement.id),"library-kind");
+     await p.keyboard.press("Tab");assert.equal(await p.evaluate(()=>document.activeElement.id),"library-format");
+     await p.keyboard.press("Tab");assert.equal(await p.evaluate(()=>document.activeElement.id),"library-industry");
+     for(const [value,label,accept] of tests){
+      await format.selectOption({label});
+      const expected=checkIndex.filter(d=>d.downloads.some(f=>accept(f.href)));
+      assert.ok(expected.length,value+" fixture");
+      assert.deepEqual(await titles(),expected.map(d=>d.title),width+" "+value);
+      assert.equal(await status.textContent(),expected.length+" template"+(expected.length!==1?"s":""),value);
+      assert.ok(accept((await links())[0]),value+" matched file first");
+      if(value.startsWith("google-"))assert.match(await p.locator(".bds-file-actions [download]").first().textContent(),/import$/);
+     }
+     await format.selectOption("docx");await industry.selectOption({label:"Auto Repair"});await kind.selectOption("invoice");
+     assert.deepEqual(await titles(),["Auto Repair Invoice"]);
+     assert.deepEqual(await links(),["/invoice/auto-repair/blank-template.docx","/invoice/auto-repair/blank-a4.pdf","/invoice/auto-repair/blank-letter.pdf"]);
+     await format.selectOption("pdf");
+     assert.deepEqual(await links(),["/invoice/auto-repair/blank-a4.pdf","/invoice/auto-repair/blank-letter.pdf","/invoice/auto-repair/blank-template.docx"]);
+     await kind.selectOption("estimate");assert.deepEqual(await titles(),[]);
+     assert.match(await p.locator(".bds-file-empty").textContent(),/Clear the filters/);
+     assert.deepEqual(await links(),[]);
+     await kind.selectOption("all");await industry.selectOption({label:"HVAC"});await format.selectOption("docx");await search.fill("HVAC word");
+     assert.deepEqual(await titles(),checkIndex.filter(d=>d.id==="invoice-hvac"||d.id==="estimate-hvac").map(d=>d.title));
+     await reset.press("Enter");
+     assert.deepEqual(await Promise.all([kind.inputValue(),industry.inputValue(),format.inputValue(),search.inputValue()]),["all","all","all",""]);
+     await p.waitForFunction(()=>document.activeElement.id==="library-search");
+     assert.equal((await titles()).length,6);
+     for(const [a,b] of [["Word","DOCX"],["Excel","XLSX"]]){
+      await search.fill(a);const names=await titles();assert.ok(names.length>0);
+      await search.fill(b);assert.deepEqual(await titles(),names,b+" alias");
+     }
+     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,width+" format controls overflow");
+     await reset.press("Enter");
+    }
+    for(const [value,,accept] of tests){
+     await format.selectOption(value);
+     const download=p.locator(".bds-file-actions [download]").first(),url=await download.getAttribute("href");
+     const [file]=await Promise.all([p.waitForEvent("download"),download.click()]);
+     assert.equal(await file.failure(),null,value);assert.ok(accept(url),value);
+     assert.deepEqual(await readFile(await file.path()),await readFile(root+url),value);
+    }
+    await reset.press("Enter");
+    const fallback=await browser.newContext({javaScriptEnabled:false,viewport:{width:320,height:844}});
+    try{
+     const page=await fallback.newPage(),response=await page.goto(base+path);
+     assert.equal(response.headers()["x-robots-tag"],"noindex, nofollow");
+     assert.match(response.headers()["content-security-policy"],/connect-src 'none'/);
+     await page.getByRole("navigation",{name:"Full directory"}).getByRole("link",{name:/By format/}).press("Enter");
+     assert.equal(new URL(page.url()).hash,"#by-format");
+     assert.equal(await page.getByRole("link",{name:"Download formula XLSX",exact:true}).getAttribute("href"),"/invoice-templates/excel/invoice-template.xlsx");
+     await page.getByRole("navigation",{name:"Full directory"}).getByRole("link",{name:/By industry/}).press("Enter");
+     assert.equal(new URL(page.url()).hash,"#by-industry");
+     const autoRepair=page.locator('#by-industry a[href="/invoice/auto-repair/"]');
+     assert.equal(await autoRepair.count(),1);
+     assert.match(await autoRepair.textContent(),/auto repair invoice/i);
+     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    }finally{await fallback.close()}
+    console.log("Template format and industry facets at 320/390/1440; all five real format choices, assets and aliases; all formats actually download; native directory without JavaScript.");
+   }
    for(const width of [320,390]){
     await p.setViewportSize({width,height:844});
     const search=p.getByRole("searchbox",{name:"Search templates"});
