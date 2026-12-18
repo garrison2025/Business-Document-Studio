@@ -1,0 +1,73 @@
+name: Monthly health checks
+on:
+  schedule:
+    # Runs from the default branch only; public-repo inactivity can pause schedules.
+    # 19:17 UTC on the 1st = 03:17 China time on the 2nd.
+    - cron: '17 19 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: monthly-health-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Core regression tests
+        run: npm test
+      - name: Build the Cloudflare Pages candidate
+        run: npm run build
+      - name: Verify the deployable dist/site package
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFile, stat} from 'node:fs/promises';
+          const root = 'dist/site/';
+          for (const page of ['index.html', '404.html', 'invoice-generator/index.html',
+              'workspace/index.html', 'workspace/invoice-generator/index.html']) {
+            assert.ok((await stat(root + page)).isFile(), page);
+            assert.match(await readFile(root + page, 'utf8'), /name="robots" content="noindex,nofollow"/, page);
+          }
+          const headers = await readFile(root + '_headers', 'utf8');
+          assert.match(headers, /^\s*X-Robots-Tag: noindex, nofollow$/m);
+          assert.match(headers, /^\s*Content-Security-Policy: .*connect-src 'none';.*form-action 'none';/m);
+          assert.doesNotMatch(await readFile(root + 'robots.txt', 'utf8'), /^\s*Sitemap:/im);
+          for (const [path, signature] of [
+            ['invoice-templates/word/invoice-classic.docx', '504b0304'],
+            ['invoice-templates/excel/invoice-template.xlsx', '504b0304'],
+            ['invoice-templates/pdf/printable-a4.pdf', '25504446'],
+          ]) {
+            const bytes = await readFile(root + path);
+            assert.ok(bytes.length > 4, path);
+            assert.equal(bytes.subarray(0, 4).toString('hex'), signature, path);
+          }
+          console.log('Real dist/site: public and workspace entry files, 404, noindex, CSP and DOCX/XLSX/PDF signatures passed.');
+          NODE
+      - name: Build SEO and route fixtures
+        run: npm run build:site-preview
+      - name: Verify static routes, downloads and SEO rules
+        run: |
+          node scripts/audit-page-routing.mjs
+          node scripts/seo-preflight.mjs
+      - name: Check the live homepage and workspace entry read-only
+        run: |
+          for path in / /workspace/invoice-generator/; do
+            status="$(curl --disable --fail --silent --show-error --proto '=https' \
+              --retry 1 --retry-delay 5 --connect-timeout 5 --max-time 10 \
+              --output /dev/null --write-out '%{http_code}' \
+              "https://business-document-studio.pages.dev$path")"
+            if [ "$status" != 200 ]; then
+              echo "Expected HTTP 200 from $path; received $status." >&2
+              exit 1
+            fi
+            echo "$path HTTP 200"
+          done
