@@ -1,3 +1,4 @@
+import * as documentStore from "./document-store.mjs";
 import {canStartReplacement} from "./core/formal-replacement.mjs";
 import {replacementWritesEnabled,saveReplacementDraft,reviewReplacementIssue,issueReplacement} from "./replacement-store.mjs";
 import {mountCompanyBrands} from "./company-brand-ui.mjs";
@@ -13,12 +14,13 @@ import {changeWork} from "./document-store.mjs";
 import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {parseDocumentBackup} from "./core/document-backup.mjs";
-import {tx as workspaceTx,listDocuments,saveDocument,assignAndSaveNumber,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,readWorkspaceTheme,saveWorkspaceTheme,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
+import {tx as workspaceTx,listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,readWorkspaceTheme,saveWorkspaceTheme,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
 import {cleanDocument,conversionTargets,contactFields,contactText} from "./core/documents.mjs";
 import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
 import {invoice,dueDate} from "./core/calculations.mjs";
 import {makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx} from "./exports.mjs";
+function assignNumberSafely(...args){if(typeof documentStore.assignAndSaveNumber!=="function")throw Error("Workspace files are from different versions. Reload the latest workspace; saved data has not been removed.");return documentStore.assignAndSaveNumber(...args)}
 const $=id=>document.getElementById(id), ids=["kind","currency","style","business","customer","number","issueDate","dueDate","discount","shipping","shippingRate","notes"];
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 const contactIds=Object.keys(contactFields);
@@ -317,7 +319,7 @@ readWorkspaceTheme().then(applyTheme,e=>status("Theme preference was unavailable
 async function documentAction(fn,feedback=docMessage){if(documentBusy)return;documentBusy=true;syncThemeButton();feedback("");render();try{await fn()}catch(e){feedback(e.message)}finally{documentBusy=false;syncThemeButton();render()}}
 $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)documentAction(refreshDocuments)});
 $("saveDocument").onclick=()=>documentAction(async()=>{activeDocument=await saveDocument(read(),activeDocument);await refreshDocuments();openDocument(activeDocument);docMessage("Document saved on this device.")});
-$("assignNumber").onclick=()=>documentAction(async()=>{const r=await assignAndSaveNumber(read(),activeDocument);openDocument(r);docMessage("Number "+r.document.number+" assigned; draft saved on this device.");await refreshDocuments()});
+$("assignNumber").onclick=()=>documentAction(async()=>{const r=await assignNumberSafely(read(),activeDocument);openDocument(r);docMessage("Number "+r.document.number+" assigned; draft saved on this device.");await refreshDocuments()});
 $("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
 $("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});docMessage("New unsaved document.")};
 $("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");const copiesIssuedInvoice=activeDocument.kind==="invoice"&&(activeDocument.status==="issued"||Boolean(activeDocument.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance."+($("suggestedNote")&&proposalSource&&$("suggestedNote").value!==proposalSource.document.notes?" Any proposed note will be left out. Download it before switching.":""):"Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent copy created. Assign a new number.")});

@@ -1,3 +1,4 @@
+import * as documentStore from "./document-store.mjs";
 import {logoEditor} from "./logo-editor.mjs";
 import {presetFor} from "./core/industry-presets.mjs";
 import {saveContractorDeposit} from "./document-store.mjs";
@@ -5,10 +6,11 @@ import {depositRows} from "./core/advance-payment.mjs";
 import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {canonicalIndustry,industryTargets} from "./core/industry-workflow.mjs";
-import {continueProgress,listDocuments,saveIndustry,assignAndSaveNumber,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
+import {continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
 import {profiles,industryRoutes} from "./core/industry-config.mjs";
 import {compileIndustry,industryRows} from "./core/industry.mjs";
 import {downloadStructured} from "./structured-export.mjs";
+function assignNumberSafely(...args){if(typeof documentStore.assignAndSaveNumber!=="function")throw Error("Workspace files are from different versions. Reload the latest workspace; saved data has not been removed.");return documentStore.assignAndSaveNumber(...args)}
 const $=id=>document.getElementById(id),v=id=>$(id).value,today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
 function field(label,key,value="",type="text"){const l=el("label",label),i=el("input");i.dataset.key=key;i.value=value;i.maxLength=type==="text"?500:25;if(type==="date")i.type="date";else if(type!=="text")i.inputMode="decimal";l.append(i);return l}
@@ -136,7 +138,7 @@ $("indNextPeriod").onclick=()=>action(async()=>{
  const date=today()<active.document.issueDate?active.document.issueDate:today();
  const next=await continueProgress(active,date);applyRecord(next);await refresh();message("Next billing period draft created.");
 });
-$("indAssignNumber").onclick=()=>action(async()=>{const r=await assignAndSaveNumber(read(),active,true);applyRecord(r);message("Number "+r.document.number+" assigned; draft saved on this device.");await refresh()});
+$("indAssignNumber").onclick=()=>action(async()=>{const r=await assignNumberSafely(read(),active,true);applyRecord(r);message("Number "+r.document.number+" assigned; draft saved on this device.");await refresh()});
 $("indSave").onclick=()=>action(async()=>{active=await saveIndustry(read(),active);applyRecord(active);await refresh();message("Industry document saved.")});
 $("indOpen").onclick=()=>action(async()=>{const id=$("indSaved").value;if(!confirm("Replace current editor contents? Unsaved edits will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved industry document.");applyRecord(r);message("Industry document opened.")});
 $("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};
