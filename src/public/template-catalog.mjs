@@ -1,6 +1,13 @@
 const root=document.querySelector("[data-template-catalog]");
 if(root){
- const input=root.querySelector("#bds-catalog-search");
+ // The isolated public build stays static and has no form controls.
+ // This same-origin script runs only on the single-site catalog.
+ const slot=root.querySelector("[data-bds-search-slot]");
+ const input=document.createElement("input");
+ input.type="search";
+ input.id="bds-catalog-search";
+ input.placeholder="Search, e.g. plumbing or rent";
+ slot.replaceWith(input);
  const clear=root.querySelector("#bds-catalog-clear");
  const controls=root.querySelector(".bds-catalog-controls");
  const cards=[...root.querySelectorAll("[data-bds-template]")];
