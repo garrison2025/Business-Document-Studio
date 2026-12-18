@@ -7,7 +7,7 @@ test("additional core pages have real task-specific fictional samples and blank 
  const row=(p,k)=>priorityDocument(p,true).rows.find(r=>r[0]===k)?.[1];
  assert.equal(row("/cash-receipt/","Change returned"),"10.00");
  assert.equal(row("/credit-note/","Remaining creditable amount"),"700.00");
- assert.equal(row("/sales-receipt/","Amount received"),"USD 66.00");
+ assert.equal(priorityDocument("/sales-receipt/",true).totals.find(r=>r[0]==="Amount received")[1],"USD 66.00");
  assert.equal(priorityDocument("/delivery-note/",true).items[1].at(-1),"1");
  assert.deepEqual(priorityDocument("/purchase-order/",true).totals.at(-1),["Total","USD 125.00"]);
  assert.deepEqual(priorityDocument("/proforma-invoice/",true).totals.at(-1),["Total","USD 125.00"]);
