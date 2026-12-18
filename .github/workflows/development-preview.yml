@@ -42,6 +42,7 @@ jobs:
           path: .compat/v4
           persist-credentials: false
       - run: npm --prefix .compat/v4 run build
+      - run: node scripts/build-formal-replacement-pause.mjs
       - name: Check explicit V4/V5 opt-in, rollback and two-tab issuance
         env:
           BDS_LEGACY_DIST: .compat/v4/dist/site

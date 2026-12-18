@@ -210,6 +210,13 @@ $("currency").addEventListener("change",fillLibrary);$("libraryPanel").addEventL
 
 
 function docDirty(){try{return !!activeDocument&&JSON.stringify(cleanDocument(read()))!==JSON.stringify(activeDocument.document)}catch{return true}}
+// Review text is not saved with the invoice. A download request does not prove a file was kept.
+function hasProposedNoteEdits(){
+ return Boolean(proposalSource && $("suggestedNote") && $("suggestedNote").value !== proposalSource.document.notes);
+}
+function proposedNoteWarning(){
+ return hasProposedNoteEdits() ? " Your proposed note is separate from this invoice. Download it before leaving if you need it." : "";
+}
 function updateNoteProposal(){
  if(!$("noteProposal"))return; // Older cached markup has no correction controls.
  const source=eligibleOriginal(activeDocument)?activeDocument:null;
@@ -334,8 +341,8 @@ readWorkspaceTheme().then(applyTheme,e=>status("Theme preference was unavailable
 async function documentAction(fn,feedback=docMessage){if(documentBusy)return;documentBusy=true;syncThemeButton();feedback("");render();try{await fn()}catch(e){feedback(e.message)}finally{documentBusy=false;syncThemeButton();render()}}
 $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)documentAction(refreshDocuments)});
 $("saveDocument").onclick=()=>documentAction(async()=>{activeDocument=await saveDocument(read(),activeDocument);await refreshDocuments();openDocument(activeDocument);docMessage("Document saved on this device.")});
-$("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
-$("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});docMessage("New unsaved document.")};
+$("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."+proposedNoteWarning()))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
+$("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."+proposedNoteWarning()))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});docMessage("New unsaved document.")};
 $("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");const copiesIssuedInvoice=activeDocument.kind==="invoice"&&(activeDocument.status==="issued"||Boolean(activeDocument.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance."+($("suggestedNote")&&proposalSource&&$("suggestedNote").value!==proposalSource.document.notes?" Any proposed note will be left out. Download it before switching.":""):"Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent copy created. Assign a new number.")});
 $("convertDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const kind=$("convertTarget").value;if(!confirm("Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded."))return;const r=await deriveDocument(activeDocument,kind,today());await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")});
 $("deleteDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||!confirm("Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")});
@@ -471,7 +478,7 @@ $("autoSave").addEventListener("change",()=>{
 });
 window.addEventListener("beforeunload",e=>{
  // A failed auto-save switches itself off, but the active draft may still have unsaved edits.
- if(($("autoSave").checked||activeDocument?.id===autoSaveInterruptedId)&&(autoSaving||docDirty())){e.preventDefault();e.returnValue=""}
+ if(hasProposedNoteEdits()||(($("autoSave").checked||activeDocument?.id===autoSaveInterruptedId)&&(autoSaving||docDirty()))){e.preventDefault();e.returnValue=""}
 });
 
 function updateQuoteControls(){

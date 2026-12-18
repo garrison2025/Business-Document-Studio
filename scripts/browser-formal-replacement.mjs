@@ -7,6 +7,9 @@ const engines={chromium:[chromium,"chromium_headless_shell-1194/chrome-linux/hea
  firefox:[firefox,"firefox-1495/firefox/firefox",1440],
  webkit:[webkit,"webkit-2215/pw_run.sh",390]};
 const engine=process.argv[2]??"chromium",[runner,bin,width]=engines[engine],candidate=resolve("dist/site"),baseline=resolve(process.env.BDS_LEGACY_DIST??"../bds-g02-formal-00d9-baseline-dist/dist/site");
+const paused=resolve("dist/formal-replacement-pause/site");
+assert.match(await readFile(paused+"/workspace/replacement-store.mjs","utf8"),/export const replacementWritesEnabled=false/);
+assert.equal(await readFile(paused+"/_headers","utf8"),await readFile(candidate+"/_headers","utf8"),"Rollback must keep production security and indexing settings");
 const headers=Object.fromEntries((await readFile(candidate+"/_headers","utf8")).trim().split("\n").slice(1).map(line=>{const i=line.indexOf(":");return[line.slice(0,i).trim(),line.slice(i+1).trim()]}));
 let mode="legacy";
 const server=createServer(async(req,res)=>{
@@ -14,10 +17,9 @@ const server=createServer(async(req,res)=>{
   const pathname=new URL(req.url,"http://local.invalid").pathname.replace(/\/$/,"/index.html");
   const stale={oldDocument:"/workspace/document-store.mjs",oldTracker:"/workspace/tracker.mjs",
    oldBackup:"/workspace/core/document-backup.mjs",oldTrackerStore:"/workspace/tracker-store.mjs"};
-  const root=mode==="legacy"||stale[mode]===pathname?baseline:candidate,file=resolve(root,"."+pathname);
+  const root=mode==="paused"?paused:mode==="legacy"||stale[mode]===pathname?baseline:candidate,file=resolve(root,"."+pathname);
   if(!file.startsWith(root+"/"))throw Error("invalid path");
-  let data=await readFile(file);
-  if(mode==="paused"&&pathname==="/workspace/replacement-store.mjs")data=data.toString().replace("export const replacementWritesEnabled=true","export const replacementWritesEnabled=false");
+  const data=await readFile(file);
   res.writeHead(200,{...headers,"Cache-Control":"no-store","Content-Type":{".html":"text/html; charset=utf-8",".css":"text/css",".mjs":"text/javascript"}[extname(file)]??"application/octet-stream"}).end(data);
  }catch{res.writeHead(404,headers).end();}
 });
