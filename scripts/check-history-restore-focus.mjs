@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+
+export async function checkHistoryRestoreFocus(browser,base){
+ const cases=[
+  {route:"/workspace/invoice-generator/",panel:"documentPanel",number:"number",business:"business",customer:"customer",notes:"notes",price:'#items [data-key="price"]',description:'#items [data-key="description"]',save:"saveDocument",status:"documentStatus",saved:"savedDocument",history:"historyVersion",restore:"restoreRevision",savedText:"Document saved on this device.",restoredText:"Historical version restored as revision 2."},
+  {route:"/workspace/invoice/hvac/",panel:"indLibrary",number:"indNumber",business:"indBusiness",customer:"indCustomer",notes:"indNotes",price:'#indLines [data-key="price"]',description:'#indLines [data-key="description"]',save:"indSave",status:"indLibraryStatus",saved:"indSaved",history:"indHistory",restore:"indRestore",savedText:"Industry document saved.",restoredText:"Industry revision restored."}
+ ];
+ for(const width of [320,390])for(const f of cases){
+  const context=await browser.newContext({viewport:{width,height:844}}),page=await context.newPage();
+  const byId=id=>page.locator("#"+id);
+  const live=text=>byId(f.status).getByText(text,{exact:true}).waitFor();
+  const stored=()=>page.evaluate(()=>import("/workspace/document-store.mjs").then(m=>m.listDocuments()));
+  const ledger=()=>page.evaluate(()=>import("/workspace/tracker-store.mjs").then(m=>m.allInvoices()));
+  const focused=id=>page.waitForFunction(id=>document.activeElement?.id===id,id);
+  try{
+   assert.equal((await page.goto(base+f.route)).status(),200);
+   await byId(f.panel).locator(":scope > summary").click();
+   for(const [id,value] of [[f.number,"SYNTHQA-HISTORY"],[f.business,"Synthetic Business"],[f.customer,"Synthetic Client"],[f.notes,"Original revision notes"]])await byId(id).fill(value);
+   await page.locator(f.description).first().fill("Synthetic service");
+   const price=page.locator(f.price).first(),button=byId(f.restore);
+   await price.fill("31.25");await byId(f.save).click();await live(f.savedText);
+   await byId(f.notes).fill("Later revision notes");await price.fill("62.50");await byId(f.save).click();await live(f.savedText);
+   const identity=await byId(f.saved).inputValue(),before=await stored();
+   assert.ok(identity);assert.equal(before.length,1);assert.equal(before[0].id,identity);assert.equal(before[0].revision,1);
+   await byId(f.history).selectOption("0");
+   await page.evaluate(()=>document.fonts.ready);
+   const overflow=()=>page.evaluate(()=>Math.max(0,document.documentElement.scrollWidth-innerWidth));
+   const beforeOverflow=await overflow();
+   const confirmRestore=async accept=>{
+    await button.focus();await focused(f.restore);
+    const confirmation=page.waitForEvent("dialog"),activation=page.keyboard.press("Enter");
+    const dialog=await confirmation;assert.match(dialog.message(),/restore.*revision/i);
+    if(accept)await dialog.accept();else await dialog.dismiss();
+    await activation;
+   };
+   await confirmRestore(false);await focused(f.restore);
+   assert.equal(await byId(f.history).inputValue(),"0");
+   assert.equal(await byId(f.notes).inputValue(),"Later revision notes");
+   assert.equal(await price.inputValue(),"62.50");assert.deepEqual(await stored(),before);
+   await confirmRestore(true);await live(f.restoredText);await focused(f.history);
+   assert.equal(await byId(f.notes).inputValue(),"Original revision notes");
+   assert.equal(await price.inputValue(),"31.25");
+   const after=await stored();assert.equal(after.length,1);assert.equal(after[0].id,identity);
+   assert.equal(after[0].revision,2);assert.equal(after[0].status,"draft");
+   const history=after[0].industryHistory??after[0].history;
+   assert.deepEqual(history.map(h=>h.revision).sort(),[0,1]);
+   assert.deepEqual(await ledger(),[]);
+   assert.ok(await overflow()<=beforeOverflow, f.route+" history restore must not add horizontal overflow at "+width+"px");
+  }finally{await context.close();}
+ }
+}
