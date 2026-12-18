@@ -63,3 +63,9 @@ test("PDF embeds both font faces with Unicode extraction maps and escapes WinAns
  assert.throws(()=>makePdf({...d,business:"Łódź 中文"},s),/Print \/ Save PDF/);
  const f=pdfCheck(makeBlankInvoicePdf({paper:"a4"}));assert.match(f.text,/\/AcroForm/);assert.equal((f.text.match(/\/FontFile2 \d+ 0 R/g)||[]).length,2);
 });
+
+test("PDF includes optional party details and PO reference",()=>{
+ const document={kind:"invoice",style:"classic",number:"QA-001",business:"Example Studio",customer:"Example Customer",businessAddress:"1 Test Street",customerAddress:"2 Test Avenue",businessContact:"example@example.invalid",purchaseOrderNumber:"00042",issueDate:"2026-12-01",dueDate:"2026-12-31",currency:"USD",lines:[{description:"Service",quantity:"1",price:"10",taxRate:"0"}],discount:"0",shipping:"0",shippingRate:"0",notes:""};
+ const pdf=Buffer.from(makePdf(document,{gross:["10.00"],subtotal:"10.00",tax:"0.00",total:"10.00"})).toString("latin1");
+ for(const value of ["1 Test Street","2 Test Avenue","example@example.invalid","00042"])assert.ok(pdf.includes(value),value);
+});

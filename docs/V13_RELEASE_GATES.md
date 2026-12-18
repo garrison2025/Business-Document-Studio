@@ -123,3 +123,15 @@ are demonstrated. No live sitemap is emitted and no canonical host is presumed.
 4. Verify real Microsoft Word/Excel and Google Docs/Sheets compatibility and live
    browser/field performance rather than treating package structure or lab metrics
    as complete release acceptance.
+
+## Optional Quick Create party details and spreadsheet presentation
+Added document-scoped business/customer addresses and contacts and purchase-order/reference
+to Quick Create invoice, estimate and quote. Old saved documents omit empty optional fields
+and require no migration. Present values survive draft, revision, conversion and history,
+and are included in live preview, print, PDF, Word and both XLSX exports. Name-only
+shortcuts clear the prior party details when changing parties; the payment tracker still
+stores names and amounts, not the full document, so save the full document in its library.
+No new routes, backend, external calls or indexing change. Styled spreadsheet cells use
+explicit currency precision and retain the existing formula coordinates and exact caches.
+Desktop Office and native visual acceptance of the revised files remain open; do not
+promote indexing or commercial release on the basis of automated tests alone.

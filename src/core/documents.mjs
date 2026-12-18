@@ -1,3 +1,4 @@
+import {cleanDetails} from "./document-details.mjs";
 import {isDocumentStyle} from "./invoice-styles.mjs";
 import {logoData} from "./document-logo.mjs";
 import {quoteLocked,assertQuoteConversion} from "./quote-lifecycle.mjs";
@@ -19,6 +20,7 @@ function cleanDocument(input){
   return row;
  });
  if(input.logo!==undefined){logoData(input.logo);d.logo=input.logo}
+ Object.assign(d,cleanDetails(input));
  calculate(d);return d;
 }
 function calculate(d){return invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp:prec[d.currency]})}

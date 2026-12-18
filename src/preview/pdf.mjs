@@ -1,3 +1,4 @@
+import {detailRows} from "../core/document-details.mjs";
 import {documentStyle} from "../core/invoice-styles.mjs";
 import {safePdfText,escapePdfText,installPdfFonts} from "./pdf-fonts.mjs";
 function makePdf(doc,snapshot,{paper="letter",logoPixels=null}={}){
@@ -26,7 +27,7 @@ function makePdf(doc,snapshot,{paper="letter",logoPixels=null}={}){
   }else line(title,18,true);
   if(first){
    if(image){const scale=Math.min(1,108/image.width,54/image.height),w=(image.width*scale).toFixed(2),h=(image.height*scale).toFixed(2);lines.push("q "+w+" 0 0 "+h+" "+M+" "+(y-Number(h))+" cm /Logo Do Q");y-=Number(h)+10;}
-   const metadata=["Document: "+doc.number,"From: "+doc.business,"To: "+doc.customer,
+   const metadata=["Document: "+doc.number,"From: "+doc.business,"To: "+doc.customer,...detailRows(doc).map(([label,value])=>label+": "+value),
     "Issue date: "+doc.issueDate+"   "+(doc.kind==="invoice"?"Due: ":"Valid until: ")+doc.dueDate,"Currency: "+doc.currency];
    for(const value of metadata)for(const l of wrap(value,max)){ensure(16);line(l);}
    ensure(20);y-=8;
