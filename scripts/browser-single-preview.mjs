@@ -39,13 +39,26 @@ try{
   assert.equal(publicResponse.status(),200,path);
   assert.equal(publicResponse.headers()["x-robots-tag"],"noindex, nofollow",path);
   assert.match(publicResponse.headers()["content-security-policy"],/connect-src 'none'/);
-  assert.equal(await p.locator("script").count(),0,path);
+  if(path==="/invoice-templates/"){
+   assert.deepEqual(await p.locator("script").evaluateAll(s=>s.map(x=>x.getAttribute("src"))),["/template-catalog.mjs"]);
+   const search=p.getByRole("searchbox",{name:"Search featured templates"});
+   await search.fill("plumbing");
+   assert.equal(await p.locator(".bds-catalog-card:visible").count(),1);
+   await p.getByRole("button",{name:"Receipt",exact:true}).click();
+   assert.equal(await p.locator(".bds-catalog-card:visible").count(),0);
+   await p.getByRole("button",{name:"Clear",exact:true}).click();
+   assert.equal(await p.locator(".bds-catalog-card:visible").count(),6);
+   const [word]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download blank Plumbing Estimate as Word"}).click()]);
+   assert.equal(await word.failure(),null);
+  }else assert.equal(await p.locator("script").count(),0,path);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(251, 248, 242)",path);
   const link=p.getByRole("link",{name:"Open in workspace",exact:true});
   const expected="/workspace"+path;
   assert.equal(await link.getAttribute("href"),expected,path);
   const response=await p.goto(base+expected);
   assert.equal(response.status(),200,expected);
   assert.equal(response.headers()["x-robots-tag"],"noindex, nofollow",expected);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(251, 248, 242)",expected);
   await p.locator("nav[aria-label='Workspace tools']").waitFor({state:"attached"});
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').first().getAttribute("href"),"/",expected);
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').filter({hasText:/^Back to this tool$/}).getAttribute("href"),path,expected);

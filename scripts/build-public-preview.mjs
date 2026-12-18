@@ -1,3 +1,4 @@
+import {featuredTemplates} from "../src/public/template-catalog-html.mjs";
 import {intentContent,specialistExample} from "../src/config/intent-content.mjs";
 import {plannedLinks} from "../src/config/planned-links.mjs";
 import {makeExampleInvoicePdf} from "../src/preview/example-invoice-pdf.mjs";
@@ -53,7 +54,7 @@ for(const p of pages){
  const fields=p.fields.length?'<section><h2>Industry details</h2><ul>'+p.fields.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul></section>':'';
  const charges=p.charges.length?'<section><h2>Available charge types</h2><ul>'+p.charges.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul></section>':'';
  const extra=priorityContent[p.path],task=taskContent[p.path];
- let extraHTML="";
+ let extraHTML="",catalogHTML="";
  if(extra){
   const data=priorityDocument(p.path,true),blank=priorityDocument(p.path,false);
   await writeFile(out+"/blank-template.docx",structuredDocx(blank));
@@ -82,6 +83,7 @@ for(const p of pages){
   const serviceGroups=[["Construction & trades",["contractor","construction","electrical","handyman","hvac","painting","plumbing","roofing"]],["Home & property services",["appliance-repair","cleaning","landscaping","lawn-care","moving-company","pest-control","tree-service"]],["Vehicles & transport",["auto-repair","car-rental","towing","trucking"]],["Professional & creative services",["consulting","freelance","graphic-design","hourly","photography","videography","web-development"]],["Hospitality, events & rentals",["catering","daycare","dj","hotel","musician","rental"]]];
   const seen=serviceGroups.flatMap(x=>x[1]);if(seen.length!==industries.length||new Set(seen).size!==industries.length||!industries.every(x=>seen.includes(x.path.split("/")[2])))throw Error("Incomplete industry directory");
   const industryHTML='<section class="group" id="by-industry"><h2>Browse invoice templates by industry</h2><p>Choose the industry for its own blank Word file, original example, fields and local generator. Download the blank file without entering personal details.</p><div class="industry-directory">'+serviceGroups.map(([name,slugs])=>'<details><summary>'+esc(name)+' <span>'+slugs.length+'</span></summary><div class="directory-list">'+slugs.map(slug=>{const x=industries.find(v=>v.path==="/invoice/"+slug+"/");return '<div><a href="'+esc(x.path)+'">'+esc(x.name)+'</a><a download href="'+esc(x.path+"blank-template.docx")+'">Blank DOCX</a></div>'}).join("")+'</div></details>').join("")+'</div></section>';
+  catalogHTML=featuredTemplates(new Set(pages.map(page=>page.path)),origin);
   extraHTML='<nav class="directory-jump" aria-label="Template categories"><a class="secondary" href="#by-format">By file format</a><a class="secondary" href="#by-industry">By industry</a><a class="secondary" href="/invoice-templates/word/">12 Word designs</a></nav>'+formatsHTML+industryHTML+extraHTML;
  }
  if(p.path==="/invoice-templates/pdf/"){
@@ -127,7 +129,7 @@ for(const p of pages){
    :p.path==="/invoice-templates/google-sheets/"
   ?'<div class="receipt-actions"><a class="primary" id="formula-workbook-download" download href="/invoice-templates/google-sheets/invoice-template.xlsx">Download formula XLSX</a>'+privateLink+'</div>'
   :privateLink+receiptActions;
- const body=breadcrumb(p)+'<section class="hero"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(p.description)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section><div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
+ const body=breadcrumb(p)+'<section class="hero'+(catalogHTML?' bds-catalog-intro':'')+'"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(p.description)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section>'+catalogHTML+'<div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
  await writeFile(out+"/index.html",shell(extra?.title||task?.title||title,p.description,body));
  if(p.source){
   const dir=priv+p.path;await mkdir(dir,{recursive:true});let h=await readFile(priv+"/"+p.source,"utf8");
