@@ -17,7 +17,7 @@ export function QuickMarkup({ publicTool, kind }: { publicTool?: string; kind: '
         <summary>{"Tools"}</summary>
         <nav aria-label={"Workspace tools"}>
           <a href={"/"}>{"Public tool directory"}</a>
-          {publicTool ? <a href={publicTool}>Back to this tool</a> : null}
+          <a id="desk-return-tool" href={publicTool || "/invoice-generator/"} hidden={!publicTool}>Back to this tool</a>
           <a href={"/workspace/"}>{"Quick Create"}</a>
           <a href={"/workspace/industry.html"}>{"Industry documents"}</a>
           <a href={"/workspace/settlements.html"}>{"Receipts & credit notes"}</a>
@@ -32,8 +32,8 @@ export function QuickMarkup({ publicTool, kind }: { publicTool?: string; kind: '
     <main className={"document-desk"} id={"main-content"} tabIndex={-1} inert aria-busy={"true"}>
       <div className={"heading"}>
         <div>
-          <p className="eyebrow">WORKSPACE / {kind.toUpperCase()}</p>
-          <h1>{title}</h1>
+          <p className="eyebrow" id="desk-kind-crumb">WORKSPACE / {kind.toUpperCase()}</p>
+          <h1 id="desk-kind-title">{title}</h1>
           
         </div>
         <div className={"desk-primary-wrap"}>
@@ -105,7 +105,7 @@ export function QuickMarkup({ publicTool, kind }: { publicTool?: string; kind: '
                 <input id={"customer"} maxLength={160} placeholder={"Customer name"} autoComplete={"off"} />
               </label>
               <label>{"Document number"}
-                <input id={"number"} maxLength={64} placeholder={"INV-001"} />
+                <input id={"number"} maxLength={64} placeholder={{ quick:"INV-001", invoice:"INV-001", estimate:"EST-001", quote:"QUO-001" }[kind]} />
               </label>
               <label>{"Issue date"}
                 <input id={"issueDate"} type={"date"} />

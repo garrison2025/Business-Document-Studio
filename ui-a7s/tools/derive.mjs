@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto"
 import {readFile,writeFile,copyFile,mkdir,readdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const paths=['','invoice-templates','workspace','workspace/invoice-generator','workspace/estimate-generator','workspace/quote-generator']
@@ -15,3 +16,4 @@ const css=(await readdir('dist/client/assets')).filter(x=>/^style-.*\.css$/.test
 assert.equal(css.length,1)
 await copyFile('dist/client/assets/'+css[0],'generated/framework.css')
 await copyFile('dist/island/library-island.mjs','generated/library-island.mjs')
+await writeFile("generated/library-index.sha256",createHash("sha256").update(await readFile("src/bds/library-index.json")).digest("hex")+"\n")

@@ -18,7 +18,7 @@ export function WorkspaceRail({ active }: { active?: Desk | 'library' }) {
     <a href="/" className="bds-studio-brand"><span aria-hidden="true">B</span><strong>Document<br />Studio</strong></a>
     <nav aria-label="Create documents">
       <h2>Create</h2>
-      {create.map(({key,label,href,mark}) => <a href={href} key={key} aria-current={active === key ? 'page' : undefined}><i aria-hidden="true">{mark}</i>{label}</a>)}
+      {create.map(({key,label,href,mark}) => <a href={href} key={key} data-desk-kind={key} aria-current={active === key ? 'page' : undefined}><i aria-hidden="true">{mark}</i>{label}</a>)}
     </nav>
     <nav aria-label="Workspace shortcuts">
       <h2>Workspace</h2>
