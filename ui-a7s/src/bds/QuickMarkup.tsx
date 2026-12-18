@@ -75,7 +75,7 @@ export function QuickMarkup({ publicTool, kind }: { publicTool?: string; kind: '
               <option>{"KWD"}</option>
             </select>
           </label>
-          <label>{"Preview style"}
+          <label>{"Document style"}
             <select id={"style"}>
               <option value={"classic"}>{"Classic"}</option>
               <option value={"modern"}>{"Modern"}</option>
