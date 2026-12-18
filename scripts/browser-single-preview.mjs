@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {invoiceStyles} from "../src/core/invoice-styles.mjs";
 import {createServer} from "node:http";
-import {readFile} from "node:fs/promises";
+import {readFile,mkdir} from "node:fs/promises";
 import {extname,resolve} from "node:path";
 import {chromium} from "playwright";
 const root=resolve("dist/site");
@@ -8,7 +10,7 @@ const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
 const headers=Object.fromEntries((await readFile(root+"/_headers","utf8")).trim().split("\n").slice(1).map(s=>{
  const i=s.indexOf(":");return [s.slice(0,i).trim(),s.slice(i+1).trim()];
 }));
-const type={".html":"text/html; charset=utf-8",".css":"text/css",".png":"image/png",".mjs":"text/javascript",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
+const type={".html":"text/html; charset=utf-8",".css":"text/css",".png":"image/png",".webp":"image/webp",".woff":"font/woff",".mjs":"text/javascript",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
 const server=createServer(async(req,res)=>{
  try{
   const p=new URL(req.url,"http://local").pathname.replace(/\/$/,"/index.html"),f=resolve(root,"."+p);
@@ -31,7 +33,7 @@ try{
   if(/SYNTHQA|Synthetic/i.test(u))leaked.push(u);
  });
  const warm={
-  tint:"rgb(242, 239, 231)",ink:"rgb(29, 28, 26)",muted:"rgb(92, 88, 82)",brand:"rgb(143, 36, 41)"
+  tint:"rgb(242, 239, 231)",ink:"rgb(29, 28, 26)",muted:"rgb(92, 88, 82)",brand:"rgb(157, 8, 12)"
  };
  async function checkScreenColors(where,selector,field,value){
   // Media state/disabled bindings can be updated before Chromium's next style pass.
@@ -44,12 +46,68 @@ try{
  }
  let samplesChecked=0,placeholdersChecked=0;
  await p.goto(base+"/");
+ await mkdir("artifacts/browser",{recursive:true});
+ for(const width of [320,390,768,1440,2048]){
+  await p.setViewportSize({width,height:900});
+  await p.locator("#stationery-directory-title").waitFor();
+  await p.evaluate(()=>document.fonts.ready);
+  await p.locator(".stationery-hero-image").evaluate(img=>img.decode());
+  assert.equal(await p.locator(".stationery-home main #tool-directory .tool").count(),70);
+  assert.equal(await p.locator(".stationery-home main #tool-directory .directory-nav a").count(),6);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"home overflow "+width);
+  assert.ok(await p.locator("#tool-directory").evaluate(e=>e.getBoundingClientRect().left>=20),"directory gutter");
+  assert.equal(await p.locator("#tool-directory .tool").first().evaluate(e=>getComputedStyle(e).borderRadius),"0px");
+  if(width===390||width===1440)await p.locator("#tool-directory").screenshot({path:"artifacts/browser/stationery-directory-"+width+".png"});
+ }
+ await p.setViewportSize({width:390,height:844});
+ await p.locator("#stationery-kind").selectOption("/workspace/quote-generator/");
+ assert.equal(await p.locator("#stationery-create").getAttribute("href"),"/workspace/quote-generator/");
  await p.getByRole("link",{name:"Open workspace",exact:true}).click();assert.equal(p.url(),base+"/workspace/");
  const rootMenu=p.locator(".workspace-menu > summary");await rootMenu.click();
  await p.getByRole("link",{name:"Public tool directory",exact:true}).click();assert.equal(p.url(),base+"/");
+ // Sample every visual family at real width boundaries. The full route
+ // inventory is independently checked below, not inferred from a sample.
+ for(const width of [320,390,768,1440]){
+  await p.setViewportSize({width,height:900});
+  for(const [name,path] of [
+   ["invoice-guide","/invoice-generator/"],["industry-guide","/invoice/hvac/"],
+   ["calculator-guide","/invoice-calculator/"],["receipt-guide","/sales-receipt/"],
+   ["template-library","/invoice-templates/"],["invoice-editor","/workspace/invoice-generator/"],
+   ["industry-editor","/workspace/invoice/hvac/"],["calculator-editor","/workspace/invoice-calculator/"],
+   ["receipt-editor","/workspace/sales-receipt/"],["style-picker","/workspace/invoice-templates/"],
+   ["tracker","/workspace/tracker.html"],["purchase-order","/workspace/purchase-order/"]
+  ]){
+   await p.goto(base+path);await p.evaluate(()=>document.fonts.ready);
+   const ui=await p.evaluate(()=>{
+    const heading=document.querySelector("main h1"),mark=document.querySelector(".stationery-brand>span"),nav=document.querySelector(".stationery-shell .stationery-button");
+    return {h1:heading&&getComputedStyle(heading).fontFamily,mark:mark&&getComputedStyle(mark).color,nav:nav&&getComputedStyle(nav).backgroundColor,h1s:document.querySelectorAll("main h1").length,overflow:document.documentElement.scrollWidth>innerWidth}
+   });
+   assert.match(ui.h1,/BDS Display/i,name+" "+width+" heading font");
+   assert.equal(ui.mark,"rgb(157, 8, 12)",name+" "+width+" mark");
+   assert.equal(ui.nav,ui.mark,name+" "+width+" action color");
+   assert.equal(ui.h1s,1,name+" "+width+" heading count");
+   assert.equal(ui.overflow,false,name+" "+width+" overflow");
+   if(name.endsWith("-guide")){
+    assert.equal(await p.locator(".hero").evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)",name+" "+width+" ruled hero");
+    assert.equal(await p.locator(".hero a.primary").first().evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(157, 8, 12)",name+" "+width+" tool CTA");
+   }
+   await p.screenshot({path:"artifacts/browser/stationer-"+name+"-"+width+".png"});
+  }
+ }
+ await p.setViewportSize({width:390,height:844});
+ await p.goto(base+"/invoice-generator/");
+ const more=p.getByText("More tools",{exact:true});
+ await more.press("Enter");
+ assert.equal(await p.getByRole("navigation",{name:"Document tool links"}).getByRole("link",{name:"Receipts",exact:true}).getAttribute("href"),"/receipt-generator/");
+ await more.press("Enter");
+ assert.equal(await p.getByRole("navigation",{name:"Document tool links",includeHidden:true}).isVisible(),false);
+ console.log("Stationer 12 families x 4 sizes; image/font/primary action/navigation checks passed.");
  for(const {path} of routes){
   const publicResponse=await p.goto(base+path);
   assert.equal(publicResponse.status(),200,path);
+  assert.equal(await p.locator(".stationery-shell .stationery-brand:visible").count(),1,path);
+  assert.equal(await p.locator('link[href="/a7s-ui/brand/stationer-tools.css"]').count(),1,path);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,path+" mobile overflow");
   assert.equal(publicResponse.headers()["x-robots-tag"],"noindex, nofollow",path);
   assert.match(publicResponse.headers()["content-security-policy"],/connect-src 'none'/);
   if(path==="/invoice-templates/"){
@@ -89,7 +147,7 @@ try{
    assert.deepEqual(await readFile(await word.path()),await readFile(root+"/estimate/plumbing/blank-template.docx"));
    await p.getByRole("button",{name:/Back to list/}).click();
   }else assert.equal(await p.locator("script").count(),0,path);
-  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(250, 248, 243)",path);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(249, 242, 233)",path);
   samplesChecked+=await checkScreenColors(path,".sample th","backgroundColor",warm.tint);
   await checkScreenColors(path,".sample th","color",warm.ink);
   const link=p.getByRole("link",{name:"Open in workspace",exact:true});
@@ -97,8 +155,10 @@ try{
   assert.equal(await link.getAttribute("href"),expected,path);
   const response=await p.goto(base+expected);
   assert.equal(response.status(),200,expected);
+  assert.equal(await p.locator(".stationery-shell .stationery-brand:visible").count(),1,expected);
+  assert.equal(await p.locator('link[href="/a7s-ui/brand/stationer-tools.css"]').count(),1,expected);
   assert.equal(response.headers()["x-robots-tag"],"noindex, nofollow",expected);
-  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(250, 248, 243)",expected);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(249, 242, 233)",expected);
   if(["/invoice-generator/","/estimate-generator/","/quote-generator/"].includes(path))assert.equal(await p.locator("#kind").inputValue(),path.slice(1).split("-")[0],expected+" initial document kind");
   await p.locator("nav[aria-label='Workspace tools']").waitFor({state:"attached"});
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').first().getAttribute("href"),"/",expected);
@@ -119,6 +179,7 @@ try{
  await p.locator("#main-content:not([inert])").waitFor();
  assert.equal(await checkScreenColors("invoice workbench","#paper th","backgroundColor","rgb(242, 239, 231)")>0,true);
  await p.emulateMedia({media:"print"});
+ assert.equal(await p.locator(".stationery-shell").isVisible(),false,"screen masthead must not print");
  await p.waitForFunction(()=>matchMedia("print").matches&&!matchMedia("screen").matches&&getComputedStyle(document.querySelector("#paper th")).backgroundColor==="rgb(32, 52, 73)",null,{timeout:5000});
  assert.equal(await checkScreenColors("invoice print","#paper th","backgroundColor","rgb(32, 52, 73)")>0,true);
  await p.emulateMedia({media:"screen"});
@@ -167,6 +228,53 @@ try{
  await p.goto(base+"/invoice-templates/");
  const [publicFile]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download Classic DOCX",exact:true}).click()]);
  assert.equal(publicFile.suggestedFilename(),"invoice-classic.docx");
+
+ // Genuine filled exports: all registered invoice styles, not the static Word directory.
+ const results={docx:new Set(),pdf:new Set()};
+ // Separate context per four designs avoids Chromium’s ten-download anti-spam limit.
+ for(let offset=0;offset<invoiceStyles.length;offset+=4){
+ const styleContext=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+ const stylePage=await styleContext.newPage();
+ try{
+  await stylePage.goto(base+"/workspace/invoice-templates/");
+  await stylePage.locator('[data-template="letterhead"]').click();
+  const startStyle=stylePage.getByRole("link",{name:"Create an invoice in this style"});
+  assert.equal(await startStyle.getAttribute("href"),"/workspace/invoice-generator/?design=letterhead");
+  await startStyle.click();
+  await stylePage.locator("#main-content:not([inert])").waitFor();
+  assert.equal(await stylePage.locator("#style").inputValue(),"letterhead");
+  assert.equal(await stylePage.locator("#style option").count(),12);
+  for(const [id,value] of [["business","Synthetic Release QA"],["customer","Renée García"],["number","SYNTHQA-STYLE"]])await stylePage.locator("#"+id).fill(value);
+  await stylePage.locator('#items [data-key="description"]').first().fill("Actual invoice content");
+  await stylePage.locator('#items [data-key="price"]').first().fill("93.50");
+  for(const style of invoiceStyles.slice(offset,offset+4)){
+   await stylePage.locator("#style").selectOption(style.id);
+   assert.equal(await stylePage.locator("#paper").evaluate((node,id)=>node.classList.contains(id),style.id),true);
+   assert.equal(await stylePage.locator("#totals dd").last().textContent(),"USD 93.50");
+   for(const ext of ["docx","pdf"]){
+    const [file]=await Promise.all([stylePage.waitForEvent("download",{timeout:12000}),stylePage.locator("#"+ext).click()]).catch(async error=>{throw Error(style.id+" "+ext+": "+await stylePage.locator("#status").textContent()+" / "+await stylePage.locator("#error").textContent(),{cause:error})});
+    assert.equal(file.suggestedFilename(),"SYNTHQA-STYLE."+ext);
+    const bytes=await readFile(await file.path());
+    assert.equal(bytes.subarray(0,ext==="pdf"?5:2).toString(),ext==="pdf"?"%PDF-":"PK");
+    assert.ok(bytes.includes("SYNTHQA-STYLE")&&bytes.includes("93.50"));
+    results[ext].add(createHash("sha256").update(bytes).digest("hex"));
+   }
+  }
+  if(offset+4>=invoiceStyles.length){
+  await stylePage.locator("#documentPanel > summary").click();
+  await stylePage.locator("#saveDocument").click();
+  await stylePage.waitForFunction(()=>document.querySelector("#documentStatus").textContent==="Document saved on this device.");
+  const stored=await stylePage.evaluate(()=>import("/workspace/document-store.mjs").then(x=>x.listDocuments()));
+  assert.equal(stored.find(x=>x.document.number==="SYNTHQA-STYLE").document.style,"print-friendly");
+  await stylePage.goto(base+"/workspace/quote-generator/?design=letterhead");
+  await stylePage.locator("#main-content:not([inert])").waitFor();
+  assert.deepEqual(await stylePage.locator("#style option").evaluateAll(o=>o.map(e=>e.value)),["classic","modern","minimal"]);
+  assert.equal(await stylePage.locator("#style").inputValue(),"classic");
+  }
+ }finally{await styleContext.close()}
+ }
+ assert.equal(results.docx.size,12);assert.equal(results.pdf.size,12);
+ console.log("All twelve selected, previewed, and exported true filled DOCX/PDF; new style persisted and quote remains on the original three.");
  await p.goto(base+"/invoice-generator/");
  await p.getByRole("link",{name:"Open in workspace",exact:true}).click();assert.equal(p.url(),base+"/workspace/invoice-generator/");
  await p.locator(".workspace-menu > summary").click();
