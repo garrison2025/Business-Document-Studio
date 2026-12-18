@@ -60,3 +60,16 @@ test("both Word export paths set section margins and cell shading explicitly",()
   for(const node of shading)assert.match(node,/ w:val="clear"/);
  }
 });
+
+test("filled Word exports keep only the displayed tax row with the final total",()=>{
+ for(const kind of ["invoice","quote","estimate"]){
+  for(const inclusive of [false,true]){
+   const source=inspect(makeDocx({...d,kind,inclusive},s))["word/document.xml"];
+   const rows=Array.from(source.matchAll(/<w:tr>.*?<\/w:tr>/g),m=>m[0]);
+   const tax=rows.findIndex(row=>row.includes(inclusive?"Tax (included)":"Tax (additional)"));
+   assert.ok(tax>0); assert.equal((rows[tax].match(/<w:keepNext\/>/g)||[]).length,2);
+   assert.match(rows[tax+1],/>Total<\/w:t>/);
+   assert.doesNotMatch(rows[tax-1]+rows[tax+1],/<w:keepNext\/>/);
+  }
+ }
+});
