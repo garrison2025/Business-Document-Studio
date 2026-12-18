@@ -21,7 +21,7 @@ const base="http://127.0.0.1:"+server.address().port;
 let browser;
 try{
  browser=await chromium.launch(process.env.BDS_CHROMIUM_PATH?{executablePath:process.env.BDS_CHROMIUM_PATH}:{});
- const ctx=await browser.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
+ const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"}),p=await ctx.newPage();
  const bad=[],errors=[],external=[],post=[],leaked=[];
  p.on("pageerror",e=>errors.push(e.message));
  p.on("response",r=>{if(r.status()>=400&&!r.url().endsWith("/favicon.ico"))bad.push(r.url())});
@@ -30,6 +30,19 @@ try{
   if(r.method()!=="GET"||r.postData())post.push(u);
   if(/SYNTHQA|Synthetic/i.test(u))leaked.push(u);
  });
+ const warm={
+  tint:"rgb(244, 232, 220)",ink:"rgb(37, 35, 35)",muted:"rgb(93, 84, 82)",brand:"rgb(180, 68, 15)"
+ };
+ async function checkScreenColors(where,selector,field,value){
+  // Media state/disabled bindings can be updated before Chromium's next style pass.
+  const colors=await p.locator(selector).evaluateAll(async(elements,what)=>{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   return elements.filter(x=>x.isConnected).map(x=>getComputedStyle(x)[what]);
+  },field);
+  for(const got of colors)assert.equal(got,value,where+" "+selector+" "+field);
+  return colors.length;
+ }
+ let samplesChecked=0,placeholdersChecked=0;
  await p.goto(base+"/");
  await p.getByRole("link",{name:"Open workspace",exact:true}).click();assert.equal(p.url(),base+"/workspace/");
  const rootMenu=p.locator(".workspace-menu > summary");await rootMenu.click();
@@ -52,6 +65,8 @@ try{
    assert.equal(await word.failure(),null);
   }else assert.equal(await p.locator("script").count(),0,path);
   assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(251, 248, 242)",path);
+  samplesChecked+=await checkScreenColors(path,".sample th","backgroundColor",warm.tint);
+  await checkScreenColors(path,".sample th","color",warm.ink);
   const link=p.getByRole("link",{name:"Open in workspace",exact:true});
   const expected="/workspace"+path;
   assert.equal(await link.getAttribute("href"),expected,path);
@@ -64,7 +79,23 @@ try{
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').filter({hasText:/^Back to this tool$/}).getAttribute("href"),path,expected);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,expected+" mobile overflow");
   for(const source of await p.locator("script[src]").evaluateAll(els=>els.map(x=>x.src)))assert.ok(source.startsWith(base+"/workspace/"),source);
+  placeholdersChecked+=await checkScreenColors(expected,".preview-empty","backgroundColor",warm.tint);
+  await checkScreenColors(expected,".preview-empty p","color",warm.muted);
+  await checkScreenColors(expected,".op-preview th","backgroundColor",warm.tint);
+  await checkScreenColors(expected,"button.primary:disabled","backgroundColor","rgb(238, 232, 224)");
+  await checkScreenColors(expected,"#copyResult:not(:disabled),body[data-format=word] #download-docx,body[data-format=pdf] #download-pdf,body[data-format=excel] #download-xlsx","backgroundColor",warm.brand);
+
  }
+ assert.ok(samplesChecked>30&&placeholdersChecked>30,"shared palette coverage fell unexpectedly");
+ console.log("Computed screen palette matched for "+samplesChecked+" public table cells and "+placeholdersChecked+" workspace placeholders.");
+ await p.setViewportSize({width:1440,height:900});
+ await p.goto(base+"/workspace/invoice-generator/");
+ await p.locator("#main-content:not([inert])").waitFor();
+ assert.equal(await checkScreenColors("invoice workbench","#paper th","backgroundColor",warm.tint)>0,true);
+ await p.emulateMedia({media:"print"});
+ await p.waitForFunction(()=>matchMedia("print").matches&&!matchMedia("screen").matches&&getComputedStyle(document.querySelector("#paper th")).backgroundColor==="rgb(32, 52, 73)",null,{timeout:5000});
+ assert.equal(await checkScreenColors("invoice print","#paper th","backgroundColor","rgb(32, 52, 73)")>0,true);
+ await p.emulateMedia({media:"screen"});
  await p.setViewportSize({width:320,height:540});
  for(const kind of ["purchase-order","delivery-note"]){
   await p.goto(base+"/workspace/"+kind+"/");
