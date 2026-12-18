@@ -481,14 +481,19 @@ function updateWorkControls(){
  if($("docWorkPanel").dataset.key!==key){
   $("docWorkPanel").dataset.key=key;
   for(const id of ["workNumber","workScope","workAssignee","workBy","workReference","changeDescription"])$(id).value="";
+  $("workChangeType").value="add";
+  $("workReduceTarget").replaceChildren(new Option("Choose original item",""),...q.document.lines.map((l,i)=>new Option((i+1)+". "+l.description,String(i))));
   $("workDate").value=today();$("changeQty").value="1";$("changeRate").value="0";$("changeTax").value="0";
   $("workChangeExport").replaceChildren(new Option("Select approved change",""),...(w?.changes||[]).map(x=>new Option(x.number,x.id)));
  }
  $("workStartFields").hidden=!["new","open"].includes(mode);$("workAssigneeWrap").hidden=mode!=="new";$("workChangeFields").hidden=mode!=="open";$("workEvidence").hidden=!["new","open"].includes(mode);
  $("workStart").hidden=mode!=="new";$("workAddChange").hidden=mode!=="open";$("workComplete").hidden=mode!=="open";$("workInvoice").hidden=mode!=="completed";$("workExport").hidden=!w;$("workChangeExport").hidden=!w?.changes.length;$("workExportChange").hidden=!w?.changes.length;
  for(const id of ["workStart","workAddChange","workComplete","workInvoice","workExport","workExportChange"])$(id).disabled=documentBusy;
+ const reducing=$("workChangeType").value==="reduce";
+ $("workReduceTargetWrap").hidden=!reducing;$("workReduceHelp").hidden=!reducing;
+ $("changeDescription").parentElement.hidden=reducing;$("changeTax").parentElement.hidden=reducing;
  $("workInfo").textContent=w?("Work order "+w.number+" · "+w.status+" · "+w.changes.length+" approved changes · "+q.document.currency+" "+calc(workProjection(q,w)).total):"No work order created.";
- $("workChanges").replaceChildren(...(w?.changes||[]).map(c=>{const p=document.createElement("li");p.textContent=c.number+" · "+c.scope+" · "+c.approval.date+" · "+c.approval.by;return p}));
+ $("workChanges").replaceChildren(...(w?.changes||[]).map(c=>{const p=document.createElement("li");p.textContent=c.number+" · "+(c.reduction?"Reduction · ":"")+c.scope+" · "+c.approval.date+" · "+c.approval.by;return p}));
 }
 const workEvidence=()=>({date:$("workDate").value,by:$("workBy").value,reference:$("workReference").value});
 function workAction(action,input){return documentAction(async()=>{
@@ -498,7 +503,10 @@ function workAction(action,input){return documentAction(async()=>{
  docMessage(action==="start"?"Work order created.":action==="change"?"Approved change order recorded.":action==="complete"?"Work completion recorded.":"Work-linked invoice draft created.");
 })}
 $("workStart").onclick=()=>workAction("start",{number:$("workNumber").value,scope:$("workScope").value,assignee:$("workAssignee").value,confirmation:workEvidence()});
-$("workAddChange").onclick=()=>workAction("change",{number:$("workNumber").value,scope:$("workScope").value,line:{description:$("changeDescription").value,quantity:$("changeQty").value,price:$("changeRate").value,taxRate:$("changeTax").value},confirmation:workEvidence()});
+function populateReduction(){const q=activeDocument,target=$("workReduceTarget").value;if(!q?.workOrder||target==="")return;const l=workProjection(q,q.workOrder).lines[Number(target)];if(l){$("changeQty").value=l.quantity;$("changeRate").value=l.price}}
+$("workChangeType").onchange=()=>{if($("workChangeType").value==="reduce")populateReduction();else {$("changeQty").value="1";$("changeRate").value="0";}updateWorkControls()};
+$("workReduceTarget").onchange=populateReduction;
+$("workAddChange").onclick=()=>{const reduce=$("workChangeType").value==="reduce",target=$("workReduceTarget").value;if(reduce&&target===""){docMessage("Choose an original item to reduce.");return;}workAction("change",{number:$("workNumber").value,scope:$("workScope").value,...(reduce?{reduction:{target:Number(target),quantity:$("changeQty").value,price:$("changeRate").value}}:{line:{description:$("changeDescription").value,quantity:$("changeQty").value,price:$("changeRate").value,taxRate:$("changeTax").value}}),confirmation:workEvidence()})};
 $("workComplete").onclick=()=>workAction("complete",{confirmation:workEvidence()});
 $("workInvoice").onclick=()=>workAction("invoice",{});
 function exportWork(change=false){try{const q=activeDocument,w=q?.workOrder,c=change?w?.changes.find(x=>x.id===$("workChangeExport").value):null;if(!w||change&&!c)throw Error("Select an approved change.");downloadStructured(workRows(q,c?.id),c?.number||w.number,"docx");docMessage("Work document generated locally.")}catch(e){docMessage(e.message)}}

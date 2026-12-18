@@ -2,7 +2,7 @@
 import {tx} from "./document-store.mjs";
 import * as backup from "./core/document-backup.mjs";
 const {makeDocumentBackup,parseDocumentBackup}=backup;
-function compatibleBackup(){if(backup.workspaceBackupCompatibility!==6)throw Error("Reload the latest workspace before preparing a backup. Saved data has not been removed.");}
+function compatibleBackup(){if(backup.workspaceBackupCompatibility!==7)throw Error("Reload the latest workspace before preparing a backup. Saved data has not been removed.");}
 import {eligibleOriginal,createCorrection,correctionContext} from "./core/correction-draft.mjs";
 import {openArchive,checkArchive,appendSnapshot} from "./core/sealed-note-archive.mjs";
 import {planMemoRestore,captureTrustedCheckpoint} from "./core/paired-restore.mjs";

@@ -111,3 +111,5 @@ main{padding-bottom:40px}
 .paper.letterhead{border-top:12px solid #274766}.paper.letterhead .paperhead{border-bottom:2px solid #274766;padding-bottom:16px}
 .paper.itemized td{border-bottom:1px solid #9aa8b7}.paper.itemized th{background:#e8edf2;color:#203449}
 .paper.print-friendly{border:1px solid #666;box-shadow:none}.paper.print-friendly th{background:white;color:black;border-block:1px solid black}
+
+#workChangeFields [hidden]{display:none!important}

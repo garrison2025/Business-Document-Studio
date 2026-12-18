@@ -7,7 +7,7 @@ import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
 import * as backup from "./core/document-backup.mjs";
 const {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings}=backup;
-function requireBackupV6(){if(backup.workspaceBackupCompatibility!==6)throw Error("Backup files are from different versions. Reload the latest workspace; saved data has not been removed.");}
+function requireBackupV7(){if(backup.workspaceBackupCompatibility!==7)throw Error("Backup files are from different versions. Reload the latest workspace; saved data has not been removed.");}
 import {openWorkspace as open} from "./workspace-db.mjs";
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
@@ -88,13 +88,13 @@ function snapshotStores(t,q,done){
  const w=t.objectStore("workspace");
  q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>done(documents,invoices,operations,{library,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})})))))));
 }
-function exportDocumentBackup(asOf){requireBackupV6();return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(makeDocumentBackup(documents,invoices,asOf,operations,workspace))))}
+function exportDocumentBackup(asOf){requireBackupV7();return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(makeDocumentBackup(documents,invoices,asOf,operations,workspace))))}
 function previewDocumentImport(raw,asOf){
- requireBackupV6();const incoming=parseDocumentBackup(raw,asOf);
+ requireBackupV7();const incoming=parseDocumentBackup(raw,asOf);
  return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace))));
 }
 function importDocumentBackup(raw,asOf){
- requireBackupV6();const incoming=parseDocumentBackup(raw,asOf);
+ requireBackupV7();const incoming=parseDocumentBackup(raw,asOf);
  return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>{
   const rows=mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace),before=makeDocumentBackup(documents,invoices,asOf,operations,workspace),w=t.objectStore("workspace");
   // Recovery snapshot and all imported rows are committed together or not at all.
