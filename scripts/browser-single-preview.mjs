@@ -31,7 +31,7 @@ try{
   if(/SYNTHQA|Synthetic/i.test(u))leaked.push(u);
  });
  const warm={
-  tint:"rgb(244, 232, 220)",ink:"rgb(37, 35, 35)",muted:"rgb(93, 84, 82)",brand:"rgb(180, 68, 15)"
+  tint:"rgb(242, 239, 231)",ink:"rgb(29, 28, 26)",muted:"rgb(92, 88, 82)",brand:"rgb(143, 36, 41)"
  };
  async function checkScreenColors(where,selector,field,value){
   // Media state/disabled bindings can be updated before Chromium's next style pass.
@@ -65,17 +65,16 @@ try{
    await p.getByRole("button",{name:/Back to list/}).click();
    assert.equal(await p.locator(".bds-file-list li").count(),6);
   }else assert.equal(await p.locator("script").count(),0,path);
-  if(path!=="/invoice-templates/")assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(251, 248, 242)",path);
-  else assert.equal(await p.locator(".bds-library-desk").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(250, 248, 243)",path);
-  samplesChecked+=await checkScreenColors(path,".sample th","backgroundColor",path==="/invoice-templates/"?"rgb(242, 239, 231)":warm.tint);
-  await checkScreenColors(path,".sample th","color",path==="/invoice-templates/"?"rgb(29, 28, 26)":warm.ink);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(250, 248, 243)",path);
+  samplesChecked+=await checkScreenColors(path,".sample th","backgroundColor",warm.tint);
+  await checkScreenColors(path,".sample th","color",warm.ink);
   const link=p.getByRole("link",{name:"Open in workspace",exact:true});
   const expected="/workspace"+path;
   assert.equal(await link.getAttribute("href"),expected,path);
   const response=await p.goto(base+expected);
   assert.equal(response.status(),200,expected);
   assert.equal(response.headers()["x-robots-tag"],"noindex, nofollow",expected);
-  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),["/invoice-templates/","/invoice-generator/","/estimate-generator/","/quote-generator/"].includes(path)?"rgb(250, 248, 243)":"rgb(251, 248, 242)",expected);
+  assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(250, 248, 243)",expected);
   if(["/invoice-generator/","/estimate-generator/","/quote-generator/"].includes(path))assert.equal(await p.locator("#kind").inputValue(),path.slice(1).split("-")[0],expected+" initial document kind");
   await p.locator("nav[aria-label='Workspace tools']").waitFor({state:"attached"});
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').first().getAttribute("href"),"/",expected);

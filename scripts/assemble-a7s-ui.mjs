@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, writeFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 // The source triplet (A7s routes, reproducible generated fragments, assets) is
@@ -42,4 +42,19 @@ export async function assembleA7s(stage){
  const picker=join(stage,'workspace/invoice-templates/index.html'),plain=await readFile(picker,'utf8')
  assert(/<body[^>]*>/.test(plain))
  await writeFile(picker,plain.replace('<body','<body class="bds-template-picker"').replace('</head>','<link rel="stylesheet" href="/a7s-ui/a7s-editorial-detail.css"><link rel="stylesheet" href="/a7s-ui/a7s-editorial.css"><link rel="stylesheet" href="/a7s-ui/a7s-template-picker.css"></head>'))
+ // The accepted preview also carried its screen-only palette through legacy
+ // pages. Apply CSS only: never replace their bodies or data/export engines.
+ const sharedLinks='<link rel="stylesheet" href="/a7s-ui/a7s-editorial-detail.css"><link rel="stylesheet" href="/a7s-ui/a7s-editorial.css">'
+ async function styleRemaining(directory){
+  for(const e of await readdir(directory,{withFileTypes:true})){
+   const f=join(directory,e.name);
+   if(e.isDirectory()){await styleRemaining(f);continue}
+   if(!e.isFile()||!e.name.endsWith('.html'))continue
+   const text=await readFile(f,'utf8')
+   if(text.includes('/a7s-ui/a7s-editorial.css'))continue
+   assert(text.includes('</head>'),f)
+   await writeFile(f,text.replace('</head>',sharedLinks+'</head>'))
+  }
+ }
+ await styleRemaining(stage)
 }
