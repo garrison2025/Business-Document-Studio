@@ -1,3 +1,4 @@
+import {nextDocumentNumber} from "./core/document-number.mjs";
 import {protectReplacementNumbers} from "./core/formal-replacement.mjs";
 import {recordDeposit,depositEvent,depositKey} from "./core/advance-payment.mjs";
 import {addTrackedEvent} from "./core/tracker.mjs";
@@ -25,6 +26,22 @@ function saveDocument(input,active=null){return tx(["documents"],"readwrite",(t,
  if(!active){const r=newDocument(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
  q(s.get(active.id),old=>{if(old?.industryInput)throw Error("Use industry workspace.");const r=reviseDocument(old,active.revision,input);q(s.put(r),()=>done(r))});
 })}
+// Explicit auto-number action saves the current draft and consumes its number
+// atomically. Both stores are locked across tabs; no counter is maintained outside backups.
+export function assignAndSaveNumber(input,active=null,industry=false){
+ return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+  const s=t.objectStore("documents"),invoices=t.objectStore("invoices");
+  const d=industry?canonicalIndustry(input).projection:input;
+  q(s.getAll(),docs=>q(invoices.getAll(),rows=>{
+   const previous=active?docs.find(r=>r.id===active.id):null;
+   if(active&&(!previous||previous.revision!==active.revision||previous.formalReplacement||!!previous.industryInput!==industry))throw Error("Reopen the current draft before assigning a number.");
+   const number=nextDocumentNumber(d,docs,rows),next={...input,number};
+   const record=industry?(active?reviseIndustry(previous,active.revision,next):newIndustry(next,crypto.randomUUID())):(active?reviseDocument(previous,active.revision,next):newDocument(next,crypto.randomUUID()));
+   if(record.priorProgressId)checkProgressContinuation(docs.find(r=>r.id===record.priorProgressId),record);
+   q(active?s.put(record):s.add(record),()=>done(record));
+  }));
+ });
+}
 function deriveDocument(active,target,date){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");

@@ -5,7 +5,7 @@ import {depositRows} from "./core/advance-payment.mjs";
 import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {canonicalIndustry,industryTargets} from "./core/industry-workflow.mjs";
-import {continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
+import {continueProgress,listDocuments,saveIndustry,assignAndSaveNumber,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
 import {profiles,industryRoutes} from "./core/industry-config.mjs";
 import {compileIndustry,industryRows} from "./core/industry.mjs";
 import {downloadStructured} from "./structured-export.mjs";
@@ -64,7 +64,7 @@ function controls(){
  $("indRestore").disabled=historySelect.disabled;
  $("indNextPeriod").disabled=busy||active?.status!=="issued"||!!active.voidInfo||active.industryInput.mode!=="progress";
  logo.controls();
- $("indSave").disabled=locked;
+ $("indSave").disabled=locked;$("indAssignNumber").disabled=locked||!!v("indNumber").trim()||!v("indBusiness").trim();
  $("indNew").disabled=busy;$("indOpen").disabled=busy;$("indSaved").disabled=busy;
  $("indCopy").disabled=busy||!active||changed;
  $("indDelete").disabled=locked||!active||!!active.sourceDocumentId||!!active.advancePayment;
@@ -136,6 +136,7 @@ $("indNextPeriod").onclick=()=>action(async()=>{
  const date=today()<active.document.issueDate?active.document.issueDate:today();
  const next=await continueProgress(active,date);applyRecord(next);await refresh();message("Next billing period draft created.");
 });
+$("indAssignNumber").onclick=()=>action(async()=>{const r=await assignAndSaveNumber(read(),active,true);applyRecord(r);message("Number "+r.document.number+" assigned; draft saved on this device.");await refresh()});
 $("indSave").onclick=()=>action(async()=>{active=await saveIndustry(read(),active);applyRecord(active);await refresh();message("Industry document saved.")});
 $("indOpen").onclick=()=>action(async()=>{const id=$("indSaved").value;if(!confirm("Replace current editor contents? Unsaved edits will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved industry document.");applyRecord(r);message("Industry document opened.")});
 $("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};

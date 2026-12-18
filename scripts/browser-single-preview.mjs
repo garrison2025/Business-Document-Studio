@@ -316,6 +316,24 @@ try{
   assert.deepEqual(await tab.evaluate(()=>import("/workspace/tracker-store.mjs").then(m=>m.allInvoices())),[]);
   console.log("Canceled switch and library refresh preserve pending writes; reload and DOCX/XLSX keep the correct HVAC draft and leave the ledger untouched.");
  }finally{await libraryDrafts.close()}
+ const numberContext=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const left=await numberContext.newPage(),right=await numberContext.newPage();
+  await Promise.all([left.goto(base+"/workspace/invoice-generator/"),right.goto(base+"/workspace/invoice-generator/")]);
+  for(const page of [left,right]){
+   await page.locator("#business").fill("Number Test Company");
+   await page.locator("#customer").fill("Fictional customer");
+   await page.locator("#documentPanel > summary").click();
+  }
+  await Promise.all([left.locator("#assignNumber").click(),right.locator("#assignNumber").click()]);
+  await Promise.all([left,right].map(page=>page.waitForFunction(()=>/^INV-00[12]$/.test(document.querySelector("#number").value))));
+  assert.deepEqual((await Promise.all([left,right].map(page=>page.locator("#number").inputValue()))).sort(),["INV-001","INV-002"]);
+  const industry=await numberContext.newPage();await industry.goto(base+"/workspace/invoice/hvac/");
+  await industry.locator("#indBusiness").fill("Number Test Company");await industry.locator("#indCustomer").fill("Fictional customer");
+  await industry.locator("#indLibrary > summary").click();await industry.locator("#indAssignNumber").click();
+  await industry.waitForFunction(()=>document.querySelector("#indNumber").value==="INV-003");
+  assert.equal(await industry.evaluate(()=>import("/workspace/document-store.mjs").then(m=>m.listDocuments()).then(x=>x.length)),3);
+ }finally{await numberContext.close()}
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
  console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}

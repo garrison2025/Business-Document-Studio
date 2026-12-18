@@ -14,15 +14,17 @@ Do not merge overlapping PRs independently.
 - Public About, Privacy, Terms and Contact links/pages; truthful preview status, grammar and directory spacing improvements.
 - Schema 6 for extended data; old backup versions remain readable. No advertising, API, server-side storage or new indexable pages enabled.
 - Build-time relative module resolution validation.
+- Explicit transaction-protected automatic numbering and draft save across generic/industry editors, covering existing histories and issued/void invoices.
+- Script-free public industry + format filtering, with links only to actual generated downloads and an empty-result message.
 
 ## Evidence
-Local node tests: 286 passed. Site preview builds 70 public and 70 workspace tool routes.
-Prior route/keyword/static SEO checks: 917 mappings, 161 download paths; 51 built modules and 149 resolved local imports in each clean build.
+Local node tests: 288 passed. Site preview builds 70 public and 70 workspace tool routes.
+Prior route/keyword/static SEO checks: 917 mappings, 176 download paths; 52 built modules and 150 resolved local imports in each clean build.
 Real-browser regression on this integrated candidate still requires CI.
 
 ## Remaining release gates
 - Full attachment storage/round-trip (safe rejection is not attachment support).
-- Automated document numbering/reservation, industry-specific adjustment workflow, comprehensive public directory filtering.
+- Industry-specific adjustment workflow. Existing manual drafts may still use arbitrary numbers; invoice issuance enforces uniqueness, auto-number allocation is transaction-protected.
 - Native Office and browser/device visual/interaction coverage including export pagination and all styles.
 - Live search-intent/SERP validation and final canonical/sitemap/indexability review.
 - Advertising isolation design and release validation; do not enable ads in a sensitive local-document workspace.
