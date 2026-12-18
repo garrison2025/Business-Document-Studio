@@ -1,3 +1,4 @@
+import {rasterDimensions,checkDecodedRaster} from "./core/raster-input.mjs";
 import {fileLimit,countLimit,documentLimit,pngLimits,fileBytes,makeAttachment} from "./core/attachments.mjs";
 import {encodeCanvasLogo} from "./core/document-logo.mjs";
 const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
@@ -6,10 +7,10 @@ async function prepare(file){
  const bytes=new Uint8Array(await file.arrayBuffer());
  if(file.type==="application/pdf")return makeAttachment(file.name,"application/pdf",bytes);
  if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw Error("Choose PNG, JPEG, WebP or PDF.");
- const png=bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71,jpg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255,webp=String.fromCharCode(...bytes.subarray(0,4))==="RIFF"&&String.fromCharCode(...bytes.subarray(8,12))==="WEBP";
- if(!png&&!jpg&&!webp)throw Error("File contents do not match a raster image.");
+ rasterDimensions(bytes,file.type);
  const image=await createImageBitmap(file);
  try{
+  checkDecodedRaster(image);
   const canvas=document.createElement("canvas"),factor=Math.min(1,1600/image.width,1600/image.height);
   canvas.width=Math.max(1,Math.floor(image.width*factor));canvas.height=Math.max(1,Math.floor(image.height*factor));
   canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);

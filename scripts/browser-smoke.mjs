@@ -440,6 +440,9 @@ try{
  const [ad]=await Promise.all([ap.waitForEvent("download"),ap.locator("#attachmentList").getByRole("button",{name:"Download"}).click()]);assert.deepEqual(await readFile(await ad.path()),pdfBytes);
  await ap.reload();await ap.locator("#documentPanel > summary").click();await ap.locator("#savedDocument").selectOption(aid);await ap.locator("#openDocument").click();await ap.waitForFunction(()=>document.querySelector("#attachmentList").textContent.includes("proof.pdf"));
  const png=await ap.evaluate(()=>{const c=document.createElement("canvas");c.width=c.height=12;c.getContext("2d").fillRect(0,0,12,12);return c.toDataURL().split(",")[1]});
+ const oversized=Buffer.from(png,"base64");oversized.writeUInt32BE(100000,16);
+ await ap.locator("#attachmentFile").setInputFiles({name:"oversized.png",mimeType:"image/png",buffer:oversized});await ap.waitForFunction(()=>document.querySelector("#attachmentStatus").textContent.includes("Resize it"));
+ assert.equal(await ap.locator("#attachmentList img").count(),0);
  await ap.locator("#attachmentFile").setInputFiles({name:"photo.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});await ap.waitForFunction(()=>document.querySelector("#attachmentList img")?.naturalWidth===12);
  const [ab]=await Promise.all([ap.waitForEvent("download"),ap.locator("#exportDocumentBackup").click()]);const backupBytes=await readFile(await ab.path()),attachmentBackup=JSON.parse(backupBytes);
  assert.equal(attachmentBackup.schemaVersion,8);assert.equal(attachmentBackup.documents.find(r=>r.id===aid).attachments.length,2);

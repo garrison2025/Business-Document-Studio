@@ -1,3 +1,4 @@
+import {rasterDimensions,checkDecodedRaster} from "./core/raster-input.mjs";
 import {mountAttachments} from "./attachments-ui.mjs";
 var attachmentPanel;
 import * as documentStore from "./document-store.mjs";
@@ -521,11 +522,10 @@ $("documentLogo").onchange=async()=>{
  if(!file)return;input.value="";
  try{
   if(file.size>2*1024*1024||!["image/png","image/jpeg","image/webp"].includes(file.type))throw Error("Select a PNG, JPEG, or WebP up to 2 MB.");
-  const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
-  const isPNG=bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71,isJPEG=bytes[0]===255&&bytes[1]===216&&bytes[2]===255,isWebP=String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
-  if(!isPNG&&!isJPEG&&!isWebP)throw Error("The selected file is not a supported raster image.");
+  rasterDimensions(new Uint8Array(await file.arrayBuffer()),file.type);
   const image=await createImageBitmap(file);
   try{
+   checkDecodedRaster(image);
    const factor=Math.min(1,320/image.width,160/image.height),canvas=document.createElement("canvas");
    canvas.width=Math.max(1,Math.floor(image.width*factor));canvas.height=Math.max(1,Math.floor(image.height*factor));
    canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);

@@ -22,15 +22,17 @@ Do not merge overlapping PRs independently.
 - Local draft attachments in generic and industry editors: PNG/JPEG/WebP re-encoded to PNG up to 1600 px, PDF original bytes downloadable only; max 1 MB/file, 3 MB/document, 5 files, SHA-256 integrity and per-document deduplication. Backup schema 8 includes record-level attachments; existing versions remain readable, tampered/nested attachment data rejected. No files uploaded, included in issued output, or copied to derived documents. Issued/locked records cannot edit attachments. PDF checks are format/signature checks, not malware scanning.
 - Old cached document-store builds no longer prevent editor loading when the numbering API is missing; a reload message is shown when invoking new functionality.
 
+- Raster input preflight guards all uploaded logos and attachments: exact PNG/JPEG/WebP format, 8192px edge and 24 MP ceiling before browser decode, animated PNG/WebP rejected; a secondary post-decode guard covers orientation changes. The legacy branding dimensions and attachment output cap are unchanged.
+
 ## Evidence
-Local node tests: 294 passed. Site preview builds 70 public and 70 workspace tool routes.
+Local node tests: 297 passed. Site preview builds 70 public and 70 workspace tool routes.
 Prior route/keyword/static SEO checks: 917 mappings, 176 download paths; 52 built modules and 150 resolved local imports in each clean build.
 Prior candidate (8b3de3c) passed the full GitHub CI including browser matrix, performance, Office package structure and PDF form round-trip. The new work reduction candidate requires its own CI.
 
 ## Remaining release gates
-- Attachment interaction regression in hosted CI and native-device testing; local Chromium runtime unavailable.
+- Attachment interaction passed in hosted Chromium smoke test for candidate 0d52e17 (run 50228119064); rerun with raster safety and verify native devices. Local Chromium runtime unavailable.
 - Industry-specific work order workflow beyond Quick Create quotes, if required. Existing manual drafts may still use arbitrary numbers; invoice issuance enforces uniqueness, auto-number allocation is transaction-protected.
-- Native Office and browser/device visual/interaction coverage including export pagination and all styles.
+- Microsoft Office and native-device visual/interaction validation remain; actual LibreOffice rendering verified all 81 static Word/Excel downloads (74 DOCX, 7 XLSX). The tracker initially split into 8 pages, including blank pages. New A3 landscape width-fit and repeated header renders it as two pages with all column labels, while preserving the formulas and 100 editable rows. Optional repeatable gate: python scripts/audit-office-render.py (soffice + PyMuPDF).
 - Live search-intent/SERP validation and final canonical/sitemap/indexability review.
 - Advertising isolation design and release validation; do not enable ads in a sensitive local-document workspace.
 - Confirm final production origin and deploy only after the applicable gates pass.
