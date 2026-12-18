@@ -7,7 +7,7 @@ import {trackerSummary,receiptRows,creditRows,previewTrackedCredit} from "./core
 import {parseBackup} from "./core/backup.mjs";
 import * as store from "./tracker-store.mjs";
 const {addCsvInvoices,recordEvent,importBackup,voidInvoice}=store;
-function allInvoices(){return typeof store.readWorkspaceInvoices==="function"?store.readWorkspaceInvoices():Promise.reject(Error("Workspace files are from different versions. Reload the latest workspace; saved data has not been removed."));}
+function allInvoices(){return store.workspaceDbVersion===9&&typeof store.readWorkspaceInvoicesV9==="function"?store.readWorkspaceInvoicesV9():Promise.reject(Error("Workspace files are from different versions. Reload the latest workspace; saved data has not been removed."));}
 const $=id=>document.getElementById(id), today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 let records=[],selected=null,shownDocument=null,busy=false,linkedContext=null,linkedGeneration=0,receiptGeneration=0;
 function el(tag,value,cls){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e}
@@ -47,7 +47,7 @@ function clearLinkedCredit(){
  if($("linkedCreditPanel")){$("linkedCreditPanel").hidden=true;$("linkedCreditItems").replaceChildren();$("linkedCreditStatus").textContent="";}
  if($("amount").readOnly)$("amount").value="";$("amount").readOnly=false;
 }
-function linkedRequests(){return [...$("linkedCreditItems").querySelectorAll("input")].filter(i=>i.value.trim()!==""&&i.value!=="0").map(i=>({id:i.dataset.lineId,quantity:i.value.trim()}))}
+function linkedRequests(){return [...$("linkedCreditItems").querySelectorAll("input")].filter(i=>i.value.trim()!==""&&!/^(?:0+(?:\.0*)?|\.0+)$/.test(i.value.trim())).map(i=>({id:i.dataset.lineId,quantity:i.value.trim()}))}
 function updateLinkedAmount(){
  invalidateTransaction();$("amount").value="";
  try{if(!linkedContext)throw Error("Load the original invoice first");const requests=linkedRequests();

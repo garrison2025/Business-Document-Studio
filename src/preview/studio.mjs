@@ -10,7 +10,8 @@ import {eligibleOriginal,correctionContext,createCorrection,checkCorrection,corr
 import {makeDocumentZip} from "./document-zip.mjs";
 import {makePdf} from "./pdf.mjs";
 import {logoData,encodeCanvasLogo} from "./core/document-logo.mjs";
-import {openWorkspace} from "./workspace-db.mjs";
+import * as workspaceDb from "./workspace-db.mjs";
+const openWorkspace=()=>typeof workspaceDb.openWorkspaceV9==="function"?workspaceDb.openWorkspaceV9():Promise.reject(Error("Reload the latest workspace; saved data has not been removed."));
 import {workRows,workProjection} from "./core/work-workflow.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 import {changeWork} from "./document-store.mjs";

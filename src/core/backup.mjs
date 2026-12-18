@@ -1,5 +1,6 @@
 import {replacementLink,protectReplacementNumbers} from "./formal-replacement.mjs";
 import {createTrackedInvoice,addTrackedEvent,voidTrackedInvoice} from "./tracker.mjs";
+export const trackerBackupCompatibility=2;
 const MAX_BYTES=10*1024*1024;
 function keys(r){return {businessKey:r.business.normalize("NFKC").toLowerCase(),numberKey:r.number.normalize("NFKC").toLowerCase()}}
 function id(v){if(typeof v!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))throw Error("Invalid backup ID");return v}

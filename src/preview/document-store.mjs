@@ -10,7 +10,8 @@ import {hasActiveProgressSuccessor,progressContinuation,checkProgressContinuatio
 import * as backup from "./core/document-backup.mjs";
 const {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings}=backup;
 function requireBackupV9(){if(backup.workspaceBackupCompatibility!==9)throw Error("Backup files are from different versions. Reload the latest workspace; saved data has not been removed.");}
-import {openWorkspace as open} from "./workspace-db.mjs";
+import * as workspaceDb from "./workspace-db.mjs";
+const open=()=>typeof workspaceDb.openWorkspaceV9==="function"?workspaceDb.openWorkspaceV9():Promise.reject(Error("Reload the latest workspace; saved data has not been removed."));
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
 export async function tx(names,mode,work){

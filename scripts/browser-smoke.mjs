@@ -249,6 +249,29 @@ try{
  await sp.locator("#eventKind").selectOption("credit-reversal");await sp.locator("#amount").fill("500");await sp.locator("#confirmed").check();await sp.locator("#record").click();await sp.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("1000.00"));
  await sp.goto(base+"/");await sp.locator("#documentPanel > summary").click();await sp.locator("#savedDocument").selectOption(voidDoc);await sp.locator("#openDocument").click();await sp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.match(await sp.locator("#documentInfo").textContent(),/Void/);assert.equal(await sp.locator("#pdf").isDisabled(),true);
  const [sb]=await Promise.all([sp.waitForEvent("download"),sp.locator("#exportDocumentBackup").click()]);const sbData=JSON.parse((await readFile(await sb.path())).toString());assert.equal(sbData.schemaVersion,9);assert.equal(sbData.invoices.find(x=>x.number==="LINKED-QA").events[0].linkedItems[0].quantity,"0.5");assert.equal(sbData.invoices.find(x=>x.number==="VOID-QA").status,"void");assert.equal(sbData.documents.find(x=>x.id===voidDoc).voidInfo.reason,"Cancelled order");assert.deepEqual(se,[]);await sc.close();
+ // Restore the actual schema-9 download into an empty browser workspace and
+ // verify the linked item history survives, not only the aggregate amount.
+ const linkedRestoreContext=await browser.newContext({viewport:{width:390,height:844}}),linkedRestorePage=await linkedRestoreContext.newPage(),linkedErrors=[];
+ linkedRestorePage.on("dialog",d=>d.accept());linkedRestorePage.on("pageerror",e=>linkedErrors.push(String(e)));
+ await linkedRestorePage.goto(base+"/");await linkedRestorePage.locator("#documentPanel > summary").click();
+ await chooseWorkspaceBackup(linkedRestorePage,{name:"linked-credit-workspace.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(sbData))});
+ await linkedRestorePage.waitForFunction(()=>document.querySelector("#backupImportStatus").textContent.includes("Backup imported"));
+ await linkedRestorePage.goto(base+"/tracker.html");await linkedRestorePage.locator("#search").fill("LINKED-QA");await linkedRestorePage.getByRole("button",{name:"View ledger"}).click();
+ assert.match(await linkedRestorePage.locator("#detailBalance").textContent(),/1000.00/);
+ await linkedRestorePage.getByRole("button",{name:"Credit note",exact:true}).click();await linkedRestorePage.waitForFunction(()=>document.querySelector("#receipt").textContent.includes("Net credit: USD 0.00"));
+ assert.match(await linkedRestorePage.locator("#receipt").textContent(),/Work · 0.5/);
+ // Mixed cached pre-v9 entry points must fail even with a current DB adapter.
+ const linkedLegacyGate=await linkedRestorePage.evaluate(async()=>{const store=await import("./tracker-store.mjs"),db=await import("./workspace-db.mjs");
+  const reject=async fn=>{try{await fn();return false}catch(e){return /Reload the latest workspace/i.test(e.message)}};
+  return [await reject(()=>store.readWorkspaceInvoices()),await reject(()=>db.openWorkspace())]});
+ assert.deepEqual(linkedLegacyGate,[true,true]);
+ const linkedStalePage=await linkedRestoreContext.newPage();linkedStalePage.on("pageerror",e=>linkedErrors.push(String(e)));await linkedStalePage.goto(base+"/tracker.html");await linkedStalePage.locator("#search").fill("LINKED-QA");await linkedStalePage.getByRole("button",{name:"View ledger"}).click();
+ async function prepareLinked(p,ref){await p.locator("#eventKind").selectOption("linked-credit");await p.locator("#linkedCreditItems input").fill("1");assert.equal(await p.locator("#amount").inputValue(),"1000.00");await p.locator("#reference").fill(ref);await p.locator("#creditReason").fill("Returned after restore");await p.locator("#confirmed").check();}
+ await prepareLinked(linkedRestorePage,"CN-RESTORED");await prepareLinked(linkedStalePage,"CN-STALE");
+ await linkedRestorePage.locator("#record").click();await linkedRestorePage.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("0.00")&&document.querySelector("#detailBalance").textContent.includes("paid"));
+ await linkedStalePage.locator("#record").click();await linkedStalePage.waitForFunction(()=>document.querySelector("#trackerError").textContent.includes("changed in another tab"));assert.equal(await linkedStalePage.locator("#confirmed").isChecked(),false);
+ await linkedStalePage.locator("#refresh").click();await linkedStalePage.waitForFunction(()=>document.querySelector("#linkedCreditItems").textContent.includes("remaining 0"));assert.equal(await linkedStalePage.locator("#linkedCreditItems input").isDisabled(),true);
+ assert.deepEqual(linkedErrors,[]);await linkedRestoreContext.close();
  const qc=await browser.newContext({viewport:{width:390,height:844}}),qp=await qc.newPage(),qe=[];qp.on("dialog",d=>d.accept());qp.on("pageerror",e=>qe.push(String(e)));
  await qp.goto(base+"/");await qp.locator("#documentPanel > summary").click();await qp.locator("#kind").selectOption("quote");
  for(const [id,v] of [["business","Quote business"],["customer","Quote customer"],["number","Q-LIFE"]])await qp.locator("#"+id).fill(v);

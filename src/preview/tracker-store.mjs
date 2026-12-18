@@ -4,7 +4,8 @@ import {assertPaymentReference,assertDepositMerge} from "./core/deposit-referenc
 import {protectReplacementNumbers} from "./core/formal-replacement.mjs";
 import {invoiceKey} from "./core/tracker-csv.mjs";
 import {migrateLegacy} from "./workspace-migration.mjs";
-import {mergeBackup,parseBackup} from "./core/backup.mjs";
+import * as backup from "./core/backup.mjs";
+const {mergeBackup,parseBackup}=backup;
 import {createTrackedInvoice,addTrackedEvent,voidTrackedInvoice,previewTrackedCredit} from "./core/tracker.mjs";
 // Store one record per invoice. Unique business+number index rejects duplicate invoices;
 // update within a single readwrite transaction, with revision checks across tabs.
@@ -13,7 +14,8 @@ const incompatible=()=>Error("Workspace files are from different versions. Reloa
 function open(){return Promise.reject(incompatible());} // Previous module versions must never open a new schema through this legacy entry point.
 function openReplacementWorkspace(){return new Promise((resolve,reject)=>{const r=indexedDB.open("bds-private-tracker",9);r.onupgradeneeded=e=>{const db=r.result;if(e.oldVersion<1){const s=db.createObjectStore("invoices",{keyPath:"id"});s.createIndex("businessNumber",["businessKey","numberKey"],{unique:true})}if(e.oldVersion<2){r.transaction.objectStore("invoices").createIndex("sourceRoot","sourceRoot",{unique:true});const s=db.createObjectStore("documents",{keyPath:"id"});s.createIndex("workflowKey","workflowKey",{unique:true});s.createIndex("sourceDocumentId","sourceDocumentId")}if(e.oldVersion<3)db.createObjectStore("operations",{keyPath:"id"});if(e.oldVersion<4){db.createObjectStore("entries",{keyPath:"key"});db.createObjectStore("workspace")}if(e.oldVersion<5){r.transaction.objectStore("documents").createIndex("replacementOriginal","formalReplacement.originalId",{unique:true});r.transaction.objectStore("invoices").createIndex("replacementNumber","numberKey")}};r.onsuccess=async()=>{const db=r.result;db.onversionchange=()=>db.close();try{await migrateLegacy(db);resolve(db)}catch(e){db.close();reject(e)}};r.onerror=()=>reject(r.error?.name==="VersionError"?Error("This workspace is newer than this page. Reload the latest workspace; existing data has not been removed."):r.error);r.onblocked=()=>reject(Error("Close older workspace tabs before retrying. Existing data has not been removed."))})}
 async function tx(mode,operation,withDocuments=false){const db=await openReplacementWorkspace();try{return await new Promise((resolve,reject)=>{const t=db.transaction(withDocuments?["documents","invoices"]:"invoices",mode),s=t.objectStore("invoices");let result,err;const fail=e=>{err=e;try{t.abort()}catch{reject(e)}};t.oncomplete=()=>resolve(result);t.onabort=()=>reject(err||t.error||Error("Storage transaction aborted"));t.onerror=()=>{};try{operation(s,v=>result=v,fail,withDocuments?t.objectStore("documents"):null)}catch(e){fail(e)}})}finally{db.close()}}
-function readWorkspaceInvoices(){return tx("readonly",(s,done,fail)=>{const r=s.getAll();r.onsuccess=()=>done(r.result);r.onerror=()=>fail(r.error)})}
+function readWorkspaceInvoicesV9(){return tx("readonly",(s,done,fail)=>{const r=s.getAll();r.onsuccess=()=>done(r.result);r.onerror=()=>fail(r.error)})}
+async function readWorkspaceInvoices(){const rows=await readWorkspaceInvoicesV9();if(rows.some(hasLinkedCredits))throw incompatible();return rows;}
 async function allInvoices(){const rows=await readWorkspaceInvoices();if(rows.some(r=>r.formalReplacement))throw incompatible();return rows;}
 function saveIssued(input,asOf){const record=createTrackedInvoice(input,crypto.randomUUID(),asOf);record.businessKey=record.business.normalize("NFKC").toLowerCase();record.numberKey=record.number.normalize("NFKC").toLowerCase();return tx("readwrite",(s,done,fail)=>{const c=s.index("replacementNumber").getAll(record.numberKey);c.onerror=()=>fail(c.error);c.onsuccess=()=>{try{protectReplacementNumbers(c.result,[record]);const r=s.add(record);r.onsuccess=()=>done(record);r.onerror=()=>fail(Error(r.error?.name==="ConstraintError"?"Invoice number already exists for this business.":"Invoice could not be saved."))}catch(e){fail(e)}}})}
 function recordEvent(id,revision,event,asOf){return tx("readwrite",(s,done,fail,docs)=>{
@@ -33,14 +35,14 @@ function recordEvent(id,revision,event,asOf){return tx("readwrite",(s,done,fail,
   }else apply(null);
  });
 },true)}
-function importBackup(raw,asOf){const incoming=parseBackup(raw,asOf);return tx("readwrite",(s,done,fail,docs)=>{
+function importBackup(raw,asOf){if(backup.trackerBackupCompatibility!==2)throw incompatible();const incoming=parseBackup(raw,asOf);return tx("readwrite",(s,done,fail,docs)=>{
  const q=(r,fn)=>{r.onerror=()=>fail(r.error);r.onsuccess=()=>{try{fn(r.result)}catch(e){fail(e)}}};
  q(s.getAll(),existing=>q(docs.getAll(),documents=>{
   assertDepositMerge(documents,existing,[],incoming);
   const rows=mergeBackup(existing,incoming);for(const row of rows)q(s.add(row),()=>{});done(rows.length);
  }));
 },true)}
-export {open,openReplacementWorkspace,allInvoices,readWorkspaceInvoices,saveIssued,recordEvent,importBackup};
+export {open,openReplacementWorkspace,allInvoices,readWorkspaceInvoices,readWorkspaceInvoicesV9,saveIssued,recordEvent,importBackup};
 
 async function voidInvoice(id,revision,details,asOf){
  const db=await openReplacementWorkspace();

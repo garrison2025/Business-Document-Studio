@@ -1,7 +1,8 @@
-// Refuse mixed cached modules instead of allowing older code to write the replacement schema.
+// Explicit versioned entry point isolates mixed cached workspace modules.
 import * as tracker from "./tracker-store.mjs";
-export function openWorkspace(){
- if(tracker.workspaceDbVersion!==9||typeof tracker.openReplacementWorkspace!=="function")
-  return Promise.reject(Error("Workspace files are from different versions. Reload the latest workspace; saved data has not been removed."));
+const incompatible=()=>Error("Workspace files are from different versions. Reload the latest workspace; saved data has not been removed.");
+export function openWorkspace(){return Promise.reject(incompatible())}
+export function openWorkspaceV9(){
+ if(tracker.workspaceDbVersion!==9||typeof tracker.openReplacementWorkspace!=="function")return Promise.reject(incompatible());
  return tracker.openReplacementWorkspace();
 }
