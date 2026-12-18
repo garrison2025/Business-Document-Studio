@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {checkIndustrySelectWidth} from "./check-industry-select-width.mjs";
 import {createServer} from "node:http";
 import {readFile,mkdir,writeFile} from "node:fs/promises";
 import {resolve,extname} from "node:path";
@@ -18,7 +19,8 @@ const contrast=(a,b)=>{const [x,y]=[luminance(a),luminance(b)].sort((x,y)=>y-x);
 const palette=[["light text","182438","FFFFFF",4.5],["light muted","526176","FFFFFF",4.5],["primary text","FFFFFF","0E766E",4.5],["dark text","E9EFF7","182437",4.5],["dark muted","AAB9CB","182437",4.5],["light focus","0E766E","FFFFFF",3],["dark focus","63D7C5","182437",3],["light input border","64748B","FFFFFF",3],["dark input border","94A3B8","182437",3]].map(([name,a,b,min])=>({name,ratio:contrast(a,b),min}));
 for(const p of palette)assert.ok(p.ratio>=p.min,p.name);
 try{
- servers.push(await start("dist/public-preview",4173),await start("dist/private-preview",4174));
+ servers.push(await start("dist/public-preview",4173),await start("dist/private-preview",4174),await start("dist/site",0));
+ const assembled="http://localhost:"+servers[2].address().port;
  for(const [name,engine] of [["chromium",chromium],["firefox",firefox],["webkit",webkit]]){
   const b=await engine.launch({headless:true});try{
    const ctx=await b.newContext({viewport:{width:430,height:932},acceptDownloads:true,reducedMotion:"reduce"}),page=await ctx.newPage(),errors=[],outside=[];
@@ -56,7 +58,8 @@ try{
     const [dl]=await Promise.all([page.waitForEvent("download"),page.locator("#"+id).click()]);assert.equal(await dl.failure(),null);const bytes=await readFile(await dl.path());assert.equal(bytes.subarray(0,magic.length).toString(),magic);
    }
    assert.deepEqual(errors,[],name+" page errors");assert.deepEqual(outside,[],name+" external requests");
-   records.push({engine:name,version:b.version(),checks,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
+   const industrySelectWidth=await checkIndustrySelectWidth(b,assembled);
+   records.push({engine:name,version:b.version(),checks,industrySelectWidth,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
    await ctx.close();
   }finally{await b.close()}
  }
