@@ -9,18 +9,75 @@ const kinds = [
   { id:'receipt', name:'Receipts' }, { id:'other', name:'Other documents' },
 ]
 
+const formats = [
+  { id:'all', name:'All formats' }, { id:'docx', name:'Word (DOCX)' },
+  { id:'xlsx', name:'Excel (XLSX)' }, { id:'pdf', name:'PDF' },
+  { id:'google-docs', name:'Google Docs import' }, { id:'google-sheets', name:'Google Sheets import' },
+] as const
+type Format = typeof formats[number]['id']
+type Download = typeof entries[number]['downloads'][number]
+
+// Build facets from actual downloadable URLs, not claims in preview text.
+function formatIds(file: Download): Format[] {
+  const ids: Format[] = []
+  if (/\.docx$/i.test(file.href)) ids.push('docx')
+  if (/\.xlsx$/i.test(file.href)) ids.push('xlsx')
+  if (/\.pdf$/i.test(file.href)) ids.push('pdf')
+  if (ids.includes('docx') && file.href.startsWith('/invoice-templates/google-docs/')) ids.push('google-docs')
+  if (ids.includes('xlsx') && file.href.startsWith('/invoice-templates/google-sheets/')) ids.push('google-sheets')
+  return ids
+}
+const aliases = new Map<string, Format>([
+  ['word','docx'], ['docx','docx'], ['excel','xlsx'], ['xlsx','xlsx'], ['pdf','pdf'],
+])
+const words = (text: string) => text.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? []
+const industryLabel = (slug: string) => slug.split('-').map(word =>
+  ['hvac','dj'].includes(word) ? word.toUpperCase() : word.charAt(0).toUpperCase()+word.slice(1)
+).join(' ')
+const searchable = entries.map(doc => ({
+  doc,
+  industry: doc.example.match(/^\/(?:invoice|estimate)\/([^/]+)\/$/)?.[1],
+  formats: new Set(doc.downloads.flatMap(formatIds)),
+  keywords: words(doc.keywords),
+}))
+const industries = [...new Set(searchable.flatMap(entry => entry.industry ? [entry.industry] : []))].sort()
+const availableFormats = formats.filter(format => format.id === 'all' || searchable.some(entry => entry.formats.has(format.id)))
+
 export function LibraryDesk() {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState('all')
+  const [industry, setIndustry] = useState('all')
+  const [format, setFormat] = useState<Format>('all')
   const [selected, setSelected] = useState(entries[0]?.id ?? '')
   const [mobile, setMobile] = useState<'list' | 'preview'>('list')
   const [showAll, setShowAll] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLElement>(null)
-  const terms = query.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? []
-  const isFullList = showAll || kind !== 'all' || terms.length > 0
-  const matches = entries.filter(d => (isFullList || d.featured) && (kind === 'all' || d.kind === kind) && terms.every(w => (d.keywords.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? []).some(k => k.startsWith(w))))
+  const terms = words(query)
+  const isFullList = showAll || kind !== 'all' || industry !== 'all' || format !== 'all' || terms.length > 0
+  const matches = searchable.filter(entry =>
+    (isFullList || entry.doc.featured) &&
+    (kind === 'all' || entry.doc.kind === kind) &&
+    (industry === 'all' || entry.industry === industry) &&
+    (format === 'all' || entry.formats.has(format)) &&
+    terms.every(term => {
+      const fileFormat = aliases.get(term)
+      return fileFormat ? entry.formats.has(fileFormat) : entry.keywords.some(keyword => keyword.startsWith(term))
+    })
+  ).map(entry => entry.doc)
   const active = matches.find(d => d.id === selected) ?? matches[0]
+
+  const orderedDownloads = [...(active?.downloads ?? [])].sort((a,b) => {
+    const priority = (file: Download) =>
+      (format !== 'all' && formatIds(file).includes(format) ? 2 : 0) + Number(file.label === 'Word')
+    return priority(b)-priority(a)
+  })
+  const downloadLabel = (file: Download) => {
+    const ids = formatIds(file)
+    if (ids.includes('google-docs')) return 'DOCX for Google Docs import'
+    if (ids.includes('google-sheets')) return 'XLSX for Google Sheets import'
+    return file.label
+  }
 
   const choose = (id: string) => {
     setSelected(id)
@@ -56,12 +113,29 @@ export function LibraryDesk() {
             <label htmlFor="library-search">Search templates</label>
             <div className="bds-file-search">
               <input id="library-search" ref={input} type="search" value={query} autoComplete="off" placeholder="e.g. plumbing" onChange={e => setQuery(e.currentTarget.value)} />
-              <button type="button" onClick={() => { setQuery(''); setKind('all'); setShowAll(false); input.current?.focus() }}>Clear</button>
+              <button type="button" onClick={() => { setQuery(''); setKind('all'); setIndustry('all'); setFormat('all'); setShowAll(false); input.current?.focus() }}>Clear</button>
             </div>
-            <label htmlFor="library-kind">Type</label>
-            <select id="library-kind" value={kind} onChange={e => setKind(e.currentTarget.value)}>
-              {kinds.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
-            </select>
+            <div className="bds-file-facets">
+              <div>
+                <label htmlFor="library-kind">Type</label>
+                <select id="library-kind" value={kind} onChange={e => setKind(e.currentTarget.value)}>
+                  {kinds.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="library-format">File format</label>
+                <select id="library-format" value={format} onChange={e => setFormat(e.currentTarget.value as Format)}>
+                  {availableFormats.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+                </select>
+              </div>
+              <div className="bds-file-industry">
+                <label htmlFor="library-industry">Industry</label>
+                <select id="library-industry" value={industry} onChange={e => setIndustry(e.currentTarget.value)}>
+                  <option value="all">All industries</option>
+                  {industries.map(value => <option key={value} value={value}>{industryLabel(value)}</option>)}
+                </select>
+              </div>
+            </div>
             <p role="status">{matches.length} {isFullList ? (matches.length === 1 ? 'template' : 'templates') : 'featured templates'}</p>
             {!isFullList && <button className="bds-show-all" type="button" onClick={() => {setShowAll(true); input.current?.focus()}}>Browse all {entries.length} templates</button>}
           </div>
@@ -80,7 +154,7 @@ export function LibraryDesk() {
                 requestAnimationFrame(()=>input.current?.focus())
               }}>‹ Back to list</button><p>EXAMPLE PREVIEW</p><h2 id="active-file-title">{active.title}</h2></div>
               <div className="bds-file-actions">
-                {[...active.downloads].sort((a,b)=>Number(b.label==='Word')-Number(a.label==='Word')).map(file => <a key={file.href} href={file.href} download aria-label={`Download blank ${active.title} as ${file.label}`}>Download {file.label}</a>)}
+                {orderedDownloads.map(file => <a key={file.href} href={file.href} download aria-label={`Download blank ${active.title} as ${downloadLabel(file)}`}>Download {downloadLabel(file)}</a>)}
                 <a className="bds-file-primary" href={active.layout ? `/workspace/invoice-generator/?design=${encodeURIComponent(active.id.slice(6))}` : active.editor} aria-label={`Create ${active.title} online`}>Create online</a>
               </div>
             </div>
