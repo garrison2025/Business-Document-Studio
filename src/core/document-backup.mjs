@@ -11,8 +11,12 @@ const MAX_BYTES=10*1024*1024,MAX_RECORDS=5000;
 function obj(v){if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).some(k=>["__proto__","constructor","prototype"].includes(k)))throw Error("Invalid or unsafe backup object");return v}
 function id(v){if(typeof v!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))throw Error("Invalid document identity");return v}
 function rev(v){if(!Number.isSafeInteger(v)||v<0||v>=Number.MAX_SAFE_INTEGER)throw Error("Invalid document revision");return v}
+function rejectAttachments(v){
+ if(Object.hasOwn(v,"attachments"))throw Error("File attachments cannot be restored by this version. Keep the original backup. No saved data changed.");
+ return v;
+}
 function canonical(v,asOf){
- obj(v);const document=cleanDocument(obj(v.document)),rootId=id(v.rootId),recordId=id(v.id);
+ rejectAttachments(obj(v));const document=cleanDocument(rejectAttachments(obj(v.document))),rootId=id(v.rootId),recordId=id(v.id);
  if(v.kind!==document.kind||!["draft","issued"].includes(v.status))throw Error("Invalid document state");
  const sourceDocumentId=v.sourceDocumentId===null?null:id(v.sourceDocumentId),sourceRevision=sourceDocumentId===null?null:rev(v.sourceRevision),revision=rev(v.revision);
  if(sourceDocumentId===null&&(rootId!==recordId||v.sourceRevision!==null)||sourceDocumentId!==null&&(rootId===recordId||sourceDocumentId===recordId))throw Error("Invalid conversion identity");
@@ -72,7 +76,7 @@ function workspaceData(entries,quickDraft){
   obj(v);const e=v.kind==="catalog"?catalog(v,v.currency):party(v.kind,v.name);
   if(v.key!==e.key||keys.has(e.key))throw Error("Invalid or duplicate saved shortcut key");keys.add(e.key);return e;
  });
- let draft=null;if(quickDraft!==null){obj(quickDraft);draft=cleanDocument(quickDraft);}
+ let draft=null;if(quickDraft!==null)draft=cleanDocument(rejectAttachments(obj(quickDraft)));
  return {library,quickDraft:draft};
 }
 function workspaceSettings(value){
@@ -84,6 +88,7 @@ function parseDocumentBackup(raw,asOf){
  if(typeof raw!=="string"||new TextEncoder().encode(raw).byteLength>MAX_BYTES)throw Error("Document backup exceeds 10 MB");
  const data=obj(JSON.parse(raw));
  if(![1,2,3,4].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
+ rejectAttachments(data);
  const documents=data.documents.map(v=>canonical(v,asOf)),invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf);
  const operations=data.schemaVersion>=2?validateOperations(data.operations,asOf):[];
  if(data.schemaVersion===1&&data.operations!==undefined)throw Error("Operations require backup version 2");
