@@ -1,3 +1,4 @@
+import {itemizedCreditDocument} from "../src/config/additional-content.mjs";
 import {intentContent,specialistExample} from "../src/config/intent-content.mjs";
 import {plannedLinks} from "../src/config/planned-links.mjs";
 import {makeExampleInvoicePdf} from "../src/preview/example-invoice-pdf.mjs";
@@ -81,6 +82,12 @@ for(const p of pages){
  if(xlsxPaths.includes(p.path)){
   await writeFile(out+"/blank-template.xlsx",structuredXlsx(priorityDocument(p.path,false)));
   extraHTML+='<section class="group"><h2>Download a blank '+esc(p.name)+' Excel template</h2><p>Editable XLSX with task-specific fields and item rows. This is a manual worksheet, not an automatic calculation workbook. Use the private editor for calculated values.</p><a class="primary" download href="'+esc(p.path+"blank-template.xlsx")+'">Download blank Excel template</a></section>';
+ }
+ if(p.path==="/credit-note/"){
+  const blank=itemizedCreditDocument(),example=itemizedCreditDocument(true),value=label=>example.rows.find(r=>r[0]===label)[1];
+  await writeFile(out+"/itemized-credit-template.docx",structuredDocx(blank));
+  await writeFile(out+"/itemized-credit-template.xlsx",structuredXlsx(blank));
+  extraHTML+='<section class="group" id="itemized-credit"><h2>Itemized credit memo templates</h2><p>Use these editable blank files to list credited quantities, rates, discounts and tax. The Excel sheet is manual, not a formula workbook. Use the private editor’s itemized mode for exact totals; use the invoice tracker separately for linked credits.</p><div class="tools"><a class="tool" download href="/credit-note/itemized-credit-template.docx"><strong>Download itemized Word</strong><span>Editable DOCX</span></a><a class="tool" download href="/credit-note/itemized-credit-template.xlsx"><strong>Download itemized Excel</strong><span>Manual XLSX</span></a></div><h3>Fictional itemized example</h3><p>'+esc("Item subtotal "+value("Item subtotal")+", discount "+value("Discount")+", tax credited "+value("Tax credited")+", credit amount "+value("Credit amount")+". Remaining creditable amount: "+value("Remaining creditable amount")+".")+'</p></section>';
  }
  if(p.path==="/invoice-templates/"){
   const formats=[["PDF","/invoice-templates/pdf/","/invoice-templates/pdf/printable-letter.pdf","Print blank PDF","Blank printable US Letter; separate fillable A4 and Letter options."],["Word","/invoice-templates/word/","/invoice-templates/word/invoice-classic.docx","Download Classic DOCX","Twelve original editable layouts; manual amounts."],["Excel","/invoice-templates/excel/","/invoice-templates/excel/invoice-template.xlsx","Download formula XLSX","Five USD item rows; formula limits apply."],["Google Docs","/invoice-templates/google-docs/","/invoice-templates/google-docs/blank-template.docx","Download importable DOCX","Import into Docs yourself; not a native shared Google document."],["Google Sheets","/invoice-templates/google-sheets/","/invoice-templates/google-sheets/invoice-template.xlsx","Download importable XLSX","Import and verify formulas; not a native shared Sheet."]];

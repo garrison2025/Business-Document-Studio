@@ -86,6 +86,7 @@ try{
   }
   if(pdfPaths.includes(r.path))for(const paper of ["letter","a4"])files.push(["blank-"+paper+".pdf","printable","structured-"+r.path.split("/").filter(Boolean).join("-")+"-"+paper+".pdf"]);
   if(xlsxPaths.includes(r.path))files.push(["blank-template.xlsx","manual"]);
+  if(r.path==="/credit-note/")files.push(["itemized-credit-template.docx","word"],["itemized-credit-template.xlsx","manual"]);
   if(r.path==="/invoice-templates/pdf/")for(const paper of ["letter","a4"])for(const kind of ["fillable","printable","example"])files.push([kind+"-"+paper+".pdf",kind,"public-"+kind+"-"+paper+".pdf"]);
   for(const [filename,type,artifact] of files){
    const href=r.path+filename,download='a[download][href="'+href+'"]';

@@ -30,9 +30,11 @@ Do not merge overlapping PRs independently.
 
 - Representative search sample review: cash receipt now requires purpose and offers direct A4/Letter printable PDF; delivery note adds unsigned receiver fields, A4/Letter printable PDFs and manual XLSX. All four PDFs independently opened, text/bounds and one-page layout verified; new/updated Word and Excel downloads opened with LibreOffice. All 70 public route mappings continue to be non-indexable. Search evidence preserved in V13_SEARCH_INTENT_SAMPLES_2026-12-18.json; not a full localized Google top-ten or traffic verification.
 
+- Standalone credit memo now offers amount-only and itemized modes, with exact invoice-engine discount/tax calculation, tax-inclusive or exclusive pricing, and a remaining-credit limit based on the user-entered original amount and prior credits. Editing invalidates explicit confirmation. Public credit-note route adds blank itemized DOCX and manual XLSX. These files rendered as one page each in LibreOffice; this workflow does not reconcile original invoice lines or write credits into the tracker. Added regressions for itemized totals and mode switching; fixed cash receipt browser test to reconfirm after editing purpose (expected safety behavior).
+
 ## Evidence
-Local node tests: 301 passed. Site preview builds 70 public and 70 workspace tool routes.
-Prior route/keyword/static SEO checks: 917 mappings, 176 download paths; 52 built modules and 150 resolved local imports in each clean build.
+Local node tests: 303 passed. Site preview builds 70 public and 70 workspace tool routes.
+Latest route/SEO checks: 70/70 public and workspace routes, 183 download links; 56 built modules and 167 resolved local imports in both clean builds. All public routes remain non-indexable.
 Prior candidate (8b3de3c) passed the full GitHub CI including browser matrix, performance, Office package structure and PDF form round-trip. The new work reduction candidate requires its own CI.
 
 ## Remaining release gates
