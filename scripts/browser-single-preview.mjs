@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {invoiceStyles} from "../src/core/invoice-styles.mjs";
 import {createServer} from "node:http";
 import {readFile,mkdir} from "node:fs/promises";
 import {extname,resolve} from "node:path";
@@ -226,6 +228,53 @@ try{
  await p.goto(base+"/invoice-templates/");
  const [publicFile]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download Classic DOCX",exact:true}).click()]);
  assert.equal(publicFile.suggestedFilename(),"invoice-classic.docx");
+
+ // Genuine filled exports: all registered invoice styles, not the static Word directory.
+ const results={docx:new Set(),pdf:new Set()};
+ // Separate context per four designs avoids Chromium’s ten-download anti-spam limit.
+ for(let offset=0;offset<invoiceStyles.length;offset+=4){
+ const styleContext=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+ const stylePage=await styleContext.newPage();
+ try{
+  await stylePage.goto(base+"/workspace/invoice-templates/");
+  await stylePage.locator('[data-template="letterhead"]').click();
+  const startStyle=stylePage.getByRole("link",{name:"Create an invoice in this style"});
+  assert.equal(await startStyle.getAttribute("href"),"/workspace/invoice-generator/?design=letterhead");
+  await startStyle.click();
+  await stylePage.locator("#main-content:not([inert])").waitFor();
+  assert.equal(await stylePage.locator("#style").inputValue(),"letterhead");
+  assert.equal(await stylePage.locator("#style option").count(),12);
+  for(const [id,value] of [["business","Synthetic Release QA"],["customer","Renée García"],["number","SYNTHQA-STYLE"]])await stylePage.locator("#"+id).fill(value);
+  await stylePage.locator('#items [data-key="description"]').first().fill("Actual invoice content");
+  await stylePage.locator('#items [data-key="price"]').first().fill("93.50");
+  for(const style of invoiceStyles.slice(offset,offset+4)){
+   await stylePage.locator("#style").selectOption(style.id);
+   assert.equal(await stylePage.locator("#paper").evaluate((node,id)=>node.classList.contains(id),style.id),true);
+   assert.equal(await stylePage.locator("#totals dd").last().textContent(),"USD 93.50");
+   for(const ext of ["docx","pdf"]){
+    const [file]=await Promise.all([stylePage.waitForEvent("download",{timeout:12000}),stylePage.locator("#"+ext).click()]).catch(async error=>{throw Error(style.id+" "+ext+": "+await stylePage.locator("#status").textContent()+" / "+await stylePage.locator("#error").textContent(),{cause:error})});
+    assert.equal(file.suggestedFilename(),"SYNTHQA-STYLE."+ext);
+    const bytes=await readFile(await file.path());
+    assert.equal(bytes.subarray(0,ext==="pdf"?5:2).toString(),ext==="pdf"?"%PDF-":"PK");
+    assert.ok(bytes.includes("SYNTHQA-STYLE")&&bytes.includes("93.50"));
+    results[ext].add(createHash("sha256").update(bytes).digest("hex"));
+   }
+  }
+  if(offset+4>=invoiceStyles.length){
+  await stylePage.locator("#documentPanel > summary").click();
+  await stylePage.locator("#saveDocument").click();
+  await stylePage.waitForFunction(()=>document.querySelector("#documentStatus").textContent==="Document saved on this device.");
+  const stored=await stylePage.evaluate(()=>import("/workspace/document-store.mjs").then(x=>x.listDocuments()));
+  assert.equal(stored.find(x=>x.document.number==="SYNTHQA-STYLE").document.style,"print-friendly");
+  await stylePage.goto(base+"/workspace/quote-generator/?design=letterhead");
+  await stylePage.locator("#main-content:not([inert])").waitFor();
+  assert.deepEqual(await stylePage.locator("#style option").evaluateAll(o=>o.map(e=>e.value)),["classic","modern","minimal"]);
+  assert.equal(await stylePage.locator("#style").inputValue(),"classic");
+  }
+ }finally{await styleContext.close()}
+ }
+ assert.equal(results.docx.size,12);assert.equal(results.pdf.size,12);
+ console.log("All twelve selected, previewed, and exported true filled DOCX/PDF; new style persisted and quote remains on the original three.");
  await p.goto(base+"/invoice-generator/");
  await p.getByRole("link",{name:"Open in workspace",exact:true}).click();assert.equal(p.url(),base+"/workspace/invoice-generator/");
  await p.locator(".workspace-menu > summary").click();
