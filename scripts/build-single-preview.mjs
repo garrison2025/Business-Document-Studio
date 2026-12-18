@@ -25,6 +25,7 @@ try{
  await cp(join(scratch,"dist/public-preview"),stage,{recursive:true,force:false,errorOnExist:true});
  const publicFiles=await files(stage);
  await cp("src/public/d1.css",join(stage,"d1.css"),{force:false,errorOnExist:true});
+ await cp("src/public/template-catalog.mjs",join(stage,"template-catalog.mjs"),{force:false,errorOnExist:true});
  await cp(join(scratch,"dist/private-preview"),privateStage,{recursive:true,force:false,errorOnExist:true});
  for(const f of publicFiles.filter(f=>f.endsWith(".html"))){
   let h=await read(f);
@@ -33,17 +34,20 @@ try{
    .replaceAll("Development preview · No advertising · No indexing · Private editor on a separate origin","Document Studio · Browser-local tools · No advertising")
    .replaceAll("Development preview. Opens the isolated workspace. No document data is passed in the link.","Open the editor on this site. Your document data stays in this browser and is not passed in the link.")
    .replaceAll("Development preview; verify the document before use.","Verify the document before use.")
-   .replaceAll(">Open private tool</a>",">Open in workspace</a>");
+   .replaceAll(">Open private tool</a>",">Open in workspace</a>")
+   .replace('class="brand" href="/">Document Studio</a>','class="brand" href="/">Business Document Studio</a>');
   if(f===join(stage,"index.html")){
    assert.match(h,/<section class="hero home-hero">[\s\S]*?<\/section>/);
    h=h.replace(/<section class="hero home-hero">[\s\S]*?<\/section>/,()=>ledgerHome())
     .replace('<html lang="en">','<html lang="en" data-d1="home">')
-    .replace('class="brand" href="/">Document Studio</a>','class="brand" href="/">Business Document Studio</a>')
     .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
    assert.doesNotMatch(h,/<script\b|<iframe\b|<form\b|<base\b/i);
   }else{
    h=h.replace('<html lang="en">','<html lang="en" data-d1="public">')
     .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
+  }
+  if(f===join(stage,"invoice-templates","index.html")){
+   h=h.replace("</head>",'<script type="module" src="/template-catalog.mjs"></script></head>');
   }
   assert.ok(!h.includes(bridge),relative(stage,f)+" unresolved private origin");
   await writeFile(f,h);
@@ -53,6 +57,7 @@ try{
   assert.doesNotMatch(h,/<base\b|\b(?:href|src|action)="\/\//i,relative(stage,f));
   const toolPath="/"+relative(privateStage,f).replace(/(^|\/)index\.html$/,"$1");
   h=h.replaceAll(" / DEVELOPMENT PREVIEW","")
+   .replaceAll("<div>Document Studio<small>","<div>Business Document Studio<small>")
    .replaceAll("Development only. No payment or acceptance recorded. No documents sent.","No payment or acceptance is recorded unless you explicitly confirm it. No documents are sent.")
    .replaceAll("Development preview · Invoice, estimate and quote only.","Invoice, estimate and quote only.")
    .replaceAll("Do not use real personal data during development tests.","Keep backup files private; they are not encrypted.");
