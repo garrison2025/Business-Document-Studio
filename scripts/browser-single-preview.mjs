@@ -54,16 +54,40 @@ try{
   assert.match(publicResponse.headers()["content-security-policy"],/connect-src 'none'/);
   if(path==="/invoice-templates/"){
    assert.deepEqual(await p.locator("script").evaluateAll(s=>s.map(x=>x.getAttribute("src"))),["/a7s-ui/library-island.mjs"]);
-   await p.getByRole("searchbox",{name:"Search templates"}).fill("plumbing");
-   await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===1);
-   await p.locator("#library-kind").selectOption("receipt");
-   await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===0);
-   await p.getByRole("button",{name:"Clear",exact:true}).click();
+   const checkIndex=JSON.parse(await readFile("ui-a7s/src/bds/library-index.json","utf8"));
+   for(const width of [320,390]){
+    await p.setViewportSize({width,height:844});
+    const search=p.getByRole("searchbox",{name:"Search templates"});
+    await p.getByRole("button",{name:`Browse all ${checkIndex.length} templates`}).click();
+    assert.equal(await p.locator(".bds-file-list li").count(),checkIndex.length);
+    await search.fill("HVac");
+    await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===2);
+    for(const kind of ["invoice","estimate"]){
+     await p.locator("#library-kind").selectOption(kind);
+     await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===1);
+     await p.getByRole("button",{name:new RegExp("HVAC "+kind)}).press("Enter");
+     await p.getByRole("heading",{name:"HVAC "+kind,exact:true}).waitFor();
+     await p.waitForFunction(()=>document.activeElement.classList.contains("bds-file-stage"));
+     assert.match(await p.locator(".bds-compact-sample").textContent(),/FICTIONAL EXAMPLE.*USD 424\.00/);
+     assert.equal(await p.getByRole("link",{name:`Create HVAC ${kind} online`}).getAttribute("href"),`/workspace/${kind}/hvac/`);
+     assert.equal(await p.getByRole("link",{name:`Preview HVAC ${kind} example`}).getAttribute("href"),`/${kind}/hvac/`);
+     const downloads=await p.locator(".bds-file-actions [download]").evaluateAll(a=>a.map(x=>x.getAttribute("href")).sort());
+     assert.deepEqual(downloads,[`/${kind}/hvac/blank-a4.pdf`,`/${kind}/hvac/blank-letter.pdf`,`/${kind}/hvac/blank-template.docx`]);
+     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+     await p.getByRole("button",{name:/Back to list/}).press("Enter");
+     await p.waitForFunction(()=>document.activeElement.id==="library-search");
+    }
+    await p.locator("#library-kind").selectOption("receipt");
+    await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===0);
+    await p.getByRole("button",{name:"Clear",exact:true}).click();
+    await p.waitForFunction(()=>document.querySelectorAll(".bds-file-list li").length===6);
+    assert.equal(await search.inputValue(),"");
+   }
    await p.getByRole("button",{name:/Plumbing Estimate/}).press("Enter");
    const [word]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download blank Plumbing Estimate as Word"}).click()]);
    assert.equal(await word.failure(),null);
+   assert.deepEqual(await readFile(await word.path()),await readFile(root+"/estimate/plumbing/blank-template.docx"));
    await p.getByRole("button",{name:/Back to list/}).click();
-   assert.equal(await p.locator(".bds-file-list li").count(),6);
   }else assert.equal(await p.locator("script").count(),0,path);
   assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(250, 248, 243)",path);
   samplesChecked+=await checkScreenColors(path,".sample th","backgroundColor",warm.tint);
@@ -152,6 +176,31 @@ try{
  assert.equal(await p.locator("#kind").inputValue(),"invoice");
  for(const [id,v] of [["business","Synthetic QA"],["customer","Synthetic Contact"],["number","SYNTHQA-1"]])await p.locator("#"+id).fill(v);
  await p.locator('[data-key="description"]').fill("Local test line");await p.locator('[data-key="price"]').fill("93.50");
+ for(const w of [320,390]){
+  await p.setViewportSize({width:w,height:740});
+  const kind=p.locator("#kind");await kind.focus();
+  const href=p.url(),historyLength=await p.evaluate(()=>history.length);
+  for(const [key,expected,heading,hint,due] of [
+   ["End","quote","Create a quote","QUO-001","Valid until"],
+   ["ArrowUp","estimate","Create an estimate","EST-001","Valid until"],
+   ["Home","invoice","Create an invoice","INV-001","Due date"],
+  ]){
+   await kind.press(key);
+   assert.equal(await kind.inputValue(),expected);
+   assert.equal(await p.locator("#desk-kind-title").textContent(),heading);
+   assert.equal(await p.locator("#desk-kind-crumb").textContent(),"WORKSPACE / "+expected.toUpperCase());
+   assert.equal(await p.locator("#pvKind").textContent(),expected.toUpperCase());
+   assert.equal(await p.locator("#dueLabel").textContent(),due);
+   assert.deepEqual(await p.locator("[data-desk-kind][aria-current]").evaluateAll(links=>links.map(a=>[a.dataset.deskKind,a.getAttribute("aria-current")])),[[expected,expected==="invoice"?"page":"true"]]);
+   assert.equal(await p.locator("#desk-return-tool").getAttribute("href"),"/"+expected+"-generator/");
+   assert.equal(await p.locator("#number").getAttribute("placeholder"),hint);
+   assert.equal(await p.locator("#number").inputValue(),"SYNTHQA-1");
+   assert.equal(await p.locator("#totals dd").last().textContent(),"USD 93.50");
+   assert.equal(p.url(),href);assert.equal(await p.evaluate(()=>history.length),historyLength);
+   assert.equal(await p.evaluate(()=>document.activeElement.id),"kind");
+  }
+ }
+
  await p.setViewportSize({width:320,height:540});
  const lineDescriptions=p.locator('#items [data-key="description"]');
  for(const value of ["Temporary QA line","Next QA line"]){await p.locator("#add").press("Enter");await lineDescriptions.last().fill(value)}

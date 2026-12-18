@@ -1,3 +1,4 @@
+import {verifyLibraryIndex} from "./library-search-index.mjs";
 import {assembleA7s} from "./assemble-a7s-ui.mjs";
 import assert from "node:assert/strict";
 import {ledgerHome} from "../src/public/d1-home.mjs";
@@ -85,6 +86,7 @@ try{
   assert.equal(h.split('href="'+workspace+p+'">Open in workspace</a>').length,2,p+" private entry");
   assert.ok((await stat(join(privateStage,p,"index.html"))).isFile(),workspace+p);
  }
+ await verifyLibraryIndex(stage);
  await assembleA7s(stage);
  const root=resolve(stage),origin="https://preview.invalid";
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html"))){

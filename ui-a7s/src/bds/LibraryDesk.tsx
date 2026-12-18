@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
-import entries from './library-entries.json'
+import entries from './library-index.json'
 import { LibraryDirectory } from './LibraryDirectory'
 import { WorkspaceRail } from './WorkspaceRail'
 
 const kinds = [
   { id:'all', name:'All documents' }, { id:'invoice', name:'Invoices' },
   { id:'estimate', name:'Estimates' }, { id:'quote', name:'Quotes' },
-  { id:'receipt', name:'Receipts' },
+  { id:'receipt', name:'Receipts' }, { id:'other', name:'Other documents' },
 ]
 
 export function LibraryDesk() {
@@ -14,10 +14,12 @@ export function LibraryDesk() {
   const [kind, setKind] = useState('all')
   const [selected, setSelected] = useState(entries[0]?.id ?? '')
   const [mobile, setMobile] = useState<'list' | 'preview'>('list')
+  const [showAll, setShowAll] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLElement>(null)
-  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const matches = entries.filter(d => (kind === 'all' || d.kind === kind) && terms.every(w => d.keywords.includes(w)))
+  const terms = query.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? []
+  const isFullList = showAll || kind !== 'all' || terms.length > 0
+  const matches = entries.filter(d => (isFullList || d.featured) && (kind === 'all' || d.kind === kind) && terms.every(w => (d.keywords.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? []).some(k => k.startsWith(w))))
   const active = matches.find(d => d.id === selected) ?? matches[0]
 
   const choose = (id: string) => {
@@ -42,17 +44,18 @@ export function LibraryDesk() {
             <label htmlFor="library-search">Search templates</label>
             <div className="bds-file-search">
               <input id="library-search" ref={input} type="search" value={query} autoComplete="off" placeholder="e.g. plumbing" onChange={e => setQuery(e.currentTarget.value)} />
-              <button type="button" onClick={() => { setQuery(''); setKind('all'); input.current?.focus() }}>Clear</button>
+              <button type="button" onClick={() => { setQuery(''); setKind('all'); setShowAll(false); input.current?.focus() }}>Clear</button>
             </div>
             <label htmlFor="library-kind">Type</label>
             <select id="library-kind" value={kind} onChange={e => setKind(e.currentTarget.value)}>
               {kinds.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
             </select>
-            <p role="status">{matches.length} {matches.length === 1 ? 'template' : 'templates'}</p>
+            <p role="status">{matches.length} {isFullList ? (matches.length === 1 ? 'template' : 'templates') : 'featured templates'}</p>
+            {!isFullList && <button className="bds-show-all" type="button" onClick={() => {setShowAll(true); input.current?.focus()}}>Browse all {entries.length} templates</button>}
           </div>
-          <ul className="bds-file-list">
+          <ul className="bds-file-list" data-expanded={isFullList ? "true" : undefined}>
             {matches.map(d => <li key={d.id}><button type="button" aria-pressed={active?.id === d.id} onClick={() => choose(d.id)}>
-              <span><strong>{d.title}</strong><small>{d.kind} · Word / Online</small></span><b aria-hidden="true">›</b>
+              <span><strong>{d.title}</strong><small>{d.kind} · {d.downloads.map(x => x.label.split(' ')[0]).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')}</small></span><b aria-hidden="true">›</b>
             </button></li>)}
           </ul>
           {matches.length === 0 && <p className="bds-file-empty">No matching templates. Clear the filters or browse the full directory below.</p>}
@@ -65,15 +68,19 @@ export function LibraryDesk() {
                 requestAnimationFrame(()=>input.current?.focus())
               }}>‹ Back to list</button><p>EXAMPLE PREVIEW</p><h2 id="active-file-title">{active.title}</h2></div>
               <div className="bds-file-actions">
-                <a href={active.word} download aria-label={`Download blank ${active.title} as Word`}>Download Word</a>
-                <a className="bds-file-primary" href={active.editor} aria-label={`Create ${active.title} online`}>Create online</a>
+                {[...active.downloads].sort((a,b)=>Number(b.label==='Word')-Number(a.label==='Word')).map(file => <a key={file.href} href={file.href} download aria-label={`Download blank ${active.title} as ${file.label}`}>Download {file.label}</a>)}
+                <a className="bds-file-primary" href={active.editor} aria-label={active.layout ? 'Open invoice style picker' : `Create ${active.title} online`}>{active.layout ? 'Open style picker' : 'Create online'}</a>
               </div>
             </div>
             <figure className="bds-file-paper">
-              <a href={active.example} aria-label={`Preview ${active.title} example`}>
+              {active.featured ? <a href={active.example} aria-label={`Preview ${active.title} example`}>
                 <img src={`/a7s-ui/template-preview/${active.id}.png`} alt={`Fictional example of ${active.title}`} />
-              </a>
-              <figcaption><a href={active.example}>Open full example ↗</a></figcaption>
+              </a> : active.sample ? <div className="bds-compact-sample" aria-label={`Fictional example of ${active.title}`}>
+                <p>FICTIONAL EXAMPLE</p>
+                <dl>{active.sample.rows.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                {active.sample.total && <div><dt>Example total</dt><dd>{active.sample.total}</dd></div>}</dl>
+              </div> : <p className="bds-compact-sample">{active.layout ? 'This entry downloads the exact Word design. The style picker lets you preview all designs.' : 'Open the template page for its example and format details.'}</p>}
+              <figcaption><a href={active.example} aria-label={active.featured ? undefined : `Preview ${active.title} example`}>{active.layout?'Open Word template page':'Open full example'} ↗</a></figcaption>
             </figure>
           </> : <div className="bds-file-toolbar"><h2 id="active-file-title">No template selected</h2></div>}
         </section>
