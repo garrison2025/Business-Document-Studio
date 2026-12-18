@@ -100,3 +100,40 @@
  html[data-d1] .bds-catalog-intro>p:not(.eyebrow):not(.small){margin:7px 0 10px}
  @media(max-width:359px){html[data-d1] .brandbar .brand{font-size:17px}}
 }
+
+/* Keep tool interiors in the UI palette. This is display-only: the named
+   template gallery's actual document samples, print rules and exports retain
+   their format-specific appearance. */
+@media screen {
+ html[data-d1] :is(.trust-line,.preview-empty p,.paperhead p){color:var(--bds-muted)}
+ html[data-d1] :is(.sample,.paper,.op-preview,#receiptPanel){
+  background:var(--bds-white);color:var(--bds-ink);border-color:var(--bds-edge);
+ }
+ html[data-d1] :is(.preview-empty,.op-preview.preview-empty){
+  background:var(--bds-tint);color:var(--bds-ink);border-color:var(--bds-control);
+ }
+ html[data-d1] :is(.sample,.paper,.op-preview,#receiptPanel) :is(th,td){border-color:var(--bds-edge)}
+ html[data-d1] :is(.sample,.paper,.op-preview,#receiptPanel) th{
+  background:var(--bds-tint);color:var(--bds-ink);
+ }
+ html[data-d1] .paper.minimal th{background:var(--bds-white);color:var(--bds-ink)}
+ html[data-d1] .paper.modern{border-top-color:var(--bds-brand)}
+ html[data-d1] .paper dl div:last-child{background:var(--bds-tint);color:var(--bds-brand)}
+ html[data-d1] .op-preview .op-total{color:var(--bds-brand)}
+}
+@media screen {
+ html[data-d1] :is(
+  #copyResult,
+  body[data-format="all"] #download-docx,
+  body[data-format="word"] #download-docx,
+  body[data-format="google-docs"] #download-docx,
+  body[data-format="excel"] #download-xlsx,
+  body[data-format="google-sheets"] #download-xlsx,
+  body[data-format="pdf"] #download-pdf
+ ):not(:disabled){background:var(--bds-brand);color:#fff;border-color:var(--bds-brand)}
+}
+@media screen {
+ html[data-d1] :is(button.primary,#copyResult,#download-docx,#download-xlsx,#download-pdf):disabled{
+  background:#eee8e0;color:#6a5e56;border-color:var(--bds-edge);opacity:1;cursor:not-allowed;transition:none;
+ }
+}
