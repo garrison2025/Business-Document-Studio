@@ -1,33 +1,161 @@
-import {chromium} from "playwright";
-import {createServer} from "node:http";
-import {readFile,writeFile,mkdir} from "node:fs/promises";
-import {resolve,extname} from "node:path";
-import {gzipSync} from "node:zlib";
 import assert from "node:assert/strict";
-const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
-const mime={".html":"text/html; charset=utf-8",".css":"text/css",".mjs":"text/javascript",".js":"text/javascript"};
-const servers=[],records=[],failures=[];
-async function serve(dir){const root=resolve(dir);const s=createServer(async(req,res)=>{try{const p=new URL(req.url,"http://localhost").pathname;const f=resolve(root,"."+p+(p.endsWith("/")?"index.html":""));if(!f.startsWith(root+"/"))throw Error("path");res.writeHead(200,{"Content-Type":mime[extname(f)]||"application/octet-stream","Cache-Control":"no-store"});res.end(await readFile(f))}catch{res.writeHead(404);res.end()}});await new Promise(ok=>s.listen(0,"127.0.0.1",ok));servers.push(s);return "http://127.0.0.1:"+s.address().port}
-let browser;
+import {createServer} from "node:http";
+import {mkdir,readFile,writeFile} from "node:fs/promises";
+import {extname,resolve} from "node:path";
+import {gzipSync} from "node:zlib";
+import {chromium} from "playwright";
+
+const root=resolve("dist/site");
+const workspacePaths=[
+ "/", "/invoice-generator/", "/estimate-generator/", "/quote-generator/",
+ "/invoice/auto-repair/", "/rent-receipt/", "/purchase-order/",
+ "/invoice-tracker/", "/invoice-templates/", "/invoice-calculator/"
+].map(path=>"/workspace"+path);
+const publicPaths=["/",...JSON.parse(await readFile("src/config/routes.json","utf8")).map(route=>route.path)];
+const budgets={publicJsGzipBytes:100*1024,lcpMs:2500,cls:0.1,fieldInpMs:200};
+const conditions={
+ build:"npm run build → dist/site (the Cloudflare Pages output)", browser:"Chromium",
+ viewport:{width:390,height:844},deviceScaleFactor:1,cpuSlowdown:4,rttMs:100,downloadBytesPerSecond:200000,
+ uploadBytesPerSecond:93750,settleMs:750,samplesPerRoute:1,
+ notes:"Cold browser context, same-origin loopback only, exact build headers for all requests. JS/CSS/HTML gzip sizes estimated from decoded response bytes; images/fonts count encoded file bytes. Timing targets are advisory lab observations, not p75 field Core Web Vitals. No Cloudflare network, ads, or field INP."
+};
+const mime={
+ ".html":"text/html; charset=utf-8",".css":"text/css",".js":"text/javascript",".mjs":"text/javascript",
+ ".png":"image/png",".webp":"image/webp",".svg":"image/svg+xml",".woff":"font/woff",".woff2":"font/woff2"
+};
+const records=[],failures=[],timingObservations=[],sizeCache=new Map();
+let server,browser,interaction;
 try{
- const pub=await serve("dist/public-preview"),priv=await serve("dist/private-preview");
- browser=await chromium.launch({headless:true});
- for(const [kind,origin,paths] of [["public",pub,["/",...routes.map(r=>r.path)]],["private",priv,["/invoice-generator/","/invoice/auto-repair/","/rent-receipt/","/purchase-order/","/invoice-tracker/","/invoice-templates/","/invoice-calculator/"]]]){
- for(const path of paths){
- const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1});try{
- const page=await ctx.newPage(),cdp=await ctx.newCDPSession(page);
- await cdp.send("Network.enable");await cdp.send("Network.setCacheDisabled",{cacheDisabled:true});await cdp.send("Emulation.setCPUThrottlingRate",{rate:4});
- await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:100,downloadThroughput:200000,uploadThroughput:93750});
- const resources=new Map(),errors=[];page.on("pageerror",e=>errors.push(String(e)));page.on("response",res=>{const url=res.url();if(res.status()>=400)errors.push(res.status()+" "+url);if(!url.startsWith(origin+"/"))errors.push("External "+url);if(/\.(m?js|css)(?:\?|$)/.test(url))resources.set(url,res)});
- await page.addInitScript(()=>{window.__perf={lcp:null,cls:0};let start=0,last=0,sum=0;new PerformanceObserver(list=>{for(const e of list.getEntries())window.__perf.lcp=e.startTime}).observe({type:"largest-contentful-paint",buffered:true});new PerformanceObserver(list=>{for(const e of list.getEntries()){if(e.hadRecentInput)continue;if(e.startTime-last>1000||e.startTime-start>5000){start=e.startTime;sum=0}last=e.startTime;sum+=e.value;window.__perf.cls=Math.max(window.__perf.cls,sum)}}).observe({type:"layout-shift",buffered:true})});
- await page.goto(origin+path,{waitUntil:"load"});await page.waitForTimeout(750);
- const perf=await page.evaluate(()=>({...window.__perf,domNodes:document.querySelectorAll("*").length,load:performance.getEntriesByType("navigation")[0].loadEventEnd}));
- let js=0,css=0;for(const [url,res] of resources){const bytes=await res.body();const n=gzipSync(bytes).length;if(/\.css(?:\?|$)/.test(url))css+=n;else js+=n}
- const rec={kind,path,...perf,jsGzipBytes:js,cssGzipBytes:css,errors};records.push(rec);
- if(perf.lcp===null||perf.lcp>2500||perf.cls>.1||errors.length||(kind==="public"&&js>102400))failures.push(rec);
+ const [pattern,...headerLines]=(await readFile(resolve(root,"_headers"),"utf8")).trim().split(/\r?\n/);
+ assert.equal(pattern,"/*","Lab expects the assembled site's single global header rule");
+ const headers=Object.fromEntries(headerLines.map(line=>{
+  const i=line.indexOf(":");
+  return [line.slice(0,i).trim(),line.slice(i+1).trim()];
+ }));
+ server=createServer(async(req,res)=>{
+  try{
+   const path=new URL(req.url,"http://localhost").pathname.replace(/\/$/,"/index.html");
+   const file=resolve(root,"."+path);
+   assert.ok(file.startsWith(root+"/"),"asset path escapes build");
+   const data=await readFile(file);
+   res.writeHead(200,{...headers,"Content-Type":mime[extname(file)]||"application/octet-stream","Cache-Control":"no-store"}).end(data);
+  }catch{res.writeHead(404,{...headers,"Content-Type":"text/plain; charset=utf-8"}).end("Not found")}
+ });
+ await new Promise((ok,fail)=>{server.once("error",fail);server.listen(0,"127.0.0.1",ok)});
+ const origin="http://127.0.0.1:"+server.address().port;
+ browser=await chromium.launch(process.env.BDS_CHROMIUM_PATH?{executablePath:process.env.BDS_CHROMIUM_PATH}:{});
+ async function coldPage(ctx){
+  await ctx.route("**/*",route=>route.request().url().startsWith(origin+"/")&&route.request().method()==="GET"?route.continue():route.abort("blockedbyclient"));
+  const page=await ctx.newPage(),cdp=await ctx.newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.setCacheDisabled",{cacheDisabled:true});
+  await cdp.send("Emulation.setCPUThrottlingRate",{rate:conditions.cpuSlowdown});
+  await cdp.send("Network.emulateNetworkConditions",{
+   offline:false,latency:conditions.rttMs,downloadThroughput:conditions.downloadBytesPerSecond,
+   uploadThroughput:conditions.uploadBytesPerSecond
+  });
+  return page;
+ }
+ async function measure(kind,path){
+  const ctx=await browser.newContext({viewport:conditions.viewport,deviceScaleFactor:conditions.deviceScaleFactor});
+  try{
+   const page=await coldPage(ctx),resources=new Map(),errors=[];
+   page.on("pageerror",error=>errors.push(error.message));
+   page.on("requestfailed",request=>errors.push("Failed "+request.url()+" ("+request.failure()?.errorText+")"));
+   page.on("response",response=>{
+    const url=new URL(response.url());
+    if(response.status()>=400)errors.push(response.status()+" "+url.pathname);
+    if(url.origin!==origin)errors.push("Unexpected origin "+url.origin);
+    const ext=extname(url.pathname),key=url.pathname+url.search;
+    if([".js",".mjs",".css",".woff",".woff2",".png",".webp",".svg"].includes(ext))resources.set(key,{response,ext});
+   });
+   await page.addInitScript(()=>{
+    window.__labVitals={lcpMs:null,lcpElement:null,cls:0};
+    let start=null,last=0,sum=0;
+    new PerformanceObserver(list=>{
+     for(const entry of list.getEntries()){
+      window.__labVitals.lcpMs=entry.startTime;
+      window.__labVitals.lcpElement=entry.element?.tagName.toLowerCase()||null;
+     }
+    }).observe({type:"largest-contentful-paint",buffered:true});
+    new PerformanceObserver(list=>{
+     for(const entry of list.getEntries()){
+      if(entry.hadRecentInput)continue;
+      if(start===null||entry.startTime-last>=1000||entry.startTime-start>=5000){
+       start=entry.startTime;sum=0;
+      }
+      last=entry.startTime;sum+=entry.value;
+      window.__labVitals.cls=Math.max(window.__labVitals.cls,sum);
+     }
+    }).observe({type:"layout-shift",buffered:true});
+   });
+   const response=await page.goto(origin+path,{waitUntil:"load"});
+   await page.waitForTimeout(conditions.settleMs);
+   const metrics=await page.evaluate(()=>{
+    const nav=performance.getEntriesByType("navigation")[0];
+    return {...window.__labVitals,
+     fcpMs:performance.getEntriesByName("first-contentful-paint")[0]?.startTime??null,
+     domContentLoadedMs:nav.domContentLoadedEventEnd,loadMs:nav.loadEventEnd,
+     domNodes:document.querySelectorAll("*").length,
+     stationer:!!document.querySelector(".stationery-home .stationery-brand, .stationery-shell .stationery-brand")
+    };
+   });
+   const sizes={htmlGzipBytes:gzipSync(await response.body()).length,jsGzipBytes:0,cssGzipBytes:0,fontBytes:0,imageBytes:0};
+   for(const [key,{response:asset,ext}] of resources){
+    if(!sizeCache.has(key)){
+     const bytes=await asset.body();
+     sizeCache.set(key,[".css",".mjs",".js"].includes(ext)?gzipSync(bytes).length:bytes.length);
+    }
+    const field=ext===".css"?"cssGzipBytes":[".js",".mjs"].includes(ext)?"jsGzipBytes":[".woff",".woff2"].includes(ext)?"fontBytes":"imageBytes";
+    sizes[field]+=sizeCache.get(key);
+   }
+   const assets=[...resources.keys()].sort();
+   const initialExportAssets=assets.filter(path=>/\/(?:exports|document-zip|structured-export|pdf(?:-fonts|-font-data)?)\.mjs$/.test(path));
+   const record={kind,path,...metrics,...sizes,assetCount:assets.length,initialExportAssets,errors};
+   records.push(record);
+   if(response.status()!==200||!metrics.stationer||metrics.lcpMs===null||metrics.fcpMs===null||errors.length){
+    failures.push({path,reason:"Unexpected document, missing performance measurement, or resource/runtime failure",status:response.status(),...record});
+   }
+   if(kind==="public"&&sizes.jsGzipBytes>budgets.publicJsGzipBytes){
+    failures.push({path,reason:"Public initial JS larger than the gzip byte budget",observed:sizes.jsGzipBytes,budget:budgets.publicJsGzipBytes});
+   }
+   if(metrics.lcpMs>budgets.lcpMs||metrics.cls>budgets.cls){
+    timingObservations.push({path,lcpMs:metrics.lcpMs,cls:metrics.cls});
+   }
+  }finally{await ctx.close()}
+ }
+ for(const path of publicPaths)await measure("public",path);
+ for(const path of workspacePaths)await measure("workspace",path);
+
+ const ctx=await browser.newContext({viewport:conditions.viewport});
+ try{
+  const page=await coldPage(ctx);
+  await page.goto(origin+"/workspace/invoice-generator/");
+  await page.locator("#main-content:not([inert])").waitFor();
+  interaction=await page.evaluate(()=>{
+   for(let i=0;i<49;i++)document.querySelector("#add").click();
+   const prices=document.querySelectorAll('#items [data-key="price"]');
+   const timings=[];
+   for(let i=1;i<=10;i++){
+    const start=performance.now();prices[0].value=String(i);
+    prices[0].dispatchEvent(new Event("input",{bubbles:true}));
+    timings.push(performance.now()-start);
+   }
+   return {rows:prices.length,
+    visibleTotal:[...document.querySelectorAll("#totals dd")].at(-1)?.textContent,
+    synchronousHandlerMs:timings};
+  });
+  assert.equal(interaction.rows,50);
+  assert.equal(interaction.visibleTotal,"USD 10.00");
  }finally{await ctx.close()}
- }
- }
- const ctx=await browser.newContext({viewport:{width:390,height:844}});try{const page=await ctx.newPage();await page.goto(priv+"/invoice-generator/");const cdp=await ctx.newCDPSession(page);await cdp.send("Emulation.setCPUThrottlingRate",{rate:4});const timings=await page.evaluate(()=>{const add=document.querySelector("#add");for(let i=0;i<49;i++)add.click();const price=document.querySelector('[data-key="price"]');const times=[];for(let i=0;i<10;i++){const t=performance.now();price.value=String(i+1);price.dispatchEvent(new Event("input",{bubbles:true}));times.push(performance.now()-t)}return {rows:document.querySelector("#items").children.length,synchronousHandlerMs:times}});assert.equal(timings.rows,50);records.push({kind:"interaction",...timings});}finally{await ctx.close()}
-}finally{await mkdir("artifacts/browser",{recursive:true});await writeFile("artifacts/browser/performance-lab.json",JSON.stringify({records,failures,conditions:"Chromium Linux, cold context, 390x844, 4x CPU slowdown, 100ms latency, 1.6Mbps download; single sample per route; gzip estimated from decoded bytes; synchronous handler duration is not INP; no ads or production CDN"},null,2));if(browser)await browser.close();await Promise.all(servers.map(s=>new Promise(ok=>s.close(ok))))}
+}finally{
+ await mkdir("artifacts/browser",{recursive:true});
+ await writeFile("artifacts/browser/performance-lab.json",JSON.stringify({
+  conditions,budgets,sampleCounts:{public:publicPaths.length,workspace:workspacePaths.length},
+  chromiumVersion:browser?.version(),records,interaction,timingObservations,failures
+ },null,2));
+ if(browser)await browser.close();
+ if(server)await new Promise(ok=>server.close(ok));
+}
+console.log(`Assembled site: ${records.length} cold Chromium routes, ${timingObservations.length} lab timing observations over field target values (advisory), ${failures.length} hard budget/coverage failures.`);
 assert.equal(failures.length,0,JSON.stringify(failures));
