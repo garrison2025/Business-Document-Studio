@@ -11,6 +11,16 @@ export async function checkRoofQuoteQuantity(browser,base){
  const hint=page.locator("#indLines .roof-quantity-hint").first(), preview=page.locator("#indPaper");
  const status=message=>page.locator("#indLibraryStatus").getByText(message,{exact:true}).waitFor();
  const expectTotal=async total=>assert.equal(await preview.locator(".op-total").textContent(),"Total: USD "+total);
+ const checkWidth=async()=>{
+  const result=await page.evaluate(()=>{
+   const view=document.documentElement.clientWidth,body=document.documentElement.scrollWidth;
+   const offenders=body>view+1?[...document.querySelectorAll("#indEditor * , #indPreview *")].filter(e=>{
+    const r=e.getBoundingClientRect();return r.width>0&&r.right>view+1;
+   }).slice(0,10).map(e=>[e.id||e.tagName,e.className,e.getBoundingClientRect().right,e.scrollWidth,e.clientWidth]):[];
+   return {view,body,offenders};
+  });
+  assert.ok(result.body<=result.view+1,"Roofing quote at 320px must not scroll horizontally: "+JSON.stringify(result));
+ };
  const checkAdjusted=async (qty,total)=>{
   assert.equal(await line("quantity").inputValue(),"1");
   assert.equal(await line("quantity").evaluate(e=>e.readOnly),true);
@@ -37,7 +47,7 @@ export async function checkRoofQuoteQuantity(browser,base){
   assert.equal(await preview.locator(".op-total").count(),0);
   await f("area").fill("1000");
   await page.setViewportSize({width:320,height:844});
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await checkWidth();
   await checkAdjusted("1100","2200.00");
   await page.click("#indSave");await status("Industry document saved.");
   const quoteId=await page.locator("#indSaved").inputValue();assert.ok(quoteId);
@@ -46,11 +56,11 @@ export async function checkRoofQuoteQuantity(browser,base){
   await page.locator("#indHistory").selectOption("0");
   await page.click("#indRestore");await status("Industry revision restored.");
   await checkAdjusted("1100","2200.00");
-  assert.equal(await page.locator("#indSaved").inputValue(),quoteId);
+  assert.equal(await page.locator("#indSaved").inputValue(),quoteId);await checkWidth();
   await line("source").selectOption("manual");
   assert.equal(await line("quantity").inputValue(),"1");
   assert.equal(await line("quantity").evaluate(e=>e.readOnly),false);
-  assert.equal(await hint.isVisible(),false);await expectTotal("2.00");
+  assert.equal(await hint.isVisible(),false);await expectTotal("2.00");await checkWidth();
   await line("source").selectOption("roof-area");await checkAdjusted("1100","2200.00");
   await page.locator("#indConvertTarget").selectOption("/invoice/roofing/");
   await page.click("#indConvert");await status("Linked industry draft created.");
