@@ -30,7 +30,7 @@ export const industryContent=Object.fromEntries(routes.map(r=>{
 }));
 function inputFor(r){
  const s=samples[r.industry];const mode=r.path==="/invoice/construction/"?"progress":"items";
- return {path:r.path,number:"EXAMPLE-"+r.industry.toUpperCase()+"-"+r.kind.toUpperCase(),business:"Example "+profiles[r.industry].name+" business",customer:"Example customer",date:day,target,currency:"USD",fields:s.fields,scope:s.scope,notes:"Fictional example; amounts are illustrative, not recommended rates.",mode,discount:"0",inclusive:false,lines:s.lines,progress:{contract:"10000",approved_change:"1000",completion_percent:"60",prior_gross:"3000",retainage_percent:"10",prior_held:"300",release:"0"},progressTax:"0"};
+ return {path:r.path,number:"EXAMPLE-"+r.industry.toUpperCase()+"-"+r.kind.toUpperCase(),business:"Example "+profiles[r.industry].name+" business",customer:"Example customer",date:day,target:s.exampleValidUntil??target,currency:"USD",fields:s.fields,scope:s.scope,notes:"Fictional example; amounts are illustrative, not recommended rates.",mode,discount:"0",inclusive:false,lines:s.lines,progress:{contract:"10000",approved_change:"1000",completion_percent:"60",prior_gross:"3000",retainage_percent:"10",prior_held:"300",release:"0"},progressTax:"0"};
 }
 export function industryContentDocument(path,example=false){
  const r=routes.find(x=>x.path===path);if(!r)throw Error("Unknown enriched industry page");
