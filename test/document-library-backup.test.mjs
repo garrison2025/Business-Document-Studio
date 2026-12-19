@@ -11,3 +11,13 @@ test("rejects inconsistent invoice amount, status, customer or tracker reference
 test("rejects malformed backup and examples",()=>{assert.throws(()=>parseDocumentBackup('{"schemaVersion":1,"invoices":[]}',day));assert.throws(()=>parseDocumentBackup(raw([{...e,document:{...d,example:true}}],[]),day));assert.throws(()=>parseDocumentBackup(" ".repeat(10*1024*1024+1),day));assert.throws(()=>parseDocumentBackup(raw([{...e,revision:-1}],[]),day))});
 test("permits clearly detached legacy tracker lineage but disallows partial conflicting workflow",()=>{const b=parseDocumentBackup(raw([]),day);assert.equal(b.detached,1);assert.throws(()=>parseDocumentBackup(raw([e], [paid]),day));assert.throws(()=>mergeDocumentBackup([],b.invoices,parseDocumentBackup(raw(),day)))});
 test("non-destructive merge rejects duplicates and allows independent records",()=>{const b=parseDocumentBackup(raw(),day);assert.throws(()=>mergeDocumentBackup(b.documents,b.invoices,b),/conflicts/);const other=parseDocumentBackup(raw([newDocument({...d,number:"E2"},"e2")],[]),day);assert.deepEqual(mergeDocumentBackup(b.documents,b.invoices,other),other);assert.equal(b.documents.length,3)});
+import {saveBolDraft} from "../src/core/bol-drafts.mjs";
+import {bolExample} from "../src/core/bill-of-lading.mjs";
+test("V5 freight library coexists with issued invoice, payment and conversion graph without modification",()=>{
+ const freight=saveBolDraft([],null,bolExample(),"freight").rows,workspace={library:[],quickDraft:null,bolLibrary:freight};
+ const b=parseDocumentBackup(makeDocumentBackup(rows,[paid],day,[],workspace),day);
+ assert.deepEqual(b.documents,rows);assert.equal(b.invoices[0].events[0].amount,"20.00");assert.deepEqual(b.bolLibrary,freight);
+ const freightOnly=parseDocumentBackup(makeDocumentBackup([],[],day,[],workspace),day);
+ const merged=mergeDocumentBackup(rows,[paid],freightOnly,[],day,{library:[],quickDraft:null});
+ assert.deepEqual(merged.bolLibrary,freight);assert.equal(merged.documents.length,0);assert.equal(merged.invoices.length,0);
+});

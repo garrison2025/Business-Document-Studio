@@ -359,7 +359,7 @@ function downloadWorkspaceBackup(raw,filename){
 }
 $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
  const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today()),compatibility=downloadWorkspaceBackup(raw,"document-library-backup.json");
- docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version 4)":"")+". Store it securely."+compatibility+(parsed.detached?" Some tracker invoices have no saved source document.":""));
+ docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.bolLibrary?", "+parsed.bolLibrary.length+" freight drafts":"")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme":"")+". Store it securely."+compatibility+(parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
 $("downloadPreImport").onclick=()=>documentAction(async()=>{const raw=await previousWorkspaceBackup();if(!raw)throw Error("No pre-import recovery snapshot saved.");const compatibility=downloadWorkspaceBackup(raw,"workspace-before-last-import.json");docMessage("Pre-import recovery snapshot exported. It is not encrypted."+compatibility);});
 function restoreStorageError(error){
@@ -375,7 +375,7 @@ function backupImportMessage(text){
 }
 function describeReadOrPreviewError(error){
  if(error instanceof SyntaxError)return Error("This backup could not be read as JSON. No saved data changed. Choose an intact library backup exported by Business Document Studio.");
- if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Business Document Studio library JSON (versions 1 through 4) within the record limit. No saved data changed.");
+ if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Business Document Studio library JSON (versions 1 through 5) within the record limit. No saved data changed.");
  return restoreStorageError(error);
 }
 $("importDocumentBackup").onclick=()=>$("documentBackupFile").click();
@@ -388,12 +388,12 @@ $("documentBackupFile").onchange=()=>{
    let raw;try{raw=await file.text()}catch{throw Error("This backup file could not be opened. No saved data changed. Choose the file again or try a saved copy.")}
    try{review=await previewDocumentImport(raw,today())}catch(e){throw describeReadOrPreviewError(e)}
   }
-  if(!review.documents&&!review.invoices&&!review.operations&&!review.library&&!review.quickDraft&&!review.theme)throw Error("Backup is empty.");
-  if(!confirm("Import "+review.documents+" saved documents and "+review.invoices+" tracker invoices and "+review.operations+" operations, "+review.library+" shortcuts, "+(review.quickDraft?"one quick draft":"no quick draft")+(review.theme?", and the "+review.theme+" theme":"")+"? Conflict preflight passed. If the saved workspace changes before import, review the file again. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(review.detached?" "+review.detached+" tracker invoices have no source document in this backup.":""))){backupImportMessage("Import canceled. No saved data changed.");return;}
+  if(!review.documents&&!review.invoices&&!review.operations&&!review.library&&!review.quickDraft&&!review.theme&&!review.bolLibrary)throw Error("Backup is empty.");
+  if(!confirm("Import "+review.documents+" saved documents and "+review.invoices+" tracker invoices and "+review.operations+" operations, "+review.library+" shortcuts, "+(review.quickDraft?"one quick draft":"no quick draft")+(review.bolLibrary?", "+review.bolLibrary+" freight drafts":"")+(review.theme?", and the "+review.theme+" theme":"")+"? Conflict preflight passed. If the saved workspace changes before import, review the file again. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(review.detached?" "+review.detached+" tracker invoices have no source document in this backup.":""))){backupImportMessage("Import canceled. No saved data changed.");return;}
   let result;try{result=await importDocumentBackup(review,today())}catch(e){throw restoreStorageError(e)}
   if(result.theme)applyTheme(result.theme);
   try{await refreshDocuments();await refreshLibrary()}catch(e){backupImportMessage("Backup imported; list refresh failed: "+e.message);return}
-  backupImportMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices, "+result.operations+" operations, "+result.library+" shortcuts, "+(result.quickDraft?"one quick draft":"no quick draft")+". Pre-import snapshot saved locally.");
+  backupImportMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices, "+result.operations+" operations, "+result.library+" shortcuts, "+(result.quickDraft?"one quick draft":"no quick draft")+(result.bolLibrary?", "+result.bolLibrary+" freight drafts":"")+". Pre-import snapshot saved locally.");
  },backupImportMessage);
 };
 

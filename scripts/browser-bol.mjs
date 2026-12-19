@@ -13,9 +13,13 @@ try{
  page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());
  const url=origin+"/workspace/bol.html";await page.goto(url);await page.locator("#previewStatus").waitFor();
  assert.equal(await page.locator("#pdf").isDisabled(),true);
+ await page.locator('[name="number"]').fill("AUTO-INCOMPLETE");
+ await page.waitForFunction(()=>document.querySelector("#saveStatus").textContent.includes("Auto-saved locally"));
+ await page.reload();await page.locator("#savedDrafts option").filter({hasText:"AUTO-INCOMPLETE"}).waitFor({state:"attached"});
+ await page.locator("#autosave").uncheck();
  await page.locator('[name="number"]').fill("INCOMPLETE");await page.locator("#saveDraft").click();
  await page.waitForFunction(()=>document.querySelector("#saveStatus").textContent.includes("Saved locally"));
- await page.reload();await page.locator("#savedDrafts option").filter({hasText:"INCOMPLETE"}).waitFor({state:"attached"});
+ await page.reload();await page.locator("#savedDrafts option").filter({hasText:/^INCOMPLETE/}).waitFor({state:"attached"});await page.locator("#autosave").uncheck();
  await page.locator("#savedDrafts").selectOption({label:"INCOMPLETE · revision 0"});await page.locator("#openDraft").click();
  await page.waitForFunction(()=>document.querySelector('[name="number"]').value==="INCOMPLETE");
  await page.locator("#example").click();await page.waitForFunction(()=>document.querySelector("#previewStatus").textContent==="Ready to export");
@@ -25,12 +29,18 @@ try{
  await page.waitForFunction(()=>document.querySelector("#saveStatus").textContent.includes("revision 1"));
  await page.locator("#history").selectOption("0");await page.locator("#restoreRevision").click();assert.equal(await page.locator('[name="number"]').inputValue(),"DEMO-BOL-084");
  await page.locator("#saveDraft").click();await page.waitForFunction(()=>document.querySelector("#saveStatus").textContent.includes("revision 2"));
+ // The real shared backup uses version 5 and includes freight revisions, without altering invoices.
+ const unified=await page.evaluate(async()=>{const {exportDocumentBackup}=await import("/workspace/document-store.mjs");return JSON.parse(await exportDocumentBackup("2026-12-20"))});
+ assert.equal(unified.schemaVersion,5);assert.equal(unified.invoices.length,0);assert.ok(unified.bolLibrary.some(x=>x.input.number==="DEMO-BOL-084"&&x.revision===2));
+ // Import one additional freight draft through the real shared transaction.
+ const imported=await page.evaluate(async()=>{const {previewDocumentImport,importDocumentBackup,exportDocumentBackup,previousWorkspaceBackup}=await import("/workspace/document-store.mjs");const d=JSON.parse(await exportDocumentBackup("2026-12-20"));d.bolLibrary=[{...d.bolLibrary[0],id:"imported-freight",revision:0,history:[]}];d.documents=[];d.invoices=[];d.operations=[];d.library=[];d.quickDraft=null;delete d.settings;const review=await previewDocumentImport(JSON.stringify(d),"2026-12-20");await importDocumentBackup(review,"2026-12-20");return {after:JSON.parse(await exportDocumentBackup("2026-12-20")),before:JSON.parse(await previousWorkspaceBackup())}});
+ assert.ok(imported.after.bolLibrary.some(x=>x.id==="imported-freight"));assert.ok(!imported.before.bolLibrary.some(x=>x.id==="imported-freight"));
  const dir="artifacts/browser/bol";await mkdir(dir,{recursive:true});
  for(const ext of ["pdf","docx","xlsx"]){const [d]=await Promise.all([page.waitForEvent("download"),page.locator("#"+ext).click()]);assert.match(d.suggestedFilename(),new RegExp("\\."+ext+"$"));await d.saveAs(dir+"/example."+ext)}
  const [backup]=await Promise.all([page.waitForEvent("download"),page.locator("#backup").click()]);await backup.saveAs(dir+"/backup.json");
  await page.locator("#importBackup").setInputFiles(dir+"/backup.json");await page.waitForFunction(()=>document.querySelector("#saveStatus").textContent.includes("backup merged"));
  // Shared IndexedDB: another tab's committed revision must not be overwritten.
- const other=await context.newPage();await other.goto(url);await other.locator("#savedDrafts option").filter({hasText:"DEMO-BOL-084"}).waitFor({state:"attached"});await other.locator("#savedDrafts").selectOption({label:"DEMO-BOL-084 · revision 2"});await other.locator("#openDraft").click();await other.waitForFunction(()=>document.querySelector('[name="number"]').value==="DEMO-BOL-084");
+ const other=await context.newPage();await other.goto(url);await other.locator("#autosave").uncheck();await other.locator("#savedDrafts option").filter({hasText:"DEMO-BOL-084"}).waitFor({state:"attached"});await other.locator("#savedDrafts").selectOption({label:"DEMO-BOL-084 · revision 2"});await other.locator("#openDraft").click();await other.waitForFunction(()=>document.querySelector('[name="number"]').value==="DEMO-BOL-084");
  await other.locator('[name="number"]').fill("OTHER-TAB");await other.locator("#saveDraft").click();await other.waitForFunction(()=>document.querySelector("#saveStatus").textContent.includes("revision 3"));
  await page.locator('[name="number"]').fill("STALE");await page.locator("#saveDraft").click();await page.waitForFunction(()=>document.querySelector("#saveStatus").textContent.includes("another tab"));
  assert.equal(await page.locator('[name="number"]').inputValue(),"STALE");

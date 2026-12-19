@@ -6,6 +6,27 @@ const $=id=>document.getElementById(id),form=$("bolForm"),nodes=["pdf","docx","x
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
 const option=(v,t=v)=>{const n=el("option",t);n.value=v;return n};
 let active=null,records=[],dirty=false,busy=false,valid=null,loading=false;
+let timer=null,editEpoch=0,autosaveBlocked=false;
+const actions=["saveDraft","openDraft","deleteDraft","newDraft","example","copyDraft","restoreRevision","backup","importBackup","autosave"];
+function cancelAutosave(){clearTimeout(timer);timer=null}
+function scheduleAutosave(){
+ cancelAutosave();
+ if(dirty&&!busy&&!autosaveBlocked&&$("autosave").checked)timer=setTimeout(autoSave,1400);
+}
+function unlockActions(){for(const key of actions)$(key).disabled=false;refreshHistory();renumber()}
+async function autoSave(){
+ timer=null;if(!dirty||busy||autosaveBlocked||!$("autosave").checked)return;
+ busy=true;const epoch=editEpoch;
+ for(const key of actions)$(key).disabled=true;
+ $("saveStatus").textContent="Saving changes locally…";
+ try{
+  const saved=await saveDraft(active,read());active=saved;
+  dirty=epoch!==editEpoch;
+  $("saveStatus").textContent=dirty?"New changes waiting to save":"Auto-saved locally · revision "+saved.revision;
+  await refresh();
+ }catch(e){autosaveBlocked=true;error(e);$("saveStatus").textContent+=" Automatic saving paused; reopen the saved draft or retry with Save."}
+ finally{busy=false;unlockActions();scheduleAutosave()}
+}
 const date=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 function field(parent,label,name,max,choices=null,required=false){
  const l=el("label",label),input=el(choices?"select":"input");
@@ -36,7 +57,7 @@ function read(){
  d.cargoLines=[...$("cargoLines").children].map(r=>Object.fromEntries(fields.map(([k])=>[k,r.querySelector('[name="cargo.'+k+'"]').value])));return validateBolDraft(d);
 }
 function load(d,record=null){
- loading=true;active=record;for(const k of Object.keys(d)){
+ cancelAutosave();autosaveBlocked=false;editEpoch++;loading=true;active=record;for(const k of Object.keys(d)){
   if(k==="cargoLines"||k==="kind"||k==="schema")continue;
   if(k.endsWith("Snapshot"))for(const p of ["name","address","contact"])form.elements.namedItem(k+"."+p).value=d[k][p]??"";
   else form.elements.namedItem(k).value=d[k]??"";
@@ -56,7 +77,11 @@ function render(){
  for(const row of valid.items.slice(1)){const r=el("tr");for(const v of row)r.append(el("td",v));tbody.append(r)}table.append(thead,tbody);wrap.append(table);paper.append(wrap,dl(valid.totals,"bol-totals"));
  const notes=el("p",valid.notes),notice=el("p",valid.notice);notes.className="bol-notes";notice.className="bol-disclaimer";paper.append(notes,notice);nodes.forEach(b=>b.disabled=false);
 }
-function changed(){if(loading)return;dirty=true;$("saveStatus").textContent="Unsaved changes · save locally to keep them";render()}
+function changed(){if(loading)return;editEpoch++;dirty=true;
+ $("saveStatus").textContent=autosaveBlocked?"Unsaved changes · automatic saving paused":$("autosave").checked?"Unsaved changes · automatic save pending":"Unsaved changes · save locally to keep them";
+ render();scheduleAutosave()
+}
+$("autosave").onchange=()=>{if($("autosave").checked)scheduleAutosave();else cancelAutosave()};
 form.addEventListener("input",changed);form.addEventListener("change",changed);form.addEventListener("submit",e=>e.preventDefault());
 function refreshHistory(){
  const select=$("history");select.replaceChildren(option("","Choose prior revision"));
@@ -71,20 +96,19 @@ async function refresh(){
 function mayDiscard(){return !dirty||confirm("Discard unsaved changes? Saved drafts are not deleted.")}
 function error(e){$("saveStatus").textContent=e.message+" Current edits remain in this tab."}
 async function run(fn){
- if(busy)return;busy=true;
- for(const key of ["saveDraft","openDraft","deleteDraft","newDraft","example","copyDraft","restoreRevision","backup","importBackup"])$(key).disabled=true;
+ if(busy)return;cancelAutosave();busy=true;
+ for(const key of actions)$(key).disabled=true;
  // Lock form controls during a transaction so new edits cannot be mistaken for saved ones.
  const inputs=[...form.querySelectorAll("input,select,textarea,button")].map(n=>[n,n.disabled]);for(const [n] of inputs)n.disabled=true;
  try{await fn()}catch(e){error(e)}finally{
   busy=false;for(const [n,disabled] of inputs)n.disabled=disabled;
-  for(const key of ["saveDraft","openDraft","newDraft","example","copyDraft","backup","importBackup"])$(key).disabled=false;
-  refreshHistory();renumber();
+  unlockActions();
  }
 }
 $("newDraft").onclick=()=>{if(mayDiscard())load(emptyBol(date()))};
 $("example").onclick=()=>{if(mayDiscard()){load(validateBolDraft(bolExample()));dirty=true;$("saveStatus").textContent="Fictional example · not saved"}};
 $("addCargo").onclick=()=>{if($("cargoLines").children.length<250){const row=addCargo();row.querySelector("input").focus();changed()}};
-$("saveDraft").onclick=()=>run(async()=>{const saved=await saveDraft(active,read());active=saved;dirty=false;$("saveStatus").textContent="Saved locally · revision "+saved.revision;await refresh()});
+$("saveDraft").onclick=()=>run(async()=>{const saved=await saveDraft(active,read());active=saved;dirty=false;autosaveBlocked=false;$("saveStatus").textContent="Saved locally · revision "+saved.revision;await refresh()});
 $("openDraft").onclick=()=>{if(!$("savedDrafts").value||!mayDiscard())return;const id=$("savedDrafts").value;run(async()=>{await refresh();const r=records.find(x=>x.id===id);if(!r)throw Error("Draft no longer exists");load(r.input,r);$("savedDrafts").value=r.id})};
 $("deleteDraft").onclick=()=>{if(active&&confirm("Delete this draft and its saved revisions? Export a backup first if you want to keep them."))run(async()=>{await removeDraft(active);load(emptyBol(date()));await refresh();$("saveStatus").textContent="Draft deleted"})};
 $("copyDraft").onclick=()=>{const d=read();if(confirm("Copy these shipment fields to a new unsaved document? The number and signature fields will be cleared.")){d.number="";d.shipperSignature=d.carrierSignature=d.receiverSignature="";load(d);dirty=true;$("saveStatus").textContent="New copy · not yet saved"}};
