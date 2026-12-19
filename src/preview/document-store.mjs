@@ -67,17 +67,48 @@ function saveWorkspaceTheme(theme){
 }
 function snapshotStores(t,q,done){
  const w=t.objectStore("workspace");
- q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>done(documents,invoices,operations,{library,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})})))))));
+ q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>done({documents,invoices,operations,library,draft,theme})))))));
 }
-function exportDocumentBackup(asOf){return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(makeDocumentBackup(documents,invoices,asOf,operations,workspace))))}
+function backupWorkspace({library,draft,theme}){
+ return {library,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})};
+}
+function exportDocumentBackup(asOf){return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,state=>done(makeDocumentBackup(state.documents,state.invoices,asOf,state.operations,backupWorkspace(state)))));}
+function snapshotForImport(t,q,done){
+ snapshotStores(t,q,state=>q(t.objectStore("workspace").get("preImport"),previous=>done(state,previous)));
+}
+// BDS stores JSON-shaped records. Compare the actual saved fields (including nested
+// history), not timestamps or counters that an already-open tab may not update.
+function sameBackupState(current,observed){
+ if(Object.is(current,observed))return true;
+ if(!current||!observed||typeof current!=="object"||typeof observed!=="object")return false;
+ if(Array.isArray(current)){
+  if(!Array.isArray(observed)||current.length!==observed.length)return false;
+ }else if(Object.getPrototypeOf(current)!==Object.prototype||Object.getPrototypeOf(observed)!==Object.prototype)return false;
+ const keys=Object.keys(current),before=Object.keys(observed);
+ if(keys.length!==before.length)return false;
+ return keys.every((key,i)=>key===before[i]&&sameBackupState(current[key],observed[key]));
+}
+const importPreviews=new WeakMap();
+const recheckImport=()=>Error("The saved workspace changed after preview. No backup data was imported and the recovery snapshot was not replaced. Choose the same file again to review and confirm against the current workspace.");
 function previewDocumentImport(raw,asOf){
  const incoming=parseDocumentBackup(raw,asOf);
- return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>done(mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace))));
+ return tx(workspaceStores,"readonly",(t,q,done)=>snapshotForImport(t,q,(state,previous)=>{
+  const rows=mergeDocumentBackup(state.documents,state.invoices,incoming,state.operations,asOf,backupWorkspace(state));
+  // The preview handle identifies both the parsed file and the reviewed state. Only
+  // its counts are exposed to the confirmation UI; the full snapshot stays private.
+  const review=Object.freeze({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,...(rows.settings?{theme:rows.settings.theme}:{})});
+  importPreviews.set(review,{incoming,asOf,state,previous});
+  done(review);
+ }));
 }
-function importDocumentBackup(raw,asOf){
- const incoming=parseDocumentBackup(raw,asOf);
- return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotStores(t,q,(documents,invoices,operations,workspace)=>{
-  const rows=mergeDocumentBackup(documents,invoices,incoming,operations,asOf,workspace),before=makeDocumentBackup(documents,invoices,asOf,operations,workspace),w=t.objectStore("workspace");
+function importDocumentBackup(review,asOf){
+ const approved=importPreviews.get(review);
+ importPreviews.delete(review);
+ if(!approved||asOf!==approved.asOf)throw Error("The import preview is no longer current. Choose the same file again to review and confirm. No backup data was imported.");
+ return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotForImport(t,q,(state,previous)=>{
+  if(previous!==approved.previous||!sameBackupState(state,approved.state))throw recheckImport();
+  const {documents,invoices,operations}=state,workspace=backupWorkspace(state);
+  const rows=mergeDocumentBackup(documents,invoices,approved.incoming,operations,asOf,workspace),before=makeDocumentBackup(documents,invoices,asOf,operations,workspace),w=t.objectStore("workspace");
   // Recovery snapshot and all imported rows are committed together or not at all.
   q(w.put(before,"preImport"),()=>{});
   for(const r of rows.documents)q(t.objectStore("documents").add(r),()=>{});
@@ -86,7 +117,7 @@ function importDocumentBackup(raw,asOf){
   for(const r of rows.library)q(t.objectStore("entries").add(r),()=>{});
   if(rows.quickDraft!==null)q(w.add(rows.quickDraft,"current"),()=>{});
   if(rows.settings&&workspace.settings===undefined)q(w.add(rows.settings.theme,themeKey),()=>{});
-  done({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,...(rows.settings?{theme:rows.settings.theme}:{})});
+  done(review);
  }));
 }
 function previousWorkspaceBackup(){return tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get("preImport"),done))}
