@@ -19,9 +19,22 @@ export async function checkPurchaseApproverFeedback(browser,base){
   const save=page.locator("#opSave"),number=page.locator("#opNumber"),record=page.locator("#opRecord"),link=page.locator("#opLink"),status=page.locator("#opLibraryStatus"),paper=page.locator("#opPaper"),saved=page.locator("#opSaved");
   for(const [id,value] of [["opNumber","FICTIVE-APPROVER-QA"],["opFrom","Fictional Buyer"],["opTo","Fictional Supplier"],["opAddress","Fictional warehouse"]])await page.locator("#"+id).fill(value);
   for(const [key,value] of [["description","Fictional supplies"],["quantity","2"],["price","40"]])await page.locator('#opLines [data-key="'+key+'"]').fill(value);
+  const measureWidth=()=>page.evaluate(()=>{
+   const w=document.documentElement.clientWidth;
+   const overflow=Array.from(document.querySelectorAll("body *")).flatMap(node=>{
+    const box=node.getBoundingClientRect();
+    if(box.width===0||box.right<=w+1&&box.left>=-1)return [];
+    const styles=getComputedStyle(node);
+    return [{node:node.tagName,id:node.id,cls:String(node.className).slice(0,48),width:Math.round(box.width),left:Math.round(box.left),right:Math.round(box.right),minWidth:styles.minWidth,overflowX:styles.overflowX}];
+   }).slice(0,25);
+   return {w,scroll:document.documentElement.scrollWidth,offset:window.scrollX,overflow};
+  });
+  const initial=await measureWidth();
   await page.locator("#opLibrary > summary").click();
+  const disclosed=await measureWidth();
   await save.click();
   await status.getByText("Operation draft saved.",{exact:true}).waitFor();
+  const stored=await measureWidth();
   const savedId=await saved.inputValue(),before=await record.innerText();
   await trigger.press("Enter");
   assert.deepEqual(dialogs,[],"A missing approver must not open a confirmation");
@@ -32,6 +45,7 @@ export async function checkPurchaseApproverFeedback(browser,base){
    const box=el.getBoundingClientRect();
    return {active:el===document.activeElement,visible:box.top>=0&&box.bottom<=innerHeight,reflow:document.documentElement.scrollWidth<=innerWidth+1};
   });
+  if(!focus.reflow)console.error("Purchase approver reflow diagnostics: "+JSON.stringify({initial,disclosed,stored,invalid:await measureWidth()}));
   assert.deepEqual(focus,{active:true,visible:true,reflow:true});
   assert.equal(await number.isEnabled(),true);
   assert.equal(await record.innerText(),before);
