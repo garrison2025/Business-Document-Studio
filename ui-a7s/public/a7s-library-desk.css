@@ -39,6 +39,9 @@ html[data-stationer="library"] .bds-library-breadcrumb { color:var(--red);font:7
 .bds-file-list button span,.bds-file-list button small { display:block; }
 .bds-file-list button small { font-size:10px;color:var(--a7s-ink-muted);text-transform:capitalize;margin-top:3px; }
 .bds-file-list button b { color:var(--a7s-seal);font-size:17px;font-weight:500; }
+.bds-file-preview-jump:not(:focus) { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
+.bds-file-preview-jump:focus { display:block;margin:4px 8px;padding:8px;color:var(--a7s-ink);background:var(--a7s-surface);outline:2px solid var(--a7s-seal);outline-offset:-2px; }
+.bds-file-stage #active-file-title:focus-visible { outline:2px solid var(--a7s-seal);outline-offset:2px; }
 .bds-file-stage { min-width:0;background:var(--a7s-vellum); }
 .bds-file-toolbar { padding:11px 15px;background:var(--a7s-surface);border-bottom:1px solid var(--bds-library-line); }
 .bds-file-toolbar h2 { font-size:clamp(22px,2.4vw,35px);line-height:1.1;letter-spacing:-.023em;margin:0; }

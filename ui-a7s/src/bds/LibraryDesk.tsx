@@ -87,6 +87,15 @@ export function LibraryDesk() {
     }
   }
 
+  const jumpToPreview = () => {
+    setMobile('preview')
+    requestAnimationFrame(() => {
+      const heading = preview.current?.querySelector<HTMLElement>('#active-file-title')
+      heading?.focus({preventScroll:true})
+      heading?.scrollIntoView({block:'nearest'})
+    })
+  }
+
   return <div className="bds-composer bds-library-desk" data-a7s-renderer="tanstack-react">
     <WorkspaceRail active="library" />
     <main id="main-content" className="bds-library-work">
@@ -142,7 +151,7 @@ export function LibraryDesk() {
           <ul className="bds-file-list" data-expanded={isFullList ? "true" : undefined}>
             {matches.map(d => <li key={d.id}><button type="button" aria-pressed={active?.id === d.id} onClick={() => choose(d.id)}>
               <span><strong>{d.title}</strong><small>{d.kind} · {d.downloads.map(x => x.label.split(' ')[0]).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')}</small></span><b aria-hidden="true">›</b>
-            </button></li>)}
+            </button>{active?.id === d.id && <a className="bds-file-preview-jump" href="#active-file-title" onClick={event => { event.preventDefault(); jumpToPreview() }}>Jump to selected preview</a>}</li>)}
           </ul>
           {matches.length === 0 && <p className="bds-file-empty">No matching templates. Clear the filters or browse the full directory below.</p>}
         </section>
@@ -152,7 +161,7 @@ export function LibraryDesk() {
               <div><button className="bds-file-back" type="button" onClick={()=>{
                 setMobile('list')
                 requestAnimationFrame(()=>input.current?.focus())
-              }}>‹ Back to list</button><p>EXAMPLE PREVIEW</p><h2 id="active-file-title">{active.title}</h2></div>
+              }}>‹ Back to list</button><p>EXAMPLE PREVIEW</p><h2 id="active-file-title" tabIndex={-1}>{active.title}</h2></div>
               <div className="bds-file-actions">
                 {orderedDownloads.map(file => <a key={file.href} href={file.href} download aria-label={`Download blank ${active.title} as ${downloadLabel(file)}`}>Download {downloadLabel(file)}</a>)}
                 <a className="bds-file-primary" href={active.layout ? `/workspace/invoice-generator/?design=${encodeURIComponent(active.id.slice(6))}` : active.editor} aria-label={`Create ${active.title} online`}>Create online</a>
