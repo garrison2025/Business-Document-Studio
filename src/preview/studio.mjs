@@ -12,7 +12,7 @@ import {downloadStructured} from "./structured-export.mjs";
 import {changeWork} from "./document-store.mjs";
 import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
-import {parseDocumentBackup} from "./core/document-backup.mjs";
+import {assertDocumentBackupSize,parseDocumentBackup} from "./core/document-backup.mjs";
 import {tx as workspaceTx,listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,readWorkspaceTheme,saveWorkspaceTheme,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
 import {cleanDocument,conversionTargets} from "./core/documents.mjs";
 import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
@@ -344,14 +344,15 @@ $("openNote").onchange=()=>{
 };
 }
 function downloadWorkspaceBackup(raw,filename){
- const url=URL.createObjectURL(new Blob([raw],{type:"application/json"})),a=document.createElement("a");
+ const blob=new Blob([raw],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ return blob.size>10*1024*1024?" This file needs a BDS version that supports workspace backups larger than 10 MiB. Keep any earlier backups.":"";
 }
 $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
- const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today());downloadWorkspaceBackup(raw,"document-library-backup.json");
- docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version 4)":"")+". Store it securely."+ (parsed.detached?" Some tracker invoices have no saved source document.":""));
+ const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today()),compatibility=downloadWorkspaceBackup(raw,"document-library-backup.json");
+ docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version 4)":"")+". Store it securely."+compatibility+(parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
-$("downloadPreImport").onclick=()=>documentAction(async()=>{const raw=await previousWorkspaceBackup();if(!raw)throw Error("No pre-import recovery snapshot saved.");downloadWorkspaceBackup(raw,"workspace-before-last-import.json");docMessage("Pre-import recovery snapshot exported. It is not encrypted.");});
+$("downloadPreImport").onclick=()=>documentAction(async()=>{const raw=await previousWorkspaceBackup();if(!raw)throw Error("No pre-import recovery snapshot saved.");const compatibility=downloadWorkspaceBackup(raw,"workspace-before-last-import.json");docMessage("Pre-import recovery snapshot exported. It is not encrypted."+compatibility);});
 function restoreStorageError(error){
  if(error?.name==="QuotaExceededError")return Error("This browser is out of local workspace storage. The backup was not imported; saved records and the previous recovery copy are unchanged. Keep the backup, make space, then retry.");
  if(["SecurityError","NotAllowedError"].includes(error?.name))return Error("This browser blocks local workspace storage. Nothing was imported. Keep the backup and allow site storage in this browser before retrying.");
@@ -372,7 +373,7 @@ $("importDocumentBackup").onclick=()=>$("documentBackupFile").click();
 $("documentBackupFile").onchange=()=>{
  const file=$("documentBackupFile").files[0];$("documentBackupFile").value="";if(!file)return;
  documentAction(async()=>{
-  if(file.size>10*1024*1024)throw Error("Document backup exceeds 10 MB");
+  assertDocumentBackupSize(file.size);
   let raw,rows;
   try{raw=await file.text()}catch{throw Error("This backup file could not be opened. No saved data changed. Choose the file again or try a saved copy.")}
   try{rows=await previewDocumentImport(raw,today())}catch(e){throw describeReadOrPreviewError(e)}
