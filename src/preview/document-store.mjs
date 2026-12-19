@@ -47,7 +47,9 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
   Object.assign(r,{businessKey:r.business.normalize("NFKC").toLowerCase(),numberKey:r.number.normalize("NFKC").toLowerCase(),sourceDocumentId:d.sourceDocumentId,sourceRoot:d.sourceRoot});
   const issued={...old,status:"issued",revision:old.revision+1,trackerId:r.id,history:old.industryInput?[]:archiveRevision(old)};
   const commit=()=>q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
-  const write=()=>{if(!old.priorProgressId)return commit();q(s.getAll(),records=>{
+  const write=()=>{
+   if(old.industryInput&&old.workOrderId){q(s.get(old.sourceDocumentId),quote=>{checkWorkInvoice(quote||{},old);commit()});return}
+   if(!old.priorProgressId)return commit();q(s.getAll(),records=>{
    checkProgressContinuation(records.find(d=>d.id===old.priorProgressId),old);
    if(records.some(d=>d.id!==old.id&&d.priorProgressId===old.priorProgressId&&d.status==="issued"))throw Error("A successor has already been issued for this progress invoice.");
    commit();

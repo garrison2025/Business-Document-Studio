@@ -21,7 +21,7 @@ export async function checkIndustryWorkOrders(browser,base){
   const [f]=await Promise.all([p.waitForEvent("download"),field(p,id).click()]);
   assert.equal(f.suggestedFilename(),want);return readFile(await f.path());
  };
- let restored;
+ let restored,existing;
  try{
   const p=await pageIn(context);
   assert.equal((await p.goto(base+"/quote/roofing/")).status(),200);
@@ -93,6 +93,29 @@ export async function checkIndustryWorkOrders(browser,base){
   const after=JSON.parse(await download(rp,"exportDocumentBackup","document-library-backup.json"));
   assert.deepEqual(after.invoices.map(x=>[x.sourceDocumentId,x.total,x.events.length]),[[iid,"2442.00",0]]);
   assert.deepEqual(after.documents.find(x=>x.id===qid),q);
+  // Starting work after either a direct draft or issued linked invoice conflicts with the existing workflow.
+  existing=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+  const ep=await pageIn(existing);
+  for(const [suffix,issued] of [["DRAFT",false],["ISSUED",true]]){
+   await ep.goto(base+"/workspace/quote/roofing/");await ep.locator("#indLibrary > summary").click();
+   await fill(ep,{indNumber:"Q-EXISTING-"+suffix,indBusiness:"Synthetic roof company",indCustomer:"Fictional customer",indScope:"QA direct conversion"});
+   await ep.locator('#indLines [data-key="price"]').fill("10");
+   await act(ep,"indSave","Industry document saved.");const existingQuoteId=await field(ep,"indSaved").inputValue();
+   for(const state of ["issued","accepted"]){
+    await field(ep,"indQuoteTarget").selectOption(state);await fill(ep,{indQuoteBy:"Fictional customer",indQuoteReference:"QA existing invoice "+state});
+    await act(ep,"indQuoteConfirm","Quote status recorded: "+state+".");
+   }
+   await act(ep,"indConvert","Linked industry draft created.");
+   if(issued){await field(ep,"indNumber").fill("I-EXISTING-QA");await act(ep,"indSave","Industry document saved.");await act(ep,"indIssue","Industry invoice issued and added to tracker.")}
+   await reopen(ep,existingQuoteId);await ep.locator("#indWorkPanel > summary").click();
+   await fill(ep,{indWorkNumber:"WO-EXISTING-"+suffix,indWorkScope:"Attempted duplicate workflow",indWorkAssignee:"Fictional technician",indWorkBy:"QA manager",indWorkReference:"Fixture approval"});
+   await act(ep,"indWorkStart","A linked invoice already exists.");
+  }
+  await ep.goto(base+"/workspace/");await ep.locator("#documentPanel > summary").click();
+  const conflicts=JSON.parse(await download(ep,"exportDocumentBackup","document-library-backup.json"));
+  assert.equal(conflicts.documents.length,4);
+  assert.ok(conflicts.documents.every(x=>!x.workOrder&&!x.workOrderId));
+  assert.deepEqual(conflicts.invoices.map(x=>[x.number,x.total,x.events.length]),[["I-EXISTING-QA","10.00",0]]);
   assert.deepEqual({errors,external},{errors:[],external:[]});
- }finally{await restored?.close();await context.close()}
+ }finally{await existing?.close();await restored?.close();await context.close()}
 }
