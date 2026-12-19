@@ -21,6 +21,7 @@ function cleanDocument(input){
  });
  if(input.logo!==undefined){logoData(input.logo);d.logo=input.logo}
  Object.assign(d,cleanDetails(input));
+ if(input.language!==undefined){if(!["en-US","es-US"].includes(input.language))throw Error("Invalid document language");d.language=input.language;}
  calculate(d);return d;
 }
 function calculate(d){return invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp:prec[d.currency]})}

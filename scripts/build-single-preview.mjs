@@ -81,7 +81,7 @@ try{
  for(const k of ["_headers","robots.txt"])await rm(join(privateStage,k),{force:true});
  await writeFile(join(stage,"_headers"),"/*\n  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  X-Robots-Tag: noindex, nofollow\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n");
  await writeFile(join(stage,"robots.txt"),"User-agent: *\nDisallow:\n");
- assert.equal(routesForBuild.size,70);
+ assert.equal(routesForBuild.size,81);
  for(const p of routesForBuild){
   const h=await read(join(stage,p,"index.html"));
   assert.equal(h.split('href="'+workspace+p+'">Open in workspace</a>').length,2,p+" private entry");
@@ -113,5 +113,5 @@ try{
  }
  await rm(output,{recursive:true,force:true});
  await rename(stage,output);
- console.log("Business Document Studio production build (indexing off): 70 public and 70 workspace routes. Cloudflare Pages static output; deployment not performed.");
+ console.log("Business Document Studio production build (indexing off): 81 public and 81 workspace routes. Cloudflare Pages static output; deployment not performed.");
 }finally{await rm(scratch,{recursive:true,force:true})}

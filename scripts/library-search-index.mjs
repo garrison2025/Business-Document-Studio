@@ -9,6 +9,7 @@ const curatedPath='ui-a7s/src/bds/library-entries.json'
 const indexPath='ui-a7s/src/bds/library-index.json'
 const knownAssets=/\.(?:docx|xlsx|pdf)$/
 const formats=new Map([
+ ['/bill-of-lading-generator/','Bill of lading templates'],
  ['/invoice-templates/word/','Word invoice templates'],
  ['/invoice-templates/pdf/','Printable and fillable PDF invoice templates'],
  ['/invoice-templates/excel/','Excel invoice template'],
