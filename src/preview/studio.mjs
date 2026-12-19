@@ -349,7 +349,8 @@ function downloadWorkspaceBackup(raw,filename){
  return blob.size>10*1024*1024?" This file needs a BDS version that supports workspace backups larger than 10 MiB. Keep any earlier backups.":"";
 }
 $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
- const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today()),compatibility=downloadWorkspaceBackup(raw,"document-library-backup.json");
+ const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today()),sizeNotice=downloadWorkspaceBackup(raw,"document-library-backup.json");
+ const compatibility=sizeNotice+(parsed.documents.some(r=>r.industryInput&&(r.workOrder||r.workOrderId))?" This backup includes industry work orders or linked invoices. Restore it only in a BDS version that supports industry work orders. Keep this file if returning to an older workspace; do not use older tabs to edit these records.":"");
  docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version 4)":"")+". Store it securely."+compatibility+(parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
 $("downloadPreImport").onclick=()=>documentAction(async()=>{const raw=await previousWorkspaceBackup();if(!raw)throw Error("No pre-import recovery snapshot saved.");const compatibility=downloadWorkspaceBackup(raw,"workspace-before-last-import.json");docMessage("Pre-import recovery snapshot exported. It is not encrypted."+compatibility);});

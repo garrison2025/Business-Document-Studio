@@ -45,10 +45,12 @@ function cleanIndustryHistory(record){
   previous=h.revision;return {revision:h.revision,input:x.input};
  });
 }
+function fixedIndustryWorkInput({number,date,target,...fixed}){return JSON.stringify(fixed)}
 function reviseIndustry(old,revision,input){
  if(!old?.industryInput||old.revision!==revision)throw Error("Document changed in another tab. Reopen it first.");
  if(old.status!=="draft"||quoteLocked(old))throw Error("Issued documents are read-only.");
  const x=canonicalIndustry(input);if(x.input.path!==old.industryInput.path)throw Error("Start a new draft or use linked conversion to change type.");
+ if(old.workOrderId&&fixedIndustryWorkInput(x.input)!==fixedIndustryWorkInput(old.industryInput))throw Error("Work-linked invoice scope and financial details are locked.");
  checkDepositEdit(old,{document:x.projection});if(JSON.stringify(x.input)===JSON.stringify(old.industryInput))return old;
  const industryHistory=[...(old.industryHistory||[]),{revision:old.revision,input:old.industryInput}].slice(-historyLimit);
  while(new TextEncoder().encode(JSON.stringify(industryHistory)).length>historyBytes)industryHistory.shift();
@@ -62,7 +64,8 @@ function deriveIndustry(old,target,id,date){
  if(!old?.industryInput)throw Error("Not an industry document");
  const d=old.industryInput;
  if(target==="copy")return newIndustry({...d,number:"",date,target:dueDate({date,net_days:30})},id);
- assertQuoteConversion(old,date);const route=industryTargets(d.path).find(r=>r.path===target);
+ assertQuoteConversion(old,date);if(old.workOrder)throw Error("Convert the completed work order instead.");
+ const route=industryTargets(d.path).find(r=>r.path===target);
  if(!route||!old.document.number.trim())throw Error("Choose an available conversion and save a source document number.");
  const n=newIndustry({...d,path:route.path,number:"",date,target:dueDate({date,net_days:30})},id);
  return {...n,rootId:old.rootId,workflowKey:JSON.stringify([old.rootId,n.kind]),sourceDocumentId:old.id,sourceRevision:old.revision};
@@ -80,4 +83,4 @@ function checkProgressContinuation(prior,next){
  const expected=progressContinuation(prior,next.id,d.date).industryInput;
  if(["path","mode","business","customer","currency"].some(key=>d[key]!==expected[key])||["site","contract"].some(key=>d.fields[key]!==expected.fields[key])||["contract","prior_gross","prior_held"].some(key=>d.progress[key]!==expected.progress[key]))throw Error("Linked progress invoices must retain the project and prior billed balances.");
 }
-export {progressContinuation,checkProgressContinuation,cleanIndustryHistory,canonicalIndustry,newIndustry,reviseIndustry,industryTargets,deriveIndustry};
+export {progressContinuation,checkProgressContinuation,cleanIndustryHistory,canonicalIndustry,newIndustry,reviseIndustry,industryTargets,deriveIndustry,fixedIndustryWorkInput};

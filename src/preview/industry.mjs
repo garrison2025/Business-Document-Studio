@@ -3,7 +3,9 @@ import {presetFor} from "./core/industry-presets.mjs";
 import {saveContractorDeposit} from "./document-store.mjs";
 import {depositRows} from "./core/advance-payment.mjs";
 import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
-import {changeQuoteState} from "./document-store.mjs";
+import {changeQuoteState,changeWork} from "./document-store.mjs";
+import {industryInvoiceTarget,workProjection,workRows} from "./core/work-workflow.mjs";
+import {calculate} from "./core/documents.mjs";
 import {canonicalIndustry,industryTargets} from "./core/industry-workflow.mjs";
 import {continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
 import {profiles,industryRoutes} from "./core/industry-config.mjs";
@@ -51,7 +53,8 @@ function syncRoofQuantities(input){
   if(label.textContent!==caption)label.textContent=caption;
   if(isAdjusted)qty.setAttribute("aria-describedby",hint.id);else qty.removeAttribute("aria-describedby");
   hint.hidden=!isAdjusted;
-  const explanation=!isAdjusted?"":!material?"Adjusted roof area is only available for materials. Select Manual to use the saved quantity.":(adjusted?"Calculated quantity: "+adjusted+" sq ft (measured area + waste).":"Enter a valid measured roof area and waste allowance to calculate quantity.")+" Select Manual to use the saved quantity.";
+  const frozen=quoteLocked(active)||active?.status==="issued"||!!active?.workOrderId;
+  const explanation=!isAdjusted?"":(!material?"Adjusted roof area is only available for materials.":adjusted?"Calculated quantity: "+adjusted+" sq ft (measured area + waste).":"Enter a valid measured roof area and waste allowance to calculate quantity.")+(frozen?"":" Select Manual to use the saved quantity.");
   if(hint.textContent!==explanation)hint.textContent=explanation;
  }
 }
@@ -76,14 +79,14 @@ function controls(){
  // Keep route locked while a saved identity is open.
  for(const x of $("indEditor").querySelectorAll("input,textarea,select,button")){
   if(x.closest("#indLibrary")||["indWord","indExcel","indPrint"].includes(x.id))continue;
-  x.disabled=locked||(["indPath","indPreset"].includes(x.id)&&!!active)||!!active?.advancePayment&&["indBusiness","indCustomer","indCurrency"].includes(x.id);
+  x.disabled=locked||(["indPath","indPreset"].includes(x.id)&&!!active)||!!active?.advancePayment&&["indBusiness","indCustomer","indCurrency"].includes(x.id)||!!active?.workOrderId&&!["indNumber","indDate","indTarget"].includes(x.id);
  }
  const opt=$("indAutoSave");
  opt.disabled=locked||active?.status!=="draft";
  if(issued||!active) stopAuto();
  const history=active?.industryHistory||[], historySelect=$("indHistory"), keyHistory=history.map(h=>h.revision).join(",");
  if(historySelect.dataset.key!==keyHistory){historySelect.dataset.key=keyHistory;historySelect.replaceChildren(...history.map(h=>new Option("Revision "+h.revision,String(h.revision))))}
- historySelect.disabled=locked||!history.length;
+ historySelect.disabled=locked||!!active?.workOrderId||!history.length;
  $("indRestore").disabled=historySelect.disabled;
  $("indNextPeriod").disabled=busy||active?.status!=="issued"||!!active.voidInfo||active.industryInput.mode!=="progress";
  logo.controls();
@@ -92,11 +95,11 @@ function controls(){
  $("indCopy").disabled=busy||!active||changed;
  $("indDelete").disabled=locked||!active||!!active.sourceDocumentId||!!active.advancePayment;
  $("indIssue").disabled=locked||!active||changed||active.kind!=="invoice"||!current;
- const targets=active&&(!quoteLocked(active)||quoteState(active)==="accepted")?industryTargets(active.industryInput.path):[],key=targets.map(r=>r.path).join(",");
+ const targets=active&&!active.workOrder&&(!quoteLocked(active)||quoteState(active)==="accepted")?industryTargets(active.industryInput.path):[],key=targets.map(r=>r.path).join(",");
  if($("indConvertTarget").dataset.path!==key){$("indConvertTarget").dataset.path=key;$("indConvertTarget").replaceChildren(...targets.map(r=>new Option(r.kind,r.path)))}
  $("indConvertTarget").disabled=busy||changed||!targets.length;
  $("indConvert").disabled=busy||changed||!targets.length||!active?.document.number.trim();
- $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();
+ $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.workOrderId?" · Work-linked invoice; scope and charges locked":active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateWorkControls();updateDepositControls();
 }
 let saved=[];
 async function refresh(){saved=(await listDocuments()).filter(r=>r.industryInput);const select=$("indSaved"),id=active?.id||select.value;select.replaceChildren(new Option("Choose a saved industry document",""));for(const r of saved)select.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));if(saved.some(r=>r.id===id))select.value=id}
@@ -153,6 +156,7 @@ $("indRestore").onclick=async event=>{
  const button=event.currentTarget,keyboard=event.detail===0&&document.activeElement===button;
  let restored=false;
  await action(async()=>{
+  if(active?.workOrderId)throw Error("Work-linked invoice history cannot be restored.");
   const target=active?.industryHistory?.find(h=>String(h.revision)===$("indHistory").value);
   if(!target||!confirm("Restore this revision as a new draft revision? Unsaved edits will be replaced."))return;
   active=await saveIndustry(target.input,active);applyRecord(active);restored=true;await refresh();message("Industry revision restored.");
@@ -195,6 +199,58 @@ $("indQuoteConfirm").onclick=()=>action(async()=>{
  applyRecord(await changeQuoteState(active,next,{date:$("indQuoteDate").value,by:$("indQuoteBy").value,reference:$("indQuoteReference").value},today()));await refresh();message("Quote status recorded: "+next+".");
 });
 
+function updateWorkControls(){
+ const q=active,w=q?.workOrder,box=$("indWorkPanel");
+ const visible=q?.kind==="quote"&&quoteState(q)==="accepted"&&!!industryInvoiceTarget(q);
+ box.hidden=!visible;
+ if(!visible){box.open=false;return}
+ const mode=w?.status||"new",key=q.id+":"+mode+":"+(w?.revision??-1);
+ if(box.dataset.key!==key){
+  box.dataset.key=key;
+  for(const id of ["indWorkNumber","indWorkScope","indWorkAssignee","indWorkDescription","indWorkBy","indWorkReference"])$(id).value="";
+  $("indWorkDate").value=today();$("indWorkQty").value="1";$("indWorkRate").value="0";$("indWorkTax").value="0";
+  $("indWorkCategory").replaceChildren(...profile().charges.map(([id,label,unit])=>new Option(label+" ("+unit+")",id)));
+  $("indWorkChangeId").replaceChildren(new Option("Select approved change",""),...(w?.changes||[]).map(c=>new Option(c.number,c.id)));
+ }
+ $("indWorkDetails").hidden=!["new","open"].includes(mode);
+ $("indWorkAssigneeWrap").hidden=mode!=="new";
+ $("indWorkCharge").hidden=mode!=="open";
+ $("indWorkEvidence").hidden=!["new","open"].includes(mode);
+ $("indWorkStart").hidden=mode!=="new";$("indWorkAdd").hidden=mode!=="open";$("indWorkComplete").hidden=mode!=="open";
+ $("indWorkInvoice").hidden=mode!=="completed";$("indWorkExport").hidden=!w;
+ $("indWorkChangeFiles").hidden=!w?.changes.length;
+ for(const x of box.querySelectorAll("input, textarea, select, button"))x.disabled=busy;
+ $("indWorkCurrency").textContent="("+q.document.currency+")";
+ $("indWorkInfo").textContent=w?("Work order "+w.number+" · "+mode+" · "+w.changes.length+" approved changes · "+q.document.currency+" "+calculate(workProjection(q,w)).total):"Start only after the work has been authorized. Record approved additional charges in the quote currency. This does not send a document, issue an invoice or record a payment.";
+ $("indWorkChanges").replaceChildren(...(w?.changes||[]).map(c=>el("li",c.number+" · "+c.scope+" · "+c.approval.date+" · "+c.approval.by)));
+}
+const workEvidence=()=>({date:v("indWorkDate"),by:v("indWorkBy"),reference:v("indWorkReference")});
+async function workAction(event,type,input){
+ const button=event.currentTarget,keyboard=event.detail===0&&document.activeElement===button;
+ let changed=false;
+ await action(async()=>{
+ if(!active||dirty())throw Error("Reopen the accepted quote first.");
+ if(!confirm(type==="invoice"?"Create a linked draft from this completed work order? No invoice is issued and no payment is recorded.":"Confirm this work or change was actually authorized or completed?"))return;
+ const result=await changeWork(active,type,input,today());applyRecord(result.invoice||result.quote);changed=true;await refresh();
+ message({start:"Work order created.",change:"Approved change order recorded.",complete:"Work completion recorded.",invoice:"Work-linked industry invoice draft created."}[type]);
+ });
+ if(keyboard&&[document.body,button].includes(document.activeElement)){
+  const next=changed?$({start:"indWorkNumber",change:"indWorkNumber",complete:"indWorkInvoice",invoice:"indNumber"}[type]):button;
+  if(!next.disabled)next.focus();
+ }
+}
+$("indWorkStart").onclick=e=>workAction(e,"start",{number:v("indWorkNumber"),scope:v("indWorkScope"),assignee:v("indWorkAssignee"),confirmation:workEvidence()});
+$("indWorkAdd").onclick=e=>workAction(e,"change",{number:v("indWorkNumber"),scope:v("indWorkScope"),category:v("indWorkCategory"),line:{description:v("indWorkDescription"),quantity:v("indWorkQty"),price:v("indWorkRate"),taxRate:v("indWorkTax")},confirmation:workEvidence()});
+$("indWorkComplete").onclick=e=>workAction(e,"complete",{confirmation:workEvidence()});
+$("indWorkInvoice").onclick=e=>workAction(e,"invoice",{});
+function exportWork(changeId=null){try{
+ const w=active?.workOrder,c=changeId?w?.changes.find(x=>x.id===changeId):null;
+ if(!w||changeId!==null&&!c)throw Error("Select an approved change.");
+ downloadStructured(workRows(active,c?.id),c?.number||w.number,"docx");
+ message("Work document generated locally.");
+}catch(e){message(e.message)}}
+$("indWorkExport").onclick=()=>exportWork();
+$("indWorkChangeExport").onclick=()=>exportWork(v("indWorkChangeId"));
 function rowsForCurrent(){
  const d={...industryRows(current),logo:logo.get()};if(active?.advancePayment&&current.path==="/invoice/contractor/"){
   const p=active.advancePayment;if(current.business.trim()!==p.business||current.customer.trim()!==p.customer||current.currency!==p.currency||current.date<p.date)throw Error("Deposit-linked parties, currency and earliest issue date cannot change.");
