@@ -33,10 +33,10 @@ function inspectFont(bytes){
 }
 const hex=(v,n)=>v.toString(16).toUpperCase().padStart(n,"0");
 const cmapEntries=entries.map(([b,c])=>"<"+hex(b,2)+"> <"+hex(c,4)+">");
-const cmapText="/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /PlexWinAnsiUCS def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n"+Array.from({length:Math.ceil(cmapEntries.length/100)},(_,i)=>{const a=cmapEntries.slice(i*100,i*100+100);return a.length+" beginbfchar\n"+a.join("\n")+"\nendbfchar"}).join("\n")+"\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend";
+const cmapText="/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /BDStudioWinAnsiUCS def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n"+Array.from({length:Math.ceil(cmapEntries.length/100)},(_,i)=>{const a=cmapEntries.slice(i*100,i*100+100);return a.length+" beginbfchar\n"+a.join("\n")+"\nendbfchar"}).join("\n")+"\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend";
 const stream=(dict,data)=>"<< "+dict+" /Length "+data.length+" >>\nstream\n"+data+"\nendstream";
 let cache;
-function fonts(){if(!cache)cache=[regular,bold].map((base,i)=>{const binary=atob(base),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));return {binary,metrics:inspectFont(bytes),name:"IBMPlexMono-"+(i?"Bold":"Regular")}});return cache}
+function fonts(){if(!cache)cache=[regular,bold].map((base,i)=>{const binary=atob(base),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));return {binary,metrics:inspectFont(bytes),name:"BDStudioMono-"+(i?"Bold":"Regular")}});return cache}
 export function installPdfFonts(objs){
  const unicode=objs.length;objs.push(stream("",cmapText));
  for(const [i,f] of fonts().entries()){

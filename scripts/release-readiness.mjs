@@ -19,6 +19,13 @@ for(const route of routes){
  assert.ok(title&&description,route.path+' missing search metadata');
  const links=[...page.matchAll(/href="(\/[^"#]+\.(?:docx|xlsx|pdf))"/g)].map(m=>m[1]);
  for(const href of new Set(links))assert.ok((await stat(join(root,href))).size>0,href);
+ if(route.path==='/invoice-templates/excel/'){
+  assert.match(description,/Excel invoice template \(XLSX\)/i,route.path+" must name the editable format");
+  assert.match(description,/Enter quantities, unit prices, tax rates and shipping; built-in formulas calculate the totals\./i,route.path+" must distinguish editable inputs from formulas");
+  assert.equal(page.match(/property="og:description" content="([^"]+)"/)?.[1],description,route.path+" social description mismatch");
+  assert.ok(page.includes("<p>"+description+"</p>"),route.path+" visible description mismatch");
+  assert.match(page,/<a[^>]+\bdownload href="\/invoice-templates\/excel\/invoice-template\.xlsx"/,route.path+" missing direct workbook download");
+ }
  report.push({id:route.id,path:route.path,indexPlan:route.indexPlan,generatedPublic:true,generatedWorkspace:true,metadataPresent:true,downloadPathsVerified:[...new Set(links)].length,historicalSerpSample:route.serpSample,fullImplementationAccepted:route.implemented,currentSerpVerified:false,semanticReviewAccepted:false,productionBrowserAccepted:false,canonical:null,sitemapIncluded:false,indexApproved:false});
 }
 const summary={scope:routes.length,generatedRoutePairs:report.length,indexApproved:0,planned:routes.filter(r=>r.indexPlan==='planned').length,conditional:routes.filter(r=>r.indexPlan==='conditional').length,historicalSerpSamples:routes.filter(r=>r.serpSample).length,missingHistoricalSamples:routes.filter(r=>!r.serpSample).length,notes:'File and metadata presence only. No search-intent, real Office, live headers or production compatibility acceptance. Keep all routes noindex until separately approved.'};

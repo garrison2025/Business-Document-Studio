@@ -47,7 +47,7 @@ function compileIndustry(d){
 function industryRows(d){
  const p=profiles[d.industry];const rows=[["Document",d.title],["Number",d.number],["From",d.business],["To",d.customer],["Date",d.date],[d.kind==="invoice"?"Due date":"Valid until",d.target],["Currency",d.currency],["Status",d.status],...p.fields.filter(([k])=>d.fields[k]).map(([k,l])=>[l,d.fields[k]])];
  if(d.scope)rows.push([d.kind==="estimate"?"Assumptions / exclusions":"Scope / terms",d.scope]);
- if(d.progress)for(const [k,l] of [["cumulative_gross","Cumulative gross billing"],["gross","Current gross billing"],["new_retainage","New retainage"],["net","Current net billing"],["held","Remaining retainage"]])rows.push([l,d.progress[k]]);
+ if(d.progress)for(const [k,l] of [["prior_gross","Prior gross billing"],["cumulative_gross","Cumulative gross billing"],["gross","Current gross billing"],["prior_held","Prior held retention"],["new_retainage","New retainage"],["retention_released","Retention released"],["held","Remaining retainage"],["net","Current net billing"]])rows.push([l,d.progress[k]]);
  const hasDiscount=d.lines.some(l=>Number(l.discountAmount)>0);return {rows,items:[["Item / charge","Qty","Unit","Unit price","Tax %","Gross",...(hasDiscount?["Line discount"]:[])],...d.lines.map(l=>[l.description,l.quantity,l.unit,l.price,l.taxRate,l.gross,...(hasDiscount?[l.discountAmount]:[])])],totals:[["Subtotal",d.totals.subtotal],...(hasDiscount?[["Line discounts",d.totals.line_discount_total]]:[]),["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
 }
 export {compileIndustry,industryRows,roofArea,derivedQuantity};

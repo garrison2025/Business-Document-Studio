@@ -87,7 +87,7 @@ export const corePages={
     "Excel invoice templates",
     null,
     null,
-    "Download an XLSX invoice with editable quantity, unit price, tax and shipping formulas.",
+    "Download a free Excel invoice template (XLSX). Enter quantities, unit prices, tax rates and shipping; built-in formulas calculate the totals.",
     "The fixed-layout XLSX includes document-level discount allocation, tax and shipping formulas. Verify recalculation in your spreadsheet application. Legacy XLS is not provided."
   ],
   "/invoice-templates/google-docs/": [

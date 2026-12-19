@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {gzipSync} from "node:zlib";
 import {makePdf,makeBlankInvoicePdf} from "../src/preview/pdf.mjs";
 function pdfCheck(bytes){
  const s=Array.from(bytes,n=>String.fromCharCode(n)).join("");
@@ -56,12 +58,35 @@ test("blank PDF rejects invalid paper and nonboolean options",()=>{assert.throws
 
 test("PDF embeds both font faces with Unicode extraction maps and escapes WinAnsi text",()=>{
  const p=pdfCheck(makePdf({...d,business:"Café Müller – € £",customer:"François / José",notes:"Smart “quotes” and naïve résumé"},s));
- assert.match(p.text,/\/BaseFont \/IBMPlexMono-Regular/);assert.match(p.text,/\/BaseFont \/IBMPlexMono-Bold/);
+ assert.match(p.text,/\/BaseFont \/BDStudioMono-Regular/);assert.match(p.text,/\/BaseFont \/BDStudioMono-Bold/);
  assert.equal((p.text.match(/\/FontFile2 \d+ 0 R/g)||[]).length,2);
  assert.match(p.text,/<80> <20AC>/);assert.match(p.text,/<E9> <00E9>/);
  assert.ok(p.text.includes("Caf\\351 M\\374ller \\226 \\200 \\243"));
  assert.throws(()=>makePdf({...d,business:"Łódź 中文"},s),/Print \/ Save PDF/);
  const f=pdfCheck(makeBlankInvoicePdf({paper:"a4"}));assert.match(f.text,/\/AcroForm/);assert.equal((f.text.match(/\/FontFile2 \d+ 0 R/g)||[]).length,2);
+});
+
+test("eager PDF font asset stays below 50 KiB gzip", async ()=>{
+ const asset=await readFile(new URL("../src/preview/pdf-font-data.mjs",import.meta.url));
+ const gzipped=gzipSync(asset).length;
+ assert.ok(gzipped<=50*1024,"PDF font data is "+gzipped+" bytes gzip");
+});
+
+test("Both embedded font subsets support every accepted WinAnsi character",()=>{
+ const printable=Array.from({length:224},(_,i)=>i+32).filter(n=>![127,129,141,143,144,157].includes(n));
+ const decoder=new TextDecoder("windows-1252");
+ const byCharacter=printable.map(n=>decoder.decode(Uint8Array.of(n)));
+ assert.equal(byCharacter.length,218);
+ for(let offset=0;offset<byCharacter.length;offset+=32){
+  const text=byCharacter.slice(offset,offset+32).join("");
+  const p=pdfCheck(makePdf({...d,business:text,notes:text},s));
+  for(let j=offset;j<Math.min(offset+32,byCharacter.length);j++){
+   const h=n=>n.toString(16).toUpperCase().padStart(2,"0");
+   assert.ok(p.text.includes("<"+h(printable[j])+"> <"+h(byCharacter[j].codePointAt(0)).padStart(4,"0")+">"));
+  }
+  assert.equal((p.text.match(/\/FontFile2 \d+ 0 R/g)||[]).length,2);
+ }
+ assert.throws(()=>makePdf({...d,business:"无法直接嵌入"},s),/Print \/ Save PDF/);
 });
 
 test("PDF includes optional party details and PO reference",()=>{
