@@ -40,7 +40,45 @@ function showReceipt(r,eventId,kind="payment"){
 async function load(){try{records=await allInvoices();render()}catch(e){message(e.message,true)}}
 for(const id of ["search","filter","currencyFilter"])$(id).addEventListener(id==="search"?"input":"change",render);
 $("refresh").onclick=()=>{hideReceipt();load()};$("eventKind").onchange=originalChoices;$("printReceipt").onclick=()=>window.print();
-$("record").onclick=async()=>{const r=records.find(x=>x.id===selected);if(!r||busy)return;busy=true;const b=$("record");b.disabled=true;try{if(!$("confirmed").checked)throw Error("Confirm the actual transaction first.");const event={kind:$("eventKind").value,amount:$("amount").value,date:$("eventDate").value,confirmed:true,reversesId:$("original").value,method:$("method").value,reference:$("reference").value,...($("eventKind").value==="credit"?{reason:$("creditReason").value}:{})};await recordEvent(r.id,r.revision,event,today());$("amount").value="";$("confirmed").checked=false;$("reference").value="";$("creditReason").value="";hideReceipt();await load();message("Transaction recorded locally.")}catch(e){message(e.message,true);const alert=$("trackerError");alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"})}finally{b.disabled=false;busy=false}};
+function reviewText(value,limit){
+ return typeof value==="string"?value.slice(0,limit).normalize("NFKC").trim().toLowerCase():"";
+}
+function decimalKey(value){
+ const [whole,fraction=""]=value.split(".");
+ return whole.replace(/^0+(?=\d)/,"")+":"+fraction.replace(/0+$/,"");
+}
+function matchingManualPayment(record,input,asOf){
+ if(input.kind!=="payment")return null;
+ const reference=reviewText(input.reference,120);
+ if(!reference)return null;
+ const method=reviewText(input.method,80);
+ const matches=record.events.filter(e=>e.kind==="payment"&&e.confirmed===true&&e.invoiceId===record.id&&e.currency===record.currency&&e.date===input.date&&reviewText(e.reference,120)===reference&&reviewText(e.method,80)===method);
+ if(!matches.length)return null;
+ // Use the actual ledger's date, currency precision and amount validation locally.
+ // This isolated projection is not an event write and does not affect replay/import.
+ const amount=projectLedger(record,[{...input,id:"manual-payment-review",invoiceId:record.id,currency:record.currency}],asOf).paid;
+ const key=decimalKey(amount);
+ return matches.some(e=>decimalKey(e.amount)===key)?amount:null;
+}
+$("record").onclick=async()=>{
+ const r=records.find(x=>x.id===selected);if(!r||busy)return;
+ busy=true;const b=$("record");b.disabled=true;
+ try{
+  if(!$("confirmed").checked)throw Error("Confirm the actual transaction first.");
+  const event={kind:$("eventKind").value,amount:$("amount").value,date:$("eventDate").value,confirmed:true,reversesId:$("original").value,method:$("method").value,reference:$("reference").value,...($("eventKind").value==="credit"?{reason:$("creditReason").value}:{})},asOf=today();
+  const match=matchingManualPayment(r,event,asOf);
+  if(match!==null&&!confirm("Possible duplicate payment: this invoice already has a "+r.currency+" "+match+" payment on "+event.date+" with the same method and reference. Record this separately only if a second payment actually occurred. Cancel leaves the ledger unchanged. This only records it locally; it does not move money.")){
+   $("confirmed").checked=false;$("confirmed").focus({preventScroll:true});
+   message("Possible duplicate canceled. No payment was recorded.");return;
+  }
+  // Keep the original observed revision. A write in another tab while the confirmation
+  // is open must still reject instead of applying this approval to a different ledger.
+  await recordEvent(r.id,r.revision,event,asOf);
+  $("amount").value="";$("confirmed").checked=false;$("reference").value="";$("creditReason").value="";
+  hideReceipt();await load();message("Transaction recorded locally.");
+ }catch(e){message(e.message,true);const alert=$("trackerError");alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"})}
+ finally{b.disabled=false;busy=false}
+};
 $("backup").onclick=async()=>{try{const fresh=await allInvoices(),url=URL.createObjectURL(new Blob([JSON.stringify({schemaVersion:1,exportedAt:new Date().toISOString(),invoices:fresh},null,2)],{type:"application/json"}));const a=el("a");a.href=url;a.download="invoice-tracker-backup.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);message("Export generated. Store it securely.")}catch(e){message(e.message,true)}};
 $("restoreBackup").onclick=()=>$("backupFile").click();
 $("backupFile").onchange=async()=>{const file=$("backupFile").files[0];$("backupFile").value="";if(!file)return;const b=$("restoreBackup");b.disabled=true;try{if(file.size>10*1024*1024)throw Error("Backup exceeds 10 MB");const raw=await file.text(),rows=parseBackup(raw,today());if(!rows.length)throw Error("Backup contains no invoices");if(!confirm("Import "+rows.length+" validated invoices? Existing records are not overwritten. Conflicts abort the entire import."))return;const count=await importBackup(raw,today());hideReceipt();selected=null;await load();message("Imported "+count+" invoices.")}catch(e){message(e.message,true)}finally{b.disabled=false}};
