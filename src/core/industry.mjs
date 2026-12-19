@@ -1,5 +1,6 @@
 import {invoice,progress,dueDate} from "./calculations.mjs";
 import {profiles,industryRoutes} from "./industry-config.mjs";
+import {propertyManagementChargeDescription,validatePropertyManagementBilling} from "./property-management-invoice.mjs";
 import {checkStaffingFields,checkStaffingLines,staffingWorkerCode} from "./staffing-invoice.mjs";
 const currencyDP={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};
 function text(v,max,required=false){if(typeof v!=="string"||v.length>max||(required&&!v.trim()))throw Error("Complete required document details.");return v.trim()}
@@ -25,6 +26,7 @@ function compileIndustry(d){
  const fields={};for(const [key,label,type] of profile.fields){const v=text(d.fields?.[key]??"",500);if(v&&type==="date")dueDate({date:v,net_days:0});if(v&&(type==="number"||type==="percent")){const n=units(v);if(type==="percent"&&n>100000000n)throw Error(label+" cannot exceed 100%.");}fields[key]=v}
  if(fields.start&&fields.end&&fields.end<fields.start)throw Error("End date cannot precede start date.");
  if(route.industry==="staffing-agency")checkStaffingFields(fields);
+ if(route.industry==="property-management")validatePropertyManagementBilling(fields);
  const scope=text(d.scope??"",5000,kind!=="invoice");
  const base={path:d.path,kind,industry:route.industry,title:profile.name+" "+kind,number:text(d.number,64,true),business:text(d.business,160,true),customer:text(d.customer,160,true),date,target,currency:d.currency,fields,scope,status:kind==="quote"?"proposed":kind==="estimate"?"estimated":"draft",notes:text(d.notes??"",5000)};
  let lines=[],progressResult=null;
@@ -51,6 +53,6 @@ function industryRows(d){
  const p=profiles[d.industry];const rows=[["Document",d.title],["Number",d.number],["From",d.business],["To",d.customer],["Date",d.date],[d.kind==="invoice"?"Due date":"Valid until",d.target],["Currency",d.currency],["Status",d.status],...p.fields.filter(([k])=>d.fields[k]).map(([k,l])=>[l,d.fields[k]])];
  if(d.scope)rows.push([d.kind==="estimate"?"Assumptions / exclusions":"Scope / terms",d.scope]);
  if(d.progress)for(const [k,l] of [["prior_gross","Prior gross billing"],["cumulative_gross","Cumulative gross billing"],["gross","Current gross billing"],["prior_held","Prior held retention"],["new_retainage","New retainage"],["retention_released","Retention released"],["held","Remaining retainage"],["net","Current net billing"]])rows.push([l,d.progress[k]]);
- const hasDiscount=d.lines.some(l=>Number(l.discountAmount)>0),staffing=d.industry==="staffing-agency";return {rows,items:[["Item / charge",...(staffing?["Worker code"]:[]),"Qty","Unit","Unit price","Tax %","Gross",...(hasDiscount?["Line discount"]:[])],...d.lines.map(l=>[l.description,...(staffing?[l.workerCode]:[]),l.quantity,l.unit,l.price,l.taxRate,l.gross,...(hasDiscount?[l.discountAmount]:[])])],totals:[["Subtotal",d.totals.subtotal],...(hasDiscount?[["Line discounts",d.totals.line_discount_total]]:[]),["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
+ const hasDiscount=d.lines.some(l=>Number(l.discountAmount)>0),staffing=d.industry==="staffing-agency";return {rows,items:[["Item / charge",...(staffing?["Worker code"]:[]),"Qty","Unit","Unit price","Tax %","Gross",...(hasDiscount?["Line discount"]:[])],...d.lines.map(l=>[d.industry==="property-management"?propertyManagementChargeDescription(l):l.description,...(staffing?[l.workerCode]:[]),l.quantity,l.unit,l.price,l.taxRate,l.gross,...(hasDiscount?[l.discountAmount]:[])])],totals:[["Subtotal",d.totals.subtotal],...(hasDiscount?[["Line discounts",d.totals.line_discount_total]]:[]),["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
 }
 export {compileIndustry,industryRows,roofArea,derivedQuantity};

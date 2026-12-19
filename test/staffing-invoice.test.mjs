@@ -17,11 +17,12 @@ test("V14 staffing is an explicit additive pair, separate from frozen scope",asy
  assert.equal(old.length,70);
  assert.equal(frozenIndustryRoutes.length,49);
  assert.deepEqual(industryRoutes.slice(0,49),frozenIndustryRoutes);
- assert.deepEqual(industryRoutes.slice(49),[staffingRoute]);
- assert.equal(firstWaveRoutes.length,1);
- assert.equal(firstWaveRoutes[0].id,"P71");
- assert.equal(firstWaveRoutes[0].indexable,false);
- assert.ok(!old.some(route=>route.path===staffingRoute.path));
+ assert.deepEqual(industryRoutes.slice(49).map(r=>r.path),firstWaveRoutes.map(r=>r.path));
+ assert.ok(industryRoutes.includes(staffingRoute));
+ assert.deepEqual(firstWaveRoutes.map(r=>[r.id,r.path,r.indexable]),[
+  ["P71","/invoice/staffing-agency/",false],["P72","/invoice/property-management/",false]
+ ]);
+ assert.ok(firstWaveRoutes.every(r=>!old.some(route=>route.path===r.path)));
 });
 test("staffing hours and agreed client rates retain the exact bill and references",()=>{
  const c=canonicalIndustry(d).compiled;

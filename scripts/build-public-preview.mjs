@@ -1,3 +1,4 @@
+import {buildPropertyManagementPages} from "../src/public/property-management-invoice-page.mjs";
 import {buildStaffingPages} from "../src/public/staffing-invoice-page.mjs";
 import {featuredTemplates} from "../src/public/template-catalog-html.mjs";
 import {intentContent,specialistExample} from "../src/config/intent-content.mjs";
@@ -141,5 +142,6 @@ for(const p of pages){
  }
 }
 await buildStaffingPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildPropertyManagementPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
 await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path],taskContent:!!taskContent[p.path]})),null,2));
 console.log("Built "+pages.length+" separate public and private preview routes. All non-indexable.");

@@ -1,6 +1,8 @@
 import {staffingRoute,staffingProfile} from "./staffing-invoice.mjs";
+import {propertyManagementRoute,propertyManagementProfile} from "./property-management-invoice.mjs";
 export const profiles={
   "staffing-agency":staffingProfile,
+ "property-management":propertyManagementProfile,
   "auto-repair": {
     "name": "Auto repair",
     "fields": [
@@ -2057,4 +2059,4 @@ export const frozenIndustryRoutes=[
     "industry": "roofing"
   }
 ];
-export const industryRoutes=[...frozenIndustryRoutes,staffingRoute];
+export const industryRoutes=[...frozenIndustryRoutes,staffingRoute,propertyManagementRoute];
