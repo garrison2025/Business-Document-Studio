@@ -20,6 +20,7 @@ function addLine(data={}){if($("opLines").children.length>=500)return;const row=
  const next=keyboard?(row.nextElementSibling||row.previousElementSibling):null;
  row.remove();
  if(!$("opLines").children.length)addLine();
+ clearStandaloneDispatchReview();
  render();
  if(keyboard){
   const target=(next||$("opLines").firstElementChild)?.querySelector('[data-key="description"]');
@@ -29,14 +30,24 @@ function addLine(data={}){if($("opLines").children.length>=500)return;const row=
    if(top<0||bottom>window.innerHeight)target.scrollIntoView({block:"center",inline:"nearest"});
   }
  }
-};row.append(b);$("opLines").append(row)}
+};row.append(b);$("opLines").append(row);return row}
 const logo=logoEditor($("opLogo"),$("opLogoClear"),$("opLogoStatus"),()=>{render();});
 function read(){return {...(logo.get()?{logo:logo.get()}:{}),kind:val("opKind"),number:val("opNumber"),from:val("opFrom"),to:val("opTo"),date:val("opDate"),reference:val("opReference"),address:val("opAddress"),notes:val("opNotes"),target:val("opTarget"),currency:val("opCurrency"),discount:val("opDiscount"),shipping:val("opShipping"),shippingRate:val("opShippingRate"),inclusive:$("opInclusive").checked,confirmed:$("opConfirmed").checked,approver:val("opApprover"),deliveryTerms:val("opTerms"),lines:[...$("opLines").children].map(r=>Object.fromEntries([...r.querySelectorAll("input")].map(i=>[i.dataset.key,i.value])))}}
 let snapshot=null,active=null,busy=false,applying=false;
 function render(){const box=$("opPaper");box.replaceChildren();box.classList.remove("preview-empty");try{const raw=read();const pending=active?.status==="draft"&&raw.kind==="delivery";snapshot=compileOperation({...raw,number:raw.number||(pending?"UNNUMBERED DRAFT":"")},today(),{draft:pending});const data={...operationRows(snapshot),logo:logo.get()};if(raw.kind!=="delivery"&&raw.deliveryTerms.trim())data.head.push(["Delivery terms",raw.deliveryTerms]);if(raw.kind==="purchase"&&active?.status==="approved")data.head.push(["Approved by",active.input.approver]);logo.attach(box);box.append(node("h2",snapshot.title.toUpperCase()));for(const [k,v] of data.head.slice(1))box.append(node("p",k+": "+v));const table=node("table"),thead=node("thead"),tr=node("tr");for(const v of data.rows[0])tr.append(node("th",v));thead.append(tr);table.append(thead);const body=node("tbody");for(const r of data.rows.slice(1).filter(r=>r.length===5)){const tr=node("tr");for(const v of r)tr.append(node("td",v));body.append(tr)}table.append(body);box.append(table);for(const r of data.rows.slice(1).filter(r=>r.length===2)){const p=node("p",r.join(": "));if(r[0]==="Total")p.className="op-total";box.append(p)}if(data.notes)box.append(node("p","Notes: "+data.notes));box.append(node("p",data.notice));$("opError").textContent=""}catch(e){snapshot=null;box.classList.add("preview-empty");box.append(node("h2","Your document preview"),node("p","Enter the document number, parties and item or delivery details. Review the scope and applicable quantities."),node("p","No document is generated until the required details are valid."));$("opError").textContent=e.message}for(const id of ["opPrint","opWord","opExcel"])$(id).disabled=!snapshot||busy||active?.input.kind==="delivery"&&active.status!=="dispatched";controls()}
 let priorKind=val("opKind");
 $("opKind").onchange=()=>{const next=val("opKind"),delivery=next==="delivery";if(active&&!applying){$("opKind").value=priorKind;return}if((priorKind==="delivery")!==delivery){if(!applying&&hasDraftLineChanges(priorKind)&&!confirm("Switch item fields? Existing item rows will be cleared.")){$("opKind").value=priorKind;return}$("opLines").replaceChildren();addLine()}priorKind=next;$("targetWrap").hidden=delivery;$("currencyWrap").hidden=delivery;$("moneyFields").hidden=delivery;$("confirmWrap").hidden=!delivery;$("opApproveWrap").hidden=next!=="purchase";$("opTermsWrap").hidden=delivery;$("opConfirmed").checked=false;$("fromLabel").textContent=next==="purchase"?"Buyer":"From / sender";$("toLabel").textContent=next==="purchase"?"Supplier":"To / recipient";$("targetLabel").textContent=next==="purchase"?"Expected delivery":"Valid until";render()};
-$("opAdd").onclick=()=>{addLine();render()};$("opEditor").addEventListener("input",e=>{if(e.target.id!=="opKind")render()});$("opEditor").addEventListener("change",e=>{if(e.target.id!=="opKind")render()});
+// The unsaved checkbox describes the dispatch as reviewed, not later shipment edits.
+function clearStandaloneDispatchReview(){
+ if(!active&&val("opKind")==="delivery")$("opConfirmed").checked=false;
+}
+const dispatchReviewFields=new Set(["opNumber","opFrom","opTo","opDate","opReference","opAddress"]);
+$("opAdd").onclick=()=>{if(addLine())clearStandaloneDispatchReview();render()};
+for(const event of ["input","change"])$("opEditor").addEventListener(event,({target})=>{
+ if(target.id==="opKind")return;
+ if(dispatchReviewFields.has(target.id)||target.matches("#opLines input[data-key]"))clearStandaloneDispatchReview();
+ render();
+});
 $("opPrint").onclick=()=>{render();if(snapshot&&!(active?.input.kind==="delivery"&&active.status!=="dispatched"))window.print()};
 for(const [id,format] of [["opWord","docx"],["opExcel","xlsx"]])$(id).onclick=()=>{render();if(!snapshot||active?.input.kind==="delivery"&&active.status!=="dispatched")return;try{const data={...operationRows(snapshot),logo:logo.get()};if(val("opKind")!=="delivery"&&val("opTerms").trim())data.head.push(["Delivery terms",val("opTerms")]);if(active?.status==="approved")data.head.push(["Approved by",active.input.approver]);downloadStructured(data,snapshot.number,format);$("opStatus").textContent="Document generated locally."}catch(e){$("opStatus").textContent=e.message}};
 $("opDate").value=today();$("opTarget").value=today();addLine();if(["purchase","proforma","delivery"].includes(document.body.dataset.preset)){$("opKind").value=document.body.dataset.preset;$("opKind").onchange()}else render();
