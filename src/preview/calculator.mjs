@@ -3,18 +3,21 @@ const $=id=>document.getElementById(id),v=id=>$(id).value,tool=document.body.dat
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
 let result=[];
-function showCalculatorError(message){
+function showCalculatorError(message,field=""){
  const alert=$("calcError");
- if(tool!=="invoice-due-date-calculator"){alert.textContent=message;return;}
- // Keep one existing live alert. Input and change often report the same error.
+ // Input and change can report the same error. Keep one live announcement.
  if(alert.textContent!==message)alert.textContent=message;
+ if(tool==="markup-calculator"){markCalculatorFields(["cost","rate","sale"],message?field:"",alert);return;}
+ if(tool!=="invoice-due-date-calculator")return;
  const custom=v("terms")==="custom";
  // The date control returns empty or a browser ISO date. With a four-digit date,
  // the shared "Invalid date or terms" error on a custom term is a days-limit error.
  const daysError=custom&&(message==="Enter whole calendar days"||
   message==="Invalid date or terms"&&/^\d{4}-\d{2}-\d{2}$/.test(v("date")));
- const invalid=message?(daysError?"days":"date"):"";
- for(const id of ["date","days"]){
+ markCalculatorFields(["date","days"],message?(daysError?"days":"date"):"",alert);
+}
+function markCalculatorFields(ids,invalid,alert){
+ for(const id of ids){
   const field=$(id),describedBy=field.getAttribute("aria-describedby");
   const refs=(describedBy||"").split(/\s+/).filter(x=>x&&x!==alert.id);
   const marked=field.getAttribute("aria-invalid");
@@ -53,14 +56,25 @@ function add(){
 function render(){result=[];$("calcResults").replaceChildren();$("calcStatus").textContent="";try{
  if(tool==="invoice-calculator"){const a=invoiceCalculator({currency:v("currency"),lines:[...$("calcLines").children].map(r=>Object.fromEntries([...r.querySelectorAll("input")].map(i=>[i.dataset.key,i.value]))),discount:v("discount"),shipping:v("shipping"),shippingRate:v("shippingRate"),inclusive:$("inclusive").checked,credit:v("credit"),paid:v("paid"),refund:v("refund")});result=[["Subtotal",a.subtotal],["Tax"+($("inclusive").checked?" included":""),a.tax],["Invoice total",a.total],["Balance due",a.due],["Overpayment",a.overpayment]].map(([k,x])=>[k,a.currency+" "+x])}
  else if(tool==="invoice-due-date-calculator"){$("customWrap").hidden=v("terms")!=="custom";const a=dateCalculator({date:v("date"),days:v("terms")==="custom"?v("days"):v("terms")});result=[["Payment due",a.date],["Day of week",a.weekday],["Calendar days",String(a.days)]]}
- else{$("rateLabel").textContent=v("mode")==="markup"?"Markup %":"Target gross margin %";const a=markupCalculator({cost:v("cost"),rate:v("rate"),mode:v("mode"),currency:v("currency")});result=[["Cost",a.currency+" "+a.cost],["Selling price",a.currency+" "+a.sale],["Gross profit",a.currency+" "+a.profit],["Actual markup",a.actualMarkup===null?"Not defined":a.actualMarkup+"%"],["Actual gross margin",a.actualMargin===null?"Not defined":a.actualMargin+"%"]]}
+ else{
+ const mode=v("mode"),compare=mode==="sale";
+ $("rateWrap").hidden=compare;$("rate").disabled=compare;
+ $("saleWrap").hidden=!compare;$("sale").disabled=!compare;
+ $("rateLabel").textContent=mode==="markup"?"Markup %":"Target gross margin %";
+ const a=markupCalculator({cost:v("cost"),sale:v("sale"),rate:v("rate"),mode,currency:v("currency")});result=[["Cost",a.currency+" "+a.cost],["Selling price",a.currency+" "+a.sale],["Gross profit",a.currency+" "+a.profit],["Actual markup",a.actualMarkup===null?"Not defined":a.actualMarkup+"%"],["Actual gross margin",a.actualMargin===null?"Not defined":a.actualMargin+"%"]]}
  for(const [k,x] of result){const row=el("div");row.append(el("dt",k),el("dd",x));$("calcResults").append(row)}showCalculatorError("");
- }catch(e){showCalculatorError(e.message||"Check your inputs")}$("copyResult").disabled=!result.length}
-function reset(){if(tool==="invoice-calculator"){$("calcLines").replaceChildren();add();for(const id of ["discount","shipping","shippingRate","credit","paid","refund"])$(id).value="0";$("currency").value="USD";$("inclusive").checked=false}else if(tool==="invoice-due-date-calculator"){$("date").value=today();$("terms").value="30";$("days").value="30"}else{$("currency").value="USD";$("cost").value="80";$("mode").value="markup";$("rate").value="25"}render()}
+ }catch(e){showCalculatorError(e.message||"Check your inputs",e.field)}$("copyResult").disabled=!result.length}
+function reset(){if(tool==="invoice-calculator"){$("calcLines").replaceChildren();add();for(const id of ["discount","shipping","shippingRate","credit","paid","refund"])$(id).value="0";$("currency").value="USD";$("inclusive").checked=false}else if(tool==="invoice-due-date-calculator"){$("date").value=today();$("terms").value="30";$("days").value="30"}else{$("currency").value="USD";$("cost").value="80";$("mode").value="markup";$("rate").value="25";$("sale").value="100"}render()}
 if($("addLine"))$("addLine").onclick=event=>{
  const keyboard=event.detail===0&&document.activeElement===$("addLine"), row=add();
  render();
  if(keyboard)focusQuantity(row);
-};for(const event of ["input","change"])$("calcEditor").addEventListener(event,render);$("calcReset").onclick=reset;$("copyResult").onclick=async()=>{try{await navigator.clipboard.writeText(result.map(r=>r.join(": ")).join("\n"));$("calcStatus").textContent="Results copied."}catch{$("calcStatus").textContent="Clipboard unavailable. Select the results to copy manually."}};reset();
+};for(const event of ["input","change"])$("calcEditor").addEventListener(event,render);$("calcReset").onclick=reset;$("copyResult").onclick=async()=>{
+ const current=result;if(!current.length)return;
+ let message;
+ try{await navigator.clipboard.writeText(current.map(r=>r.join(": ")).join("\n"));message="Results copied."}
+ catch{message="Clipboard unavailable. Select the results to copy manually."}
+ if(result===current)$("calcStatus").textContent=message;
+};reset();
 
 if($("addLine"))$("addLine").disabled=false;
