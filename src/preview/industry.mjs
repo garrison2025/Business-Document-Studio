@@ -8,6 +8,7 @@ import {canonicalIndustry,industryTargets} from "./core/industry-workflow.mjs";
 import {createManualSaveGuard,continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
 import {profiles,industryRoutes} from "./core/industry-config.mjs";
 import {compileIndustry,industryRows,roofArea} from "./core/industry.mjs";
+import {offersLandscapingFormula,landscapingWorkbook} from "./landscaping-formula.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 const $=id=>document.getElementById(id),v=id=>$(id).value,today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
@@ -61,12 +62,27 @@ function requireScope(input){
  if(kind!=="invoice"&&!input.scope.trim())throw Error("Enter a scope for this "+kind+".");
  return input;
 }
-function render(){const box=$("indPaper");box.replaceChildren();box.classList.remove("preview-empty");try{const input=read();syncRoofQuantities(input);current=compileIndustry(requireScope(input));if(active?.status==="issued"){current={...current,status:active.voidInfo?"void":"issued",notice:active.voidInfo?"Voided invoice. Original record retained.":"Issued invoice snapshot. Payment status is tracked separately."}}if(quoteLocked(active)){current={...current,status:quoteState(active),notice:"Quote status recorded locally. No payment is implied."}}const d=rowsForCurrent();logo.attach(box);box.append(el("h2",current.title.toUpperCase()));for(const r of d.rows.slice(1))box.append(el("p",r.join(": ")));const t=el("table"),head=el("thead"),tr=el("tr");for(const cell of d.items[0])tr.append(el("th",cell));head.append(tr);t.append(head);const body=el("tbody");for(const row of d.items.slice(1)){const r=el("tr");for(const cell of row)r.append(el("td",cell));body.append(r)}t.append(body);box.append(t);for(const row of d.totals){const p=el("p",row.join(": "));if(row[0]==="Total")p.className="op-total";box.append(p)}if(d.notes)box.append(el("p","Notes: "+d.notes));box.append(el("p",d.notice));$("indError").textContent=""}catch(e){current=null;box.classList.add("preview-empty");box.append(el("h2","Your document preview"),el("p","Enter the document number, business, customer and applicable industry details. Review quantities, rates and taxes."),el("p","No document is generated until the required details are valid."));$("indError").textContent=e.message}for(const id of ["indWord","indPrint","indExcel"])$(id).disabled=!current||!!active?.voidInfo;controls()}
+function render(){const box=$("indPaper");box.replaceChildren();box.classList.remove("preview-empty");try{const input=read();syncRoofQuantities(input);current=compileIndustry(requireScope(input));if(active?.status==="issued"){current={...current,status:active.voidInfo?"void":"issued",notice:active.voidInfo?"Voided invoice. Original record retained.":"Issued invoice snapshot. Payment status is tracked separately."}}if(quoteLocked(active)){current={...current,status:quoteState(active),notice:"Quote status recorded locally. No payment is implied."}}const d=rowsForCurrent();logo.attach(box);box.append(el("h2",current.title.toUpperCase()));for(const r of d.rows.slice(1))box.append(el("p",r.join(": ")));const t=el("table"),head=el("thead"),tr=el("tr");for(const cell of d.items[0])tr.append(el("th",cell));head.append(tr);t.append(head);const body=el("tbody");for(const row of d.items.slice(1)){const r=el("tr");for(const cell of row)r.append(el("td",cell));body.append(r)}t.append(body);box.append(t);for(const row of d.totals){const p=el("p",row.join(": "));if(row[0]==="Total")p.className="op-total";box.append(p)}if(d.notes)box.append(el("p","Notes: "+d.notes));box.append(el("p",d.notice));$("indError").textContent=""}catch(e){current=null;box.classList.add("preview-empty");box.append(el("h2","Your document preview"),el("p","Enter the document number, business, customer and applicable industry details. Review quantities, rates and taxes."),el("p","No document is generated until the required details are valid."));$("indError").textContent=e.message}for(const id of ["indWord","indPrint","indExcel"])$(id).disabled=!current||!!active?.voidInfo;syncLandscapeFormula();controls()}
 function syncMode(){const p=v("indMode")==="progress";$("indProgress").hidden=!p;$("indItems").hidden=p;render()}
 function setup(){const r=route(),p=profile();$("indFields").replaceChildren(...p.fields.map(([k,label,type])=>field(label,k,"",type||"text")));$("indLines").replaceChildren();addLine();$("indMode").value="items";$("indModeWrap").hidden=!(r.kind==="invoice"&&r.industry==="construction");$("indProgress").replaceChildren(...[["Contract amount","contract","0"],["Approved changes","approved_change","0"],["Cumulative completion %","completion_percent","0"],["Prior gross billing","prior_gross","0"],["Retainage %","retainage_percent","0"],["Prior retainage held","prior_held","0"],["Retainage release","release","0"],["Tax %","taxRate","0"]].map(([l,k,value])=>field(l,k,value,"decimal")));$("indTargetLabel").textContent=r.kind==="invoice"?"Due date":"Valid until";$("indScope").required=r.kind!=="invoice";$("indScopeWrap").firstChild.nodeValue="Scope / assumptions / exclusions ("+($("indScope").required?"required":"optional")+")";const preset=presetFor(r.path);$("indPreset").hidden=!preset;$("indPreset").textContent=preset?"Apply "+preset.label+" preset":"";syncMode()}
 if(industryRoutes.some(r=>r.path===document.body.dataset.preset))$("indPath").value=document.body.dataset.preset;
 let previous=v("indPath");$("indPath").onchange=()=>{if(active){$("indPath").value=previous;return}if(!confirm("Switch industry tool? Industry fields and charge rows will be reset.")){$("indPath").value=previous;return}previous=v("indPath");logo.set(undefined);setup()};
 $("indMode").onchange=syncMode;$("indAdd").onclick=()=>{addLine();render()};for(const event of ["input","change"])$("indEditor").addEventListener(event,e=>{if(!["indPath","indMode"].includes(e.target.id))render()});
+const formulaButton=el("button","Excel with formulas (working copy)");
+formulaButton.type="button";formulaButton.id="landscapingFormula";formulaButton.hidden=true;
+$("indExcel").after(formulaButton);
+function syncLandscapeFormula(){
+ formulaButton.hidden=!offersLandscapingFormula(v("indPath"));formulaButton.disabled=!current||!!active?.voidInfo;
+}
+formulaButton.onclick=()=>{
+ render();if(!current||active?.voidInfo||!offersLandscapingFormula(current.path))return;
+ try{
+  const b=landscapingWorkbook(current,logo.get()),url=URL.createObjectURL(new Blob([b],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  const a=el("a");a.href=url;a.download=(current.number.replace(/[^a-zA-Z0-9_-]/g,"-").slice(0,64)||"landscaping")+"-editable.xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  $("indStatus").textContent="Editable formula workbook generated. This does not update your saved invoice or quote.";
+ }catch(e){$("indStatus").textContent=e.message;}
+};
+syncLandscapeFormula();
 $("indPrint").onclick=()=>{render();if(current)window.print()};
 for(const [id,format] of [["indWord","docx"],["indExcel","xlsx"]])$(id).onclick=()=>{render();if(!current)return;try{downloadStructured(rowsForCurrent(),current.number,format);$("indStatus").textContent="Document generated locally."}catch(e){$("indStatus").textContent=e.message}};
 $("indDate").value=today();$("indTarget").value=today();setup();
@@ -76,7 +92,7 @@ function controls(){
  const issued=active?.status==="issued"||quoteLocked(active),locked=busy||issued,changed=dirty();
  // Keep route locked while a saved identity is open.
  for(const x of $("indEditor").querySelectorAll("input,textarea,select,button")){
-  if(x.closest("#indLibrary")||["indWord","indExcel","indPrint"].includes(x.id))continue;
+  if(x.closest("#indLibrary")||["indWord","indExcel","indPrint","landscapingFormula"].includes(x.id))continue;
   x.disabled=locked||(["indPath","indPreset"].includes(x.id)&&!!active)||!!active?.advancePayment&&["indBusiness","indCustomer","indCurrency"].includes(x.id);
  }
  const opt=$("indAutoSave");
