@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {makeDocumentBackup} from "../src/core/document-backup.mjs";
 import {newDocument} from "../src/core/documents.mjs";
+import {party} from "../src/core/library.mjs";
 
 export async function checkWorkspaceBackupSafety(browser,base) {
  const today=new Date().toISOString().slice(0,10);
@@ -63,4 +64,111 @@ export async function checkWorkspaceBackupSafety(browser,base) {
   assert.deepEqual({errors,badRequests},{errors:[],badRequests:[]});
   console.log("Workspace backup safety: supersized-legacy archive "+archive.length+" bytes, 20,000 synthetic rows imported/reloaded/re-exported exactly; nested attachment rejected without changing records or pre-import recovery.");
  } finally { await context.close(); }
+ await checkStaleWorkspaceApproval(browser,base,today,params,lines[0]);
+}
+
+export async function checkStaleWorkspaceApproval(browser,base,today,params,line){
+ const input=number=>({...params,number,lines:[line]});
+ const record=(number,id)=>newDocument(input(number),id);
+ const seed=makeDocumentBackup([record("SYNTHQA-REVIEW-SEED","synthetic-stale-seed")],[],today,[],{library:[],quickDraft:null});
+ const pending=newDocument(input("SYNTHQA-REVIEW-QUICK"),"synthetic-stale-quick").document;
+ const shortcut=party("customer","SYNTHQA-REVIEW-SHORTCUT");
+ const reviewArchive=makeDocumentBackup([record("SYNTHQA-REVIEW-INCOMING","synthetic-stale-incoming")],[],today,[],{library:[shortcut],quickDraft:pending});
+ const replacementRecovery=makeDocumentBackup([record("SYNTHQA-OLDER-SNAPSHOT","synthetic-stale-recovery")],[],today,[],{library:[],quickDraft:null});
+ const context=await browser.newContext({viewport:{width:390,height:844}}),errors=[],badRequests=[];
+ try{
+  const tab=await context.newPage(),writer=await context.newPage();
+  for(const p of [tab,writer]){
+   p.on("pageerror",e=>errors.push(e.message));
+   p.on("request",r=>{
+    if(!r.url().startsWith(base+"/")||r.method()!=="GET"||r.postData()||/SYNTHQA/i.test(r.url()))badRequests.push(r.url());
+   });
+   await p.goto(base+"/workspace/",{waitUntil:"domcontentloaded"});
+   await p.locator("#documentPanel > summary").click();
+   await p.locator("#importDocumentBackup").waitFor({state:"visible"});
+   await p.waitForFunction(()=>!document.querySelector("#importDocumentBackup").disabled);
+  }
+  const at=id=>tab.locator("#"+id);
+  const state=()=>writer.evaluate(async()=>{
+   const {tx,previousWorkspaceBackup}=await import("/workspace/document-store.mjs");
+   const stores=["documents","invoices","operations","entries","workspace"];
+   const saved=await tx(stores,"readonly",(t,q,done)=>{
+    const result={};
+    const reads=stores.map(name=>[name,t.objectStore(name).getAll()]);
+    reads.push(["workspaceKeys",t.objectStore("workspace").getAllKeys()]);
+    reads.forEach(([key,r],i)=>q(r,value=>{result[key]=value;if(i===reads.length-1)done(result)}));
+   });
+   return {...saved,recovery:await previousWorkspaceBackup()};
+  });
+  const review=async bytes=>{
+   const [chooser]=await Promise.all([tab.waitForEvent("filechooser"),at("importDocumentBackup").click()]);
+   const shown=tab.waitForEvent("dialog",{timeout:20000});
+   const loaded=chooser.setFiles({name:"synthetic-preflight-witness.json",mimeType:"application/json",buffer:Buffer.from(bytes)});
+   const dialog=await shown;
+   assert.equal(dialog.type(),"confirm");
+   assert.match(dialog.message(),/Import 1 saved documents/);
+   return {dialog,loaded};
+  };
+  const notice=text=>tab.waitForFunction(text=>document.querySelector("#backupImportStatus").textContent.includes(text),text,{timeout:9000});
+  const answer=async({dialog,loaded},accept)=>{await (accept?dialog.accept():dialog.dismiss());await loaded;};
+  const rejected=async()=>{
+   const outcome=await tab.waitForFunction(()=>{
+    const text=document.querySelector("#backupImportStatus").textContent;
+    return /workspace changed after preview|^Backup imported:/.test(text)&&text;
+   },null,{timeout:9000});
+   assert.match(await outcome.jsonValue(),/^The saved workspace changed after preview/);
+  };
+  await answer(await review(seed),true);
+  await notice("Backup imported: 1 documents");
+  await at("notes").fill("Unsaved synthetic edit in the current editor.");
+  const before=await state();
+  assert.ok(before.recovery);
+  const stale=await review(reviewArchive);
+  await writer.evaluate(async input=>{
+   // This is the existing writer, unchanged in this patch. It sends no witness or counter.
+   const {saveDocument}=await import("/workspace/document-store.mjs");
+   await saveDocument(input);
+  },input("SYNTHQA-OTHER-TAB"));
+  const afterWrite=await state();
+  assert.equal(afterWrite.documents.length,before.documents.length+1);
+  assert.equal(afterWrite.recovery,before.recovery);
+  await answer(stale,true);
+  await rejected();
+  assert.deepEqual(await state(),afterWrite,"stale approval wrote a document, draft, shortcut, or recovery data");
+  assert.equal(await at("notes").inputValue(),"Unsaved synthetic edit in the current editor.");
+
+  // A separate flow can replace the recovery copy while leaving the imported graph
+  // unchanged. It must also invalidate the approval, not overwrite that copy.
+  const recoveryDrift=await review(reviewArchive);
+  await writer.evaluate(async raw=>{
+   const {tx}=await import("/workspace/document-store.mjs");
+   await tx(["workspace"],"readwrite",(t,q,done)=>q(t.objectStore("workspace").put(raw,"preImport"),done));
+  },replacementRecovery);
+  const afterRecovery=await state();
+  assert.deepEqual(afterRecovery.documents,afterWrite.documents);
+  assert.equal(afterRecovery.recovery,replacementRecovery);
+  await answer(recoveryDrift,true);
+  await rejected();
+  assert.deepEqual(await state(),afterRecovery);
+
+  await answer(await review(reviewArchive),false);
+  await notice("Import canceled");
+  assert.deepEqual(await state(),afterRecovery);
+  assert.equal(await at("notes").inputValue(),"Unsaved synthetic edit in the current editor.");
+
+  await answer(await review(reviewArchive),true);
+  await notice("Backup imported: 1 documents");
+  const final=await state();
+  assert.equal(final.documents.length,3);
+  assert.ok(final.documents.some(r=>r.document.number==="SYNTHQA-OTHER-TAB"));
+  assert.ok(final.documents.some(r=>r.id==="synthetic-stale-incoming"));
+  assert.deepEqual(final.entries,[shortcut]);
+  assert.deepEqual(final.workspace[final.workspaceKeys.indexOf("current")],pending);
+  assert.deepEqual(JSON.parse(final.recovery).documents,afterRecovery.documents);
+  assert.deepEqual(JSON.parse(final.recovery).library,[]);
+  assert.equal(JSON.parse(final.recovery).quickDraft,null);
+  assert.equal(await at("notes").inputValue(),"Unsaved synthetic edit in the current editor.");
+  assert.deepEqual({errors,badRequests},{errors:[],badRequests:[]});
+  console.log("Workspace backup review: another tab's saved document or recovery change vetoes the stale approval with zero import writes; Cancel preserves state; fresh approval commits; unsaved editor text stays intact.");
+ }finally{await context.close();}
 }
