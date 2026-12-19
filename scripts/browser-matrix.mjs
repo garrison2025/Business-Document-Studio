@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {checkTrackerLedgerKeyboard} from "./check-tracker-ledger-keyboard.mjs";
 import {checkTemplatePreviewKeyboard} from "./check-template-preview-keyboard.mjs";
 import {checkDueDateA11y} from "./check-due-date-a11y.mjs";
 import {checkRoofQuoteQuantity} from "./check-roof-quote-quantity.mjs";
@@ -65,7 +66,8 @@ try{
    const roofQuoteQuantity=await checkRoofQuoteQuantity(b,assembled);
    const dueDateA11y=await checkDueDateA11y(b,assembled);
    const templatePreviewKeyboard=await checkTemplatePreviewKeyboard(b,assembled);
-   records.push({engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,dueDateA11y,templatePreviewKeyboard,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
+   const trackerLedgerKeyboard=await checkTrackerLedgerKeyboard(b,assembled);
+   records.push({engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
    await ctx.close();
   }finally{await b.close()}
  }
