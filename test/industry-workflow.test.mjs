@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {industryRoutes,profiles} from "../src/core/industry-config.mjs";
+import {frozenIndustryRoutes as industryRoutes,profiles} from "../src/core/industry-config.mjs";
 import {newIndustry,reviseIndustry,deriveIndustry,industryTargets,canonicalIndustry} from "../src/core/industry-workflow.mjs";
 import {makeDocumentBackup,parseDocumentBackup} from "../src/core/document-backup.mjs";
 import {prepareIssue} from "../src/core/documents.mjs";

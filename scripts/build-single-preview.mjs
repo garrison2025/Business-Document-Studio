@@ -1,3 +1,4 @@
+import {firstWaveRoutes} from "../src/config/v14-first-wave.mjs";
 import {supportFooter,supportPage,supportPaths} from "../src/public/support-pages.mjs";
 import {verifyLibraryIndex} from "./library-search-index.mjs";
 import {assembleA7s} from "./assemble-a7s-ui.mjs";
@@ -17,6 +18,9 @@ async function files(dir){
 await mkdir("dist",{recursive:true});
 const scratch=await mkdtemp("dist/.single-preview-"),stage=join(scratch,"site"),privateStage=join(stage,workspace);
 const routesForBuild=new Set(JSON.parse(await readFile("src/config/routes.json","utf8")).map(r=>r.path));
+const additions=new Set(firstWaveRoutes.map(r=>r.path));
+assert.equal(additions.size,firstWaveRoutes.length);
+assert.ok(firstWaveRoutes.every(r=>!r.indexable&&!routesForBuild.has(r.path)));
 const read=f=>readFile(f,"utf8");
 try{
  await symlink(resolve("src"),join(scratch,"src"),"dir");
@@ -74,7 +78,7 @@ try{
    h=h.replace('<html lang="en">','<html lang="en" data-d1="public">')
     .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
   }
-  const pageBack=routesForBuild.has(toolPath)?'<a href="'+toolPath+'">Back to this tool</a>':"";
+  const pageBack=(routesForBuild.has(toolPath)||additions.has(toolPath))?'<a href="'+toolPath+'">Back to this tool</a>':"";
   h=h.replace('<nav aria-label="Workspace tools">','<nav aria-label="Workspace tools"><a href="/">Public tool directory</a>'+pageBack);
   await writeFile(f,h);
  }
@@ -82,7 +86,7 @@ try{
  await writeFile(join(stage,"_headers"),"/*\n  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  X-Robots-Tag: noindex, nofollow\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n");
  await writeFile(join(stage,"robots.txt"),"User-agent: *\nDisallow:\n");
  assert.equal(routesForBuild.size,70);
- for(const p of routesForBuild){
+ for(const p of [...routesForBuild,...additions]){
   const h=await read(join(stage,p,"index.html"));
   assert.equal(h.split('href="'+workspace+p+'">Open in workspace</a>').length,2,p+" private entry");
   assert.ok((await stat(join(privateStage,p,"index.html"))).isFile(),workspace+p);
@@ -113,5 +117,5 @@ try{
  }
  await rm(output,{recursive:true,force:true});
  await rename(stage,output);
- console.log("Business Document Studio production build (indexing off): 70 public and 70 workspace routes. Cloudflare Pages static output; deployment not performed.");
+ console.log("Business Document Studio build (indexing off): 70 frozen public/workspace route pairs + "+additions.size+" approved V14 pair(s). Cloudflare Pages static output; deployment not performed.");
 }finally{await rm(scratch,{recursive:true,force:true})}

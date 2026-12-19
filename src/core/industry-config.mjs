@@ -1,4 +1,6 @@
+import {staffingRoute,staffingProfile} from "./staffing-invoice.mjs";
 export const profiles={
+  "staffing-agency":staffingProfile,
   "auto-repair": {
     "name": "Auto repair",
     "fields": [
@@ -1808,7 +1810,7 @@ export const profiles={
     }
   }
 };
-export const industryRoutes=[
+export const frozenIndustryRoutes=[
   {
     "path": "/invoice/appliance-repair/",
     "kind": "invoice",
@@ -2055,3 +2057,4 @@ export const industryRoutes=[
     "industry": "roofing"
   }
 ];
+export const industryRoutes=[...frozenIndustryRoutes,staffingRoute];
