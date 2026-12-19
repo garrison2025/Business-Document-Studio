@@ -84,3 +84,21 @@ test("party metadata remains text in all Office exports, styles and formula refe
  }
  assert.equal(cache(files[2]["xl/worksheets/sheet1.xml"],"G14"),64.92);
 });
+
+test("only optional landscaping workbooks store validated civil dates as typed XLSX dates",()=>{
+ const landscaping={title:"LANDSCAPING QUOTE",details:[]};
+ const doc={...d,kind:"quote",issueDate:"2028-02-29",dueDate:"2028-03-12"};
+ const typed=inspect(makeFormulaXlsx(doc,s,{landscaping}));
+ const worksheet=typed["xl/worksheets/sheet1.xml"];
+ assert.match(typed["xl/styles.xml"],/numFmtId="166" formatCode="yyyy-mm-dd"/);
+ assert.match(worksheet,/<c r="B4" s="9"><v>46812<\/v><\/c>/);
+ assert.match(worksheet,/<c r="B5" s="9"><v>46824<\/v><\/c>/);
+ assert.match(worksheet,/Valid until/);
+ const defaultFile=inspect(makeFormulaXlsx(doc,s));
+ assert.doesNotMatch(defaultFile["xl/styles.xml"],/numFmtId="166"/);
+ assert.match(defaultFile["xl/worksheets/sheet1.xml"],/<c r="B4" s="3" t="inlineStr"><is><t xml:space="preserve">2028-02-29/);
+ const boundary=inspect(makeFormulaXlsx({...d,issueDate:"1900-02-28",dueDate:"1900-03-01"},s,{landscaping}))["xl/worksheets/sheet1.xml"];
+ assert.match(boundary,/<c r="B4" s="9"><v>59<\/v><\/c>/);
+ assert.match(boundary,/<c r="B5" s="9"><v>61<\/v><\/c>/);
+ for(const invalid of ["1900-02-29","2027-02-29","1899-12-31","2028-02-29T00:00:00Z"])assert.throws(()=>makeFormulaXlsx({...doc,issueDate:invalid},s,{landscaping}),/Use Excel snapshot/);
+});
