@@ -11,7 +11,7 @@ These are candidate drafts, not commercial acceptance: independent Q09/Q10 factu
 ## Remaining release gates
 
 - P81–P83: complete Spanish workflows and native localized files (not simply translated landing pages).
-- P84: isolated cargo model, R84 calculation and validated PDF/DOCX/formula XLSX candidate exporters implemented; original research and draft at `docs/page-research/P84-bill-of-lading.md`. Still missing public route, editor, blank template/preview, short/detailed rendering distinction, IndexedDB history/backup integration and native Office and browser acceptance. Not counted as a completed route or financial invoice.
+- P84: isolated cargo model, R84 calculation and validated PDF/DOCX/formula XLSX candidate exporters implemented; original research and draft at `docs/page-research/P84-bill-of-lading.md`. Candidate editor built at `/workspace/bol.html` (noindex, not linked as a public P84 route). Shared IndexedDB workspace transaction stores a separate freight library, with incomplete draft persistence, 10 revisions, conflict detection, separate JSON backup/merge and new-document copies. Compact preview/PDF/Word density preserves fields. Still missing public route, blank template/preview, general workspace backup integration, hands-free autosave, native Office and actual browser acceptance. The new browser harness is wired into candidate CI; no browser result claimed. Not counted as a completed route or financial invoice.
 - P75: structured per-goods customs inputs and real Word editing acceptance.
 - P71–P80: full Q/GROW and R scenario evidence, including browser and file tests, and actual independent editorial review.
 - P01–P70: inherit only still-valid, revision-specific evidence; all outstanding acceptance remains open.

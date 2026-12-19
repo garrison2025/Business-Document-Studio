@@ -2,7 +2,7 @@ import {calculateBol,bolDocument} from "../core/bill-of-lading.mjs";
 import {structuredDocx} from "./structured-export.mjs";
 import {zip,xml} from "./exports.mjs";
 import {safePdfText,escapePdfText,installPdfFonts} from "./pdf-fonts.mjs";
-export const bolDocx=input=>structuredDocx(bolDocument(input));
+export const bolDocx=input=>structuredDocx(bolDocument(input),{density:input.layout==="short"?"compact":"airy"});
 export function bolXlsx(input){
  const r=calculateBol(input),d=bolDocument(input);
  // Excel has 15 significant digits. Refuse lossy numeric exports rather than silently rounding.
@@ -50,7 +50,8 @@ export function bolXlsx(input){
 export function bolPdf(input){
  const d=bolDocument(input),W=612,H=792,M=42,pages=[];
  let y=H-M,ops=[];
- function txt(s,size=10,bold=false){ops.push("BT /"+(bold?"F2":"F1")+" "+size+" Tf 1 0 0 1 "+M+" "+y+" Tm ("+escapePdfText(s)+") Tj ET");y-=size+5}
+ const lineGap=input.layout==="short"?3:5;
+ function txt(s,size=10,bold=false){ops.push("BT /"+(bold?"F2":"F1")+" "+size+" Tf 1 0 0 1 "+M+" "+y+" Tm ("+escapePdfText(s)+") Tj ET");y-=size+lineGap}
  function finish(){ops.push("BT /F1 9 Tf 1 0 0 1 42 25 Tm (Page "+(pages.length+1)+") Tj ET");pages.push(ops.join("\n"));ops=[];y=H-M}
  function header(){txt("STRAIGHT BILL OF LADING",16,true);if(pages.length)txt("Continued - see first page for document number",9)}
  function block(text,size=10,bold=false){
