@@ -45,7 +45,8 @@ export async function checkPurchaseApproverFeedback(browser,base){
    const box=el.getBoundingClientRect();
    return {active:el===document.activeElement,visible:box.top>=0&&box.bottom<=innerHeight,reflow:document.documentElement.scrollWidth<=innerWidth+1};
   });
-  if(!focus.reflow)console.error("Purchase approver reflow diagnostics: "+JSON.stringify({initial,disclosed,stored,invalid:await measureWidth()}));
+  if(stored.scroll>stored.w+1||!focus.reflow)console.error("Purchase approver reflow diagnostics: "+JSON.stringify({initial,disclosed,stored,invalid:await measureWidth()}));
+  assert.ok(stored.scroll<=stored.w+1,"The saved-operation selector cannot overflow the mobile viewport");
   assert.deepEqual(focus,{active:true,visible:true,reflow:true});
   assert.equal(await number.isEnabled(),true);
   assert.equal(await record.innerText(),before);
@@ -79,6 +80,6 @@ export async function checkPurchaseApproverFeedback(browser,base){
   assert.match(await paper.innerText(),/Total: USD 80\.00/);
   assert.deepEqual(errors,[]);
   assert.deepEqual(outside,[]);
-  return {width:360,missingNameNoDialog:true,accessibleFieldError:true,draftUnchanged:true,validCancellationUnchanged:true,validApprovalReadOnly:true,total:"USD 80.00"};
+  return {width:360,savedOperationFitsViewport:true,missingNameNoDialog:true,accessibleFieldError:true,draftUnchanged:true,validCancellationUnchanged:true,validApprovalReadOnly:true,total:"USD 80.00"};
  }finally{await context.close()}
 }
