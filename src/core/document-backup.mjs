@@ -7,7 +7,11 @@ import {validateOperations} from "./operation-workflow.mjs";
 import {checkProgressContinuation,cleanIndustryHistory,canonicalIndustry,industryTargets} from "./industry-workflow.mjs";
 import {cleanDocument,calculate,conversionTargets,cleanHistory} from "./documents.mjs";
 import {parseBackup,mergeBackup} from "./backup.mjs";
-const MAX_BYTES=10*1024*1024,MAX_RECORDS=5000;
+// Keep browser-local parsing bounded; tracker-only and paired-memo limits are separate.
+const DOCUMENT_BACKUP_MAX_BYTES=12*1024*1024,MAX_RECORDS=5000;
+function assertDocumentBackupSize(bytes){
+ if(!Number.isSafeInteger(bytes)||bytes<0||bytes>DOCUMENT_BACKUP_MAX_BYTES)throw Error("Document backup exceeds 12 MiB. Keep the original backup. No saved data changed.");
+}
 function obj(v){if(!v||typeof v!=="object"||Array.isArray(v)||Object.keys(v).some(k=>["__proto__","constructor","prototype"].includes(k)))throw Error("Invalid or unsafe backup object");return v}
 function id(v){if(typeof v!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(v))throw Error("Invalid document identity");return v}
 function rev(v){if(!Number.isSafeInteger(v)||v<0||v>=Number.MAX_SAFE_INTEGER)throw Error("Invalid document revision");return v}
@@ -80,10 +84,22 @@ function workspaceSettings(value){
  if(Object.keys(value).length!==1||!Object.hasOwn(value,"theme")||!["light","dark"].includes(value.theme))throw Error("Invalid workspace theme in backup.");
  return {theme:value.theme};
 }
+function rejectBackupAttachments(data){
+ const pending=[data];
+ while(pending.length){
+  const value=pending.pop();
+  if(Object.hasOwn(value,"attachments"))throw Error("File attachments cannot be restored by this version. Keep the original backup. No saved data changed.");
+  for(const child of Object.values(value))if(child&&typeof child==="object")pending.push(child);
+ }
+}
 function parseDocumentBackup(raw,asOf){
- if(typeof raw!=="string"||new TextEncoder().encode(raw).byteLength>MAX_BYTES)throw Error("Document backup exceeds 10 MB");
+ if(typeof raw!=="string")throw Error("Invalid document backup. No saved data changed.");
+ // UTF-8 cannot be shorter than the input's UTF-16 code-unit count.
+ assertDocumentBackupSize(raw.length);
+ assertDocumentBackupSize(new TextEncoder().encode(raw).byteLength);
  const data=obj(JSON.parse(raw));
  if(![1,2,3,4].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
+ rejectBackupAttachments(data);
  const documents=data.documents.map(v=>canonical(v,asOf)),invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf);
  const operations=data.schemaVersion>=2?validateOperations(data.operations,asOf):[];
  if(data.schemaVersion===1&&data.operations!==undefined)throw Error("Operations require backup version 2");
@@ -119,4 +135,4 @@ function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existin
  }
  return incoming;
 }
-export {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceData,workspaceSettings};
+export {assertDocumentBackupSize,parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceData,workspaceSettings};
