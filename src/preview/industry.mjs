@@ -5,7 +5,7 @@ import {depositRows} from "./core/advance-payment.mjs";
 import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {canonicalIndustry,industryTargets} from "./core/industry-workflow.mjs";
-import {continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
+import {createManualSaveGuard,continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
 import {profiles,industryRoutes} from "./core/industry-config.mjs";
 import {compileIndustry,industryRows,roofArea} from "./core/industry.mjs";
 import {downloadStructured} from "./structured-export.mjs";
@@ -35,6 +35,7 @@ const fieldsOf=n=>Object.fromEntries([...n.querySelectorAll("[data-key]")].map(i
 const logo=logoEditor($("indLogo"),$("indLogoClear"),$("indLogoStatus"),()=>{render();scheduleAuto();});
 function read(){return {...(logo.get()?{logo:logo.get()}:{}),path:v("indPath"),number:v("indNumber"),business:v("indBusiness"),customer:v("indCustomer"),date:v("indDate"),target:v("indTarget"),currency:v("indCurrency"),fields:fieldsOf($("indFields")),scope:v("indScope"),notes:v("indNotes"),mode:v("indMode"),progress:fieldsOf($("indProgress")),progressTax:$("indProgress").querySelector('[data-key="taxRate"]')?.value||"0",lines:[...$("indLines").children].map(fieldsOf),discount:v("indDiscount"),inclusive:$("indInclusive").checked}}
 let current=null,active=null,busy=false,autoTimer,autoSaveInterruptedId=null;
+const manualSave=createManualSaveGuard();
 function syncRoofQuantities(input){
  if(route().industry!=="roofing")return;
  let adjusted="";
@@ -102,7 +103,7 @@ let saved=[];
 async function refresh(){saved=(await listDocuments()).filter(r=>r.industryInput);const select=$("indSaved"),id=active?.id||select.value;select.replaceChildren(new Option("Choose a saved industry document",""));for(const r of saved)select.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));if(saved.some(r=>r.id===id))select.value=id}
 function applyRecord(r){
  if(active?.id!==r.id)stopAuto();else if($("indAutoSave").checked)autoStatus("Automatic saving enabled for this draft.");
- active=r;autoSaveInterruptedId=null;const d=r.industryInput;logo.set(d.logo);$("indPath").value=d.path;previous=d.path;setup();
+ active=r;autoSaveInterruptedId=null;manualSave.clear();const d=r.industryInput;logo.set(d.logo);$("indPath").value=d.path;previous=d.path;setup();
  for(const [id,k] of Object.entries({indNumber:"number",indBusiness:"business",indCustomer:"customer",indDate:"date",indTarget:"target",indCurrency:"currency",indScope:"scope",indNotes:"notes",indDiscount:"discount",indMode:"mode"}))$(id).value=d[k];
  $("indInclusive").checked=d.inclusive;
  for(const x of $("indFields").querySelectorAll("[data-key]"))x.value=d.fields[x.dataset.key]||"";
@@ -135,7 +136,7 @@ function scheduleAuto(){
   let input;
   try{input=read();canonicalIndustry(input)}catch{autoStatus("Automatic save paused: correct invalid fields.");return}
   busy=true;controls();
-  try{active=await saveIndustry(input,selected);autoSaveInterruptedId=null;autoStatus("Automatically saved revision "+active.revision+".")}
+  try{active=await saveIndustry(input,selected);autoSaveInterruptedId=null;manualSave.clear();autoStatus("Automatically saved revision "+active.revision+".")}
   catch(e){autoSaveInterruptedId=selected.id;stopAuto();autoStatus("Automatic save stopped: "+e.message+" Your changes are still in the editor.")}
   finally{busy=false;render()}
  },2000);
@@ -145,8 +146,8 @@ for(const type of ["input","change","click"]) $("indEditor").addEventListener(ty
  if(!e.target.closest("#indLibrary")&&(type!=="click"||e.target.closest("button")))scheduleAuto();
 });
 window.addEventListener("beforeunload",e=>{
- // A failed auto-save switches itself off, but the active draft may still have unsaved edits.
- if(($("indAutoSave").checked||active?.id===autoSaveInterruptedId)&&dirty()){e.preventDefault();e.returnValue=""}
+ // A failed manual save can also leave unsaved edits on a new, not-yet-saved form.
+ if(manualSave.active||(($("indAutoSave").checked||active?.id===autoSaveInterruptedId)&&dirty())){e.preventDefault();e.returnValue=""}
 });
 $("indLibrary").addEventListener("toggle",()=>{if($("indLibrary").open)action(refresh)});
 $("indRestore").onclick=async event=>{
@@ -172,12 +173,17 @@ $("indNextPeriod").onclick=()=>action(async()=>{
  const date=today()<active.document.issueDate?active.document.issueDate:today();
  const next=await continueProgress(active,date);applyRecord(next);await refresh();message("Next billing period draft created.");
 });
-$("indSave").onclick=()=>action(async()=>{active=await saveIndustry(requireScope(read()),active);applyRecord(active);await refresh();message("Industry document saved.")});
+$("indSave").onclick=()=>action(async()=>{
+ const input=requireScope(read()),saved=await manualSave.run(()=>saveIndustry(input,active));
+ applyRecord(saved);
+ try{await refresh()}catch{message("Industry document saved, but the library list could not refresh.");return}
+ message("Industry document saved.");
+});
 $("indOpen").onclick=()=>action(async()=>{const id=$("indSaved").value;if(!confirm("Replace current editor contents? Unsaved edits will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved industry document.");applyRecord(r);message("Industry document opened.")});
-$("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};
+$("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;manualSave.clear();active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};
 $("indCopy").onclick=()=>action(async()=>{if(dirty()||!active)throw Error("Save changes first.");const copiesIssuedInvoice=active.kind==="invoice"&&(active.status==="issued"||Boolean(active.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance.":"Create independent copy with a blank number?"))return;applyRecord(await deriveIndustryDocument(active,"copy",today()));await refresh();message(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent industry copy created.")});
 $("indConvert").onclick=()=>action(async()=>{if(dirty()||!active)throw Error("Save changes first.");if(!confirm("Create a linked draft with a blank number? No acceptance or payment is recorded."))return;applyRecord(await deriveIndustryDocument(active,$("indConvertTarget").value,today()));await refresh();message("Linked industry draft created.")});
-$("indDelete").onclick=()=>action(async()=>{if(!active||!confirm("Delete this unlinked draft?"))return;await deleteDocument(active);active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDiscount").value="0";$("indInclusive").checked=false;setup();await refresh();message("Industry draft deleted.")});
+$("indDelete").onclick=()=>action(async()=>{if(!active||!confirm("Delete this unlinked draft?"))return;await deleteDocument(active);manualSave.clear();active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDiscount").value="0";$("indInclusive").checked=false;setup();await refresh();message("Industry draft deleted.")});
 $("indIssue").onclick=()=>action(async()=>{if(!active||dirty()||!current)throw Error("Save complete invoice before issuing.");if(!confirm("Confirm this invoice has actually been issued. It will be locked and added to the tracker; nothing is sent."))return;applyRecord(await issueIndustry(active,read(),today()));await refresh();message("Industry invoice issued and added to tracker.")});
 
 function updateQuoteControls(){

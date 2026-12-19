@@ -1,3 +1,4 @@
+import {checkIndustryManualSaveProtection} from "./check-industry-manual-save-protection.mjs";
 import {checkManualSaveProtection} from "./check-manual-save-protection.mjs";
 import {checkWorkspaceBackupSafety} from "./check-workspace-backup-safety.mjs";
 import {checkHistoryRestoreFocus} from "./check-history-restore-focus.mjs";
@@ -692,6 +693,7 @@ try{
  }finally{await libraryDrafts.close()}
  await checkWorkspaceBackupSafety(browser,base);
  await checkManualSaveProtection(browser,base);
+ await checkIndustryManualSaveProtection(browser,base);
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
  console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}
