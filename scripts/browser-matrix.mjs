@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {checkCreditNoteOffline} from "./check-credit-note-offline.mjs";
 import {checkSalesReceiptAddKeyboard} from "./check-sales-receipt-add-keyboard.mjs";
 import {checkTrackerLedgerKeyboard} from "./check-tracker-ledger-keyboard.mjs";
 import {checkTemplatePreviewKeyboard} from "./check-template-preview-keyboard.mjs";
@@ -69,7 +70,8 @@ try{
    const templatePreviewKeyboard=await checkTemplatePreviewKeyboard(b,assembled);
    const trackerLedgerKeyboard=await checkTrackerLedgerKeyboard(b,assembled);
    const salesReceiptAddKeyboard=await checkSalesReceiptAddKeyboard(b,assembled);
-   records.push({engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,salesReceiptAddKeyboard,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
+   const creditNoteOffline=name==="chromium"?await checkCreditNoteOffline(b,assembled):null;
+   records.push({engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,salesReceiptAddKeyboard,creditNoteOffline,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
    await ctx.close();
   }finally{await b.close()}
  }
