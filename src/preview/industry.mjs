@@ -168,8 +168,25 @@ function controls(){
  $("indConvert").disabled=busy||changed||!targets.length||legacyFraction||!active?.document.number.trim();
  $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();
 }
-let saved=[];
-async function refresh(){saved=(await listDocuments()).filter(r=>r.industryInput);const select=$("indSaved"),id=active?.id||select.value;select.replaceChildren(new Option("Choose a saved industry document",""));for(const r of saved)select.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));if(saved.some(r=>r.id===id))select.value=id}
+let saved=[],libraryReadRevision=0;
+async function refresh({background=false}={}){
+ const request=++libraryReadRevision;
+ try{
+  const rows=(await listDocuments()).filter(r=>r.industryInput);
+  // An older passive read must not overwrite the list returned after a save/open.
+  if(request!==libraryReadRevision)return;
+  const select=$("indSaved"),id=active?.id||select.value;
+  const options=document.createDocumentFragment();
+  options.append(new Option("Choose a saved industry document",""));
+  for(const r of rows)options.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));
+  select.replaceChildren(options);
+  saved=rows;
+  if(saved.some(r=>r.id===id))select.value=id;
+ }catch(e){
+  if(!background)throw e;
+  if(request===libraryReadRevision&&!busy)message("Saved industry documents could not load: "+e.message);
+ }
+}
 function applyRecord(r){
  if(active?.id!==r.id)stopAuto();else if($("indAutoSave").checked)autoStatus("Automatic saving enabled for this draft.");
  active=r;autoSaveInterruptedId=null;manualSave.clear();const d=r.industryInput;logo.set(d.logo);$("indPath").value=d.path;previous=d.path;setup();
@@ -218,7 +235,8 @@ window.addEventListener("beforeunload",e=>{
  // A failed manual save can also leave unsaved edits on a new, not-yet-saved form.
  if(manualSave.active||(($("indAutoSave").checked||active?.id===autoSaveInterruptedId)&&dirty())){e.preventDefault();e.returnValue=""}
 });
-$("indLibrary").addEventListener("toggle",()=>{if($("indLibrary").open)action(refresh)});
+// Opening the list does not replace the active draft. Keep typing and autosave available.
+$("indLibrary").addEventListener("toggle",()=>{if($("indLibrary").open&&!busy)void refresh({background:true})});
 $("indRestore").onclick=async event=>{
  const button=event.currentTarget,keyboard=event.detail===0&&document.activeElement===button;
  let restored=false;
