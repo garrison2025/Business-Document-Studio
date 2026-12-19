@@ -186,7 +186,7 @@ async function downloadBundle(kind){
  try{
   const doc=current,amounts=snapshot,logoPixels=await readLogoPixels(doc);
   if(doc!==current)throw Error("The document changed. Export it again.");
-  const exporter=kind==="zip"?await import("./document-zip.mjs"):await import("./pdf.mjs");if(doc!==current)throw Error("The document changed. Export it again.");if(kind==="zip")download(exporter.makeDocumentZip(doc,amounts,logoPixels),"application/zip","zip");else download(exporter.makePdf(doc,amounts,{logoPixels}),"application/pdf","pdf");
+  const exporter=kind==="zip"?await import("./document-zip.mjs"):await import("./pdf.mjs");if(doc!==current)throw Error("The document changed. Export it again.");if(kind==="zip")download(exporter.makeDocumentZip(doc,amounts,{logoPixels}),"application/zip","zip");else download(exporter.makePdf(doc,amounts,{logoPixels}),"application/pdf","pdf");
  }catch(e){
   if(e?.code==="PDF_UNSUPPORTED_TEXT"){
    status(kind==="zip"?"No ZIP was downloaded because direct PDF cannot render some of this text. Download Word and Excel separately. Use Print / Save PDF for the PDF.":"No direct PDF was downloaded because it cannot render some of this text. Use Print / Save PDF for this document.");
