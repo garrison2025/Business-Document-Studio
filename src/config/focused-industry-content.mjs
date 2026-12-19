@@ -48,7 +48,10 @@ export function focusedIndustryExample(path,example=false){
  // Display all progress inputs together with outputs; source input amounts are not inferred from the net amount.
  const labels=[["contract","Original contract"],["approved_change","Approved changes"],["completion_percent","Completion (%)"],["prior_gross","Prior gross billing"],["retainage_percent","Retainage (%)"],["prior_held","Prior held retention"],["release","Retention released"]];
  if(example){
-  if(d.mode==="progress")data.rows.splice(data.rows.findIndex(x=>x[0]==="Current gross billing"),0,...labels.map(([k,l])=>[l,d.progress[k]]));
+  if(d.mode==="progress"){
+   const shown=new Set(data.rows.map(([label])=>label));
+   data.rows.splice(data.rows.findIndex(x=>x[0]==="Prior gross billing"),0,...labels.filter(([,label])=>!shown.has(label)).map(([k,label])=>[label,d.progress[k]]));
+  }
   return {...data,notice:"FICTIONAL EXAMPLE - NOT A REAL TRANSACTION. "+data.notice};
  }
  const rows=[["Document",data.rows[0][1]],["Number",""],["From",""],["To",""],["Date",""],["Due date",""],["Currency",""],...profiles[r.industry].fields.map(([k,l])=>[l,""]),["Scope / terms",""]];
