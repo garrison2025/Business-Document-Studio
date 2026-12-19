@@ -5,7 +5,7 @@ export async function checkRoofQuoteQuantity(browser,base){
  page.on("pageerror",e=>errors.push(e.message));
  page.on("request",r=>{const u=new URL(r.url());if(u.origin!==base&&!["blob:","data:"].includes(u.protocol))outside.push(u.origin)});
  page.on("dialog",d=>d.accept());
- const path="/workspace/quote/roofing/";
+ const path="/workspace/invoice/roofing/";
  const f=key=>page.locator('#indFields [data-key="'+key+'"]');
  const line=key=>page.locator('#indLines [data-key="'+key+'"]').first();
  const hint=page.locator("#indLines .roof-quantity-hint").first(), preview=page.locator("#indPaper");
@@ -22,7 +22,7 @@ export async function checkRoofQuoteQuantity(browser,base){
   assert.ok(result.body<=result.view+1,"Roofing quote at 320px must not scroll horizontally: "+JSON.stringify(result));
  };
  const checkAdjusted=async (qty,total)=>{
-  assert.equal(await line("quantity").inputValue(),"1");
+  assert.equal(await line("quantity").inputValue(),"3");
   assert.equal(await line("quantity").evaluate(e=>e.readOnly),true);
   assert.equal(await line("quantity").evaluate(e=>e.previousElementSibling.textContent),"Saved manual quantity");
   assert.equal(await line("quantity").getAttribute("aria-describedby"),await hint.getAttribute("id"));
@@ -34,11 +34,30 @@ export async function checkRoofQuoteQuantity(browser,base){
  try{
   assert.equal((await page.goto(base+path)).status(),200);
   await page.click("#indLibrary > summary");
-  for(const [id,value] of [["indNumber","QA-ROOF-01"],["indBusiness","Synthetic roof company"],["indCustomer","Synthetic customer"],["indScope","Synthetic scope"]])await page.locator("#"+id).fill(value);
+  for(const [id,value] of [["indNumber","QA-ROOF-01"],["indBusiness","Synthetic roof company"],["indCustomer","Synthetic customer"]])await page.locator("#"+id).fill(value);
+  const scope=page.locator("#indScope"),error=page.locator("#indError");
+  assert.equal(await scope.evaluate(el=>el.required),false);
+  assert.match(await page.locator("#indScopeWrap").textContent(),/\(optional\)/);
+  await line("quantity").fill("3");
+  await line("price").fill("2");
+  await expectTotal("6.00");
+  await page.locator("#indPath").selectOption("/quote/roofing/");
+  assert.equal(await page.locator("#indNumber").inputValue(),"QA-ROOF-01");
+  assert.equal(await line("quantity").inputValue(),"1");
+  assert.equal(await line("price").inputValue(),"0");
+  assert.equal(await scope.evaluate(el=>el.required),true);
+  assert.match(await page.locator("#indScopeWrap").textContent(),/\(required\)/);
+  await line("quantity").fill("3");
+  await line("price").fill("2");
+  assert.equal(await error.textContent(),"Enter a scope for this quote.");
+  assert.equal(await preview.locator(".op-total").count(),0);
+  await page.click("#indSave");await status("Enter a scope for this quote.");
+  await scope.fill("Synthetic scope");
+  await expectTotal("6.00");
   await f("area").fill("1000");
   await f("waste").fill("10");
   await line("price").fill("2");
-  await expectTotal("2.00");
+  await expectTotal("6.00");
   assert.equal(await hint.isVisible(),false);
   await line("source").selectOption("roof-area");
   await checkAdjusted("1100","2200.00");
@@ -58,9 +77,9 @@ export async function checkRoofQuoteQuantity(browser,base){
   await checkAdjusted("1100","2200.00");
   assert.equal(await page.locator("#indSaved").inputValue(),quoteId);await checkWidth();
   await line("source").selectOption("manual");
-  assert.equal(await line("quantity").inputValue(),"1");
+  assert.equal(await line("quantity").inputValue(),"3");
   assert.equal(await line("quantity").evaluate(e=>e.readOnly),false);
-  assert.equal(await hint.isVisible(),false);await expectTotal("2.00");await checkWidth();
+  assert.equal(await hint.isVisible(),false);await expectTotal("6.00");await checkWidth();
   await line("source").selectOption("roof-area");await checkAdjusted("1100","2200.00");
   await page.locator("#indConvertTarget").selectOption("/invoice/roofing/");
   await page.click("#indConvert");await status("Linked industry draft created.");
@@ -75,6 +94,6 @@ export async function checkRoofQuoteQuantity(browser,base){
   assert.equal(await preview.isVisible(),true);
   await expectTotal("2200.00");
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
-  return {desktop:true,width:320,manual:"1",effective:"1100",total:"2200.00",invalidClears:true,restore:true,linkedDraft:true,print:true};
+  return {desktop:true,width:320,manual:"3",manualTotal:"6.00",scopeRequired:true,explicitTypeSwitch:true,effective:"1100",total:"2200.00",invalidClears:true,restore:true,linkedDraft:true,print:true};
  }finally{await context.close()}
 }
