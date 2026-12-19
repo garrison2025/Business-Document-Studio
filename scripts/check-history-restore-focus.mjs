@@ -14,11 +14,21 @@ export async function checkHistoryRestoreFocus(browser,base){
   const focused=id=>page.waitForFunction(id=>document.activeElement?.id===id,id);
   try{
    assert.equal((await page.goto(base+f.route)).status(),200);
+   const initialOption=await byId(f.saved).locator("option").first().elementHandle();
+   assert.ok(initialOption,f.route+" has an initial library option");
    await byId(f.panel).locator(":scope > summary").click();
+   // The disclosure starts an async refresh that can temporarily disable the editor.
+   await page.waitForFunction(({option,save})=>!option.isConnected&&!document.getElementById(save).disabled,{option:initialOption,save:f.save});
+   await initialOption.dispose();
    for(const [id,value] of [[f.number,"SYNTHQA-HISTORY"],[f.business,"Synthetic Business"],[f.customer,"Synthetic Client"],[f.notes,"Original revision notes"]])await byId(id).fill(value);
    await page.locator(f.description).first().fill("Synthetic service");
    const price=page.locator(f.price).first(),button=byId(f.restore);
-   await price.fill("31.25");await byId(f.save).click();await live(f.savedText);
+   await price.fill("31.25");
+   assert.equal(await byId(f.notes).inputValue(),"Original revision notes",f.route+" at "+width+"px before the first save");
+   await byId(f.save).click();await live(f.savedText);
+   const first=await stored();
+   assert.equal(first.length,1);
+   assert.equal(first[0].industryInput?.notes??first[0].document.notes,"Original revision notes",f.route+" at "+width+"px saved revision 0");
    await byId(f.notes).fill("Later revision notes");await price.fill("62.50");await byId(f.save).click();await live(f.savedText);
    const identity=await byId(f.saved).inputValue(),before=await stored();
    assert.ok(identity);assert.equal(before.length,1);assert.equal(before[0].id,identity);assert.equal(before[0].revision,1);

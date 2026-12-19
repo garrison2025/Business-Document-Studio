@@ -26,11 +26,23 @@ export async function checkTrackerLedgerKeyboard(browser,base){
   const tracker=await page.goto(base+"/workspace/tracker.html");
   assert.equal(tracker?.status(),200);
   const rows=page.locator(".invoice-row"),title=page.locator("#detailTitle"),search=page.locator("#search");
-  const selectLedger=async number=>{
+  const selectLedger=async (number,pointer=false)=>{
    const trigger=rows.filter({hasText:number}).getByRole("button",{name:"View ledger",exact:true});
    await trigger.waitFor();
-   await trigger.focus();
-   await page.keyboard.press("Enter");
+   if(pointer)await trigger.click();
+   else{
+    // After a pointer interaction, enter the row through actual keyboard traversal.
+    await search.focus();
+    let onTrigger=false;
+    for(let step=0;step<16;step++){
+     await page.keyboard.press("Tab");
+     onTrigger=await trigger.evaluate(el=>el===document.activeElement);
+     if(onTrigger)break;
+    }
+    assert.equal(onTrigger,true,"keyboard Tab reaches the requested invoice");
+    assert.equal(await trigger.evaluate(el=>el.matches(":focus-visible")),true);
+    await page.keyboard.press("Enter");
+   }
    await page.waitForFunction(()=>document.activeElement?.id==="detailTitle");
    assert.match(await title.textContent(),new RegExp("^"+number+" · Fictional Keyboard Customer$"));
    assert.match(await page.locator("#detailBalance").textContent(),/^Outstanding: USD 80\.00/);
@@ -39,7 +51,7 @@ export async function checkTrackerLedgerKeyboard(browser,base){
     return {top:rect.top,bottom:rect.bottom,height:innerHeight,outline:style.outlineStyle,reflow:document.documentElement.scrollWidth<=innerWidth+1};
    });
    assert.ok(visual.top>=0&&visual.bottom<=visual.height,JSON.stringify(visual));
-   assert.equal(visual.outline,"solid");
+   if(!pointer)assert.equal(visual.outline,"solid");
    assert.equal(visual.reflow,true);
    await page.keyboard.press("Tab");
    assert.equal(await activeId(),"eventKind");
@@ -49,7 +61,32 @@ export async function checkTrackerLedgerKeyboard(browser,base){
   assert.equal(await rows.count(),2);
   assert.equal(await page.locator("#detail").isVisible(),false);
   await selectLedger(first);
-  await selectLedger(second);
+  const at=id=>page.locator("#"+id);
+  await at("amount").fill("invalid");
+  await at("method").fill("Cash");
+  await at("reference").fill("FIRST-INVOICE-ONLY");
+  await at("confirmed").check();
+  await at("record").press("Enter");
+  await page.getByText("Invalid amount",{exact:true}).waitFor();
+  assert.equal(await at("amount").inputValue(),"invalid","failed record keeps input for the same invoice");
+  assert.equal(await at("confirmed").isChecked(),true);
+  await at("amount").fill("25");
+  await at("voidPanel").locator("summary").click();
+  await at("voidBy").fill("First invoice reviewer");
+  await at("voidReason").fill("First invoice cancellation note");
+  await at("voidConfirmed").check();
+  await selectLedger(first);
+  assert.equal(await at("reference").inputValue(),"FIRST-INVOICE-ONLY","same selected ledger keeps input");
+  await search.fill("KEYBOARD-QA");
+  assert.equal(await at("confirmed").isChecked(),true,"filter does not switch ledger");
+  await selectLedger(second,true);
+  for(const id of ["amount","method","reference","voidBy","voidReason"])assert.equal(await at(id).inputValue(),"",id+" must not cross invoices");
+  assert.equal(await at("confirmed").isChecked(),false,"payment confirmation belongs to selected invoice");
+  assert.equal(await at("voidConfirmed").isChecked(),false,"cancellation confirmation belongs to selected invoice");
+  await at("record").press("Enter");
+  await page.getByText("Confirm the actual transaction first.",{exact:true}).waitFor();
+  assert.match(await at("detailBalance").textContent(),/^Outstanding: USD 80\.00/);
+  assert.equal(await page.getByText("No confirmed transactions.",{exact:true}).isVisible(),true);
   await search.fill("not-a-real-qa-invoice");
   assert.equal(await rows.count(),0);
   assert.equal(await activeId(),"search");
@@ -60,6 +97,7 @@ export async function checkTrackerLedgerKeyboard(browser,base){
   assert.equal(await page.getByText("No confirmed transactions.",{exact:true}).isVisible(),true);
   assert.deepEqual(errors,[]);
   assert.deepEqual(outside,[]);
-  return {width:360,twoInvoices:true,explicitActivationFocusesLedgerHeading:true,visibleHeadingFocus:true,nextTabEntersLedger:true,filterPreservesFocus:true,balancesUnchanged:true,externalRequests:0};
+  console.log("Invoice tracker selection: different invoice clears pending payment and cancellation; a failed record on the same invoice keeps input.");
+  return {width:360,twoInvoices:true,pointerSwitchTested:true,ledgerDraftBoundToSelectedInvoice:true,explicitActivationFocusesLedgerHeading:true,visibleHeadingFocus:true,nextTabEntersLedger:true,filterPreservesFocus:true,balancesUnchanged:true,externalRequests:0};
  }finally{await context.close()}
 }
