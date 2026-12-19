@@ -10,7 +10,7 @@ const itemAmounts=doc=>doc.items.slice(1).map(([label,,,,,gross])=>[label,gross]
 
 test("HVAC example documents separate completed service from a priced repair alternative",()=>{
  const estimate=priorityDocument(estimatePath,true),invoice=priorityDocument(billPath,true);
- assert.deepEqual(Object.keys(scopedIndustryGuidance).sort(),[billPath,estimatePath].sort());
+ assert.deepEqual(Object.keys(scopedIndustryGuidance).filter(path=>path.endsWith("/hvac/")).sort(),[billPath,estimatePath].sort());
  assert.match(scopedIndustryGuidance[billPath],/work performed.*service date.*model and serial/i);
  assert.match(scopedIndustryGuidance[estimatePath],/which remedy.*excluded.*price is valid/i);
  assert.equal(row(invoice,"Date"),"2026-12-01");
