@@ -346,6 +346,46 @@ try{
   await p.keyboard.insertText("Additional QA text");
   assert.equal((await descriptions.first().inputValue()).includes("Additional QA text"),true,path+" keyboard can continue typing");
  }
+ // Keyboard users start the newly appended charge at Charge type, not past the row.
+ await p.setViewportSize({width:320,height:800});
+ await p.goto(base+"/workspace/estimate/pressure-washing/");
+ assert.equal(await p.locator("#indPath").inputValue(),"/estimate/pressure-washing/");
+ {
+  const add=p.locator("#indAdd"),rows=p.locator("#indLines .industry-line");
+  const field=(row,key)=>row.locator('[data-key="'+key+'"]'),paper=p.locator("#indPaper .op-total");
+  for(const [selector,value] of [["#indNumber","SYNTHQA-WASH-CHARGE"],["#indBusiness","Synthetic Wash Business"],["#indCustomer","Synthetic Customer"],["#indFields [data-key=area]","800"],["#indScope","Wash and agreed spot treatment"]])await p.locator(selector).fill(value);
+  const first=rows.first();
+  await field(first,"source").selectOption("profile");
+  await field(first,"price").fill("0.35");
+  assert.equal(await paper.innerText(),"Total: USD 280.00");
+  for(const [activation,count] of [["Enter",2],["Space",3]]){
+   await add.press(activation);
+   assert.equal(await rows.count(),count);
+   const row=rows.last(),category=field(row,"category");
+   assert.equal(await category.evaluate(el=>{
+    const rect=el.getBoundingClientRect();
+    return el===document.activeElement&&el.matches(":focus-visible")&&rect.top>=0&&rect.bottom<=innerHeight;
+   }),true,activation+" enters the new charge row");
+   await p.keyboard.press("Tab");
+   assert.equal(await field(row,"description").evaluate(el=>el===document.activeElement),true);
+   if(count===2){
+    await category.selectOption("extra");
+    await field(row,"description").fill("Agreed spot treatment");
+    await field(row,"price").fill("45");
+   }else{
+    await row.getByRole("button",{name:"Remove",exact:true}).press("Enter");
+    assert.equal(await rows.count(),2);
+   }
+   assert.equal(await paper.innerText(),"Total: USD 325.00");
+  }
+  await add.click();
+  assert.equal(await rows.count(),3);
+  assert.equal(await field(rows.last(),"category").evaluate(el=>el===document.activeElement),false,"pointer focus unchanged");
+  assert.equal(await field(first,"price").inputValue(),"0.35");
+  assert.equal(await field(rows.nth(1),"description").inputValue(),"Agreed spot treatment");
+  assert.equal(await p.locator("#indRecord").textContent(),"No saved industry document open");
+  console.log("Industry charge keyboard: Enter/Space reach the new charge type, Tab reaches description; pressure washing remains USD 325.00.");
+ }
  await p.setViewportSize({width:390,height:844});
  await p.goto(base+"/invoice-templates/");
  const [publicFile]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download Classic DOCX",exact:true}).click()]);
