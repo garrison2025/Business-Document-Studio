@@ -11,7 +11,7 @@ These are candidate drafts, not commercial acceptance: independent Q09/Q10 factu
 ## Remaining release gates
 
 - P81–P83: complete Spanish workflows and native localized files (not simply translated landing pages).
-- P84: separate freight/cargo model, weight/unit validation, documents, storage, export and real browser acceptance; must not be treated as a financial invoice.
+- P84: isolated cargo model, R84 calculation and validated PDF/DOCX/formula XLSX candidate exporters implemented; original research and draft at `docs/page-research/P84-bill-of-lading.md`. Still missing public route, editor, blank template/preview, short/detailed rendering distinction, IndexedDB history/backup integration and native Office and browser acceptance. Not counted as a completed route or financial invoice.
 - P75: structured per-goods customs inputs and real Word editing acceptance.
 - P71–P80: full Q/GROW and R scenario evidence, including browser and file tests, and actual independent editorial review.
 - P01–P70: inherit only still-valid, revision-specific evidence; all outstanding acceptance remains open.
