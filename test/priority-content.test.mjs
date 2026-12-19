@@ -15,9 +15,9 @@ test("additional core pages have real task-specific fictional samples and blank 
 });
 
 test("22 enriched industry pages preserve profile-specific fields and exact derived quantities",()=>{
- const examples=[["/invoice/catering/","1200.00","40"],["/invoice/consulting/","765.00","6"],["/invoice/electrical/","365.00","3"],["/invoice/hvac/","424.00","2.5"],["/invoice/plumbing/","283.00","1"],["/invoice/photography/","565.00","5"],["/invoice/roofing/","4680.00","1100"],["/invoice/landscaping/","918.00","4"],["/invoice/lawn-care/","215.00","4"],["/invoice/hourly/","660.00","8"],["/invoice/construction/","3240.00","1"]];
+ const examples=[["/invoice/catering/","634.00","32"],["/invoice/consulting/","765.00","6"],["/invoice/electrical/","365.00","3"],["/invoice/hvac/","424.00","2.5"],["/invoice/plumbing/","283.00","1"],["/invoice/photography/","565.00","5"],["/invoice/roofing/","4680.00","1100"],["/invoice/landscaping/","918.00","4"],["/invoice/lawn-care/","215.00","4"],["/invoice/hourly/","660.00","8"],["/invoice/construction/","3240.00","1"]];
  for(const [path,total,qty] of examples){const d=priorityDocument(path,true);assert.deepEqual(d.totals.at(-1),["Total","USD "+total],path);assert.equal(d.items[1][1],qty,path);assert.ok(priorityDocument(path).rows.slice(1).every(r=>r[1]===""),path);}
- for(const [path,expected] of [["/estimate/roofing/","4680.00"],["/quote/catering/","1200.00"],["/quote/construction/","1690.00"],["/quote/electrical/","365.00"]])assert.deepEqual(priorityDocument(path,true).totals.at(-1),["Total","USD "+expected],path);
+ for(const [path,expected] of [["/estimate/roofing/","4680.00"],["/quote/catering/","1578.00"],["/quote/construction/","1690.00"],["/quote/electrical/","365.00"]])assert.deepEqual(priorityDocument(path,true).totals.at(-1),["Total","USD "+expected],path);
  const d=priorityDocument("/invoice/construction/",true);assert.equal(d.rows.find(r=>r[0]==="Current gross billing")[1],"3600.00");assert.equal(d.rows.find(r=>r[0]==="Remaining retainage")[1],"660.00");
 });
 
@@ -35,4 +35,20 @@ test("remaining industry examples calculate independent exact amounts and quanti
  ["/invoice/appliance-repair/","300.00","1"],["/invoice/car-rental/","195.00","3"],["/invoice/daycare/","249.00","5"],["/invoice/dj/","505.00","4"],["/invoice/freelance/","345.00","5"],["/invoice/graphic-design/","360.00","2"],["/invoice/handyman/","220.00","3"],["/invoice/hotel/","645.00","6"],["/invoice/moving-company/","625.00","6"],["/invoice/musician/","550.00","2"],["/invoice/painting/","1200.00","400"],["/invoice/pest-control/","275.00","3"],["/invoice/rental/","325.00","6"],["/invoice/towing/","207.00","1"],["/invoice/tree-service/","600.00","3"],["/invoice/trucking/","675.00","250"],["/invoice/videography/","970.00","4"],["/invoice/web-development/","785.00","8"],["/estimate/auto-repair/","355.00","1"],["/estimate/cleaning/","183.00","3"],["/estimate/fence/","3000.00","120"],["/estimate/painting/","1200.00","400"],["/estimate/pressure-washing/","325.00","800"],["/quote/graphic-design/","360.00","2"]];
  for(const [path,total,q] of cases){const d=priorityDocument(path,true);assert.deepEqual(d.totals.at(-1),["Total","USD "+total],path);assert.equal(d.items[1][1],q,path)}
  assert.equal(priorityDocument("/invoice/hotel/",true).items[2][1],"3");
+});
+
+test("catering invoice bills completed delivery and quote prices a separate unaccepted event",()=>{
+ const invoice="/invoice/catering/",quote="/quote/catering/";
+ const delivered=priorityDocument(invoice,true),offered=priorityDocument(quote,true);
+ const amounts=d=>d.items.slice(1).map(row=>[row[1],row[2],row[3],row.at(-1)]);
+ assert.deepEqual(amounts(delivered),[["32","guest","17","544.00"],["1","trip","48","48.00"],["1.5","hour","28","42.00"]]);
+ assert.deepEqual(amounts(offered),[["54","guest","24","1296.00"],["6","hour","32","192.00"],["2","unit","45","90.00"]]);
+ assert.deepEqual(delivered.totals.at(-1),["Total","USD 634.00"]);
+ assert.deepEqual(offered.totals.at(-1),["Total","USD 1578.00"]);
+ assert.ok(delivered.rows.some(([label])=>label==="Due date"));
+ assert.deepEqual(offered.rows.find(([label])=>label==="Valid until"),["Valid until","2026-12-20"]);
+ assert.match(priorityContent[invoice].faq[0][0],/29 people attended/);
+ assert.match(priorityContent[quote].faq[0][0],/six more seats before accepting/);
+ assert.match(delivered.notice,/FICTIONAL/);assert.match(offered.notice,/FICTIONAL/);
+ for(const path of [invoice,quote])assert.ok(priorityDocument(path).items.slice(1).every(row=>row.every(v=>v==="")));
 });
