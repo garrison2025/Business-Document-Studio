@@ -51,7 +51,7 @@ function controls(){
 let saved=[];
 async function refresh(){saved=await listOperations();const id=active?.id||val("opSaved");$("opSaved").replaceChildren(new Option("Choose a saved document",""));for(const r of saved)$("opSaved").append(new Option(r.input.kind+" · "+(r.input.number||"Unnumbered")+" · "+r.status+(r.sourceId?" · Shipment "+r.sequence:""),r.id));if(saved.some(r=>r.id===id))$("opSaved").value=id}
 function applyRecord(r){
- active=r;const d=r.input;logo.set(d.logo);applying=true;$("opKind").value=d.kind;$("opKind").onchange();applying=false;
+ approverFeedback();active=r;const d=r.input;logo.set(d.logo);applying=true;$("opKind").value=d.kind;$("opKind").onchange();applying=false;
  for(const [k,id] of Object.entries({number:"opNumber",from:"opFrom",to:"opTo",date:"opDate",reference:"opReference",address:"opAddress",notes:"opNotes",target:"opTarget",currency:"opCurrency",discount:"opDiscount",shipping:"opShipping",shippingRate:"opShippingRate",approver:"opApprover",deliveryTerms:"opTerms"}))$(id).value=d[k];
  $("opInclusive").checked=d.inclusive;$("opConfirmed").checked=d.confirmed;
  $("opLines").replaceChildren();d.lines.forEach(addLine);render();$("opSaved").value=r.id;
@@ -91,14 +91,32 @@ $("opSave").onclick=()=>action(async()=>{
  applyRecord(active);await refresh();message("Operation draft saved.")
 },true);
 $("opOpen").onclick=()=>action(async()=>{const id=val("opSaved");if(!confirm("Replace current editor contents? Unsaved changes will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved operation.");applyRecord(r);message("Operation opened.")});
-function blank(){active=null;logo.set(undefined);for(const id of ["opNumber","opFrom","opTo","opReference","opAddress","opNotes","opApprover","opTerms"])$(id).value="";$("opDate").value=today();$("opTarget").value=today();for(const id of ["opDiscount","opShipping","opShippingRate"])$(id).value="0";$("opConfirmed").checked=false;$("opInclusive").checked=false;$("opLines").replaceChildren();addLine();render()}
+function blank(){approverFeedback();active=null;logo.set(undefined);for(const id of ["opNumber","opFrom","opTo","opReference","opAddress","opNotes","opApprover","opTerms"])$(id).value="";$("opDate").value=today();$("opTarget").value=today();for(const id of ["opDiscount","opShipping","opShippingRate"])$(id).value="0";$("opConfirmed").checked=false;$("opInclusive").checked=false;$("opLines").replaceChildren();addLine();render()}
 $("opNew").onclick=()=>{if(busy||!confirm("Start a new blank operation?"))return;blank();message("New blank operation.")};
 $("opCopy").onclick=()=>action(async()=>{if(!active||dirty()||!confirm("Create an independent unconfirmed copy with a blank number?"))return;applyRecord(await copySavedOperation(active,today()));await refresh();message("Independent operation copy created.")});
 $("opDelete").onclick=()=>action(async()=>{if(!active||!confirm("Delete the unconfirmed draft?"))return;await removeOperation(active,today());blank();await refresh();message("Operation draft deleted.")});
 $("opLink").onclick=()=>action(async()=>{if(!active||!confirm("Create a linked unconfirmed shipment draft from this approved order? No dispatch is recorded yet."))return;applyRecord(await linkDelivery(active,today()));await refresh();message("Linked delivery draft created.")});
-$("opFinalize").onclick=()=>action(async()=>{
- if(!active||dirty())throw Error("Save changes first.");
- const purchase=active.input.kind==="purchase";
- if(!confirm(purchase?"Confirm that this purchase order was actually approved by the named approver? It will be read-only.":"Confirm that these quantities were actually dispatched? The record will be read-only, with no payment or receipt created."))return;
- applyRecord(await confirmSavedOperation(active,today()));await refresh();message(purchase?"Purchase order approved.":"Actual dispatch confirmed.");
-});
+function approverFeedback(text=""){
+ const input=$("opApprover"),feedback=$("opApproverError");
+ feedback.textContent=text;feedback.hidden=!text;
+ if(text){input.setAttribute("aria-invalid","true");input.setAttribute("aria-describedby",feedback.id)}
+ else{input.removeAttribute("aria-invalid");input.removeAttribute("aria-describedby")}
+}
+$("opApprover").addEventListener("input",()=>{if(val("opApprover").trim()&&!$("opApproverError").hidden)approverFeedback()});
+$("opFinalize").onclick=()=>{
+ if(busy)return;
+ if(active?.status==="draft"&&active.input.kind==="purchase"&&!dirty()&&!val("opApprover").trim()){
+  message("");approverFeedback("Enter the approving person before confirming purchase approval.");
+  const input=$("opApprover");
+  input.focus({preventScroll:true});
+  const {top,bottom}=input.getBoundingClientRect();
+  if(top<0||bottom>window.innerHeight)input.scrollIntoView({block:"center",inline:"nearest"});
+  return;
+ }
+ return action(async()=>{
+  if(!active||dirty())throw Error("Save changes first.");
+  const purchase=active.input.kind==="purchase";
+  if(!confirm(purchase?"Confirm that this purchase order was actually approved by the named approver? It will be read-only.":"Confirm that these quantities were actually dispatched? The record will be read-only, with no payment or receipt created."))return;
+  applyRecord(await confirmSavedOperation(active,today()));await refresh();message(purchase?"Purchase order approved.":"Actual dispatch confirmed.");
+ });
+};

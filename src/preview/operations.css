@@ -10,3 +10,11 @@
 @media screen and (max-width:600px){.preview-empty{padding:16px}.preview-empty h2{font-size:18px}}
 
 .privateLogo{display:block;object-fit:contain;object-position:left center;margin-bottom:.35rem}
+
+#opApproverError{color:var(--danger);margin:.35rem 0 0;overflow-wrap:anywhere}
+
+@media screen and (max-width:480px){
+ #opLibrary .fields > label:has(> #opSaved){min-width:0;overflow:hidden}
+ #opSaved{width:100%;max-width:100%;min-width:0;text-overflow:ellipsis}
+ #opSaved:focus-visible{outline-offset:-3px}
+}
