@@ -30,7 +30,19 @@ export async function checkTrackerLedgerKeyboard(browser,base){
    const trigger=rows.filter({hasText:number}).getByRole("button",{name:"View ledger",exact:true});
    await trigger.waitFor();
    if(pointer)await trigger.click();
-   else{await trigger.focus();await page.keyboard.press("Enter");}
+   else{
+    // After a pointer interaction, enter the row through actual keyboard traversal.
+    await search.focus();
+    let onTrigger=false;
+    for(let step=0;step<16;step++){
+     await page.keyboard.press("Tab");
+     onTrigger=await trigger.evaluate(el=>el===document.activeElement);
+     if(onTrigger)break;
+    }
+    assert.equal(onTrigger,true,"keyboard Tab reaches the requested invoice");
+    assert.equal(await trigger.evaluate(el=>el.matches(":focus-visible")),true);
+    await page.keyboard.press("Enter");
+   }
    await page.waitForFunction(()=>document.activeElement?.id==="detailTitle");
    assert.match(await title.textContent(),new RegExp("^"+number+" · Fictional Keyboard Customer$"));
    assert.match(await page.locator("#detailBalance").textContent(),/^Outstanding: USD 80\.00/);
