@@ -3,7 +3,7 @@
 export function stationerMasthead(home=false,links=""){
  return '<header class="stationery-header'+(home?'':' stationery-shell')+'">'+
  '<a class="stationery-brand" href="/" aria-label="Business Document Studio home"><span>BDS.</span><strong>Business<br>Document Studio</strong></a>'+
- '<nav aria-label="Main navigation"><a href="'+(home?'':'/')+'#tool-directory">Document makers</a><a href="/invoice-templates/">Templates</a><a href="/workspace/tracker.html">My documents</a><a class="stationery-button" href="/workspace/">Create document</a></nav>'+
+ '<nav aria-label="Main navigation"><a href="'+(home?'':'/')+'#tool-directory">Document makers</a><a href="/invoice-templates/">Templates</a><a href="/workspace/#savedDocument">My documents</a><a class="stationery-button" href="/workspace/">Create document</a></nav>'+
  (links?'<details class="stationer-tools-menu"><summary>More tools</summary><nav aria-label="Document tool links">'+links+'</nav></details>':'')+
  '</header>';
 }
