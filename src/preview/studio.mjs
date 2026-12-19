@@ -1,10 +1,10 @@
-import {makeDocumentZip} from "./document-zip.mjs";
-import {makePdf} from "./pdf.mjs";
 import {detailFields,cleanDetails} from "./core/document-details.mjs";
 import {stylesForDocument,isDocumentStyle,isAdvancedStyle} from "./core/invoice-styles.mjs";
 import {mountCompanyBrands} from "./company-brand-ui.mjs";
 import {mountPairedBackup} from "./paired-backup-ui.mjs";
 import {eligibleOriginal,correctionContext,createCorrection,checkCorrection,correctionLimit} from "./core/correction-draft.mjs";
+import {makeDocumentZip} from "./document-zip.mjs";
+import {makePdf} from "./pdf.mjs";
 import {logoData,encodeCanvasLogo} from "./core/document-logo.mjs";
 import {open as openWorkspace} from "./tracker-store.mjs";
 import {workRows,workProjection} from "./core/work-workflow.mjs";
@@ -188,7 +188,8 @@ async function downloadBundle(kind){
  try{
   const doc=current,amounts=snapshot,logoPixels=await readLogoPixels(doc);
   if(doc!==current)throw Error("The document changed. Export it again.");
-  const exporter={makeDocumentZip,makePdf};if(doc!==current)throw Error("The document changed. Export it again.");if(kind==="zip")download(exporter.makeDocumentZip(doc,amounts,{logoPixels}),"application/zip","zip");else download(exporter.makePdf(doc,amounts,{logoPixels}),"application/pdf","pdf");
+  if(kind==="zip")download(makeDocumentZip(doc,amounts,{logoPixels}),"application/zip","zip");
+  else download(makePdf(doc,amounts,{logoPixels}),"application/pdf","pdf");
  }catch(e){
   if(e?.code==="PDF_UNSUPPORTED_TEXT"){
    status(kind==="zip"?"No ZIP was downloaded because direct PDF cannot render some of this text. Download Word and Excel separately. Use Print / Save PDF for the PDF.":"No direct PDF was downloaded because it cannot render some of this text. Use Print / Save PDF for this document.");
