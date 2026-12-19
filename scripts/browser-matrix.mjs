@@ -1,3 +1,4 @@
+import {checkOperationTypeSwitch} from "./check-operation-type-switch.mjs";
 import {checkInvoiceCalculatorKeyboard} from "./check-invoice-calculator-keyboard.mjs";
 import assert from "node:assert/strict";
 import {checkPurchaseApproverFeedback} from "./check-purchase-approver-feedback.mjs";
@@ -77,7 +78,8 @@ try{
    const proformaPrint=name==="chromium"?await checkProformaPrint(b,assembled,out):null;
    const purchaseApproverFeedback=await checkPurchaseApproverFeedback(b,assembled);
    const invoiceCalculatorKeyboard=await checkInvoiceCalculatorKeyboard(b,assembled);
-   records.push({engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,salesReceiptAddKeyboard,creditNoteOffline,proformaPrint,purchaseApproverFeedback,invoiceCalculatorKeyboard,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
+   const operationTypeSwitch=await checkOperationTypeSwitch(b,assembled);
+   records.push({engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,salesReceiptAddKeyboard,creditNoteOffline,proformaPrint,purchaseApproverFeedback,invoiceCalculatorKeyboard,operationTypeSwitch,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
    await ctx.close();
   }finally{await b.close()}
  }
