@@ -1,3 +1,4 @@
+import {checkIndustryWorkOrders} from "./check-industry-work-orders.mjs";
 import {checkWorkspaceBackupSafety} from "./check-workspace-backup-safety.mjs";
 import {checkHistoryRestoreFocus} from "./check-history-restore-focus.mjs";
 import {checkIndustryProgressConflict} from "./check-industry-progress-conflict.mjs";
@@ -541,6 +542,8 @@ try{
  await checkHistoryRestoreFocus(browser,base);
  console.log("Invoice and HVAC history restore keep keyboard focus on cancel or accept at 320/390px; original revisions and ledger preserved.");
  await checkIndustryProgressConflict(browser,base);
+ await checkIndustryWorkOrders(browser,base);
+ console.log("Industry work order: accepted roofing quote, tracked changes, exact local financial proof and restored draft-to-issue.");
  console.log("Stale progress billing confirmation directs the user to reopen the newer draft and leaves the workspace backup unchanged.");
  await checkProposedNoteNavigation(browser,base);
  console.log("Unsaved review note survives a canceled reload; reverting restores normal navigation and the issued invoice/ledger stay unchanged.");

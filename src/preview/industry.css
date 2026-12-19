@@ -19,3 +19,5 @@
  .industry-line:has(> .roof-quantity-hint) > label{min-width:0;overflow-wrap:anywhere}
  .industry-line:has(> .roof-quantity-hint) input,.industry-line:has(> .roof-quantity-hint) select{max-width:100%}
 }
+
+#indWorkPanel>summary{cursor:pointer;font-weight:650;padding:8px 0}#indWorkPanel .fields{margin:10px 0}#indWorkPanel ol{padding-inline-start:1.5em;overflow-wrap:anywhere}#indWorkPanel textarea{min-height:74px}.industry-work-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}

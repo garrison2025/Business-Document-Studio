@@ -1,6 +1,6 @@
 import {recordDeposit,depositEvent,depositKey} from "./core/advance-payment.mjs";
 import {addTrackedEvent} from "./core/tracker.mjs";
-import {startWorkOrder,updateWork,convertWork} from "./core/work-workflow.mjs";
+import {startWorkOrder,updateWork,convertWork,checkWorkInvoice} from "./core/work-workflow.mjs";
 import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
 import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings} from "./core/document-backup.mjs";
@@ -104,12 +104,20 @@ export {restoreRevision};
 function saveIndustry(input,active=null){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");
  if(!active){const r=newIndustry(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
- q(s.get(active.id),old=>{const r=reviseIndustry(old,active.revision,input);if(r.priorProgressId){q(s.get(r.priorProgressId),prior=>{checkProgressContinuation(prior,r);q(s.put(r),()=>done(r))});return}q(s.put(r),()=>done(r))});
+ q(s.get(active.id),old=>{
+  const r=reviseIndustry(old,active.revision,input),write=()=>q(s.put(r),()=>done(r));
+  if(r.priorProgressId){q(s.get(r.priorProgressId),prior=>{checkProgressContinuation(prior,r);write()});return}
+  if(r.workOrderId){q(s.get(r.sourceDocumentId),quote=>{checkWorkInvoice(quote||{},r);write()});return}
+  write();
+ });
 })}
 function deriveIndustryDocument(active,target,date){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  const r=deriveIndustry(old,target,crypto.randomUUID(),date);q(s.add(r),()=>done(r));
+  const add=()=>{const r=deriveIndustry(old,target,crypto.randomUUID(),date);q(s.add(r),()=>done(r))};
+  if(old.kind==="estimate"&&typeof target==="string"&&target.startsWith("/invoice/"))q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{
+   if(quote?.workOrder)throw Error("Convert the completed work order instead.");add()
+  });else add();
  });
 })}
 function issueIndustry(active,input,asOf){const x=canonicalIndustry(input);return issueDocument(active,x.projection,asOf,x.input)}
