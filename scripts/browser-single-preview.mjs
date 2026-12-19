@@ -474,6 +474,29 @@ try{
  const zipBytes=await readFile(await zipDownload.path());
  assert.equal(zipBytes.subarray(0,2).toString(),"PK");
  for(const entry of ["document.docx","document.xlsx","document.pdf"])assert.ok(zipBytes.includes(Buffer.from(entry)),"ZIP missing "+entry);
+ // Each export is the first export in a fresh context; an online PDF must not warm ZIP.
+ for(const [format,control,magic] of [["pdf","#pdf","%PDF-"],["zip","#documentZip","PK"]]){
+  const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+  try{
+   const page=await context.newPage(),requests=[];
+   page.on("request",request=>{if(/^https?:/.test(request.url()))requests.push(request.url())});
+   await page.goto(base+"/workspace/invoice-generator/");
+   await page.locator("#main-content:not([inert])").waitFor();
+   for(const [id,value] of [["business","Müller & Noël"],["customer","François – José"],["number","FIRST-OFFLINE"]])
+    await page.locator("#"+id).fill(value);
+   await page.locator('#items [data-key="description"]').first().fill("Fictional service €");
+   await page.locator('#items [data-key="price"]').first().fill("93.50");
+   const before=requests.length;
+   await context.setOffline(true);
+   const [download]=await Promise.all([page.waitForEvent("download"),page.locator(control).click()]);
+   assert.equal(download.suggestedFilename(),"FIRST-OFFLINE."+format);
+   const bytes=await readFile(await download.path());
+   assert.equal(bytes.subarray(0,magic.length).toString(),magic);
+   if(format==="zip")for(const name of ["document.docx","document.xlsx","document.pdf"])
+    assert.ok(bytes.includes(Buffer.from(name)),"Offline ZIP missing "+name);
+   assert.equal(requests.length,before,"First offline "+format+" attempted a request");
+  }finally{await context.close()}
+ }
  const draftContext=await browser.newContext({viewport:{width:390,height:844}});
  try{
   const [current,stale]=await Promise.all([draftContext.newPage(),draftContext.newPage()]);
