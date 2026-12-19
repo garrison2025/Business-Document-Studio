@@ -76,6 +76,7 @@ export async function checkIndustryManualSaveProtection(browser,base){
   console.log("Industry manual save: first-write quota or saved-draft storage block preserve editor text through a canceled reload; retry saves the expected revision and clears the warning.");
  }finally{await ctx.close()}
  await checkCateringGuestCount(browser,base);
+ await checkIndustryPassiveLibraryRefresh(browser,base);
 }
 
 export async function checkCateringGuestCount(browser,base){
@@ -137,4 +138,98 @@ export async function checkCateringGuestCount(browser,base){
   assert.deepEqual({errors,outside},{errors:[],outside:[]});
   console.log("Catering headcount: new 20.5 blocks preview, exports and manual or automatic save; an unchanged V4 legacy quote retains 20.5 and $387.50 in its original exports.");
  }finally{await ctx.close()}
+}
+
+export async function checkIndustryPassiveLibraryRefresh(browser,base){
+ const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage(),errors=[],outside=[];
+ const at=id=>page.locator("#"+id),summary=at("indLibrary").locator(":scope > summary");
+ const records=()=>page.evaluate(async()=>await (await import("/workspace/document-store.mjs")).listDocuments());
+ const libraryStatus=text=>at("indLibraryStatus").getByText(text,{exact:true}).waitFor();
+ const assertTotal=()=>at("indPaper").locator(".op-total").getByText("Total: USD 250.00",{exact:true}).waitFor();
+ page.on("request",r=>{if(new URL(r.url()).origin!==base||r.method()!=="GET"||r.postData())outside.push(r.url())});
+ page.on("pageerror",e=>errors.push(e.message));
+ // Hold the application callback for one real read-only transaction after IndexedDB
+ // has read its snapshot. Other operations still use real, independent transactions.
+ await context.addInitScript(()=>{
+  const proto=IDBDatabase.prototype,original=proto.transaction;
+  const completion=Object.getOwnPropertyDescriptor(IDBTransaction.prototype,"oncomplete");
+  const control=window.__qaIndustryLibraryRead={next:"normal",held:false,release:null};
+  proto.transaction=function(names,mode,...options){
+   if(mode!=="readonly"||Array.from(typeof names==="string"?[names]:names).join(",")!=="documents"||control.next==="normal")
+    return original.call(this,names,mode,...options);
+   const intent=control.next;control.next="normal";
+   if(intent==="reject")throw new DOMException("Fictional library read rejected","SecurityError");
+   const transaction=original.call(this,names,mode,...options);
+   Object.defineProperty(transaction,"oncomplete",{set(fn){completion.set.call(transaction,function(event){
+    control.held=true;control.release=()=>{control.held=false;fn.call(transaction,event);};
+   })},get(){return completion.get.call(transaction)}});
+   return transaction;
+  };
+ });
+ try{
+  assert.equal((await page.goto(base+"/workspace/quote/electrical/")).status(),200);
+  const originalNotes="Original field notes",newNotes=originalNotes+" plus new observations";
+  for(const [id,value] of [["indBusiness","Fictional electrical contractor"],["indCustomer","Fictional panel client"],["indNumber","SYNTH-LIBRARY-01"],["indScope","Proposed switch inspection; excludes replacement."],["indNotes",originalNotes]])await at(id).fill(value);
+  await page.locator('#indLines [data-key="quantity"]').first().fill("2");
+  await page.locator('#indLines [data-key="price"]').first().fill("125");
+  await assertTotal();
+  await summary.click();
+  await at("indSave").click();await libraryStatus("Industry document saved.");
+  const [first]=await records();assert.equal(first.revision,0);assert.equal(first.industryInput.notes,originalNotes);
+  await at("indAutoSave").check();
+  await summary.click();await page.waitForFunction(()=>!document.querySelector("#indLibrary").open);
+  await page.evaluate(()=>{window.__qaIndustryLibraryRead.next="hold"});
+  await summary.click();await page.waitForFunction(()=>window.__qaIndustryLibraryRead.held);
+  await at("indNotes").focus();
+  assert.equal(await at("indNotes").isEnabled(),true,"opening the list must not disable typing");
+  assert.equal(await at("indSave").isEnabled(),true,"opening the list must not lock Save");
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"indNotes");
+  await page.keyboard.press("End");await page.keyboard.type(" plus new observations");
+  assert.equal(await at("indNotes").inputValue(),newNotes);
+  await at("indAutoStatus").getByText("Automatically saved revision 1.",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.__qaIndustryLibraryRead.held),true,"autosave finishes before the read releases");
+  const [auto]=await records();assert.equal(auto.id,first.id);assert.equal(auto.revision,1);assert.equal(auto.industryInput.notes,newNotes);
+  await at("indNumber").fill("SYNTH-LIBRARY-02");
+  await at("indSave").click();await libraryStatus("Industry document saved.");
+  await page.locator("#indSaved option").filter({hasText:"SYNTH-LIBRARY-02"}).waitFor({state:"attached"});
+  await page.evaluate(()=>window.__qaIndustryLibraryRead.release());
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  assert.match(await at("indSaved").textContent(),/SYNTH-LIBRARY-02/);
+  assert.doesNotMatch(await at("indSaved").textContent(),/SYNTH-LIBRARY-01/,"a late old read must not replace the new list");
+  const [saved]=await records();assert.equal(saved.id,first.id);assert.equal(saved.revision,2);assert.equal(saved.industryInput.notes,newNotes);
+  await at("indAutoSave").uncheck();
+  await summary.click();await page.waitForFunction(()=>!document.querySelector("#indLibrary").open);
+  await page.evaluate(()=>{window.__qaIndustryLibraryRead.next="reject"});
+  await summary.click();await libraryStatus("Saved industry documents could not load: Fictional library read rejected");
+  assert.equal(await at("indNotes").isEnabled(),true);
+  assert.equal(await at("indSaved").inputValue(),first.id);
+  assert.deepEqual(await records(),[saved]);
+
+  // A successful passive read completes first; the existing explicit actions
+  // still use their confirmations and deliberately replace/restore only then.
+  await summary.click();await page.waitForFunction(()=>!document.querySelector("#indLibrary").open);
+  await page.evaluate(()=>{window.__qaIndustryLibraryRead.next="hold"});
+  await summary.click();await page.waitForFunction(()=>window.__qaIndustryLibraryRead.held);
+  await page.evaluate(()=>window.__qaIndustryLibraryRead.release());
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  await at("indNotes").fill("Uncommitted explicit-open test");
+  page.once("dialog",d=>{assert.match(d.message(),/replace current editor/i);return d.dismiss()});
+  await at("indOpen").click();
+  await at("indOpen").waitFor({state:"visible"});
+  assert.equal(await at("indNotes").inputValue(),"Uncommitted explicit-open test");
+  assert.deepEqual(await records(),[saved]);
+  page.once("dialog",d=>{assert.match(d.message(),/replace current editor/i);return d.accept()});
+  await at("indOpen").click();await libraryStatus("Industry document opened.");
+  assert.equal(await at("indNotes").inputValue(),newNotes);
+  assert.deepEqual(await records(),[saved]);
+  await at("indHistory").selectOption("0");
+  page.once("dialog",d=>{assert.match(d.message(),/restore.*revision/i);return d.accept()});
+  await at("indRestore").click();await libraryStatus("Industry revision restored.");
+  const [restored]=await records();assert.equal(restored.id,first.id);assert.equal(restored.revision,3);
+  assert.equal(restored.status,"draft");assert.equal(restored.industryInput.notes,originalNotes);
+  assert.equal(await at("indNotes").inputValue(),originalNotes);await assertTotal();
+  assert.deepEqual(await page.evaluate(async()=>await (await import("/workspace/tracker-store.mjs")).allInvoices()),[]);
+  assert.deepEqual({errors,outside},{errors:[],outside:[]});
+  console.log("Industry library: typing and autosave stay available during a read; stale or rejected reads preserve the draft/list, and explicit open/restore still require confirmation.");
+ }finally{await context.close()}
 }
