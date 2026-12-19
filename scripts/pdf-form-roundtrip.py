@@ -113,3 +113,21 @@ for paper, size in [("letter",(612,792)),("a4",(595,842))]:
         assert "FICTIONAL-EXAMPLE-NOT-FOR-ISSUE" in txt and "FICTIONAL EXAMPLE" in txt and "USD 129.60" in txt, txt
         page.get_pixmap(matrix=fitz.Matrix(1,1)).save(p/f"public-example-{paper}.png")
 print("2/2 completed fictional example PDFs independently opened, extracted and rendered.")
+
+
+# Confirm the actual printed project invoice, not merely computed print CSS.
+for size in ("letter", "a4"):
+    file = p / f"tree-service-itemized-{size}.pdf"
+    with fitz.open(file) as d:
+        assert not d.is_repaired and len(d) == 2, (file, len(d))
+        pages = [page.get_text() for page in d]
+        all_text = "\n".join(pages)
+        for i in range(1, 17):
+            label = f"Tree Line {i:02}"
+            assert all_text.count(label) == 1, (file, label)
+        assert "Draft billing document. No payment recorded." in all_text, file
+        assert [i for i, text in enumerate(pages) if "Total: USD 585.00" in text] == [1], file
+        for label in ("Subtotal: 585.00", "Discount: 0", "Tax: 0.00"):
+            assert label not in pages[0] and label in pages[1], (file, label)
+        assert "Save industry draft" not in all_text and "Download Word" not in all_text, file
+print("Industry invoice A4/Letter: 16 item rows and all original totals read back; the summary stays together on page 2.")

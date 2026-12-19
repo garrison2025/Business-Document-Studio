@@ -19,3 +19,8 @@
  .industry-line:has(> .roof-quantity-hint) > label{min-width:0;overflow-wrap:anywhere}
  .industry-line:has(> .roof-quantity-hint) input,.industry-line:has(> .roof-quantity-hint) select{max-width:100%}
 }
+
+/* Keep the calculation summary on one printed page without moving item rows. */
+@media print{
+ #indPaper > table ~ p:has(~ .op-total){break-after:avoid-page;}
+}

@@ -424,6 +424,35 @@ try{
   assert.equal(await p.locator("#indRecord").textContent(),"No saved industry document open");
   console.log("Industry charge keyboard: Enter/Space reach the new charge type, Tab reaches description; pressure washing remains USD 325.00.");
  }
+ // Exercise an actual two-page industry invoice at the calculation-summary break.
+ await p.setViewportSize({width:390,height:844});
+ await p.goto(base+"/workspace/invoice/tree-service/");
+ {
+  const paper=p.locator("#indPaper"),rows=p.locator("#indLines .industry-line");
+  for(const [selector,value] of [["#indNumber","Tree Number"],["#indBusiness","Synthetic service"],["#indCustomer","Synthetic parcel owner"],["#indDate","2026-12-10"],["#indTarget","2026-12-31"],["#indScope","Synthetic print proof, no live data"],["#indFields [data-key=trees]","3"]])await p.locator(selector).fill(value);
+  for(let index=1;index<=16;index++){
+   if(index>1)await p.locator("#indAdd").click();
+   const field=key=>rows.last().locator('[data-key="'+key+'"]');
+   await field("description").fill("Tree Line "+String(index).padStart(2,"0"));
+   await field("price").fill(index===1?"120":"15");
+   if(index===1){await field("source").selectOption("profile");await field("taxRate").fill("0.0");}
+  }
+  assert.equal(await paper.locator("tbody tr").count(),16);
+  assert.equal(await paper.locator(".op-total").innerText(),"Total: USD 585.00");
+  assert.equal(await p.locator("#indRecord").textContent(),"No saved industry document open");
+  assert.equal(await p.locator("#indPrint").isEnabled(),true);
+  await p.emulateMedia({media:"print"});
+  assert.equal(await p.locator("#indEditor").isVisible(),false);
+  await p.waitForFunction(()=>matchMedia("print").matches);
+  const keep=await paper.locator("table ~ p").evaluateAll(paragraphs=>paragraphs.slice(0,3).map(el=>getComputedStyle(el).breakAfter));
+  assert.deepEqual(keep,["avoid-page","avoid-page","avoid-page"],"printed calculation summary must stay together");
+  for(const format of ["Letter","A4"]){
+   const filename="artifacts/browser/tree-service-itemized-"+format.toLowerCase()+".pdf";
+   const bytes=await p.pdf({path:filename,format,preferCSSPageSize:false,printBackground:true,margin:{top:"15mm",right:"15mm",bottom:"15mm",left:"15mm"}});
+   assert.equal(bytes.subarray(0,5).toString(),"%PDF-");
+  }
+  await p.emulateMedia({media:"screen"});
+ }
  await p.setViewportSize({width:390,height:844});
  await p.goto(base+"/invoice-templates/");
  const [publicFile]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download Classic DOCX",exact:true}).click()]);
