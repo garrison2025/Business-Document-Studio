@@ -1,3 +1,4 @@
+import {checkManualSaveProtection} from "./check-manual-save-protection.mjs";
 import {checkWorkspaceBackupSafety} from "./check-workspace-backup-safety.mjs";
 import {checkHistoryRestoreFocus} from "./check-history-restore-focus.mjs";
 import {checkIndustryProgressConflict} from "./check-industry-progress-conflict.mjs";
@@ -690,6 +691,7 @@ try{
   console.log("Canceled switch and library refresh preserve pending writes; reload and DOCX/XLSX keep the correct HVAC draft and leave the ledger untouched.");
  }finally{await libraryDrafts.close()}
  await checkWorkspaceBackupSafety(browser,base);
+ await checkManualSaveProtection(browser,base);
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
  console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}
