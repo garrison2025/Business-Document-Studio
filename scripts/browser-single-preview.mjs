@@ -323,6 +323,44 @@ try{
   }),{focus:true,visible:true},kind+" validation feedback");
   assert.equal(await p.evaluate(()=>import("/workspace/operation-store.mjs").then(m=>m.listOperations()).then(rows=>rows.length)),0);
  }
+ // An unsaved standalone dispatch review must not apply to edited shipment details.
+ await p.goto(base+"/workspace/delivery-note/");
+ {
+  const form=id=>p.locator("#"+id),rows=p.locator("#opLines .op-row"),
+   exports=["opWord","opExcel","opPrint"],enabled=()=>Promise.all(exports.map(id=>form(id).isEnabled()));
+  assert.equal(await form("opKind").inputValue(),"delivery");
+  for(const [id,value] of [["opNumber","SYNTHQA-REVIEW-DISPATCH"],["opFrom","Synthetic shipper"],["opTo","Synthetic recipient"],["opReference","SYNTHQA-ORDER"],["opAddress","Synthetic dock"]])await form(id).fill(value);
+  const first=rows.first(),field=(row,key)=>row.locator('[data-key="'+key+'"]');
+  for(const [key,value] of [["description","Test crates"],["ordered","10"],["prior","1"],["delivered","6"]])await field(first,key).fill(value);
+  assert.deepEqual(await enabled(),[false,false,false]);
+  await form("opConfirmed").check();
+  assert.deepEqual(await p.locator("#opPaper tbody td").allTextContents(),["Test crates","10","1","6","3"]);
+  assert.deepEqual(await enabled(),[true,true,true]);
+  await field(first,"delivered").fill("7");
+  assert.equal(await form("opConfirmed").isChecked(),false,"edited quantities require a fresh standalone dispatch review");
+  assert.deepEqual(await enabled(),[false,false,false]);
+  assert.match(await form("opError").innerText(),/Confirm actual dispatch/);
+  await form("opConfirmed").check();
+  assert.deepEqual(await p.locator("#opPaper tbody td").allTextContents(),["Test crates","10","1","7","2"]);
+  await form("opNotes").fill("Synthetic packing note");
+  assert.equal(await form("opConfirmed").isChecked(),true,"notes do not change the reviewed shipment");
+  await form("opAdd").press("Enter");
+  assert.equal(await form("opConfirmed").isChecked(),false);
+  const last=rows.last();
+  await field(last,"description").fill("Extra crate");
+  await field(last,"delivered").fill("1");
+  await form("opConfirmed").check();
+  assert.deepEqual(await enabled(),[true,true,true]);
+  await last.getByRole("button",{name:"Remove item",exact:true}).press("Enter");
+  assert.equal(await form("opConfirmed").isChecked(),false);
+  assert.deepEqual(await enabled(),[false,false,false]);
+  await form("opConfirmed").check();
+  await form("opReference").fill("SYNTHQA-OTHER-ORDER");
+  assert.equal(await form("opConfirmed").isChecked(),false);
+  assert.deepEqual(await enabled(),[false,false,false]);
+  assert.equal(await form("opRecord").textContent(),"No saved operation open");
+  console.log("Standalone delivery note: changing quantities, shipment identity, or rows clears transient confirmation; no dispatch is recorded.");
+ }
  for(const [path,rootId,addId,defaultDescription] of [
   ["/workspace/purchase-order/","opLines","opAdd",""],
   ["/workspace/delivery-note/","opLines","opAdd",""],
