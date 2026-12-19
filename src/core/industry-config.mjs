@@ -1,8 +1,24 @@
+import {eventPlannerInvoiceRoute,eventPlannerInvoiceProfile} from "./event-planner-invoice.mjs";
+import {pressureWashingInvoiceRoute,pressureWashingInvoiceProfile} from "./pressure-washing-invoice.mjs";
+import {interiorDesignRoute,interiorDesignProfile} from "./interior-design-invoice.mjs";
+import {veterinaryInvoiceRoute,veterinaryInvoiceProfile} from "./veterinary-invoice.mjs";
+import {computerRepairRoute,computerRepairProfile} from "./computer-repair-invoice.mjs";
+import {commercialInvoiceRoute,commercialInvoiceProfile} from "./commercial-invoice.mjs";
+import {lawFirmRoute,lawFirmProfile} from "./law-firm-invoice.mjs";
+import {bookkeeperRoute,bookkeeperProfile} from "./bookkeeper-invoice.mjs";
 import {staffingRoute,staffingProfile} from "./staffing-invoice.mjs";
 import {propertyManagementRoute,propertyManagementProfile} from "./property-management-invoice.mjs";
 export const profiles={
+  "event-planner": eventPlannerInvoiceProfile,
+  "pressure-washing-invoice": pressureWashingInvoiceProfile,
+  "interior-design": interiorDesignProfile,
   "staffing-agency":staffingProfile,
  "property-management":propertyManagementProfile,
+ "bookkeeper":bookkeeperProfile,
+ "law-firm":lawFirmProfile,
+ "commercial-invoice":commercialInvoiceProfile,
+ "veterinarian":veterinaryInvoiceProfile,
+ "computer-repair":computerRepairProfile,
   "auto-repair": {
     "name": "Auto repair",
     "fields": [
@@ -2059,4 +2075,4 @@ export const frozenIndustryRoutes=[
     "industry": "roofing"
   }
 ];
-export const industryRoutes=[...frozenIndustryRoutes,staffingRoute,propertyManagementRoute];
+export const industryRoutes=[...frozenIndustryRoutes,staffingRoute,propertyManagementRoute,bookkeeperRoute,lawFirmRoute,commercialInvoiceRoute,veterinaryInvoiceRoute,computerRepairRoute,eventPlannerInvoiceRoute,pressureWashingInvoiceRoute,interiorDesignRoute];

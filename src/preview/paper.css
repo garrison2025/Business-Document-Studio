@@ -1,0 +1,7 @@
+/* One preloaded external print sheet. No URL or stylesheet changes on selection. */
+@page bdsV15Letter{size:letter;margin:15mm}
+@page bdsV15A4{size:a4;margin:15mm}
+@media print{
+ html[data-v15-paper="letter"] body{page:bdsV15Letter}
+ html[data-v15-paper="a4"] body{page:bdsV15A4}
+}

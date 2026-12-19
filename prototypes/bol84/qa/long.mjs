@@ -1,0 +1,2 @@
+import fs from 'node:fs';import {example} from '../repo/prototypes/bol84/model.mjs';import {pdf,docx,xlsx} from '../repo/prototypes/bol84/files.mjs';
+const d=example();d.example=true;d.cargoLines=Array.from({length:120},(_,i)=>({...d.cargoLines[i%2],description:'Load position '+String(i+1).padStart(3,'0')+' : '+(' brackets for fictional training '.repeat(8)),detail:'Lot '+i}));for(const [k,fn] of Object.entries({pdf,docx,xlsx}))fs.writeFileSync(new URL('long.'+k,import.meta.url),fn(d));

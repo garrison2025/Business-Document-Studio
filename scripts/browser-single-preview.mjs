@@ -1,4 +1,13 @@
+import {checkEventPlannerInvoice} from "./check-event-planner-invoice.mjs";
+import {checkPressureWashingInvoice} from "./check-pressure-washing-invoice.mjs";
+import {checkInteriorDesignInvoice} from "./check-interior-design-invoice.mjs";
+import {checkVeterinaryInvoice} from "./check-veterinary-invoice.mjs";
+import {checkComputerRepairInvoice} from "./check-computer-repair-invoice.mjs";
+import {checkCommercialInvoice} from "./check-commercial-invoice.mjs";
+import {checkLawFirmInvoice} from "./check-law-firm-invoice.mjs";
+import {checkBookkeeperInvoice} from "./check-bookkeeper-invoice.mjs";
 import {checkPropertyManagementInvoice} from "./check-property-management-invoice.mjs";
+import {checkIndustryManualSaveProtection} from "./check-industry-manual-save-protection.mjs";
 import {checkManualSaveProtection} from "./check-manual-save-protection.mjs";
 import {checkWorkspaceBackupSafety} from "./check-workspace-backup-safety.mjs";
 import {checkHistoryRestoreFocus} from "./check-history-restore-focus.mjs";
@@ -693,7 +702,16 @@ try{
  }finally{await libraryDrafts.close()}
  await checkWorkspaceBackupSafety(browser,base);
  console.log(JSON.stringify(await checkPropertyManagementInvoice(browser,base,{pdfPath:"artifacts/browser/R72-property-management-letter.pdf"})));
+ console.log(JSON.stringify(await checkBookkeeperInvoice(browser,base,{pdfPath:"artifacts/browser/R73-bookkeeping-letter.pdf",outputDir:"artifacts/browser"})));
+ console.log(JSON.stringify(await checkLawFirmInvoice(browser,base,{pdfPath:"artifacts/browser/R74-law-firm-letter.pdf",docxPath:"artifacts/browser/R74-law-firm.docx",xlsxPath:"artifacts/browser/R74-law-firm.xlsx"})));
+ console.log(JSON.stringify(await checkCommercialInvoice(browser,base,{artifactDir:"artifacts/browser",pdfPath:"artifacts/browser/R75-commercial-letter.pdf"})));
+ console.log(JSON.stringify(await checkVeterinaryInvoice(browser,base,{artifactDir:"artifacts/browser",pdfPath:"artifacts/browser/R76-veterinary-letter.pdf"})));
+ console.log(JSON.stringify(await checkComputerRepairInvoice(browser,base,{artifactDir:"artifacts/browser",pdfPath:"artifacts/browser/R77-computer-repair-letter.pdf"})));
+ console.log(JSON.stringify(await checkEventPlannerInvoice(browser,base,{artifactDir:"artifacts/browser",pdfPath:"artifacts/browser/R78-event-planner-letter.pdf"})));
+ console.log(JSON.stringify(await checkPressureWashingInvoice(browser,base,{artifactDir:"artifacts/browser",pdfPath:"artifacts/browser/R79-pressure-washing-letter.pdf"})));
+ console.log(JSON.stringify(await checkInteriorDesignInvoice(browser,base,{artifactDir:"artifacts/browser",pdfPath:"artifacts/browser/R80-interior-design-letter.pdf"})));
  await checkManualSaveProtection(browser,base);
+ await checkIndustryManualSaveProtection(browser,base);
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
  console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}

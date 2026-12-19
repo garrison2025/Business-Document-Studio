@@ -1,3 +1,4 @@
+import {translator,isoDate,locale} from "./invoice-export-locale.mjs";
 import {detailRows,detailFields} from "../core/document-details.mjs";
 import {documentStyle,isAdvancedStyle} from "../core/invoice-styles.mjs";
 import {logoData} from "../core/document-logo.mjs";
@@ -11,12 +12,12 @@ function zip(entries){const parts=[],central=[];let pos=0,cs=0;for(const [name,v
 
 function packageParts(main,ct,xlsx=false){return {"[Content_Types].xml":'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/'+main+'" ContentType="'+ct+'"/>'+(xlsx?'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>':'')+'</Types>',"_rels/.rels":'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="'+main+'"/></Relationships>'};}
 
-function discountDetail(d,s,i){
+function discountDetail(d,s,i,t=a=>a){
  const l=d.lines[i];if(l.discountPercent===undefined&&l.lineDiscount===undefined)return "";
  if(!Array.isArray(s.line_discounts)||typeof s.line_discounts[i]!=="string")throw Error("Missing line discount calculation snapshot");
  return " [Line discount: "+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+"; amount "+s.line_discounts[i]+"]";
 }
-function rowsOf(d,s){return [[d.kind.toUpperCase(),d.number],["From",d.business],["To",d.customer],["Issued",d.issueDate],[d.kind==="invoice"?"Due":"Valid until",d.dueDate],["Currency",d.currency],["Description","Quantity","Unit price","Tax %","Gross"],...d.lines.map((l,i)=>[l.description+discountDetail(d,s,i),l.quantity,l.price,l.taxRate,s.gross[i]]),["Subtotal","","","",s.subtotal],...(s.line_discount_total!==undefined?[["Line discounts","","","",s.line_discount_total]]:[]),["Document discount","","","",s.document_discount??d.discount],["Shipping","","","",d.shipping],["Shipping tax %","","","",d.shippingRate],["Tax ("+(d.inclusive?"included":"additional")+")","","","",s.tax],["Total","","","",s.total],["Notes",d.notes]];}
+function rowsOf(d,s,t=a=>a){return [[d.kind.toUpperCase(),d.number],["From",d.business],["To",d.customer],["Issued",d.issueDate],[d.kind==="invoice"?"Due":"Valid until",d.dueDate],["Currency",d.currency],["Description","Quantity","Unit price","Tax %","Gross"],...d.lines.map((l,i)=>[l.description+discountDetail(d,s,i,t),l.quantity,l.price,l.taxRate,s.gross[i]]),["Subtotal","","","",s.subtotal],...(s.line_discount_total!==undefined?[["Line discounts","","","",s.line_discount_total]]:[]),["Document discount","","","",s.document_discount??d.discount],["Shipping","","","",d.shipping],["Shipping tax %","","","",d.shippingRate],["Tax ("+(d.inclusive?"included":"additional")+")","","","",s.tax],["Total","","","",s.total],["Notes",d.notes]];}
 
 function wordLogo(p,logo){
  let drawing="";
@@ -29,30 +30,31 @@ function wordLogo(p,logo){
  }
  return drawing;
 }
-function makeDocx(d,s){
- const p=packageParts("word/document.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"),rows=rowsOf(d,s),style=documentStyle(d.kind,d.style),advanced=isAdvancedStyle(style.id);
- const para=(value,{bold=false,size=22,ink="182438",align="left",after=80,keep=false}={})=>String(value??"").split(/\r\n|\n|\r/).map(t=>'<w:p><w:pPr>'+(keep?'<w:keepNext/>':'')+'<w:spacing w:after="'+after+'" w:line="276" w:lineRule="auto"/><w:jc w:val="'+align+'"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>'+(bold?'<w:b/>':'')+'<w:color w:val="'+ink+'"/><w:sz w:val="'+size+'"/></w:rPr><w:t xml:space="preserve">'+xml(t)+'</w:t></w:r></w:p>').join("");
+function makeDocx(d,s,{outputLocale="en-US"}={}){
+ const t=translator(outputLocale);
+ const p=packageParts("word/document.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"),rows=rowsOf(d,s,t),style=documentStyle(d.kind,d.style),advanced=isAdvancedStyle(style.id);
+ const para=(value,{bold=false,size=22,ink="182438",align="left",after=80,keep=false}={})=>String(value??"").split(/\r\n|\n|\r/).map(t=>'<w:p><w:pPr>'+(keep?'<w:keepNext/>':'')+'<w:spacing w:after="'+after+'" w:line="276" w:lineRule="auto"/><w:jc w:val="'+align+'"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>'+(bold?'<w:b/>':'')+(locale(outputLocale)==='es-US'?'<w:lang w:val="es-US"/>':'')+'<w:color w:val="'+ink+'"/><w:sz w:val="'+size+'"/></w:rPr><w:t xml:space="preserve">'+xml(t)+'</w:t></w:r></w:p>').join("");
  const widths=[3960,1320,1920,1320,1920],full=10440, vertical=advanced?(style.density==="compact"?44:style.density==="airy"?128:90):90;
  const tableStart='<w:tbl><w:tblPr><w:tblW w:w="'+full+'" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="'+style.border+'" w:color="'+style.ink+'"/><w:bottom w:val="single" w:sz="'+style.border+'" w:color="'+style.ink+'"/><w:insideH w:val="single" w:sz="4" w:color="'+style.line+'"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="'+vertical+'" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="'+vertical+'" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join("")+'</w:tblGrid>';
  const itemRow=(r,header=false)=>'<w:tr>'+(header?'<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>':'')+widths.map((w,i)=>'<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+(header?'<w:shd w:val="clear" w:fill="'+style.fill+'"/>':'')+'</w:tcPr>'+para(r[i]??"",{size:20,bold:header,ink:header?style.ink:"182438",align:i===0?"left":"right",after:30})+'</w:tc>').join("")+'</w:tr>';
- const amountRow=r=>{const total=r[0]==="Total",keep=r[0]==="Tax (included)"||r[0]==="Tax (additional)",bg=total?'<w:shd w:val="clear" w:fill="'+style.fill+'"/>':'';return '<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="'+(full-widths[4])+'" w:type="dxa"/><w:gridSpan w:val="4"/>'+bg+'</w:tcPr>'+para(r[0],{bold:total,size:total?24:20,ink:total?style.ink:"182438",align:"right",after:30,keep})+'</w:tc><w:tc><w:tcPr><w:tcW w:w="'+widths[4]+'" w:type="dxa"/>'+bg+'</w:tcPr>'+para(r[4]??"",{bold:total,size:total?24:20,ink:total?style.ink:"182438",align:"right",after:30,keep})+'</w:tc></w:tr>'};
- let body=wordLogo(p,d.logo)+para(rows[0].join(": "),{size:style.titleSize,bold:true,ink:style.ink,align:style.align,after:200,keep:true})+[...rows.slice(1,6),...detailRows(d)].map(r=>para(r.join(": "))).join("");
- body+=tableStart+itemRow(rows[6],true)+rows.slice(7,7+d.lines.length).map(r=>itemRow(r)).join("")+"</w:tbl>";
- body+=para("",{after:40})+tableStart+rows.slice(7+d.lines.length,-1).map(amountRow).join("")+"</w:tbl>"+para("Notes: "+d.notes,{after:80});
+ const amountRow=r=>{const total=r[0]==="Total",keep=r[0]==="Tax (included)"||r[0]==="Tax (additional)",bg=total?'<w:shd w:val="clear" w:fill="'+style.fill+'"/>':'';return '<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="'+(full-widths[4])+'" w:type="dxa"/><w:gridSpan w:val="4"/>'+bg+'</w:tcPr>'+para(t(r[0]),{bold:total,size:total?24:20,ink:total?style.ink:"182438",align:"right",after:30,keep})+'</w:tc><w:tc><w:tcPr><w:tcW w:w="'+widths[4]+'" w:type="dxa"/>'+bg+'</w:tcPr>'+para(r[4]??"",{bold:total,size:total?24:20,ink:total?style.ink:"182438",align:"right",after:30,keep})+'</w:tc></w:tr>'};
+ let body=wordLogo(p,d.logo)+para(t(rows[0][0])+": "+rows[0][1],{size:style.titleSize,bold:true,ink:style.ink,align:style.align,after:200,keep:true})+[...rows.slice(1,6),...detailRows(d)].map(([k,v])=>para(t(k)+": "+(["Issued","Due","Valid until"].includes(k)?isoDate(v,outputLocale):v))).join("");
+ body+=tableStart+itemRow(rows[6].map(t),true)+rows.slice(7,7+d.lines.length).map(r=>itemRow(r)).join("")+"</w:tbl>";
+ body+=para("",{after:40})+tableStart+rows.slice(7+d.lines.length,-1).map(amountRow).join("")+"</w:tbl>"+para(t("Notes")+": "+d.notes,{after:80});
  p["word/document.xml"]='<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="900" w:right="900" w:bottom="900" w:left="900" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';
  return zip(p);
 }
 
 // OOXML styles use a single neutral palette, explicit editable/formula cells,
  // and currency-specific precision without changing any formulas or references.
-function workbookStyles(p,currency){
+function workbookStyles(p,currency,typedDates=false){
  const precision=currency==="JPY"?0:currency==="KWD"?3:2;
  const money=precision===0?"#,##0":"#,##0."+"0".repeat(precision);
  p["[Content_Types].xml"]=p["[Content_Types].xml"].replace("</Types>",'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
  p["xl/_rels/workbook.xml.rels"]=p["xl/_rels/workbook.xml.rels"].replace("</Relationships>",'<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
  const font=(bold=false,color="182438",size=11)=>'<font>'+(bold?"<b/>":"")+'<sz val="'+size+'"/><color rgb="FF'+color+'"/><name val="Arial"/></font>';
  const xf=(fontId,fillId,numFmtId=0,wrap=false)=>'<xf numFmtId="'+numFmtId+'" fontId="'+fontId+'" fillId="'+fillId+'" borderId="'+(fillId===3?1:0)+'" xfId="0" applyBorder="1" applyFont="1" applyFill="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center"'+(wrap?' wrapText="1"':'')+'/></xf>';
- p["xl/styles.xml"]='<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="'+money+'"/><numFmt numFmtId="165" formatCode="0.####"/></numFmts><fonts count="4">'+font()+font(true,"FFFFFF")+font(true,"203449",16)+font(true,"115E59")+'</fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF203449"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F6FB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7F4F0"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD5E1EC"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9">'+[xf(0,0),xf(1,2,0,true),xf(2,0),xf(0,3,49,true),xf(0,3),xf(0,0,164),xf(3,4,164),xf(3,4),xf(0,0,0,true)].join("")+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ p["xl/styles.xml"]='<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="'+(typedDates?3:2)+'"><numFmt numFmtId="164" formatCode="'+money+'"/><numFmt numFmtId="165" formatCode="0.####"/>'+(typedDates?'<numFmt numFmtId="166" formatCode="yyyy-mm-dd"/>':"")+'</numFmts><fonts count="4">'+font()+font(true,"FFFFFF")+font(true,"203449",16)+font(true,"115E59")+'</fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF203449"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F6FB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE7F4F0"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD5E1EC"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+(typedDates?10:9)+'">'+[xf(0,0),xf(1,2,0,true),xf(2,0),xf(0,3,49,true),xf(0,3),xf(0,0,164),xf(3,4,164),xf(3,4),xf(0,0,0,true),...(typedDates?[xf(0,3,166)]:[])].join("")+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 }
 const styleAttr=n=>n?' s="'+n+'"':"";
 const rowHeight=(r,height)=>'<row r="'+r+'" ht="'+height+'" customHeight="1">';
@@ -74,15 +76,23 @@ function workbookLogo(p,logo){
  p["xl/worksheets/sheet1.xml"]=p["xl/worksheets/sheet1.xml"].replace("</worksheet>",'<drawing xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rIdLogo"/></worksheet>');
  p["xl/drawings/drawing1.xml"]='<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:oneCellAnchor><xdr:from><xdr:col>3</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="'+cx+'" cy="'+cy+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Business logo" descr="Business logo"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rIdImage"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>';
 }
-function makeXlsx(d,s){
- const p=packageParts("xl/workbook.xml","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",true),base=rowsOf(d,s),details=detailRows(d),rows=[...base,...details];
- p["xl/workbook.xml"]='<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Document" sheetId="1" r:id="rId1"/></sheets></workbook>';
+function makeXlsx(d,s,{outputLocale="en-US"}={}){
+ const t=translator(outputLocale),translated=locale(outputLocale)==="es-US";
+ const p=packageParts("xl/workbook.xml","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",true),base=rowsOf(d,s,t),details=detailRows(d),rows=[...base,...details];
+ p["xl/workbook.xml"]='<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+xml(t("Document"))+'" sheetId="1" r:id="rId1"/></sheets></workbook>';
  p["xl/_rels/workbook.xml.rels"]='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
+ const cellText=(v,i,j)=>{
+  if(!translated)return v;
+  if(i===6)return t(v);
+  if(j===0&&(i<6||i>=7+d.lines.length))return t(v);
+  if(j===1&&(i===3||i===4))return isoDate(v,outputLocale);
+  return v;
+ };
  const data=rows.map((r,i)=>rowHeight(i+1,i===0?26:i===6?30:i>=base.length?48:18)+r.map((v,j)=>{
   const ref=String.fromCharCode(65+j)+(i+1),numeric=i>=7&&i<base.length-1&&j>0&&/^\d+(?:\.\d+)?$/.test(v);
   const total=r[0]==="Total",style=i===0?2:i===6?1:total?(j===4?6:7):numeric?(j===4?5:0):i>=base.length&&j===1?8:0;
   const c='<c r="'+ref+'"'+styleAttr(style);
-  return numeric?c+'><v>'+xml(v)+'</v></c>':c+' t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
+  return numeric?c+'><v>'+xml(v)+'</v></c>':c+' t="inlineStr"><is><t xml:space="preserve">'+xml(cellText(v,i,j))+'</t></is></c>';
  }).join("")+'</row>').join("");
  p["xl/worksheets/sheet1.xml"]='<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="42" customWidth="1"/><col min="2" max="5" width="18" customWidth="1"/></cols><sheetData>'+data+'</sheetData>'+detailMerge(base.length+1,details,"E")+'</worksheet>';
  workbookStyles(p,d.currency);workbookPrintFit(p);workbookLogo(p,d.logo);return zip(p);
@@ -119,8 +129,20 @@ function formulaPlan(d){
 }
 function formulaCompatible(d){try{formulaPlan(d);return true}catch{return false}}
 
-function makeFormulaXlsx(d,s){
- const details=!d.number&&!d.business&&!d.customer?detailFields.map(([key,label])=>[label,d[key]??""]):detailRows(d);
+// XLSX 1900-system civil dates: take an exact UTC day and skip serial 60,
+ // which Excel reserves for the nonexistent 1900-02-29.
+function excelBusinessDate(value){
+ if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<"1900-01-01")throw Error("The editable workbook needs dates from 1900 onward. Use Excel snapshot.");
+ const d=new Date(value+"T00:00:00Z");
+ if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==value)throw Error("Invalid workbook date. Use Excel snapshot.");
+ return (d.getTime()-Date.UTC(1899,11,31))/86400000+(value>="1900-03-01"?1:0);
+}
+// The approved landscaping workbooks keep their established English labels
+// and typed dates. The shared Spanish editor continues to use its own locale.
+function makeFormulaXlsx(d,s,{outputLocale="en-US",landscaping=null}={}){
+ const fileLocale=landscaping?"en-US":outputLocale;
+ const t=translator(fileLocale),name=t("Editable document");
+ const details=landscaping?landscaping.details:!d.number&&!d.business&&!d.customer?detailFields.map(([key,label])=>[label,d[key]??""]):detailRows(d);
  const plan=formulaPlan(d),{dp,unit,lines}=plan,U=String(unit),last=7+d.lines.length,sub=last+1,disc=sub+1,ship=disc+1,shipTax=ship+1,tax=shipTax+1,total=tax+1;
  const cash=v=>{const n=String(v).padStart(dp+1,"0");return dp?n.slice(0,-dp)+"."+n.slice(-dp):n};
  // Never emit a cached result that disagrees with the browser's exact snapshot.
@@ -128,9 +150,10 @@ function makeFormulaXlsx(d,s){
  [ "subtotal","tax","total"].some(k=>Number(s[k])!==Number(cash(plan[k])))||
  s.discount_allocations&&lines.some((l,i)=>Number(s.discount_allocations[i])!==Number(cash(l.allocation))))throw Error("Formula cache differs from exact calculation");
  const p=packageParts("xl/workbook.xml","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",true);
- p["xl/workbook.xml"]='<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Editable document" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">&apos;Editable document&apos;!$A$1:$H$'+(total+details.length+1)+'</definedName></definedNames><calcPr calcMode="auto" fullCalcOnLoad="1"/></workbook>';
+ p["xl/workbook.xml"]='<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+xml(name)+'" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">&apos;'+xml(name)+'&apos;!$A$1:$H$'+(total+details.length+1)+'</definedName></definedNames><calcPr calcMode="auto" fullCalcOnLoad="1"/></workbook>';
  p["xl/_rels/workbook.xml.rels"]='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
  const str=v=>({t:"s",v}),num=v=>({t:"n",v}),f=(v,cache)=>({t:"f",v,cache});
+ const dateCell=v=>landscaping?{t:"date",v:excelBusinessDate(v)}:str(isoDate(v,fileLocale));
  const sum=c=>"SUM("+c+"8:"+c+last+")";
  const rounded=(n,den)=>"QUOTIENT("+n+","+den+")+IF(2*MOD("+n+","+den+")>="+den+",1,0)";
  const valid=(cell,places,max)=>"AND(ISNUMBER("+cell+"),"+cell+">=0,"+cell+"<="+max+",ROUND("+cell+","+places+")="+cell+")";
@@ -139,8 +162,8 @@ function makeFormulaXlsx(d,s){
  const taxFormula=(base,cell)=>{const rt=scaled(cell,1000000),den=d.inclusive?"(100000000+"+rt+")":"100000000";return "IF("+valid(cell,6,100)+",("+rounded(base+"*"+rt,den)+")/"+U+",NA())"};
  const range="$I$"+sub,discount="$I$"+disc;
  const rows=[
- [str(d.kind.toUpperCase()),str(d.number)],[str("From"),str(d.business)],[str("To"),str(d.customer)],[str("Issued"),str(d.issueDate)],[str(d.kind==="invoice"?"Due":"Valid until"),str(d.dueDate)],[str("Currency"),str(d.currency)],
- [str("Description"),str("Quantity"),str("Unit price"),str("Tax %"),str("Gross"),str("Allocated discount"),str("Net"),str(d.inclusive?"Tax included":"Tax"),str("Gross minor"),str("Floor"),str("Remainder"),str("Rank"),str("Scaled product")],
+ [str(landscaping?landscaping.title:t(d.kind.toUpperCase())),str(d.number)],[str(t("From")),str(d.business)],[str(t("To")),str(d.customer)],[str(landscaping?"Issue date":t("Issued")),dateCell(d.issueDate)],[str(d.kind==="invoice"?(landscaping?"Due date":t("Due")):t("Valid until")),dateCell(d.dueDate)],[str(t("Currency")),str(d.currency)],
+ [str(t("Description")),str(t("Quantity")),str(t("Unit price")),str(t("Tax %")),str(t("Gross")),str(t("Allocated discount")),str(t("Net")),str(t(d.inclusive?"Tax included":"Tax")),str(t("Gross minor")),str(t("Floor")),str(t("Remainder")),str(t("Rank")),str(t("Scaled product"))],
  ...d.lines.map((l,i)=>{const n=8+i,v=lines[i],prod=scaled("B"+n,10000)+"*"+scaled("C"+n,10000);
  return [str(l.description),num(l.quantity),num(l.price),num(l.taxRate),f("I"+n+"/"+U,cash(v.gross)),
  f("(J"+n+"+IF(L"+n+"<="+discount+"-SUM($J$8:$J$"+last+"),1,0))/"+U,cash(v.allocation)),
@@ -150,31 +173,32 @@ function makeFormulaXlsx(d,s){
  f("IF("+range+"=0,0,QUOTIENT("+discount+"*I"+n+","+range+"))",String(v.floor)),
  f("IF("+range+"=0,0,MOD("+discount+"*I"+n+","+range+"))",String(v.remainder)),
  f('COUNTIF($K$8:$K$'+last+',">"&K'+n+')+COUNTIF($K$8:K'+n+',K'+n+')',String(v.rank)),
- f("IF(AND("+valid("B"+n,4,10000000)+","+valid("C"+n,4,10000000)+"),"+prod+",NA())",String(v.product))];}),
- [str("Subtotal"),null,null,null,f(range+"/"+U,cash(plan.subtotal)),null,null,null,f("IF("+sum("I")+"+I"+ship+"<=9000000,"+sum("I")+",NA())",String(plan.subtotal))],
- [str("Document discount input"),num(d.discount),null,null,null,f(discount+"/"+U,cash(plan.discount)),null,null,f("IF("+valid("B"+disc,6,9000000)+",IF("+money("B"+disc)+"<="+range+","+money("B"+disc)+",NA()),NA())",String(plan.discount))],
- [str("Shipping input"),num(d.shipping),null,num(d.shippingRate),null,null,null,null,f("IF("+valid("B"+ship,6,9000000)+","+money("B"+ship)+",NA())",String(plan.shipping))],
- [str("Shipping rounded"),null,null,null,f("I"+ship+"/"+U,cash(plan.shipping)),null,null,f(taxFormula("I"+ship,"D"+ship),cash(plan.shipTax))],
- [str("Total tax"),null,null,null,null,null,null,f("ROUND("+sum("H")+"+H"+shipTax+","+dp+")",cash(plan.tax))],
- [str("Total"),null,null,null,null,null,f("ROUND("+sum("G")+"+E"+shipTax+(d.inclusive?"":"+H"+tax)+","+dp+")",cash(plan.total))],
- ...details.map(r=>r.map(str)),
- [str("Notes"),str(d.notes)],
- [str("Edit quantity, price, tax, document discount and shipping. Allocation uses largest remainder; ties go to the first row.")],
- [str("Workbook limits: 4 decimal places for quantity and price; 6 for tax and adjustments. Subtotal plus shipping <= "+cash(FORMULA_MINOR_LIMIT)+". Some quantity/price combinations have a lower product limit. Use snapshot for larger or more precise inputs. A #N/A error means an input is outside the supported range.")],
- [str("Excel and Sheets use spreadsheet arithmetic. Verify recalculated totals before issuing. Do not edit formula cells or insert/delete rows.")]];
+ f("IF(AND("+valid("B"+n,4,10000000)+","+valid("C"+n,4,10000000)+(landscaping?",B"+n+">0":"")+"),"+prod+",NA())",String(v.product))];}),
+ [str(t("Subtotal")),null,null,null,f(range+"/"+U,cash(plan.subtotal)),null,null,null,f("IF("+sum("I")+"+I"+ship+"<=9000000,"+sum("I")+",NA())",String(plan.subtotal))],
+ [str(t("Document discount input")),num(d.discount),null,null,null,f(discount+"/"+U,cash(plan.discount)),null,null,f("IF("+valid("B"+disc,6,9000000)+",IF("+money("B"+disc)+"<="+range+","+money("B"+disc)+",NA()),NA())",String(plan.discount))],
+ [str(landscaping?"Shipping not used":t("Shipping input")),...(landscaping?[f("0","0"),null,f("0","0"),null,null,null,null,f("0","0")]:[num(d.shipping),null,num(d.shippingRate),null,null,null,null,f("IF("+valid("B"+ship,6,9000000)+","+money("B"+ship)+",NA())",String(plan.shipping))])],
+ [str(landscaping?"Shipping (not applicable)":t("Shipping rounded")),null,null,null,f("I"+ship+"/"+U,cash(plan.shipping)),null,null,f(taxFormula("I"+ship,"D"+ship),cash(plan.shipTax))],
+ [str(t("Total tax")),null,null,null,null,null,null,f("ROUND("+sum("H")+"+H"+shipTax+","+dp+")",cash(plan.tax))],
+ [str(t("Total")),null,null,null,null,null,f("ROUND("+sum("G")+"+E"+shipTax+(d.inclusive?"":"+H"+tax)+","+dp+")",cash(plan.total))],
+ ...details.map(([k,v])=>[str(t(k)),str(v)]),
+ [str(t("Notes")),str(d.notes)],
+ [str(landscaping?"Edit quantity, unit price, tax or document discount for existing rows. Do not edit shipping or insert rows. Keep Excel snapshot for the original record.":t("Edit quantity, price, tax, document discount and shipping. Allocation uses largest remainder; ties go to the first row."))],
+ [str(locale(fileLocale)==="es-US"?"Límites: hasta 4 decimales en cantidad y precio, y 6 en impuestos o ajustes. Compruebe #N/A y use la versión de valores si supera los límites. Máximo de subtotal más envío: "+cash(FORMULA_MINOR_LIMIT)+".":"Workbook limits: 4 decimal places for quantity and price; 6 for tax and adjustments. Subtotal plus shipping <= "+cash(FORMULA_MINOR_LIMIT)+". Some quantity/price combinations have a lower product limit. Use snapshot for larger or more precise inputs. A #N/A error means an input is outside the supported range.")],
+ [str(t("Excel and Sheets use spreadsheet arithmetic. Verify recalculated totals before issuing. Do not edit formula cells or insert/delete rows."))]];
  const data=rows.map((r,i)=>{
   const n=i+1,isDetail=n>total&&n<=total+details.length,isNote=n===total+details.length+1,isInstruction=n>total+details.length+1;
   return rowHeight(n,n===1?26:n===7?32:isInstruction?34:isDetail?30:isNote?42:18)+r.map((v,j)=>{
    if(!v)return "";const ref=String.fromCharCode(65+j)+n;
-   const style=n===1?2:n===7?1:n===total?(j===6?6:7):(isDetail||isNote)&&j===1?3:isInstruction?8:v.t==="f"&&j>=4&&j<=7?5:v.t==="n"&&j<4?4:((n>=8&&n<=last&&j===0)||(n>=2&&n<=6&&j===1))?3:0;
+   const style=v.t==="date"?9:n===1?2:n===7?1:n===total?(j===6?6:7):(isDetail||isNote)&&j===1?3:isInstruction?8:v.t==="f"&&j>=4&&j<=7?5:v.t==="n"&&j<4?4:((n>=8&&n<=last&&j===0)||(n>=2&&n<=6&&j===1))?3:0;
    const cell='<c r="'+ref+'"'+styleAttr(style);
    if(v.t==="f")return cell+'><f>'+xml(v.v)+'</f><v>'+xml(v.cache)+'</v></c>';
+   if(v.t==="date")return cell+'><v>'+v.v+'</v></c>';
    if(v.t==="n")return cell+'><v>'+xml(String(v.v).replace(/^\./,'0.').replace(/\.$/,'').replace(/^0+(?=\d)/,''))+'</v></c>';
    return cell+' t="inlineStr"><is><t xml:space="preserve">'+xml(v.v)+'</t></is></c>';
   }).join("")+'</row>';
  }).join("");
  p["xl/worksheets/sheet1.xml"]='<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="38" customWidth="1"/><col min="2" max="8" width="18" customWidth="1"/><col min="9" max="13" width="18" hidden="1" customWidth="1"/></cols><sheetData>'+data+'</sheetData>'+'<mergeCells count="'+(details.length+4)+'">'+details.map((_,i)=>'<mergeCell ref="B'+(total+1+i)+':H'+(total+1+i)+'"/>').join("")+'<mergeCell ref="B'+(total+details.length+1)+':H'+(total+details.length+1)+'"/>'+[2,3,4].map(offset=>'<mergeCell ref="A'+(total+details.length+offset)+':H'+(total+details.length+offset)+'"/>').join("")+'</mergeCells>'+'<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>';
- workbookStyles(p,d.currency);
+ workbookStyles(p,d.currency,!!landscaping);
  workbookPrintFit(p);workbookLogo(p,d.logo);return zip(p);
 }
 export {wordLogo,workbookLogo,workbookPrintFit,utf8,xml,crc32,zip,makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx};

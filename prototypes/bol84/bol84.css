@@ -1,0 +1,25 @@
+
+.bol-desk,.bol-public{width:min(100%,69rem);margin-inline:auto;padding:clamp(.85rem,3vw,2.5rem);color:#29221e;font:1rem/1.55 system-ui,sans-serif}
+.bol-desk *, .bol-public *{box-sizing:border-box}
+.bol-desk h1,.bol-public h1{font:600 clamp(2.05rem,5vw,4rem)/1.1 Georgia,serif;color:#251e19;letter-spacing:-.02em;margin:.28em 0}
+.bol-desk h2,.bol-public h2,.bol-desk h3{font:600 clamp(1.2rem,2.2vw,1.55rem)/1.2 Georgia,serif;color:#30231b;margin:.65em 0}
+.bol-desk .kicker,.bol-public small{color:#702338;font-weight:700;letter-spacing:.09em}
+.bol-desk section,.bol-desk article,.bol-public section{border-top:1px solid #a59a8b;padding:.8rem 0;min-width:0}
+.bol-desk label{display:grid;gap:.25rem;font-weight:600;font-size:.92rem;min-width:0}
+.bol-desk fieldset{max-width:100%;min-width:0;margin-block:.65rem;border:1px solid #a59a8b;padding:.7rem}
+.bol-desk input,.bol-desk select,.bol-desk button{font:inherit;color:inherit;min-height:2.75rem;padding:.45rem .65rem;max-width:100%;border:1px solid #8a7e70;background:#fffdf8;border-radius:.2rem}
+.bol-desk button{cursor:pointer}.bol-desk button:disabled{opacity:.55}.bol-desk .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14.2rem),1fr));gap:.75rem}
+.bol-desk .actions{display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-end;margin:.75rem 0}
+.bol-desk .card{padding:.7rem;background:#fffcf5;border-left:3px solid #702338;margin:.8rem 0;min-width:0}
+.bol-desk .quiet,.bol-public p{max-width:72ch}
+.bol-desk #report,.bol-desk pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.bol-desk #report{background:#fffdf8;padding:1rem}
+.bol-desk #status,.bol-desk #pairStatus,.bol-desk #storageStatus,.bol-desk a,.bol-public a{color:#702338}
+.bol-desk button:focus-visible,.bol-desk input:focus-visible,.bol-desk select:focus-visible,.bol-desk summary:focus-visible,.bol-public a:focus-visible{outline:3px solid #994358;outline-offset:3px}
+.bol-desk [hidden]{display:none!important}
+.bol-desk #pairedInspector{margin:.9rem 0;padding:.7rem;border:1px solid #a59a8b}
+.bol-public img{width:min(100%,25rem);height:auto;border:1px solid #a59483}
+.bol-public figure{margin:1rem 0}.bol-public .primary{background:#702338;color:white;display:inline-block;padding:.58rem .85rem;font-weight:700}
+@media print{body>.stationery-shell,.bol-desk>*:not(#preview){display:none!important}.bol-desk #preview{border:0}.bol-desk #report{background:#fff}.bol-desk .card{break-inside:avoid}}
+html[data-stationer] #main-content.bol-desk,html[data-stationer] #main-content.bol-public{min-width:0;width:min(calc(100% - 2 * clamp(12px,3vw,26px)),69rem);max-width:69rem;margin-inline:auto;box-sizing:border-box;overflow-wrap:anywhere}
+.bol-desk .actions>*{min-width:0;max-width:100%}

@@ -1,5 +1,9 @@
 import {firstWaveRoutes} from "../src/config/v14-first-wave.mjs";
-import {supportFooter,supportPage,supportPaths} from "../src/public/support-pages.mjs";
+import {normalV15Pairs} from "../src/config/v15-route-pairs.mjs";
+import {buildV15Bol} from "../src/public/build-v15-bol.mjs";
+import {buildV15InvoiceES} from "../src/public/build-v15-invoice-es.mjs";
+import {buildV15ReceiptES} from "../src/public/build-v15-receipt-es.mjs";
+import {supportFooter,spanishSupportFooter,supportPage,supportPaths} from "../src/public/support-pages.mjs";
 import {verifyLibraryIndex} from "./library-search-index.mjs";
 import {assembleA7s} from "./assemble-a7s-ui.mjs";
 import assert from "node:assert/strict";
@@ -91,13 +95,36 @@ try{
   assert.equal(h.split('href="'+workspace+p+'">Open in workspace</a>').length,2,p+" private entry");
   assert.ok((await stat(join(privateStage,p,"index.html"))).isFile(),workspace+p);
  }
+ const v15Public=new Set([...routesForBuild,...additions]),v15Private=new Set([...v15Public].map(path=>workspace+path));
+ for(const entry of normalV15Pairs){
+  assert.match(entry.path,/^\/(?:[a-z0-9-]+\/)+$/);
+  assert.match(entry.workspacePath,/^\/workspace\/(?:[a-z0-9-]+\/)+$/);
+  assert.ok(entry.indexable===false&&!v15Public.has(entry.path),entry.id);
+  v15Public.add(entry.path);v15Private.add(entry.workspacePath);
+  if(entry.id==="P84")await buildV15Bol(stage,entry);
+  else if(entry.id==="P83")await buildV15ReceiptES(stage,entry);
+  else if(entry.id==="P81"||entry.id==="P82")await buildV15InvoiceES(stage,entry);
+  else throw Error("Unimplemented V15 normal route "+entry.id);
+  const html=await read(join(stage,entry.path,"index.html"));
+  assert.match(html,/<meta name="robots" content="noindex,nofollow">/,entry.id);
+  const filterScript='<script src="./p82.js" defer></script>';
+  const publicMarkup=entry.id==="P82"?html.replace(filterScript,""):html;
+  if(entry.id==="P82")assert.equal(html.split(filterScript).length,2,"P82 exact same-origin filter module");
+  assert.doesNotMatch(publicMarkup,/<script\b|<form\b|<iframe\b|\bhreflang=/i,entry.id);
+  const query=entry.editorQuery??"";
+  assert.equal(query,entry.locale==="es-US"?"?lang=es-US":"",entry.id+" explicit locale");
+  assert.ok(html.includes('href="'+entry.workspacePath+query+'"'),entry.id+" private link");
+  const title=entry.title.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  assert.ok(html.includes("<title>"+title+"</title>"),entry.id+" exact title");
+  assert.ok((await stat(join(stage,entry.workspacePath,"index.html"))).isFile(),entry.id+" private workspace");
+ }
  await verifyLibraryIndex(stage);
  await assembleA7s(stage);
  // Public support links are local, not injected into exported documents.
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html")&&!f.startsWith(privateStage+"/"))){
   let h=await read(f);
   h=h.replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/i,"");
-  await writeFile(f,h.replace("</body>",supportFooter()+"</body>"));
+  await writeFile(f,h.replace("</body>",(/<html\b[^>]*\blang="es-US"/.test(h)?spanishSupportFooter():supportFooter())+"</body>"));
  }
  for(const path of supportPaths){
   const dest=join(stage,path);await mkdir(dest,{recursive:true});
@@ -117,5 +144,5 @@ try{
  }
  await rm(output,{recursive:true,force:true});
  await rename(stage,output);
- console.log("Business Document Studio build (indexing off): 70 frozen public/workspace route pairs + "+additions.size+" approved V14 pair(s). Cloudflare Pages static output; deployment not performed.");
+ console.log("Business Document Studio build (indexing off): 70 frozen public/workspace route pairs + "+additions.size+" approved V14 pair(s) + "+normalV15Pairs.length+" implemented V15 route(s); "+v15Public.size+" core public / "+v15Private.size+" distinct core private paths. Deployment not performed.");
 }finally{await rm(scratch,{recursive:true,force:true})}

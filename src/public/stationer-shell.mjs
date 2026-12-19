@@ -7,7 +7,11 @@ export function stationerMasthead(home=false,links=""){
  (links?'<details class="stationer-tools-menu"><summary>More tools</summary><nav aria-label="Document tool links">'+links+'</nav></details>':'')+
  '</header>';
 }
+function spanishMasthead(){
+ return '<header class="stationery-header stationery-shell"><a class="stationery-brand" href="/" aria-label="Inicio de Business Document Studio (inglés)"><span>BDS.</span><strong>Business<br>Document Studio</strong></a><nav aria-label="Navegación principal"><a href="/es/generador-de-facturas/">Facturas</a><a href="/es/plantillas-de-facturas/">Plantillas</a><a href="/es/generador-de-recibos/">Recibos</a><a class="stationery-button" href="/workspace/invoice-generator/?lang=es-US">Crear factura</a></nav></header>';
+}
 export function stationerInnerPage(html,mode){
+ const es=/<html\b[^>]*\blang="es-US"/.test(html);
  const after=html.replace(/<html(?=[\s>])/,'<html data-stationer="'+mode+'"');
  if(mode==="tool"&&after.includes('class="container brandbar"')){
   const old=after.match(/<header><div class="container brandbar">[\s\S]*?<\/header>/)?.[0];
@@ -17,5 +21,5 @@ export function stationerInnerPage(html,mode){
  }
  const skip=/<a class="skip-link" href="#main-content">Skip to main content<\/a>/;
  const inner=after.replace(skip,"");
- return inner.replace(/<body[^>]*>/,body=>body+(inner.includes('id="main-content"')?'<a class="skip-link" href="#main-content">Skip to main content</a>':'')+stationerMasthead());
+ return inner.replace(/<body[^>]*>/,body=>body+(inner.includes('id="main-content"')?'<a class="skip-link" href="#main-content">'+(es?"Saltar al contenido":"Skip to main content")+"</a>":'')+(es?spanishMasthead():stationerMasthead()));
 }

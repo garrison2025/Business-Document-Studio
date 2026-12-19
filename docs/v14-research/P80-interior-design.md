@@ -1,0 +1,10 @@
+# P80 — Interior design invoice
+
+Evidence date: 2026-12-19. Plan §24.1 and §24.3 specify the route and R80. The owner supplied Semrush KD 9 and CPC USD 11.21 for “interior design invoice”; traffic, search volume, referrals and competitor counts were not supplied here.
+
+- [Houzz Pro's interior design billing](https://pro.houzz.com/for-pros/software-interior-designer-billing-invoicing) separates billing by project phase or item; [its workflow documentation](https://pro.houzz.com/pro-help/r/recommended-document-flow) separates client invoice from outgoing purchases.
+- [Design Manager: reimbursable expense](https://help.designmanager.com/en/articles/9307396-how-to-enter-a-reimbursable-charge-or-expense) separates an expensed purchase from the subsequent client invoice; [time billing](https://help.designmanager.com/en/articles/9441278-time-billing) documents a separate client-billable time line.
+- P80 keeps a single small local job: show project/space, design phase, billing milestone, any purchase evidence reference, and different categories for an agreed stage fee, reimbursement for a studio-paid purchase, additional hours, and an agreed procurement service. It does not infer contract completion, determine taxes, place supplier orders, or treat a reimbursable cost as cash already collected. No receipt upload; the user can retain evidence separately.
+- Unlike P30 graphic design (asset deliverables), P80 is organized around physical spaces, stage handoffs and actual reimbursable purchases. Unlike an estimate this is a billing draft, not a proposal.
+- Original example and explanatory diagram: Orchard reading room, $500 stage fee + $120 actually advanced by the studio + 2 h × $90 = $800 before tax. Example only; not a price benchmark, payment confirmation, or a construction drawing.
+- Release boundary: no indexing or marketing metrics claimed. A local browser test is not a physical-device or installed Microsoft Office check; older builds without profile P80 cannot be represented as understanding P80 records.

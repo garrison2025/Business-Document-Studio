@@ -1,3 +1,4 @@
+import {commercialGoodsDetails} from "./commercial-invoice.mjs";
 import {logoData} from "./document-logo.mjs";
 import {checkDepositEdit} from "./advance-payment.mjs";
 import {quoteLocked,assertQuoteConversion} from "./quote-lifecycle.mjs";
@@ -19,6 +20,7 @@ function canonicalIndustry(input){
   const line=Object.fromEntries(Object.entries({category:64,description:500,quantity:25,price:25,taxRate:25}).map(([k,n])=>[k,val(x?.[k],n)]));
   if(!p.charges.some(c=>c[0]===line.category))throw Error("Invalid industry category");
   if(route.industry==="staffing-agency"&&x.workerCode!==undefined)line.workerCode=val(x.workerCode,32);
+  if(route.industry==="commercial-invoice")Object.assign(line,commercialGoodsDetails(x));
   if(x.lineDiscount!==undefined&&x.lineDiscount!=="0")line.lineDiscount=val(x.lineDiscount,25);
   line.source=val(x.source||"manual",20);
   if(!["manual","profile","roof-area"].includes(line.source))throw Error("Invalid quantity source");

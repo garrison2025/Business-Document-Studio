@@ -1,3 +1,11 @@
+import {validateEventPlannerInvoice,eventPlannerInvoiceItems,eventPlannerInvoiceNotice} from "./event-planner-invoice.mjs";
+import {pressureWashingChargeDescription,validatePressureWashingInvoice} from "./pressure-washing-invoice.mjs";
+import {validateInteriorDesignBilling,interiorDesignChargeDescription,interiorDesignBillingNotice} from "./interior-design-invoice.mjs";
+import {validateVeterinaryInvoice,veterinaryInvoiceItems,veterinaryBillingNotice} from "./veterinary-invoice.mjs";
+import {computerRepairChargeDescription,validateComputerRepairBilling} from "./computer-repair-invoice.mjs";
+import {commercialGoodsDetails,commercialInvoiceItems,commercialInvoiceNotice,commercialInvoiceText,validateCommercialInvoice} from "./commercial-invoice.mjs";
+import {lawFirmChargeDescription,validateLawFirmBilling} from "./law-firm-invoice.mjs";
+import {bookkeeperChargeDescription,validateBookkeeperBilling} from "./bookkeeper-invoice.mjs";
 import {invoice,progress,dueDate} from "./calculations.mjs";
 import {profiles,industryRoutes} from "./industry-config.mjs";
 import {propertyManagementChargeDescription,validatePropertyManagementBilling} from "./property-management-invoice.mjs";
@@ -24,9 +32,14 @@ function compileIndustry(d){
  if(!Object.hasOwn(currencyDP,d.currency))throw Error("Unsupported currency");
  const dp=currencyDP[d.currency],date=dueDate({date:d.date,net_days:0}),target=dueDate({date:d.target,net_days:0});if(target<date)throw Error("Due date or validity cannot precede issue date.");
  const fields={};for(const [key,label,type] of profile.fields){const v=text(d.fields?.[key]??"",500);if(v&&type==="date")dueDate({date:v,net_days:0});if(v&&(type==="number"||type==="percent")){const n=units(v);if(type==="percent"&&n>100000000n)throw Error(label+" cannot exceed 100%.");}fields[key]=v}
+ if(route.industry==="commercial-invoice")fields.incoterms=commercialInvoiceText(d.fields?.incoterms,500,"agreed Incoterms text");
  if(fields.start&&fields.end&&fields.end<fields.start)throw Error("End date cannot precede start date.");
  if(route.industry==="staffing-agency")checkStaffingFields(fields);
  if(route.industry==="property-management")validatePropertyManagementBilling(fields);
+ if(route.industry==="bookkeeper")validateBookkeeperBilling(fields);
+ if(route.industry==="computer-repair")validateComputerRepairBilling(fields);
+ if(route.industry==="veterinarian")validateVeterinaryInvoice(fields,date);
+ if(route.industry==="event-planner")validateEventPlannerInvoice(fields);
  const scope=text(d.scope??"",5000,kind!=="invoice");
  const base={path:d.path,kind,industry:route.industry,title:profile.name+" "+kind,number:text(d.number,64,true),business:text(d.business,160,true),customer:text(d.customer,160,true),date,target,currency:d.currency,fields,scope,status:kind==="quote"?"proposed":kind==="estimate"?"estimated":"draft",notes:text(d.notes??"",5000)};
  let lines=[],progressResult=null;
@@ -41,18 +54,22 @@ function compileIndustry(d){
    const spec=profile.charges.find(c=>c[0]===l.category);if(!spec)throw Error("Invalid industry charge.");
    let q=l.quantity;if(l.source==="roof-area"){if(route.industry!=="roofing"||l.category!=="material")throw Error("Invalid roof quantity source");q=roofArea(fields.area,fields.waste||"0");}else if(l.source==="profile")q=derivedQuantity(profile,l.category,fields);else if(l.source&&l.source!=="manual")throw Error("Invalid quantity source");
    if(units(q)<=0n)throw Error("Quantity must be positive.");
-   return {description:text(l.description,500,true),...(route.industry==="staffing-agency"?{workerCode:staffingWorkerCode(l.category,l.workerCode)}:{}),quantity:q,price:l.price,taxRate:l.taxRate,...(l.lineDiscount!==undefined?{lineDiscount:l.lineDiscount}:{}),category:l.category,unit:spec[2],source:l.source||"manual"};
+   return {description:text(l.description,500,true),...(route.industry==="staffing-agency"?{workerCode:staffingWorkerCode(l.category,l.workerCode)}:{}),...(route.industry==="commercial-invoice"?commercialGoodsDetails(l):{}),quantity:q,price:l.price,taxRate:l.taxRate,...(l.lineDiscount!==undefined?{lineDiscount:l.lineDiscount}:{}),category:l.category,unit:spec[2],source:l.source||"manual"};
   });
  }
  if(route.industry==="staffing-agency")checkStaffingLines(lines);
+ if(route.industry==="law-firm")validateLawFirmBilling(fields,lines);
+ if(route.industry==="commercial-invoice")validateCommercialInvoice(fields,lines);
+ if(route.industry==="pressure-washing-invoice")validatePressureWashingInvoice(fields,date,lines);
+ if(route.industry==="interior-design")validateInteriorDesignBilling(fields,lines);
  const totals=invoice({lines,discount:d.mode==="progress"?"0":d.discount,shipping:"0",shipping_rate:"0",inclusive:d.inclusive,dp,details:true});
  const gross=totals.gross;
  return {...base,lines:lines.map((l,i)=>({...l,gross:gross[i],discountAmount:totals.line_discounts[i]})),totals,progress:progressResult,discount:d.mode==="progress"?"0":d.discount,inclusive:d.inclusive,notice:kind==="invoice"?"Draft billing document. No payment recorded.":kind==="estimate"?"Estimate only; amounts may change. Not an invoice.":"Proposed quotation; no acceptance or payment is implied."};
 }
 function industryRows(d){
- const p=profiles[d.industry];const rows=[["Document",d.title],["Number",d.number],["From",d.business],["To",d.customer],["Date",d.date],[d.kind==="invoice"?"Due date":"Valid until",d.target],["Currency",d.currency],["Status",d.status],...p.fields.filter(([k])=>d.fields[k]).map(([k,l])=>[l,d.fields[k]])];
+ const p=profiles[d.industry];const rows=[["Document",d.title],["Number",d.number],["From",d.business],["To",d.customer],["Date",d.date],[d.kind==="invoice"?"Due date":"Valid until",d.target],["Currency",d.currency],["Status",d.status],...p.fields.filter(([k])=>d.fields[k]&&!(d.industry==="computer-repair"&&k==="warrantyConfirmed")).map(([k,l])=>[l,d.fields[k]])];
  if(d.scope)rows.push([d.kind==="estimate"?"Assumptions / exclusions":"Scope / terms",d.scope]);
  if(d.progress)for(const [k,l] of [["prior_gross","Prior gross billing"],["cumulative_gross","Cumulative gross billing"],["gross","Current gross billing"],["prior_held","Prior held retention"],["new_retainage","New retainage"],["retention_released","Retention released"],["held","Remaining retainage"],["net","Current net billing"]])rows.push([l,d.progress[k]]);
- const hasDiscount=d.lines.some(l=>Number(l.discountAmount)>0),staffing=d.industry==="staffing-agency";return {rows,items:[["Item / charge",...(staffing?["Worker code"]:[]),"Qty","Unit","Unit price","Tax %","Gross",...(hasDiscount?["Line discount"]:[])],...d.lines.map(l=>[d.industry==="property-management"?propertyManagementChargeDescription(l):l.description,...(staffing?[l.workerCode]:[]),l.quantity,l.unit,l.price,l.taxRate,l.gross,...(hasDiscount?[l.discountAmount]:[])])],totals:[["Subtotal",d.totals.subtotal],...(hasDiscount?[["Line discounts",d.totals.line_discount_total]]:[]),["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
+ const hasDiscount=d.lines.some(l=>Number(l.discountAmount)>0),staffing=d.industry==="staffing-agency";return {rows,items:d.industry==="veterinarian"?veterinaryInvoiceItems(d.lines,hasDiscount):d.industry==="commercial-invoice"?commercialInvoiceItems(d.lines,hasDiscount):d.industry==="event-planner"?eventPlannerInvoiceItems(d.lines,hasDiscount):[["Item / charge",...(staffing?["Worker code"]:[]),"Qty","Unit","Unit price","Tax %","Gross",...(hasDiscount?["Line discount"]:[])],...d.lines.map(l=>[d.industry==="property-management"?propertyManagementChargeDescription(l):d.industry==="bookkeeper"?bookkeeperChargeDescription(l):d.industry==="law-firm"?lawFirmChargeDescription(l):d.industry==="computer-repair"?computerRepairChargeDescription(l):d.industry==="pressure-washing-invoice"?pressureWashingChargeDescription(l):d.industry==="interior-design"?interiorDesignChargeDescription(l):l.description,...(staffing?[l.workerCode]:[]),l.quantity,l.unit,l.price,l.taxRate,l.gross,...(hasDiscount?[l.discountAmount]:[])])],totals:[["Subtotal",d.totals.subtotal],...(hasDiscount?[["Line discounts",d.totals.line_discount_total]]:[]),["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.industry==="veterinarian"?d.notice+" "+veterinaryBillingNotice:d.industry==="commercial-invoice"?d.notice+" "+commercialInvoiceNotice:d.industry==="event-planner"?d.notice+" "+eventPlannerInvoiceNotice:d.industry==="interior-design"?d.notice+" "+interiorDesignBillingNotice:d.notice,...((d.industry==="bookkeeper"||d.industry==="interior-design")&&p.xlsxWrapDescriptions===true?{xlsxWrapDescriptions:true}:{})};
 }
 export {compileIndustry,industryRows,roofArea,derivedQuantity};

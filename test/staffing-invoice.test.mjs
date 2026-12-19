@@ -12,7 +12,7 @@ const d={path:staffingRoute.path,mode:"items",number:"QA-STA-001",business:"Exam
  {category:"agreed-premium-hours",description:"Premium hours",workerCode:"W-02",quantity:"2.25",price:"63.60",taxRate:"0"}
 ]};
 
-test("V14 staffing is an explicit additive pair, separate from frozen scope",async()=>{
+test("V15 first-wave invoices are explicit additions, separate from frozen scope",async()=>{
  const old=JSON.parse(await readFile(new URL("../src/config/routes.json",import.meta.url),"utf8"));
  assert.equal(old.length,70);
  assert.equal(frozenIndustryRoutes.length,49);
@@ -20,7 +20,7 @@ test("V14 staffing is an explicit additive pair, separate from frozen scope",asy
  assert.deepEqual(industryRoutes.slice(49).map(r=>r.path),firstWaveRoutes.map(r=>r.path));
  assert.ok(industryRoutes.includes(staffingRoute));
  assert.deepEqual(firstWaveRoutes.map(r=>[r.id,r.path,r.indexable]),[
-  ["P71","/invoice/staffing-agency/",false],["P72","/invoice/property-management/",false]
+  ["P71","/invoice/staffing-agency/",false],["P72","/invoice/property-management/",false],["P73","/invoice/bookkeeper/",false],["P74","/invoice/law-firm/",false],["P75","/invoice/commercial-invoice/",false],["P76","/invoice/veterinarian/",false],["P77","/invoice/computer-repair/",false],["P78","/invoice/event-planner/",false],["P79","/invoice/pressure-washing/",false],["P80","/invoice/interior-design/",false]
  ]);
  assert.ok(firstWaveRoutes.every(r=>!old.some(route=>route.path===r.path)));
 });

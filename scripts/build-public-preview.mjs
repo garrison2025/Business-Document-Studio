@@ -1,3 +1,11 @@
+import {buildEventPlannerInvoicePages} from "../src/public/event-planner-invoice-page.mjs";
+import {buildPressureWashingInvoicePages} from "../src/public/pressure-washing-invoice-page.mjs";
+import {buildInteriorDesignPages} from "../src/public/interior-design-invoice-page.mjs";
+import {buildVeterinaryInvoicePages} from "../src/public/veterinary-invoice-page.mjs";
+import {buildComputerRepairPages} from "../src/public/computer-repair-invoice-page.mjs";
+import {buildCommercialInvoicePages} from "../src/public/commercial-invoice-page.mjs";
+import {buildLawFirmPages} from "../src/public/law-firm-invoice-page.mjs";
+import {buildBookkeeperPages} from "../src/public/bookkeeper-invoice-page.mjs";
 import {buildPropertyManagementPages} from "../src/public/property-management-invoice-page.mjs";
 import {buildStaffingPages} from "../src/public/staffing-invoice-page.mjs";
 import {featuredTemplates} from "../src/public/template-catalog-html.mjs";
@@ -18,6 +26,7 @@ import {readFile,writeFile,mkdir,copyFile,rm} from "node:fs/promises";
 import {resolve,join} from "node:path";
 import {profiles,industryRoutes} from "../src/core/industry-config.mjs";
 import {priorityContent,priorityDocument} from "../src/config/priority-content.mjs";
+import {scopedIndustryGuidance} from "../src/config/industry-content.mjs";
 import {structuredDocx} from "../src/preview/structured-export.mjs";
 import {makeBlankInvoicePdf} from "../src/preview/pdf.mjs";
 import {corePages,industryGuidance} from "../src/config/page-content.mjs";
@@ -29,7 +38,7 @@ const origin=privateURL.origin;
 const esc=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const group=r=>r.path.startsWith("/invoice-templates")?"Templates":r.path.startsWith("/invoice/")?"Industry invoices":r.path.startsWith("/estimate/")?"Industry estimates":r.path.startsWith("/quote/")?"Industry quotes":r.path.includes("calculator")?"Calculators":"Business documents";
 const groups=["Business documents","Industry invoices","Industry estimates","Industry quotes","Templates","Calculators"];
-function describe(r){const x=industryRoutes.find(i=>i.path===r.path);if(x){const p=profiles[x.industry];const kind=x.kind;return {name:p.name+" "+kind,source:"industry.html",preset:r.path,description:focusedIndustryContent[r.path]?.description||intentContent[r.path]?.description||"Create "+kind+" documents for "+p.name.toLowerCase()+" work with "+p.fields.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+". Itemize "+p.charges.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+".",guide:industryGuidance[x.industry],fields:p.fields.map(a=>a[1]),charges:p.charges.map(a=>a[1]+" ("+a[2]+")"),notice:kind==="invoice"?"Draft invoice; no payment is recorded.":kind==="estimate"?"Estimate only; state assumptions and exclusions.":"Proposed quotation; customer acceptance is not recorded."};}const a=corePages[r.path];if(!a)throw Error("Missing page content "+r.path);return {name:a[0],source:a[1],preset:a[2],description:a[3],guide:a[4],fields:[],charges:[],notice:"Development preview; verify the document before use."};}
+function describe(r){const x=industryRoutes.find(i=>i.path===r.path);if(x){const p=profiles[x.industry];const kind=x.kind;return {name:p.name+" "+kind,source:"industry.html",preset:r.path,description:focusedIndustryContent[r.path]?.description||intentContent[r.path]?.description||"Create "+kind+" documents for "+p.name.toLowerCase()+" work with "+p.fields.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+". Itemize "+p.charges.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+".",guide:scopedIndustryGuidance[r.path]??industryGuidance[x.industry],fields:p.fields.map(a=>a[1]),charges:p.charges.map(a=>a[1]+" ("+a[2]+")"),notice:kind==="invoice"?"Draft invoice; no payment is recorded.":kind==="estimate"?"Estimate only; state assumptions and exclusions.":"Proposed quotation; customer acceptance is not recorded."};}const a=corePages[r.path];if(!a)throw Error("Missing page content "+r.path);return {name:a[0],source:a[1],preset:a[2],description:a[3],guide:a[4],fields:[],charges:[],notice:"Development preview; verify the document before use."};}
 const pages=routes.map(r=>({...r,...describe(r),group:group(r)}));
 if(pages.length!==70||new Set(pages.map(x=>x.path)).size!==70)throw Error("Invalid frozen route count");
 const groupId=g=>g.toLowerCase().replaceAll(" ","-");
@@ -143,5 +152,13 @@ for(const p of pages){
 }
 await buildStaffingPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
 await buildPropertyManagementPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildBookkeeperPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildLawFirmPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildCommercialInvoicePages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildVeterinaryInvoicePages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildComputerRepairPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildEventPlannerInvoicePages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildPressureWashingInvoicePages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildInteriorDesignPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
 await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path],taskContent:!!taskContent[p.path]})),null,2));
 console.log("Built "+pages.length+" separate public and private preview routes. All non-indexable.");
