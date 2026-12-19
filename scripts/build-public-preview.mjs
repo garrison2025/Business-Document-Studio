@@ -1,3 +1,13 @@
+import {buildEventPlannerInvoicePages} from "../src/public/event-planner-invoice-page.mjs";
+import {buildPressureWashingInvoicePages} from "../src/public/pressure-washing-invoice-page.mjs";
+import {buildInteriorDesignPages} from "../src/public/interior-design-invoice-page.mjs";
+import {buildVeterinaryInvoicePages} from "../src/public/veterinary-invoice-page.mjs";
+import {buildComputerRepairPages} from "../src/public/computer-repair-invoice-page.mjs";
+import {buildCommercialInvoicePages} from "../src/public/commercial-invoice-page.mjs";
+import {buildLawFirmPages} from "../src/public/law-firm-invoice-page.mjs";
+import {buildBookkeeperPages} from "../src/public/bookkeeper-invoice-page.mjs";
+import {buildPropertyManagementPages} from "../src/public/property-management-invoice-page.mjs";
+import {buildStaffingPages} from "../src/public/staffing-invoice-page.mjs";
 import {featuredTemplates} from "../src/public/template-catalog-html.mjs";
 import {intentContent,specialistExample} from "../src/config/intent-content.mjs";
 import {plannedLinks} from "../src/config/planned-links.mjs";
@@ -140,5 +150,15 @@ for(const p of pages){
   await writeFile(dir+"/index.html",h);
  }
 }
+await buildStaffingPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildPropertyManagementPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildBookkeeperPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildLawFirmPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildCommercialInvoicePages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildVeterinaryInvoicePages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildComputerRepairPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildEventPlannerInvoicePages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildPressureWashingInvoicePages({publicRoot:root,privateRoot:priv,origin,shell,esc});
+await buildInteriorDesignPages({publicRoot:root,privateRoot:priv,origin,shell,esc});
 await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path],taskContent:!!taskContent[p.path]})),null,2));
 console.log("Built "+pages.length+" separate public and private preview routes. All non-indexable.");

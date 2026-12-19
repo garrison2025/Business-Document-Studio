@@ -19,16 +19,29 @@ import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
 import {invoice,dueDate} from "./core/calculations.mjs";
 import {makeDocx,makeXlsx,formulaCompatible,makeFormulaXlsx} from "./exports.mjs";
+let invoiceLocale=null;
+if(window.isSecureContext&&location.pathname==="/workspace/invoice-generator/"){
+ const q=new URLSearchParams(location.search);
+ if(q.getAll("lang").length===1&&q.get("lang")==="es-US"){
+  const {invoiceRoute,mountInvoiceInterface}=await import("./invoice-interface-locale.mjs");
+  const route=invoiceRoute(location,window.isSecureContext);
+  if(route)invoiceLocale=mountInvoiceInterface(route);
+ }
+}
+const t=value=>invoiceLocale?.translate(value)??value;
+const fileT=value=>invoiceLocale?.outputText(value)??value;
+const fileDate=value=>invoiceLocale?.fileDate(value)??value;
+const ask=value=>window.confirm(t(value));
 const $=id=>document.getElementById(id), ids=["kind","currency","style","business","customer","number","issueDate","dueDate","discount","shipping","shippingRate","notes"];
 // The same optional panel is mounted in the legacy and Stationer editors.
 const detailPanel=document.createElement("details");detailPanel.className="wide document-details";
-const detailSummary=document.createElement("summary");detailSummary.textContent="Addresses, contacts & purchase order (optional)";detailPanel.append(detailSummary);
+const detailSummary=document.createElement("summary");detailSummary.textContent=t("Addresses, contacts & purchase order (optional)");detailPanel.append(detailSummary);
 const detailGrid=document.createElement("div");detailGrid.className="fields";
 for(const [key,label,max] of detailFields){
  const wrapper=document.createElement("label"),input=document.createElement("input");
- wrapper.textContent=label;input.id=key;input.maxLength=max;input.autocomplete="off";wrapper.append(input);detailGrid.append(wrapper);
+ wrapper.textContent=t(label);input.id=key;input.maxLength=max;input.autocomplete="off";wrapper.append(input);detailGrid.append(wrapper);
 }
-const detailHint=document.createElement("p");detailHint.className="tiny muted";detailHint.textContent="Saved with this document and its exports. The invoice tracker stores names and payment totals; save the full document in the library to retain these details.";detailPanel.append(detailGrid,detailHint);$("business").closest(".fields").append(detailPanel);
+const detailHint=document.createElement("p");detailHint.className="tiny muted";detailHint.textContent=t("Saved with this document and its exports. The invoice tracker stores names and payment totals; save the full document in the library to retain these details.");detailPanel.append(detailGrid,detailHint);$("business").closest(".fields").append(detailPanel);
 for(const [anchor,id] of [["pvBusiness","pvBusinessDetails"],["pvCustomer","pvCustomerDetails"],["pvNumber","pvPurchaseOrder"]]){
  const node=document.createElement("span");node.id=id;node.className="paper-party-detail";node.hidden=true;$(anchor).after(node);
 }
@@ -39,14 +52,14 @@ let logo,logoRevision=0;
 let proposalSource = null;
 let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null,autoSaveInterruptedId=null,quickBusy=false;
 const manualSave=createManualSaveGuard();
-const status=s=>$("status").textContent=s, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
-function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
+const status=s=>$("status").textContent=t(s), precision=c=>c==="JPY"?0:c==="KWD"?3:2;
+function field(label,key,value){const l=document.createElement("label");l.textContent=t(label);const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
 function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
  if($("items").children.length>=1000)return;const r=document.createElement("div");r.className="item";
  for(const [label,k] of [["Description","description"],["Qty","quantity"],["Rate","price"],["Tax %","taxRate"]])r.append(field(label,k,d[k]));
- const label=document.createElement("label");label.textContent="Line discount type";const mode=document.createElement("select");mode.dataset.discountMode="1";for(const [v,t] of [["none","None"],["amount","Amount"],["percent","Percent"]])mode.append(new Option(t,v));mode.value=d.discountPercent!==undefined?"percent":d.lineDiscount!==undefined?"amount":"none";label.append(mode);r.append(label);
- const dl=document.createElement("label");dl.textContent="Line discount value";const value=document.createElement("input");value.dataset.discountValue="1";value.inputMode="decimal";value.maxLength=25;value.value=d.discountPercent??d.lineDiscount??"0";dl.append(value);r.append(dl);
- mode.onchange=()=>{value.value="0";render()};const b=document.createElement("button");b.type="button";b.textContent="×";b.setAttribute("aria-label","Remove line item");b.onclick=e=>{
+ const label=document.createElement("label");label.textContent=t("Line discount type");const mode=document.createElement("select");mode.dataset.discountMode="1";for(const [v,t] of [["none","None"],["amount","Amount"],["percent","Percent"]])mode.append(new Option(invoiceLocale?.translate(t)??t,v));mode.value=d.discountPercent!==undefined?"percent":d.lineDiscount!==undefined?"amount":"none";label.append(mode);r.append(label);
+ const dl=document.createElement("label");dl.textContent=t("Line discount value");const value=document.createElement("input");value.dataset.discountValue="1";value.inputMode="decimal";value.maxLength=25;value.value=d.discountPercent??d.lineDiscount??"0";dl.append(value);r.append(dl);
+ mode.onchange=()=>{value.value="0";render()};const b=document.createElement("button");b.type="button";b.textContent="×";b.setAttribute("aria-label",t("Remove line item"));b.onclick=e=>{
   const restoreFocus=e.detail===0&&document.activeElement===b;
   const adjacent=r.nextElementSibling||r.previousElementSibling;
   const items=$("items");
@@ -83,11 +96,11 @@ function calc(d){cleanDetails(d);if(!["invoice","estimate","quote"].includes(d.k
 const deskKinds={invoice:["Create an invoice","INV-001"],estimate:["Create an estimate","EST-001"],quote:["Create a quote","QUO-001"]};
 function syncDeskKind(kind){
  const title=$("desk-kind-title"),labels=deskKinds[kind];if(!title||!labels)return;
- const [heading,hint]=labels,crumb=$("desk-kind-crumb"),link=$("desk-return-tool");
+ const [rawHeading,hint]=labels,heading=t(rawHeading),crumb=$("desk-kind-crumb"),link=$("desk-return-tool"),nextCrumb=t("WORKSPACE /")+" "+t(kind.toUpperCase());
  if(title.textContent!==heading)title.textContent=heading;
- if(crumb.textContent!=="WORKSPACE / "+kind.toUpperCase())crumb.textContent="WORKSPACE / "+kind.toUpperCase();
+ if(crumb.textContent!==nextCrumb)crumb.textContent=nextCrumb;
  $("number").placeholder=hint;
- link.setAttribute("href","/"+kind+"-generator/");link.hidden=false;
+ link.setAttribute("href",invoiceLocale&&kind==="invoice"?"/es/generador-de-facturas/":"/"+kind+"-generator/");link.hidden=false;
  for(const item of document.querySelectorAll("[data-desk-kind]")){
   if(item.dataset.deskKind===kind)item.setAttribute("aria-current",item.pathname===location.pathname?"page":"true");
   else item.removeAttribute("aria-current");
@@ -96,15 +109,15 @@ function syncDeskKind(kind){
 function syncStyleOptions(kind, requested=$("style").value){
  const menu=$("style"),choices=stylesForDocument(kind);
  if(menu.dataset.kind!==kind){
-  menu.replaceChildren(...choices.map(({name,id})=>new Option(name,id)));
+  menu.replaceChildren(...choices.map(({name,id})=>new Option(t(name),id)));
   menu.dataset.kind=kind;
  }
  menu.value=isDocumentStyle(kind,requested)?requested:"classic";
 }
 function render(){syncStyleOptions($("kind").value);const d=current=read(),img=$("pvLogo");syncDeskKind(d.kind);img.hidden=!logo;if(logo){const url="data:image/png;base64,"+logo;if(img.getAttribute("src")!==url)img.src=url}else img.removeAttribute("src");const paper=$("paper");paper.className="paper "+d.style;
- if(d.kind==="invoice"&&isAdvancedStyle(d.style))paper.dataset.invoiceDesign=d.style;else delete paper.dataset.invoiceDesign;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;for(const [id,v] of [["pvBusinessDetails",[d.businessAddress,d.businessContact].filter(Boolean).join("\n")],["pvCustomerDetails",[d.customerAddress,d.customerContact].filter(Boolean).join("\n")],["pvPurchaseOrder",d.purchaseOrderNumber?"PO / ref: "+d.purchaseOrderNumber:""]]){$(id).textContent=v;$(id).hidden=!v;}$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [(l.description||"Item")+(l.discountPercent!==undefined||l.lineDiscount!==undefined?" · discount "+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+" ("+snapshot.line_discounts[i]+")":""),l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Line discounts",snapshot.line_discount_total],["Document discount",snapshot.document_discount],["Shipping",snapshot.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=monetaryInputMessage(d,e)}for(const id of ["print","pdf","docx","xlsx","documentZip"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo;$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||!formulaCompatible(d);$("xlsxFormula").title=d.lines.some(l=>l.lineDiscount!==undefined||l.discountPercent!==undefined)?"Line discounts: use Excel snapshot. Editable formulas do not support this mode.":"Editable formulas with allocated document discount; numeric range limits apply.";$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;updateDocumentControls();scheduleAutosave()}
+ if(d.kind==="invoice"&&isAdvancedStyle(d.style))paper.dataset.invoiceDesign=d.style;else delete paper.dataset.invoiceDesign;for(const [id,v] of [["pvKind",fileT(d.kind.toUpperCase())],["pvBusiness",d.business||(invoiceLocale?(invoiceLocale.settings().outputLocale==="es-US"?"Tu negocio":"Your business"):"Your business")],["pvCustomer",d.customer||(invoiceLocale?(invoiceLocale.settings().outputLocale==="es-US"?"Nombre del cliente":"Customer name"):"Customer name")],["pvNumber",d.number],["pvDate",fileDate(d.issueDate)+" · "+fileDate(d.dueDate)],["pvNotes",d.notes],["dueLabel",t(d.kind==="invoice"?"Due date":"Valid until")]])$(id).textContent=v;for(const [id,v] of [["pvBusinessDetails",[d.businessAddress,d.businessContact].filter(Boolean).join("\n")],["pvCustomerDetails",[d.customerAddress,d.customerContact].filter(Boolean).join("\n")],["pvPurchaseOrder",d.purchaseOrderNumber?(invoiceLocale?.settings().outputLocale==="es-US"?"OC / ref: ":"PO / ref: ")+d.purchaseOrderNumber:""]]){$(id).textContent=v;$(id).hidden=!v;}$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [(l.description||fileT("Item"))+(l.discountPercent!==undefined||l.lineDiscount!==undefined?" · "+fileT("discount")+" "+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+" ("+snapshot.line_discounts[i]+")":""),l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Line discounts",snapshot.line_discount_total],["Document discount",snapshot.document_discount],["Shipping",snapshot.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=fileT(label);dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=t(monetaryInputMessage(d,e))}for(const id of ["print","pdf","docx","xlsx","documentZip"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo;$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||!formulaCompatible(d);$("xlsxFormula").title=t(d.lines.some(l=>l.lineDiscount!==undefined||l.discountPercent!==undefined)?"Line discounts: use Excel snapshot. Editable formulas do not support this mode.":"Editable formulas with allocated document discount; numeric range limits apply.");$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;updateDocumentControls();scheduleAutosave()}
 function blank(){return {kind:"invoice",currency:"USD",style:"classic",business:"",customer:"",number:"",issueDate:today(),dueDate:dueDate({date:today(),net_days:30}),discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"",quantity:"1",price:"0",taxRate:"0"}]}}
-function apply(d){manualSave.clear();logoRevision++;logo=d.logo;$("documentLogo").value="";$("logoStatus").textContent="";for(const id of ids)if(id!=="style")$(id).value=d[id]??"";detailPanel.open=detailFields.some(([key])=>d[key]);syncStyleOptions(d.kind,d.style);$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
+function apply(d){manualSave.clear();logoRevision++;logo=d.logo;$("documentLogo").value="";$("logoStatus").textContent="";for(const id of ids)if(id!=="style")$(id).value=d[id]??"";detailPanel.open=detailFields.some(([key])=>d[key]);syncStyleOptions(d.kind,d.style);$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=t(example?"Clear example":"Load example");$("items").replaceChildren();d.lines.forEach(addLine);render()}
 function validate(d){return cleanDocument(d)}
 async function store(mode,fn){const conn=await openWorkspace();try{return await new Promise((resolve,reject)=>{const tx=conn.transaction("workspace",mode),req=fn(tx.objectStore("workspace"));tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error||Error("Transaction aborted"));tx.onerror=()=>reject(tx.error||Error("Storage failed"))})}finally{conn.close()}}
 const quickRaceMessage="The saved quick draft changed in another tab or was restored from backup. Your current form was not changed. To keep your edits separately, use Save in the document library. To reload the shared draft, use Restore.";
@@ -133,9 +146,9 @@ async function withQuickAction(label,fn){
  quickBusy=true;
  try{await fn()}catch(e){status(label+" failed: "+e.message)}finally{quickBusy=false}
 }
-function ready(){render();if(!snapshot||example||activeDocument?.voidInfo)return false;if(!current.business.trim()||!current.customer.trim()||!current.number.trim()||current.lines.some(l=>!l.description.trim())){const alert=$("error");alert.textContent="Enter both parties, a document number and every line description.";alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"});return false}return true}
+function ready(){render();if(!snapshot||example||activeDocument?.voidInfo)return false;if(!current.business.trim()||!current.customer.trim()||!current.number.trim()||current.lines.some(l=>!l.description.trim())){const alert=$("error");alert.textContent=t("Enter both parties, a document number and every line description.");alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"});return false}return true}
 function download(bytes,type,ext){const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement("a");a.href=url;a.download=(current.number.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,60)||"document")+"."+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);status("File generated locally. Check your downloads.")}
-$("sample").onclick=()=>{if(activeDocument){status("Start a new document before loading an example.");return}if(example){apply(blank());return}if((current.business||current.customer||current.lines.some(l=>l.description))&&!confirm("Replace the current form with an example? The saved draft will not change."))return;apply({...blank(),example:true,style:"modern",business:"Northstar Services (example)",customer:"Example customer",number:"EXAMPLE-001",notes:"Illustrative example only.",lines:[{description:"Labor",quantity:"4",price:"80",taxRate:"0"},{description:"Materials",quantity:"1",price:"125",taxRate:"8"}]})};
+$("sample").onclick=()=>{if(activeDocument){status("Start a new document before loading an example.");return}if(example){apply(blank());return}if((current.business||current.customer||current.lines.some(l=>l.description))&&!ask("Replace the current form with an example? The saved draft will not change."))return;apply({...blank(),example:true,style:"modern",business:"Northstar Services (example)",customer:"Example customer",number:"EXAMPLE-001",notes:"Illustrative example only.",lines:[{description:"Labor",quantity:"4",price:"80",taxRate:"0"},{description:"Materials",quantity:"1",price:"125",taxRate:"8"}]})};
 $("add").onclick=()=>{addLine();render()};document.addEventListener("input",e=>{if(e.target.matches("input,textarea,select"))render()});document.addEventListener("change",e=>{if(e.target.matches("select,input[type=checkbox]"))render()});$("theme").onclick=async()=>{
  if(themeBusy||documentBusy)return;
  const previous=document.body.classList.contains("dark")?"dark":"light",next=previous==="dark"?"light":"dark";
@@ -152,7 +165,7 @@ $("save").onclick=()=>withQuickAction("Save",async()=>{
   if(expected!==undefined&&expected?.kind!==d.kind){
    // Ensure the warning names the current shared draft, not a stale tab's observation.
    if(!sameQuickDraft(await store("readonly",s=>s.get("current")),expected))throw Error(quickRaceMessage);
-   if(!confirm("Replace the shared "+quickLabel(expected)+" with this "+d.kind+"? To keep both documents, cancel and use Save in the document library."))return;
+   if(!ask("Replace the shared "+quickLabel(expected)+" with this "+d.kind+"? To keep both documents, cancel and use Save in the document library."))return;
   }
   const saved=await mutateQuickDraft(expected,d);
   rememberQuickDraft(saved);status("Draft saved on this device.");return saved;
@@ -164,7 +177,7 @@ $("restore").onclick=()=>withQuickAction("Restore",async()=>{
  if(!d){rememberQuickDraft(undefined);status("No saved draft.");return}
  const saved=validate(d),kind=$("kind").value;
  if(quickFixedType()&&saved.kind!==kind){status("Saved draft type: "+saved.kind+". Current document type: "+kind+". Open Quick Create or the "+saved.kind+" generator to restore it. The current form was not changed.");const target=$("status");target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:"center"});return}
- if(!confirm("Replace the current form with the saved draft?"))return;
+ if(!ask("Replace the current form with the saved draft?"))return;
  if(!sameQuickDraft(await store("readonly",s=>s.get("current")),d))throw Error(quickRaceMessage);
  rememberQuickDraft(d);apply(saved);status("Draft restored.");
 });
@@ -173,12 +186,12 @@ $("clear").onclick=()=>withQuickAction("Delete",async()=>{
  if(!sameQuickDraft(actual,expected))throw Error(quickRaceMessage);
  if(actual===undefined){status("No saved draft.");return}
  if(quickFixedType()&&["invoice","estimate","quote"].includes(actual?.kind)&&actual.kind!==$("kind").value)throw Error("The shared quick draft belongs to "+quickLabel(actual)+". Use Quick Create or its own generator to delete it. The current form was not changed.");
- if(!confirm("Delete the saved "+quickLabel(actual)+"? Current form stays open."))return;
+ if(!ask("Delete the saved "+quickLabel(actual)+"? Current form stays open."))return;
  await mutateQuickDraft(expected,undefined);rememberQuickDraft(undefined);status("Saved draft deleted.");
 });
-$("docx").onclick=()=>{if(ready())try{download(makeDocx(current,snapshot),"application/vnd.openxmlformats-officedocument.wordprocessingml.document","docx")}catch(e){status("Export failed: "+e.message)}};
-$("xlsx").onclick=()=>{if(ready())try{download(makeXlsx(current,snapshot),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
-$("xlsxFormula").onclick=()=>{if(ready())try{download(makeFormulaXlsx(current,snapshot),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
+$("docx").onclick=()=>{if(ready())try{download(makeDocx(current,snapshot,invoiceLocale?.settings()),"application/vnd.openxmlformats-officedocument.wordprocessingml.document","docx")}catch(e){status("Export failed: "+e.message)}};
+$("xlsx").onclick=()=>{if(ready())try{download(makeXlsx(current,snapshot,invoiceLocale?.settings()),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
+$("xlsxFormula").onclick=()=>{if(ready())try{download(makeFormulaXlsx(current,snapshot,invoiceLocale?.settings()),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
 async function readLogoPixels(doc){
  if(!doc.logo)return null;
  const {bytes,width,height}=logoData(doc.logo),img=await createImageBitmap(new Blob([bytes],{type:"image/png"}));
@@ -192,8 +205,8 @@ async function downloadBundle(kind){
  try{
   const doc=current,amounts=snapshot,logoPixels=await readLogoPixels(doc);
   if(doc!==current)throw Error("The document changed. Export it again.");
-  if(kind==="zip")download(makeDocumentZip(doc,amounts,{logoPixels}),"application/zip","zip");
-  else download(makePdf(doc,amounts,{logoPixels}),"application/pdf","pdf");
+  if(kind==="zip")download(makeDocumentZip(doc,amounts,{logoPixels,...invoiceLocale?.settings()}),"application/zip","zip");
+  else download(makePdf(doc,amounts,{logoPixels,...invoiceLocale?.settings()}),"application/pdf","pdf");
  }catch(e){
   if(e?.code==="PDF_UNSUPPORTED_TEXT"){
    status(kind==="zip"?"No ZIP was downloaded because direct PDF cannot render some of this text. Download Word and Excel separately. Use Print / Save PDF for the PDF.":"No direct PDF was downloaded because it cannot render some of this text. Use Print / Save PDF for this document.");
@@ -204,13 +217,15 @@ async function downloadBundle(kind){
 }
 $("pdf").onclick=()=>downloadBundle("pdf");
 $("documentZip").onclick=()=>downloadBundle("zip");
-$("issue").onclick=async()=>{if(!ready()||current.kind!=="invoice")return;if(!confirm("Confirm that this invoice has actually been issued. This stores a local tracker record; it does not send the invoice."))return;const b=$("issue");b.disabled=true;try{if(activeDocument){documentBusy=true;render();activeDocument=await issueDocument(activeDocument,current,today());apply(activeDocument.document);try{await refreshDocuments()}catch(e){docMessage("Issued; library list refresh failed: "+e.message)}}else await saveIssued({...current,total:snapshot.total,confirmed:true},today());status("Issued invoice added to tracker.")}catch(e){status("Tracker save failed: "+e.message)}finally{documentBusy=false;render()}};
+$("issue").onclick=async()=>{if(!ready()||current.kind!=="invoice")return;if(!ask("Confirm that this invoice has actually been issued. This stores a local tracker record; it does not send the invoice."))return;const b=$("issue");b.disabled=true;try{if(activeDocument){documentBusy=true;render();activeDocument=await issueDocument(activeDocument,current,today());apply(activeDocument.document);try{await refreshDocuments()}catch(e){docMessage("Issued; library list refresh failed: "+e.message)}}else await saveIssued({...current,total:snapshot.total,confirmed:true},today());status("Issued invoice added to tracker.")}catch(e){status("Tracker save failed: "+e.message)}finally{documentBusy=false;render()}};
 $("print").onclick=()=>{if(ready())window.print()};const initialKind=["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice";
 const requestedStyle=new URLSearchParams(location.search).get("design");
-apply({...blank(),kind:initialKind,style:isDocumentStyle(initialKind,requestedStyle)?requestedStyle:"classic"});
+const initial={...blank(),kind:initialKind,style:isDocumentStyle(initialKind,requestedStyle)?requestedStyle:"classic"};
+if(invoiceLocale?.starter)initial.lines[0].description=invoiceLocale.starter;
+apply(initial);
 let library=[];
-const libStatus=v=>$("libraryStatus").textContent=v;
-function fillLibrary(){for(const [id,kind] of [["savedBusiness","business"],["savedCustomer","customer"],["savedService","catalog"]]){const select=$(id),previous=select.value;select.replaceChildren(new Option("Choose an entry",""));for(const entry of library.filter(x=>x.kind===kind&&(kind!=="catalog"||x.currency===$("currency").value))){select.append(new Option(kind==="catalog"?entry.description+" · "+entry.currency+" "+entry.price:entry.name,entry.key))}if([...select.options].some(x=>x.value===previous))select.value=previous}}
+const libStatus=v=>$("libraryStatus").textContent=t(v);
+function fillLibrary(){for(const [id,kind] of [["savedBusiness","business"],["savedCustomer","customer"],["savedService","catalog"]]){const select=$(id),previous=select.value;select.replaceChildren(new Option(t("Choose an entry"),""));for(const entry of library.filter(x=>x.kind===kind&&(kind!=="catalog"||x.currency===$("currency").value))){select.append(new Option(kind==="catalog"?entry.description+" · "+entry.currency+" "+entry.price:entry.name,entry.key))}if([...select.options].some(x=>x.value===previous))select.value=previous}}
 async function refreshLibrary(){library=await listLibrary();fillLibrary()}
 async function libraryAction(fn){try{if(example)throw Error("Clear example mode before editing saved details.");await fn();await refreshLibrary();libStatus("Local library updated.")}catch(e){libStatus(e.name==="ConstraintError"?"Entry already exists. Remove it first to change saved values.":e.message)}}
 function selectedEntry(id){const e=library.find(x=>x.key===$(id).value);if(!e)throw Error("Select a saved entry first.");return e}
@@ -233,11 +248,11 @@ for(const [kind,label] of [["business","Business"],["customer","Customer"]]){
    libStatus("Saved "+kind+" applied."+(switchedParty?" Previous contact details cleared.":"")+(removedLogo?" The previous business logo was removed.":""));
   }catch(e){libStatus(e.message)}
  };
- $("delete"+label).onclick=()=>libraryAction(async()=>{const e=selectedEntry("saved"+label);if(!confirm("Remove this saved shortcut? Existing documents stay unchanged."))return;await deleteEntry(e.key)});
+ $("delete"+label).onclick=()=>libraryAction(async()=>{const e=selectedEntry("saved"+label);if(!ask("Remove this saved shortcut? Existing documents stay unchanged."))return;await deleteEntry(e.key)});
 }
 $("saveService").onclick=()=>libraryAction(()=>addCatalog(read().lines[0],$("currency").value));
 $("useService").onclick=()=>{try{if(example)throw Error("Clear example mode first.");const e=selectedEntry("savedService");if(e.currency!==$("currency").value)throw Error("Currency mismatch");if($("items").children.length>=1000)throw Error("Line limit reached.");addLine({description:e.description,quantity:"1",price:e.price,taxRate:e.taxRate});render();libStatus("Saved service added.")}catch(e){libStatus(e.message)}};
-$("deleteService").onclick=()=>libraryAction(async()=>{const e=selectedEntry("savedService");if(!confirm("Remove this saved service? Existing documents stay unchanged."))return;await deleteEntry(e.key)});
+$("deleteService").onclick=()=>libraryAction(async()=>{const e=selectedEntry("savedService");if(!ask("Remove this saved service? Existing documents stay unchanged."))return;await deleteEntry(e.key)});
 $("currency").addEventListener("change",fillLibrary);$("libraryPanel").addEventListener("toggle",()=>{if($("libraryPanel").open)refreshLibrary().catch(e=>libStatus(e.message))});
 
 
@@ -297,8 +312,8 @@ async function refreshDocuments(){
  for(const r of documents)select.append(new Option(r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.document.customer||"No customer")+" · "+r.status,r.id));
  if(documents.some(r=>r.id===previous))select.value=previous;
 }
-function openDocument(r){if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;autoSaveInterruptedId=null;apply(r.document);$("savedDocument").value=r.id}
-const docMessage=v=>$("documentStatus").textContent=v;
+function openDocument(r){if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;invoiceLocale?.useDocument(r.id);autoSaveInterruptedId=null;apply(r.document);$("savedDocument").value=r.id}
+const docMessage=v=>$("documentStatus").textContent=t(v);
 let themeBusy=true;
 function syncThemeButton(){$("theme").disabled=themeBusy||documentBusy}
 function applyTheme(theme){const dark=theme==="dark";document.body.classList.toggle("dark",dark);$("theme").setAttribute("aria-pressed",String(dark))}
@@ -308,15 +323,15 @@ async function documentAction(fn,feedback=docMessage){if(documentBusy)return;doc
 $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)documentAction(refreshDocuments)});
 $("saveDocument").onclick=()=>documentAction(async()=>{
  const saved=await manualSave.run(()=>saveDocument(read(),activeDocument));
- openDocument(saved);
+ invoiceLocale?.remember(saved.id);openDocument(saved);
  try{await refreshDocuments()}catch{docMessage("Document saved on this device, but the library list could not refresh.");return}
  docMessage("Document saved on this device.");
 });
-$("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."+proposedNoteWarning()))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
-$("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."+proposedNoteWarning()))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});docMessage("New unsaved document.")};
-$("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");const copiesIssuedInvoice=activeDocument.kind==="invoice"&&(activeDocument.status==="issued"||Boolean(activeDocument.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance."+($("suggestedNote")&&proposalSource&&$("suggestedNote").value!==proposalSource.document.notes?" Any proposed note will be left out. Download it before switching.":""):"Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent copy created. Assign a new number.")});
-$("convertDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const kind=$("convertTarget").value;if(!confirm("Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded."))return;const r=await deriveDocument(activeDocument,kind,today());await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")});
-$("deleteDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||!confirm("Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")});
+$("openDocument").onclick=()=>documentAction(async()=>{if(!ask("Replace the current editor contents? Unsaved changes will be lost."+proposedNoteWarning()))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
+$("newDocument").onclick=()=>{if(!ask("Start a new document? Unsaved changes will be lost."+proposedNoteWarning()))return;activeDocument=null;invoiceLocale?.useDocument(null);$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});docMessage("New unsaved document.")};
+$("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");const copiesIssuedInvoice=activeDocument.kind==="invoice"&&(activeDocument.status==="issued"||Boolean(activeDocument.trackerId));if(!ask(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance."+($("suggestedNote")&&proposalSource&&$("suggestedNote").value!==proposalSource.document.notes?" Any proposed note will be left out. Download it before switching.":""):"Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent copy created. Assign a new number.")});
+$("convertDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const kind=$("convertTarget").value;if(!ask("Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded."))return;const r=await deriveDocument(activeDocument,kind,today());await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")});
+$("deleteDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||!ask("Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);invoiceLocale?.forget(activeDocument.id);activeDocument=null;invoiceLocale?.useDocument(null);$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")});
 
 function showNoteFeedback(text){
  const message=$("noteFeedback");message.textContent=text;
@@ -344,7 +359,7 @@ $("openNote").onchange=()=>{
   if(file.size>correctionLimit)throw Error("Note drafts cannot exceed 40 KiB.");
   const raw=await file.text(),ctx=await currentProposalContext(),checked=checkCorrection(ctx,raw);
   const current=$("suggestedNote").value;
-  if(current!==ctx.originalNote&&current!==checked.note&&!confirm("Replace the proposed note in this view? Download your current draft first if you need it.")){
+  if(current!==ctx.originalNote&&current!==checked.note&&!ask("Replace the proposed note in this view? Download your current draft first if you need it.")){
    showNoteFeedback("Canceled. Your proposed note is unchanged.");return;
   }
   $("suggestedNote").value=checked.note;
@@ -401,7 +416,7 @@ function updateHistory(dirty){
  const select=$("historyVersion"),history=activeDocument?.history||[];
  const key=activeDocument?activeDocument.id+":"+activeDocument.revision:"none";
  if(select.dataset.key!==key){
-  select.dataset.key=key;select.replaceChildren(new Option("Choose a previous revision",""));
+  select.dataset.key=key;select.replaceChildren(new Option(t("Choose a previous revision"),""));
   for(const v of [...history].reverse())select.append(new Option("Revision "+v.revision+" · "+(v.document.number||"Unnumbered"),String(v.revision)));
   showHistory();
  }
@@ -420,7 +435,7 @@ $("restoreRevision").onclick=async event=>{
  await documentAction(async()=>{
   if(!activeDocument||docDirty()||$("historyVersion").value==="")throw Error("Save or discard current edits and choose a previous revision.");
   const revision=Number($("historyVersion").value);
-  if(!confirm("Restore the contents of revision "+revision+" as a new revision? The document identity and source links stay unchanged."))return;
+  if(!ask("Restore the contents of revision "+revision+" as a new revision? The document identity and source links stay unchanged."))return;
   const r=await restoreRevision(activeDocument,revision);openDocument(r);restored=true;await refreshDocuments();
   docMessage("Historical version restored as revision "+r.revision+".");
  });
@@ -479,7 +494,7 @@ function updateQuoteControls(){
 $("docQuoteConfirm").onclick=()=>documentAction(async()=>{
  if(!activeDocument||docDirty())throw Error("Save quote changes first.");
  const next=$("docQuoteTarget").value;
- if(!confirm("Confirm this quote status was actually recorded? No message or payment will be sent."))return;
+ if(!ask("Confirm this quote status was actually recorded? No message or payment will be sent."))return;
  const r=await changeQuoteState(activeDocument,next,{date:$("docQuoteDate").value,by:$("docQuoteBy").value,reference:$("docQuoteReference").value},today());openDocument(r);await refreshDocuments();docMessage("Quote status recorded: "+next+".");
 });
 
@@ -503,7 +518,7 @@ function updateWorkControls(){
 const workEvidence=()=>({date:$("workDate").value,by:$("workBy").value,reference:$("workReference").value});
 function workAction(action,input){return documentAction(async()=>{
  if(!activeDocument||docDirty())throw Error("Reopen the saved quote first.");
- if(!confirm(action==="invoice"?"Create a linked invoice draft from completed work? No invoice is issued and no payment is recorded.":"Confirm that the work or change described has actually been authorized or completed?"))return;
+ if(!ask(action==="invoice"?"Create a linked invoice draft from completed work? No invoice is issued and no payment is recorded.":"Confirm that the work or change described has actually been authorized or completed?"))return;
  const n=await changeWork(activeDocument,action,input,today());openDocument(n.invoice||n.quote);await refreshDocuments();
  docMessage(action==="start"?"Work order created.":action==="change"?"Approved change order recorded.":action==="complete"?"Work completion recorded.":"Work-linked invoice draft created.");
 })}
@@ -546,4 +561,23 @@ mountCompanyBrands($("libraryPanel"),{
   $("logoStatus").textContent="Saved company logo applied.";render();
  }
 });
+if(invoiceLocale){
+ invoiceLocale.onSwitch(()=>{
+  detailSummary.textContent=t("Addresses, contacts & purchase order (optional)");
+  detailHint.textContent=t("Saved with this document and its exports. The invoice tracker stores names and payment totals; save the full document in the library to retain these details.");
+  for(const [key,label] of detailFields)$(key).parentElement.firstChild.nodeValue=t(label);
+  const fields={description:"Description",quantity:"Qty",price:"Rate",taxRate:"Tax %"};
+  for(const r of $("items").children){
+   for(const input of r.querySelectorAll("input[data-key]"))input.parentElement.firstChild.nodeValue=t(fields[input.dataset.key]);
+   const mode=r.querySelector("[data-discount-mode]"),value=r.querySelector("[data-discount-value]");
+   mode.parentElement.firstChild.nodeValue=t("Line discount type");value.parentElement.firstChild.nodeValue=t("Line discount value");
+   for(const [i,label] of ["None","Amount","Percent"].entries())mode.options[i].text=t(label);
+   r.querySelector("button").setAttribute("aria-label",t("Remove line item"));
+  }
+  $("sample").textContent=t(example?"Clear example":"Load example");
+  const style=$("style").value;delete $("style").dataset.kind;syncStyleOptions($("kind").value,style);
+  fillLibrary();render();
+ });
+ await invoiceLocale.printReady;
+}
 const workspace=$("main-content");workspace.removeAttribute("aria-busy");workspace.inert=false;

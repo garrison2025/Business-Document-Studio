@@ -14,3 +14,7 @@ export function supportPage(path){
  const [title,description,body]=entries[path];
  return '<!doctype html><html lang="en" data-stationer="tool"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>'+escape(title)+' | Business Document Studio</title><meta name="description" content="'+escape(description)+'"><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/d1.css"><link rel="stylesheet" href="/a7s-ui/brand/stationery.css"><link rel="stylesheet" href="/a7s-ui/brand/stationer-tools.css"></head><body>'+stationerMasthead()+'<main class="container bds-support-content" id="main-content"><h1>'+escape(title)+'</h1><p>'+escape(description)+'</p>'+body+'</main>'+supportFooter()+'</body></html>';
 }
+
+export function spanishSupportFooter(){
+ return '<footer><nav aria-label="Información de Business Document Studio"><a href="/about/">Acerca de (inglés)</a> · <a href="/privacy/">Privacidad (inglés)</a> · <a href="/terms/">Condiciones (inglés)</a> · <a href="/contact/">Contacto (inglés)</a></nav></footer>';
+}

@@ -34,6 +34,8 @@ jobs:
           retention-days: 7
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
       - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Verify V15 normal-build localhost routes and first offline export
+        run: node scripts/browser-v15-normal.mjs
       - run: node scripts/browser-single-preview.mjs
       - run: node scripts/browser-smoke.mjs
       - run: node scripts/browser-route-smoke.mjs
