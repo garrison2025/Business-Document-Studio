@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {checkRoofQuoteQuantity} from "./check-roof-quote-quantity.mjs";
 import {checkIndustrySelectWidth} from "./check-industry-select-width.mjs";
 import {createServer} from "node:http";
 import {readFile,mkdir,writeFile} from "node:fs/promises";
@@ -59,7 +60,8 @@ try{
    }
    assert.deepEqual(errors,[],name+" page errors");assert.deepEqual(outside,[],name+" external requests");
    const industrySelectWidth=await checkIndustrySelectWidth(b,assembled);
-   records.push({engine:name,version:b.version(),checks,industrySelectWidth,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
+   const roofQuoteQuantity=await checkRoofQuoteQuantity(b,assembled);
+   records.push({engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
    await ctx.close();
   }finally{await b.close()}
  }

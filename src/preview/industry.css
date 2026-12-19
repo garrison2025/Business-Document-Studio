@@ -7,3 +7,15 @@
  .industry-line > label:has(> select[data-key="category"]){min-width:0;overflow:hidden}
  #indSaved:focus-visible,.industry-line select[data-key="category"]:focus-visible{outline-offset:-3px}
 }
+
+.roof-quantity-hint{grid-column:1/-1;min-width:0;color:var(--muted);overflow-wrap:anywhere}
+@media screen{
+ .industry-line:has(> .roof-quantity-hint) > label:has(> select[data-key="source"]){min-width:0;overflow:hidden}
+ .industry-line:has(> .roof-quantity-hint) select[data-key="source"]{width:100%;max-width:100%;text-overflow:ellipsis}
+ .industry-line:has(> .roof-quantity-hint) select[data-key="source"]:focus-visible{outline-offset:-3px}
+}
+@media screen and (max-width:420px){
+ .industry-line:has(> .roof-quantity-hint) > label:has(> select){grid-column:1/-1}
+ .industry-line:has(> .roof-quantity-hint) > label{min-width:0;overflow-wrap:anywhere}
+ .industry-line:has(> .roof-quantity-hint) input,.industry-line:has(> .roof-quantity-hint) select{max-width:100%}
+}
