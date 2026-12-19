@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {readFile,writeFile,mkdir,rename} from "node:fs/promises";
+import {readFile,writeFile,mkdir} from "node:fs/promises";
 import {join} from "node:path";
 import {fixture,receiptView} from "../preview/receipt-es/receipt.mjs";
 import {docxView,xlsxView,pdfView} from "../preview/receipt-es/files.mjs";
@@ -39,10 +39,41 @@ export async function buildV15ReceiptES(site,route){
   "const main=template.content.querySelector('main');main.hidden=true;main.prepend(nav);document.body.replaceChildren(Object.assign(document.createElement('a'),{href:'#main-content',textContent:'Saltar al contenido',className:'skip-link'}),template.content);\n"+
   "document.documentElement.lang='es-US';document.title='Generador de recibos de pago | Business Document Studio';document.body.dataset.p83Variant='es-US';\n"+
   "await import('./ui.mjs');await import('./linked-ui.mjs');main.hidden=false;\n");
- await rename(join(workspace,"settlements.mjs"),join(workspace,"settlements-original.mjs"));
- await write(join(workspace,"settlements.mjs"),"const q=new URLSearchParams(location.search);\n"+
-  "if(location.pathname==='/workspace/receipt-generator/'&&q.getAll('lang').length===1&&q.get('lang')==='es-US'&&globalThis.isSecureContext){\n"+
-  " await import('./p83/mount.mjs');\n}else{\n await import('./settlements-original.mjs');\n}\n");
+ // Run the unchanged English initializer synchronously after its static imports.
+ // A dynamic import let window.load overtake the original document-type preset.
+ const entry=join(workspace,"settlements.mjs");
+ const legacy=await readFile(entry,"utf8");
+ const imports=legacy.match(/^(?:import [^\n]+;\n)+/u)?.[0];
+ assert.ok(imports&&legacy.slice(imports.length).startsWith("const $=id=>"),"Unexpected settlement module entry");
+ await writeFile(entry, imports+`
+const receiptQuery=new URLSearchParams(location.search);
+if(location.pathname==='/workspace/receipt-generator/'&&receiptQuery.getAll('lang').length===1&&receiptQuery.get('lang')==='es-US'&&globalThis.isSecureContext){
+ const originalMain=document.querySelector('main');
+ originalMain.inert=true;
+ originalMain.setAttribute('aria-busy','true');
+ const loading=document.createElement('p');
+ loading.id='receipt-es-loading';
+ loading.lang='es-US';
+ loading.setAttribute('role','status');
+ loading.textContent='Cargando el editor de recibos…';
+ originalMain.before(loading);
+ void import('./p83/mount.mjs').catch(()=>{
+  loading.remove();
+  const main=document.querySelector('main');
+  const explanation=document.createElement('p');
+  explanation.setAttribute('role','alert');
+  explanation.textContent='No se pudo abrir el editor de recibos. Recarga esta página para volver a intentarlo.';
+  main.lang='es-US';
+  main.hidden=false;
+  main.inert=false;
+  main.removeAttribute('aria-busy');
+  main.replaceChildren(explanation);
+ });
+}else{
+ initializeLegacySettlement();
+}
+function initializeLegacySettlement(){
+`+legacy.slice(imports.length)+"\n}\n");
  const demo=receiptView({...fixture,confirmed:true,fictional:true},"es-US","2026-12-19");
  await write(join(publicDir,"ejemplo-carta.pdf"),pdfView(demo,"es-US","letter"));
  await write(join(publicDir,"ejemplo-a4.pdf"),pdfView(demo,"es-US","a4"));

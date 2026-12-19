@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {checkPurchaseApproverFeedback} from "./check-purchase-approver-feedback.mjs";
 import {checkProformaPrint} from "./check-proforma-print.mjs";
 import {checkCreditNoteOffline} from "./check-credit-note-offline.mjs";
+import {checkSettlementRouteStartup} from "./check-settlement-route-startup.mjs";
 import {checkSalesReceiptAddKeyboard} from "./check-sales-receipt-add-keyboard.mjs";
 import {checkTrackerLedgerKeyboard} from "./check-tracker-ledger-keyboard.mjs";
 import {checkManualPaymentDuplicates} from "./check-manual-payment-duplicate.mjs";
@@ -77,13 +78,14 @@ try{
    const trackerLedgerKeyboard=await checkTrackerLedgerKeyboard(b,assembled);
    const manualPaymentDuplicates=await checkManualPaymentDuplicates(b,assembled);
    const salesReceiptAddKeyboard=await checkSalesReceiptAddKeyboard(b,assembled);
+   const settlementRouteStartup=await checkSettlementRouteStartup(b,assembled);
    const creditNoteOffline=name==="chromium"?await checkCreditNoteOffline(b,assembled):null;
    const proformaPrint=name==="chromium"?await checkProformaPrint(b,assembled,out):null;
    const purchaseApproverFeedback=await checkPurchaseApproverFeedback(b,assembled);
    const invoiceCalculatorKeyboard=await checkInvoiceCalculatorKeyboard(b,assembled);
    const operationTypeSwitch=await checkOperationTypeSwitch(b,assembled);
    const creditFeedback=await checkCreditFeedback(b,assembled);
-   records.push({engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,manualPaymentDuplicates,salesReceiptAddKeyboard,creditNoteOffline,proformaPrint,purchaseApproverFeedback,invoiceCalculatorKeyboard,operationTypeSwitch,creditFeedback,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
+   records.push({engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,manualPaymentDuplicates,salesReceiptAddKeyboard,settlementRouteStartup,creditNoteOffline,proformaPrint,purchaseApproverFeedback,invoiceCalculatorKeyboard,operationTypeSwitch,creditFeedback,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
    await ctx.close();
   }finally{await b.close()}
  }
