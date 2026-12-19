@@ -468,6 +468,11 @@ try{
   const b=await readFile(await d.path());assert.equal(b.subarray(0,ext==="pdf"?5:2).toString(),ext==="pdf"?"%PDF-":"PK");
   assert.ok(b.includes(Buffer.from("1 Fictional Street")),"address missing from "+id);assert.ok(b.includes(Buffer.from("00042")),"PO number missing from "+id);
  }
+ const [zipDownload]=await Promise.all([p.waitForEvent("download"),p.locator("#documentZip").click()]);
+ assert.equal(zipDownload.suggestedFilename(),"SYNTHQA-1.zip");
+ const zipBytes=await readFile(await zipDownload.path());
+ assert.equal(zipBytes.subarray(0,2).toString(),"PK");
+ for(const entry of ["document.docx","document.xlsx","document.pdf"])assert.ok(zipBytes.includes(Buffer.from(entry)),"ZIP missing "+entry);
  const draftContext=await browser.newContext({viewport:{width:390,height:844}});
  try{
   const [current,stale]=await Promise.all([draftContext.newPage(),draftContext.newPage()]);
