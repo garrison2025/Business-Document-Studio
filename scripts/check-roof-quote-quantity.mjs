@@ -81,6 +81,23 @@ export async function checkRoofQuoteQuantity(browser,base){
   assert.equal(await line("quantity").evaluate(e=>e.readOnly),false);
   assert.equal(await hint.isVisible(),false);await expectTotal("6.00");await checkWidth();
   await line("source").selectOption("roof-area");await checkAdjusted("1100","2200.00");
+  // A previously selected material quantity stays invalid until the user explicitly corrects it.
+  await line("category").selectOption("tearoff");
+  assert.equal(await line("source").inputValue(),"roof-area");
+  assert.equal(await line("source").locator('option[value="roof-area"]').evaluate(x=>x.disabled),true);
+  assert.equal(await line("source").getAttribute("aria-invalid"),"true");
+  assert.equal(await line("source").getAttribute("aria-describedby"),await hint.getAttribute("id"));
+  assert.match(await hint.textContent(),/Select Manual to use the saved quantity/);
+  assert.equal(await line("quantity").inputValue(),"3");
+  assert.equal(await error.textContent(),"Invalid roof quantity source");
+  for(const button of ["indWord","indExcel","indPrint"])assert.equal(await page.locator("#"+button).isDisabled(),true);
+  await line("source").selectOption("manual");
+  assert.deepEqual(await line("source").locator("option").allTextContents(),["Manual"]);
+  assert.equal(await line("source").getAttribute("aria-invalid"),null);
+  await expectTotal("6.00");
+  await line("category").selectOption("material");
+  assert.equal(await line("source").inputValue(),"manual");
+  await line("source").selectOption("roof-area");await checkAdjusted("1100","2200.00");
   await page.locator("#indConvertTarget").selectOption("/invoice/roofing/");
   await page.click("#indConvert");await status("Linked industry draft created.");
   assert.equal(await page.locator("#indPath").inputValue(),"/invoice/roofing/");
@@ -94,6 +111,6 @@ export async function checkRoofQuoteQuantity(browser,base){
   assert.equal(await preview.isVisible(),true);
   await expectTotal("2200.00");
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
-  return {desktop:true,width:320,manual:"3",manualTotal:"6.00",scopeRequired:true,explicitTypeSwitch:true,effective:"1100",total:"2200.00",invalidClears:true,restore:true,linkedDraft:true,print:true};
+  return {desktop:true,width:320,manual:"3",manualTotal:"6.00",scopeRequired:true,explicitTypeSwitch:true,effective:"1100",total:"2200.00",invalidClears:true,staleMaterialSourceCorrected:true,restore:true,linkedDraft:true,print:true};
  }finally{await context.close()}
 }

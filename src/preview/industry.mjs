@@ -17,7 +17,7 @@ const route=()=>industryRoutes.find(r=>r.path===v("indPath")),profile=()=>profil
 for(const r of industryRoutes){const o=el("option",profiles[r.industry].name+" · "+r.kind);o.value=r.path;$("indPath").append(o)}
 let roofQuantityHintId=0;
 function addLine(data=null){if($("indLines").children.length>=500)return;const row=el("div");row.className="industry-line";const l=el("label","Charge type"),select=el("select");select.dataset.key="category";for(const [id,name,unit] of profile().charges){const o=el("option",name+" ("+unit+")");o.value=id;select.append(o)}l.append(select);const desc=field("Description","description",profile().charges[0][1]);const qty=field("Quantity","quantity","1","decimal");let roofHint;if(route().industry==="roofing"){qty.firstChild.replaceWith(el("span","Quantity"));roofHint=el("small");roofHint.id="indRoofQuantity"+(++roofQuantityHintId);roofHint.className="roof-quantity-hint";roofHint.hidden=true;roofHint.setAttribute("role","status")}
- row.append(l,desc,qty,field("Unit price","price","0","decimal"),field("Tax %","taxRate","0","decimal"),field("Line discount (amount)","lineDiscount","0","decimal"));if(route().industry==="roofing"||profile().sources){const l=el("label","Quantity source"),sel=el("select");sel.dataset.key="source";for(const [id,t] of [["manual","Manual"],...(route().industry==="roofing"?[["roof-area","Adjusted roof area (materials only)"]]:[["profile","Use matching industry details"]])]){const o=el("option",t);o.value=id;sel.append(o)}l.append(sel);row.append(l)}select.onchange=()=>{const source=row.querySelector('[data-key="source"]');if(source)source.value="manual";desc.querySelector("input").value=profile().charges.find(x=>x[0]===select.value)[1];render()};const b=el("button","Remove");b.type="button";b.onclick=event=>{
+ row.append(l,desc,qty,field("Unit price","price","0","decimal"),field("Tax %","taxRate","0","decimal"),field("Line discount (amount)","lineDiscount","0","decimal"));if(route().industry==="roofing"||profile().sources){const l=el("label","Quantity source"),sel=el("select");sel.dataset.key="source";for(const [id,t] of [["manual","Manual"],...(route().industry==="roofing"?[["roof-area","Adjusted roof area (materials only)"]]:[["profile","Use matching industry details"]])]){const o=el("option",t);o.value=id;sel.append(o)}l.append(sel);row.append(l)}select.onchange=()=>{const source=row.querySelector('[data-key="source"]');if(source&&route().industry!=="roofing")source.value="manual";desc.querySelector("input").value=profile().charges.find(x=>x[0]===select.value)[1];render()};const b=el("button","Remove");b.type="button";b.onclick=event=>{
  const keyboard=event.detail===0&&document.activeElement===b;
  const next=keyboard?(row.nextElementSibling||row.previousElementSibling):null;
  row.remove();
@@ -46,14 +46,29 @@ function syncRoofQuantities(input){
  }catch{}
  for(const row of $("indLines").children){
   const qty=row.querySelector('[data-key="quantity"]'),label=qty.previousElementSibling,hint=row.querySelector(".roof-quantity-hint");
-  const isAdjusted=row.querySelector('[data-key="source"]').value==="roof-area";
-  const material=row.querySelector('[data-key="category"]').value==="material";
+  const source=row.querySelector('[data-key="source"]'),isAdjusted=source.value==="roof-area";
+  const material=row.querySelector('[data-key="category"]').value==="material",incompatible=isAdjusted&&!material;
+  const choice=source.querySelector('option[value="roof-area"]');
+  if(material||incompatible){
+   const caption=material?"Adjusted roof area (materials only)":"Previously selected roof adjustment (not valid for this charge)";
+   if(choice){
+    choice.disabled=incompatible;
+    if(choice.textContent!==caption)choice.textContent=caption;
+   }else source.add(new Option(caption,"roof-area"));
+  }else choice?.remove();
+  if(incompatible){
+   source.setAttribute("aria-invalid","true");
+   source.setAttribute("aria-describedby",hint.id);
+  }else{
+   source.removeAttribute("aria-invalid");
+   source.removeAttribute("aria-describedby");
+  }
   qty.readOnly=isAdjusted;
   const caption=isAdjusted?"Saved manual quantity":"Quantity";
   if(label.textContent!==caption)label.textContent=caption;
   if(isAdjusted)qty.setAttribute("aria-describedby",hint.id);else qty.removeAttribute("aria-describedby");
   hint.hidden=!isAdjusted;
-  const explanation=!isAdjusted?"":!material?"Adjusted roof area is only available for materials. Select Manual to use the saved quantity.":(adjusted?"Calculated quantity: "+adjusted+" sq ft (measured area + waste).":"Enter a valid measured roof area and waste allowance to calculate quantity.")+" Select Manual to use the saved quantity.";
+  const explanation=!isAdjusted?"":!material?"The saved roof adjustment is only available for materials. Select Manual to use the saved quantity for this charge, or switch back to a material charge.":(adjusted?"Calculated quantity: "+adjusted+" sq ft (measured area + waste).":"Enter a valid measured roof area and waste allowance to calculate quantity.")+" Select Manual to use the saved quantity.";
   if(hint.textContent!==explanation)hint.textContent=explanation;
  }
 }
