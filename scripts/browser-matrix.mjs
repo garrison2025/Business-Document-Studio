@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {checkDueDateA11y} from "./check-due-date-a11y.mjs";
 import {checkRoofQuoteQuantity} from "./check-roof-quote-quantity.mjs";
 import {checkIndustrySelectWidth} from "./check-industry-select-width.mjs";
 import {createServer} from "node:http";
@@ -61,7 +62,8 @@ try{
    assert.deepEqual(errors,[],name+" page errors");assert.deepEqual(outside,[],name+" external requests");
    const industrySelectWidth=await checkIndustrySelectWidth(b,assembled);
    const roofQuoteQuantity=await checkRoofQuoteQuantity(b,assembled);
-   records.push({engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
+   const dueDateA11y=await checkDueDateA11y(b,assembled);
+   records.push({engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,dueDateA11y,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
    await ctx.close();
   }finally{await b.close()}
  }
