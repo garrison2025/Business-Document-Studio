@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import {reloadAndKeepEdits} from "./check-manual-save-protection.mjs";
+import {newIndustry} from "../src/core/industry-workflow.mjs";
+import {makeDocumentBackup} from "../src/core/document-backup.mjs";
 
 export async function checkIndustryManualSaveProtection(browser,base){
  const ctx=await browser.newContext({viewport:{width:390,height:844}}),requests=[],errors=[];
@@ -72,5 +74,67 @@ export async function checkIndustryManualSaveProtection(browser,base){
   assert.deepEqual(await records(),[next]);
   assert.deepEqual({errors,requests},{errors:[],requests:[]});
   console.log("Industry manual save: first-write quota or saved-draft storage block preserve editor text through a canceled reload; retry saves the expected revision and clears the warning.");
+ }finally{await ctx.close()}
+ await checkCateringGuestCount(browser,base);
+}
+
+export async function checkCateringGuestCount(browser,base){
+ const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+ const tab=await ctx.newPage(),at=id=>tab.locator("#"+id),guest=tab.locator('#indFields [data-key="guests"]');
+ const total=n=>at("indPaper").locator(".op-total").getByText("Total: USD "+n,{exact:true}).waitFor();
+ const libraryStatus=text=>at("indLibraryStatus").getByText(text,{exact:true}).waitFor();
+ const records=()=>tab.evaluate(async()=>await (await import("/workspace/document-store.mjs")).listDocuments());
+ const mistake="Enter a whole number for Guest count.",day="2026-12-19",valid="2026-12-24";
+ const errors=[],outside=[];
+ tab.on("request",r=>{if(new URL(r.url()).origin!==base||r.method()!=="GET"||r.postData())outside.push(r.url())});
+ tab.on("pageerror",e=>errors.push(e.message));
+ try{
+  assert.equal((await tab.goto(base+"/workspace/quote/catering/")).status(),200);
+  await at("indLibrary").locator(":scope > summary").click();
+  for(const [id,value] of [["indNumber","SYNTH-R60-NEW"],["indBusiness","Synthetic caterer"],["indCustomer","Synthetic organizer"],["indDate",day],["indTarget",valid],["indScope","Proposed catering service"]])await at(id).fill(value);
+  const line=(i,key)=>tab.locator("#indLines .industry-line").nth(i).locator('[data-key="'+key+'"]');
+  await line(0,"price").fill("15");await guest.fill("20");await line(0,"source").selectOption("profile");
+  for(const [i,kind,price] of [[1,"delivery","30"],[2,"equipment","50"]]){
+   await at("indAdd").click();await line(i,"category").selectOption(kind);await line(i,"price").fill(price);
+  }
+  await total("380.00");
+  await guest.fill("20.5");
+  assert.equal(await guest.getAttribute("aria-invalid"),"true");
+  assert.equal(await guest.getAttribute("aria-describedby"),"indGuestCountHint");
+  assert.equal(await at("indError").textContent(),mistake);
+  assert.equal(await at("indPaper").locator(".op-total").count(),0);
+  for(const id of ["indWord","indExcel","indPrint"])assert.equal(await at(id).isDisabled(),true);
+  await at("indSave").click();await libraryStatus(mistake);assert.deepEqual(await records(),[]);
+  await guest.fill("20");await total("380.00");
+  assert.equal(await guest.getAttribute("aria-invalid"),null);
+  await at("indSave").click();await libraryStatus("Industry document saved.");
+  const normal=await records();assert.equal(normal.length,1);
+  await at("indAutoSave").check();await guest.fill("20.5");
+  await at("indAutoStatus").getByText("Automatic save paused: correct invalid fields.",{exact:true}).waitFor();
+  assert.deepEqual(await records(),normal);
+  await at("indAutoSave").uncheck();await guest.fill("20");await total("380.00");
+
+  // The previous product accepted 20.5. Keep an existing, exact V4 record readable/exportable.
+  const legacy=newIndustry({path:"/quote/catering/",mode:"items",inclusive:false,number:"SYNTH-R60-LEGACY",business:"Synthetic caterer",customer:"Synthetic organizer",date:day,target:valid,currency:"USD",scope:"Older synthetic quote",notes:"Original evidence",discount:"0",progressTax:"0",fields:{guests:"20.5"},progress:{},
+   lines:[{category:"meal",description:"Meals",quantity:"1",price:"15",taxRate:"0",source:"profile"},{category:"delivery",description:"Delivery",quantity:"1",price:"30",taxRate:"0",source:"manual"},{category:"equipment",description:"Equipment hire",quantity:"1",price:"50",taxRate:"0",source:"manual"}]},"SYNTH-R60-LEGACY");
+  const raw=makeDocumentBackup([legacy],[],day,[],{library:[],quickDraft:null,settings:{theme:"light"}});
+  assert.equal(JSON.parse(raw).schemaVersion,4);
+  await tab.evaluate(async({raw,day})=>{const db=await import("/workspace/document-store.mjs");const reviewed=await db.previewDocumentImport(raw,day);await db.importDocumentBackup(reviewed,day);},{raw,day});
+  const restored=await records();assert.deepEqual(restored.find(d=>d.id===legacy.id),legacy);
+  await tab.reload();await at("indLibrary").locator(":scope > summary").click();
+  await at("indSaved").selectOption(legacy.id);
+  tab.once("dialog",d=>d.accept());await at("indOpen").click();await libraryStatus("Industry document opened.");
+  await total("387.50");assert.equal(await guest.inputValue(),"20.5");
+  assert.equal(await guest.getAttribute("aria-invalid"),null);
+  assert.match(await at("indGuestCountHint").textContent(),/original values are retained/);
+  assert.ok(await at("indCopy").isDisabled());assert.ok(await at("indConvert").isDisabled());
+  for(const [id,ext] of [["indWord","docx"],["indExcel","xlsx"]]){
+    const [file]=await Promise.all([tab.waitForEvent("download"),at(id).click()]);
+    assert.equal(file.suggestedFilename(),"SYNTH-R60-LEGACY."+ext);
+  }
+  assert.deepEqual(await records(),restored);
+  assert.deepEqual(await tab.evaluate(async()=>await (await import("/workspace/tracker-store.mjs")).allInvoices()),[]);
+  assert.deepEqual({errors,outside},{errors:[],outside:[]});
+  console.log("Catering headcount: new 20.5 blocks preview, exports and manual or automatic save; an unchanged V4 legacy quote retains 20.5 and $387.50 in its original exports.");
  }finally{await ctx.close()}
 }
