@@ -628,5 +628,95 @@
     "serpSample": true,
     "implemented": false,
     "indexable": false
+  },
+  {
+    "id": "P71",
+    "path": "/invoice/staffing-agency/",
+    "primaryIntent": "staffing agency invoice template",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
+    "id": "P72",
+    "path": "/invoice/property-management/",
+    "primaryIntent": "property management invoice template",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
+    "id": "P73",
+    "path": "/invoice/bookkeeper/",
+    "primaryIntent": "bookkeeping invoice template",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
+    "id": "P74",
+    "path": "/invoice/law-firm/",
+    "primaryIntent": "law firm invoice template",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
+    "id": "P75",
+    "path": "/invoice/commercial-invoice/",
+    "primaryIntent": "commercial invoice template word",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
+    "id": "P76",
+    "path": "/invoice/veterinarian/",
+    "primaryIntent": "veterinary invoice template",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
+    "id": "P77",
+    "path": "/invoice/computer-repair/",
+    "primaryIntent": "computer repair invoice template",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
+    "id": "P78",
+    "path": "/invoice/event-planner/",
+    "primaryIntent": "event planner invoice template",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
+    "id": "P79",
+    "path": "/invoice/pressure-washing/",
+    "primaryIntent": "pressure washing invoice template",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
+    "id": "P80",
+    "path": "/invoice/interior-design/",
+    "primaryIntent": "interior design invoice template",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
   }
 ]

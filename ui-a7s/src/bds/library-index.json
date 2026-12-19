@@ -278,6 +278,49 @@
     }
   },
   {
+    "id": "invoice-bookkeeper",
+    "title": "Bookkeeping invoice",
+    "kind": "invoice",
+    "keywords": "Bookkeeping invoice bookkeeping invoice template Printable PDF A4 Printable PDF US Letter Word Excel",
+    "example": "/invoice/bookkeeper/",
+    "editor": "/workspace/invoice/bookkeeper/",
+    "downloads": [
+      {
+        "label": "Printable PDF A4",
+        "href": "/invoice/bookkeeper/blank-a4.pdf"
+      },
+      {
+        "label": "Printable PDF US Letter",
+        "href": "/invoice/bookkeeper/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/invoice/bookkeeper/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/invoice/bookkeeper/blank-template.xlsx"
+      }
+    ],
+    "sample": {
+      "rows": [
+        [
+          "Number",
+          "EXAMPLE-BOOKKEEPER-INVOICE"
+        ],
+        [
+          "From",
+          "Example Bookkeeping business"
+        ],
+        [
+          "To",
+          "Example customer"
+        ]
+      ],
+      "total": "USD 370.00"
+    }
+  },
+  {
     "id": "quote-generator",
     "title": "BUSINESS QUOTATION",
     "kind": "quote",
@@ -491,6 +534,49 @@
     }
   },
   {
+    "id": "invoice-commercial-invoice",
+    "title": "Commercial invoice",
+    "kind": "invoice",
+    "keywords": "Commercial invoice commercial invoice template word Printable PDF A4 Printable PDF US Letter Word Excel",
+    "example": "/invoice/commercial-invoice/",
+    "editor": "/workspace/invoice/commercial-invoice/",
+    "downloads": [
+      {
+        "label": "Printable PDF A4",
+        "href": "/invoice/commercial-invoice/blank-a4.pdf"
+      },
+      {
+        "label": "Printable PDF US Letter",
+        "href": "/invoice/commercial-invoice/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/invoice/commercial-invoice/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/invoice/commercial-invoice/blank-template.xlsx"
+      }
+    ],
+    "sample": {
+      "rows": [
+        [
+          "Number",
+          "EXAMPLE-COMMERCIAL-INVOICE-INVOICE"
+        ],
+        [
+          "From",
+          "Example Commercial business"
+        ],
+        [
+          "To",
+          "Example customer"
+        ]
+      ],
+      "total": "USD 225.00"
+    }
+  },
+  {
     "id": "style-compact",
     "title": "Compact Invoice",
     "kind": "invoice",
@@ -504,6 +590,49 @@
         "href": "/invoice-templates/word/invoice-compact.docx"
       }
     ]
+  },
+  {
+    "id": "invoice-computer-repair",
+    "title": "Computer repair invoice",
+    "kind": "invoice",
+    "keywords": "Computer repair invoice computer repair invoice template Printable PDF A4 Printable PDF US Letter Word Excel",
+    "example": "/invoice/computer-repair/",
+    "editor": "/workspace/invoice/computer-repair/",
+    "downloads": [
+      {
+        "label": "Printable PDF A4",
+        "href": "/invoice/computer-repair/blank-a4.pdf"
+      },
+      {
+        "label": "Printable PDF US Letter",
+        "href": "/invoice/computer-repair/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/invoice/computer-repair/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/invoice/computer-repair/blank-template.xlsx"
+      }
+    ],
+    "sample": {
+      "rows": [
+        [
+          "Number",
+          "EXAMPLE-COMPUTER-REPAIR-INVOICE"
+        ],
+        [
+          "From",
+          "Example Computer repair business"
+        ],
+        [
+          "To",
+          "Example customer"
+        ]
+      ],
+      "total": "USD 195.00"
+    }
   },
   {
     "id": "invoice-construction",
@@ -963,6 +1092,49 @@
     }
   },
   {
+    "id": "invoice-event-planner",
+    "title": "Event planning invoice",
+    "kind": "invoice",
+    "keywords": "Event planning invoice event planner invoice template Printable PDF A4 Printable PDF US Letter Word Excel",
+    "example": "/invoice/event-planner/",
+    "editor": "/workspace/invoice/event-planner/",
+    "downloads": [
+      {
+        "label": "Printable PDF A4",
+        "href": "/invoice/event-planner/blank-a4.pdf"
+      },
+      {
+        "label": "Printable PDF US Letter",
+        "href": "/invoice/event-planner/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/invoice/event-planner/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/invoice/event-planner/blank-template.xlsx"
+      }
+    ],
+    "sample": {
+      "rows": [
+        [
+          "Number",
+          "EXAMPLE-EVENT-PLANNER-INVOICE"
+        ],
+        [
+          "From",
+          "Example Event planning business"
+        ],
+        [
+          "To",
+          "Example customer"
+        ]
+      ],
+      "total": "USD 500.00"
+    }
+  },
+  {
     "id": "invoice-templates-excel",
     "title": "Excel invoice template",
     "kind": "invoice",
@@ -1317,6 +1489,49 @@
     }
   },
   {
+    "id": "invoice-interior-design",
+    "title": "Interior design invoice",
+    "kind": "invoice",
+    "keywords": "Interior design invoice interior design invoice template Printable PDF A4 Printable PDF US Letter Word Excel",
+    "example": "/invoice/interior-design/",
+    "editor": "/workspace/invoice/interior-design/",
+    "downloads": [
+      {
+        "label": "Printable PDF A4",
+        "href": "/invoice/interior-design/blank-a4.pdf"
+      },
+      {
+        "label": "Printable PDF US Letter",
+        "href": "/invoice/interior-design/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/invoice/interior-design/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/invoice/interior-design/blank-template.xlsx"
+      }
+    ],
+    "sample": {
+      "rows": [
+        [
+          "Number",
+          "EXAMPLE-INTERIOR-DESIGN-INVOICE"
+        ],
+        [
+          "From",
+          "Example Interior design business"
+        ],
+        [
+          "To",
+          "Example customer"
+        ]
+      ],
+      "total": "USD 800.00"
+    }
+  },
+  {
     "id": "invoice-generator",
     "title": "INVOICE",
     "kind": "invoice",
@@ -1469,6 +1684,49 @@
         ]
       ],
       "total": "USD 918.00"
+    }
+  },
+  {
+    "id": "invoice-law-firm",
+    "title": "Law firm invoice",
+    "kind": "invoice",
+    "keywords": "Law firm invoice law firm invoice template Printable PDF A4 Printable PDF US Letter Word Excel",
+    "example": "/invoice/law-firm/",
+    "editor": "/workspace/invoice/law-firm/",
+    "downloads": [
+      {
+        "label": "Printable PDF A4",
+        "href": "/invoice/law-firm/blank-a4.pdf"
+      },
+      {
+        "label": "Printable PDF US Letter",
+        "href": "/invoice/law-firm/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/invoice/law-firm/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/invoice/law-firm/blank-template.xlsx"
+      }
+    ],
+    "sample": {
+      "rows": [
+        [
+          "Number",
+          "EXAMPLE-LAW-FIRM-INVOICE"
+        ],
+        [
+          "From",
+          "Example Law firm business"
+        ],
+        [
+          "To",
+          "Example customer"
+        ]
+      ],
+      "total": "USD 430.00"
     }
   },
   {
@@ -1882,6 +2140,49 @@
     }
   },
   {
+    "id": "invoice-pressure-washing",
+    "title": "Pressure washing invoice",
+    "kind": "invoice",
+    "keywords": "Pressure washing invoice pressure washing invoice template Printable PDF A4 Printable PDF US Letter Word Excel",
+    "example": "/invoice/pressure-washing/",
+    "editor": "/workspace/invoice/pressure-washing/",
+    "downloads": [
+      {
+        "label": "Printable PDF A4",
+        "href": "/invoice/pressure-washing/blank-a4.pdf"
+      },
+      {
+        "label": "Printable PDF US Letter",
+        "href": "/invoice/pressure-washing/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/invoice/pressure-washing/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/invoice/pressure-washing/blank-template.xlsx"
+      }
+    ],
+    "sample": {
+      "rows": [
+        [
+          "Number",
+          "EXAMPLE-PRESSURE-WASHING-INVOICE"
+        ],
+        [
+          "From",
+          "Example Pressure washing business"
+        ],
+        [
+          "To",
+          "Example customer"
+        ]
+      ],
+      "total": "USD 200.00"
+    }
+  },
+  {
     "id": "style-print-friendly",
     "title": "Print-friendly Invoice",
     "kind": "invoice",
@@ -1970,6 +2271,49 @@
         ]
       ],
       "total": "USD 125.00"
+    }
+  },
+  {
+    "id": "invoice-property-management",
+    "title": "Property management invoice",
+    "kind": "invoice",
+    "keywords": "Property management invoice property management invoice template Printable PDF A4 Printable PDF US Letter Word Excel",
+    "example": "/invoice/property-management/",
+    "editor": "/workspace/invoice/property-management/",
+    "downloads": [
+      {
+        "label": "Printable PDF A4",
+        "href": "/invoice/property-management/blank-a4.pdf"
+      },
+      {
+        "label": "Printable PDF US Letter",
+        "href": "/invoice/property-management/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/invoice/property-management/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/invoice/property-management/blank-template.xlsx"
+      }
+    ],
+    "sample": {
+      "rows": [
+        [
+          "Number",
+          "EXAMPLE-PROPERTY-MANAGEMENT-INVOICE"
+        ],
+        [
+          "From",
+          "Example Property management business"
+        ],
+        [
+          "To",
+          "Example customer"
+        ]
+      ],
+      "total": "USD 490.00"
     }
   },
   {
@@ -2151,6 +2495,49 @@
     ]
   },
   {
+    "id": "invoice-staffing-agency",
+    "title": "Staffing agency invoice",
+    "kind": "invoice",
+    "keywords": "Staffing agency invoice staffing agency invoice template Printable PDF A4 Printable PDF US Letter Word Excel",
+    "example": "/invoice/staffing-agency/",
+    "editor": "/workspace/invoice/staffing-agency/",
+    "downloads": [
+      {
+        "label": "Printable PDF A4",
+        "href": "/invoice/staffing-agency/blank-a4.pdf"
+      },
+      {
+        "label": "Printable PDF US Letter",
+        "href": "/invoice/staffing-agency/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/invoice/staffing-agency/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/invoice/staffing-agency/blank-template.xlsx"
+      }
+    ],
+    "sample": {
+      "rows": [
+        [
+          "Number",
+          "EXAMPLE-STAFFING-AGENCY-INVOICE"
+        ],
+        [
+          "From",
+          "Example Staffing agency business"
+        ],
+        [
+          "To",
+          "Example customer"
+        ]
+      ],
+      "total": "USD 500.00"
+    }
+  },
+  {
     "id": "invoice-towing",
     "title": "Towing invoice",
     "kind": "invoice",
@@ -2257,6 +2644,49 @@
         ]
       ],
       "total": "USD 675.00"
+    }
+  },
+  {
+    "id": "invoice-veterinarian",
+    "title": "Veterinary services invoice",
+    "kind": "invoice",
+    "keywords": "Veterinary services invoice veterinary invoice template Printable PDF A4 Printable PDF US Letter Word Excel",
+    "example": "/invoice/veterinarian/",
+    "editor": "/workspace/invoice/veterinarian/",
+    "downloads": [
+      {
+        "label": "Printable PDF A4",
+        "href": "/invoice/veterinarian/blank-a4.pdf"
+      },
+      {
+        "label": "Printable PDF US Letter",
+        "href": "/invoice/veterinarian/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/invoice/veterinarian/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/invoice/veterinarian/blank-template.xlsx"
+      }
+    ],
+    "sample": {
+      "rows": [
+        [
+          "Number",
+          "EXAMPLE-VETERINARIAN-INVOICE"
+        ],
+        [
+          "From",
+          "Example Veterinary services business"
+        ],
+        [
+          "To",
+          "Example customer"
+        ]
+      ],
+      "total": "USD 140.00"
     }
   },
   {

@@ -1,3 +1,4 @@
+import {v14IndustrySamples} from "./v14-industry-content.mjs";
 import {intentContent} from "./intent-content.mjs";
 import {remainingSamples} from "./industry-content-remaining.mjs";
 import {profiles,industryRoutes} from "../core/industry-config.mjs";
@@ -16,6 +17,7 @@ const samples={
 };
 
 const routeSamples={
+ ...v14IndustrySamples,
  // For examples only: IRS, What kind of records should I keep? (supporting sales records).
  "/invoice/catering/":{
   fields:{venue:"Fictional repair-workshop training room",event:"2026-11-30",guests:"32",menu:"32 boxed lunches delivered; iced tea was included in the meal price.",service:"One completed drop-off and 1.5 separately authorized staff-hours for room setup.",terms:"Bill the 32 boxes accepted at delivery and the approved setup. No payment has been recorded."},
