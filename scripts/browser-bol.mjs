@@ -3,15 +3,24 @@ import {createServer} from "node:http";
 import {readFile,mkdir} from "node:fs/promises";
 import {resolve,extname} from "node:path";
 import {chromium} from "playwright";
-const root=resolve("dist/site"),mime={".html":"text/html; charset=utf-8",".css":"text/css",".mjs":"text/javascript"};
-const server=createServer(async(req,res)=>{try{const p=new URL(req.url,"http://localhost").pathname,f=resolve(root,"."+p);assert.ok(f.startsWith(root+"/"));const bytes=await readFile(f);res.writeHead(200,{"Content-Type":mime[extname(f)]||"application/octet-stream","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'","X-Robots-Tag":"noindex, nofollow"});res.end(bytes)}catch{if(!res.headersSent)res.writeHead(404);res.end()}});
+const root=resolve("dist/site"),mime={".html":"text/html; charset=utf-8",".css":"text/css",".mjs":"text/javascript",".png":"image/png",".pdf":"application/pdf",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"};
+const server=createServer(async(req,res)=>{try{const p=new URL(req.url,"http://localhost").pathname,f=resolve(root,"."+p+(p.endsWith("/")?"index.html":""));assert.ok(f.startsWith(root+"/"));const bytes=await readFile(f);res.writeHead(200,{"Content-Type":mime[extname(f)]||"application/octet-stream","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'","X-Robots-Tag":"noindex, nofollow"});res.end(bytes)}catch{if(!res.headersSent)res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,"127.0.0.1",r));const origin="http://127.0.0.1:"+server.address().port;
 let browser;
 try{
  browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:1440,height:900},acceptDownloads:true}),page=await context.newPage();
  const errors=[],external=[];context.on("request",r=>{if(!r.url().startsWith(origin+"/")&&!r.url().startsWith("blob:"))external.push(r.url())});
  page.on("pageerror",e=>errors.push(e.message));page.on("dialog",d=>d.accept());
- const url=origin+"/workspace/bol.html";await page.goto(url);await page.locator("#previewStatus").waitFor();
+ const url=origin+"/workspace/bill-of-lading-generator/index.html";
+ await page.goto(origin+"/bill-of-lading-generator/index.html");
+ assert.equal(await page.locator("a[download]").count(),6);
+ for(const link of await page.locator("a[download]").all()){
+  const href=await link.getAttribute("href"),r=await context.request.get(origin+href);assert.equal(r.status(),200);const bytes=await r.body();assert.equal(bytes.subarray(0,href.endsWith(".pdf")?5:2).toString(),href.endsWith(".pdf")?"%PDF-":"PK");
+ }
+ assert.match(await page.locator(".bol-example").innerText(),/290 lb/);
+ await page.locator(".bol-document-preview").scrollIntoViewIfNeeded();await page.locator(".bol-document-preview").evaluate(img=>img.decode());
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"P84 public overflow "+width)}
+ await page.goto(url);await page.locator("#previewStatus").waitFor();
  assert.equal(await page.locator("#pdf").isDisabled(),true);
  await page.locator('[name="number"]').fill("AUTO-INCOMPLETE");
  await page.waitForFunction(()=>document.querySelector("#saveStatus").textContent.includes("Auto-saved locally"));

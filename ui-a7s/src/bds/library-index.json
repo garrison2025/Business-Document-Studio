@@ -278,6 +278,28 @@
     }
   },
   {
+    "id": "bill-of-lading-generator",
+    "title": "Bill of lading templates",
+    "kind": "other",
+    "keywords": "Bill of lading templates bill of lading generator Printable PDF US Letter Word Excel",
+    "example": "/bill-of-lading-generator/",
+    "editor": "/workspace/bill-of-lading-generator/",
+    "downloads": [
+      {
+        "label": "Printable PDF US Letter",
+        "href": "/bill-of-lading-generator/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/bill-of-lading-generator/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/bill-of-lading-generator/blank-template.xlsx"
+      }
+    ]
+  },
+  {
     "id": "invoice-bookkeeper",
     "title": "Bookkeeping invoice",
     "kind": "invoice",

@@ -61,3 +61,21 @@ test("long documents paginate, invalid inputs never produce exports, Excel preci
  d.cargoLines[0].weight="0";for(const fn of [bolPdf,bolDocx,bolXlsx])assert.throws(()=>fn(d),/weight/);
  d.cargoLines=[{...bolExample().cargoLines[0],quantity:"999999",weight:"9999999.999"}];assert.throws(()=>bolXlsx(d),/precise spreadsheet range/);
 });
+
+import {blankBolDocument,blankBolXlsx,publicBolExample} from "../src/preview/bol-export.mjs";
+import {makeStructuredBlankPdf} from "../src/preview/structured-pdf.mjs";
+import {structuredDocx} from "../src/preview/structured-export.mjs";
+test("P84 direct blank files are unfilled, printable and use real freight formulas",()=>{
+ const blank=blankBolDocument();
+ assert.ok(blank.rows.slice(1).every(x=>x[1]===""));
+ const pdf=new TextDecoder("latin1").decode(makeStructuredBlankPdf(blank,{compactFields:true,caption:"BLANK PRINTABLE TEMPLATE - ROAD FREIGHT",footer:blank.notice})),word=inspectZip(structuredDocx(blank))["word/document.xml"],sheet=inspectZip(blankBolXlsx())["xl/worksheets/sheet1.xml"];
+ assert.match(pdf,/BLANK PRINTABLE TEMPLATE - ROAD FREIGHT/);assert.match(pdf,/\/MediaBox \[0 0 612 792\]/);
+ assert.match(word,/Shipper signature/);assert.equal((sheet.match(/<f>/g)||[]).length,17);
+ assert.match(sheet,/COUNTIF/);assert.match(sheet,/SUMPRODUCT/);assert.match(sheet,/line-total/);
+ for(const v of [pdf,word,sheet])assert.doesNotMatch(v,/DEMO-BOL-084|Example Supply/);
+});
+test("all directly downloaded examples are marked fictional within the document",()=>{
+ const d=publicBolExample();
+ const pdf=new TextDecoder("latin1").decode(bolPdf(d)),word=inspectZip(bolDocx(d))["word/document.xml"],sheet=inspectZip(bolXlsx(d))["xl/worksheets/sheet1.xml"];
+ for(const v of [pdf,word,sheet])assert.match(v,/FICTIONAL EXAMPLE - NOT FOR SHIPMENT/);
+});

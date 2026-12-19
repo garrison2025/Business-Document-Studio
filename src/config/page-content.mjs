@@ -1,4 +1,11 @@
 export const corePages={
+  "/bill-of-lading-generator/": [
+    "Bill of lading generator",
+    "bol.html",
+    null,
+    "Prepare a straight road freight bill of lading with shipping parties, cargo packaging, separate weight units and user-entered freight terms.",
+    "Record shipment parties and the actual cargo count and weight before pickup."
+  ],
   "/cash-receipt/": [
     "Cash receipt",
     "settlements.html",

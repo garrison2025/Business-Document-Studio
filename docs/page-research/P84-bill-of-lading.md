@@ -34,7 +34,7 @@ A freight invoice is for charges and payment details. A delivery note focuses on
 - R84: 7 boxes / 290 lb; no payment side effect.
 - Second scenario: 4 boxes at 50 lb per unit and 3 pallets with a combined weight of 12.345 kg; output 4 boxes, 3 pallets, 200 lb and 12.345 kg separately.
 - Actual selectable PDF, Word and Excel exports, including long cargo list and editing/recalculation.
-- Outstanding: independent human/factual review of original text, carrier requirements limitations, actual native office software verification, public route design, live user workflow, canonical and internal links, draft/history and backup migration. None are claimed passed by this draft.
+- Outstanding: independent human/factual review of original text, carrier requirements limitations, actual native office software verification, current public-route browser evidence, final canonical policy, and final independent review. Candidate landing, direct files, internal links, editor history and unified backup have been built; the canonical remains deliberately absent pending index approval. None are claimed passed by this draft.
 
 ## Reusable editorial policy (not reusable page copy)
 An independent record for each URL must capture primary intent, reference sources, concrete original user task, independently computed example, tool-specific validation, limitations, and content review status. Shared UI components and privacy/accessibility controls are appropriate; paragraph schemas, examples, and interchangeable keyword articles are not. No page should be marked publication-ready based only on route existence or a similarity score.

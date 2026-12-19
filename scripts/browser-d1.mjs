@@ -37,7 +37,7 @@ try{
   assert.match(rootResponse.headers()["content-security-policy"],/connect-src 'none'/);
   assert.equal(await p.locator("script").count(),0);
   assert.equal(await p.locator("h1").textContent(),"Business documents, ready to use.");
-  assert.equal(await p.locator(".tool").count(),80);
+  assert.equal(await p.locator(".tool").count(),81);
   assert.ok(await widthOk(),"home overflow "+mode);
   assert.equal(await p.locator("#d1-invoice").isChecked(),true);
   if(mode!=="narrow")await p.screenshot({path:"artifacts/d1/home-"+mode+".png"});
