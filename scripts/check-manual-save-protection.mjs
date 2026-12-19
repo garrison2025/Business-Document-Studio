@@ -30,7 +30,7 @@ async function failNextWorkspaceOpen(tab){
   };
  });
 }
-async function reloadAndKeepEdits(tab){
+export async function reloadAndKeepEdits(tab){
  // Document-initiated reload exercises the real prompt; Firefox's automation
  // reload command can bypass the beforeunload dialog.
  return new Promise((resolve,reject)=>{

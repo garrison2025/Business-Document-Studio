@@ -16,6 +16,29 @@ export async function tx(names,mode,work){
   try{work(t,req,v=>result=v)}catch(e){fail(e)}
  })}finally{db.close()}
 }
+// A failed manual write leaves the editor intact. Ask the browser to warn on normal
+// navigation, but never treat the current editor contents or the warning as a backup.
+export function createManualSaveGuard(){
+ let pending=0,interrupted=false;
+ return {
+  get active(){return pending>0||interrupted},
+  clear(){interrupted=false},
+  async run(fn){
+   pending++;
+   try{
+    const saved=await fn();
+    if(saved!==undefined)interrupted=false;
+    return saved;
+   }catch(e){
+    interrupted=true;
+    const keep="Your current edits are still here but are not saved. Keep this tab open and download a copy if possible.";
+    if(e?.name==="QuotaExceededError")throw Error("Browser storage is full. "+keep+" Make space without clearing this site's data, then retry.");
+    if(["SecurityError","NotAllowedError"].includes(e?.name))throw Error("This browser blocks local storage. "+keep+" Allow storage for this site in browser settings, then retry.");
+    throw e;
+   }finally{pending--}
+  }
+ };
+}
 const listDocuments=()=>tx(["documents"],"readonly",(t,q,done)=>q(t.objectStore("documents").getAll(),done));
 function saveDocument(input,active=null){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");
