@@ -46,6 +46,25 @@ export async function checkHistoryRestoreFocus(browser,base){
    assert.deepEqual(history.map(h=>h.revision).sort(),[0,1]);
    assert.deepEqual(await ledger(),[]);
    assert.ok(await overflow()<=beforeOverflow, f.route+" history restore must not add horizontal overflow at "+width+"px");
+   if(f.route.includes("/hvac/")){
+    await byId("indAutoSave").check();
+    await byId(f.notes).fill("Automatic status check");
+    await page.waitForFunction(()=>document.getElementById("indAutoStatus").textContent==="Automatically saved revision 3.");
+    await byId(f.history).selectOption("2");
+    await confirmRestore(true);
+    await page.waitForFunction(()=>document.getElementById("indAutoStatus").textContent==="Automatic saving enabled for this draft.");
+    assert.equal(await byId("indAutoSave").isChecked(),true);
+    assert.equal((await stored())[0].revision,4);
+    assert.equal(await byId(f.notes).inputValue(),"Original revision notes");
+    await byId(f.notes).fill("Manual status check");
+    assert.equal(await byId("indAutoStatus").textContent(),"Unsaved changes; automatic save pending.");
+    await byId(f.save).click();
+    await page.waitForFunction(()=>document.getElementById("indAutoStatus").textContent==="Automatic saving enabled for this draft.");
+    assert.equal((await stored())[0].revision,5);
+    await byId(f.notes).fill("Automatic saving still works");
+    await page.waitForFunction(()=>document.getElementById("indAutoStatus").textContent==="Automatically saved revision 6.");
+    assert.equal((await stored())[0].revision,6);
+   }
   }finally{await context.close();}
  }
 }
