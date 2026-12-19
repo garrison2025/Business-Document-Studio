@@ -10,3 +10,5 @@
 @media screen and (max-width:600px){.preview-empty{padding:16px}.preview-empty h2{font-size:18px}}
 
 .privateLogo{display:block;object-fit:contain;object-position:left center;margin-bottom:.35rem}
+
+#opApproverError{color:var(--danger);margin:.35rem 0 0;overflow-wrap:anywhere}
