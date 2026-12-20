@@ -205,8 +205,15 @@ async function checkNoCreateEdges(browser,base){
    const empty=await prepare();await remove();window.r51NativeOpens.length=0;
    const missing=await attempt(g.activateCleaningQuoteWorkspace(empty.ticket));
    const missingOpens=window.r51NativeOpens.slice();const missingVersion=await stamp();
-   await store.saveIndustry(draft);const race=await prepare();window.r51NativeOpens.length=0;window.r51Provisional.length=0;
-   set(async()=>{const old=await real();await remove();return old});
+   await store.saveIndustry(draft);
+   // Force the post-catalog interleaving, rather than rely on a fresh engine
+   // enumeration after several independent creates/deletes in this fixture.
+   let witness;
+   set(async()=>{const observed=await real();witness=structuredClone(observed);return observed});
+   const race=await prepare();restore();
+   if(witness?.find(x=>x.name===dbName)?.version!==4)throw Error("Expected the verified positive V4 catalog before the deletion race");
+   window.r51NativeOpens.length=0;window.r51Provisional.length=0;
+   set(async()=>{await remove();return witness});
    const raced=await attempt(g.activateCleaningQuoteWorkspace(race.ticket));restore();
    return {canceled,cancelOpens,unchanged,canceledVersion,missing,missingOpens,missingVersion,raced,raceOpens:window.r51NativeOpens.slice(),raceProvisional:window.r51Provisional.slice(),raceVersion:await stamp()};
   },{dbName,draft,day});
