@@ -2,7 +2,8 @@
 export function plannedLinks(path,paths){
  const parts=path.split("/"),base="/invoice-generator/",directory="/invoice-templates/",tracker="/invoice-tracker/";
  let targets;
- if(path==="/bill-of-lading-generator/")targets=["/delivery-note/","/invoice/commercial-invoice/","/purchase-order/"];
+ if(path===base)targets=[directory,tracker,"/es/generador-de-facturas/"];
+ else if(path==="/bill-of-lading-generator/")targets=["/delivery-note/","/invoice/commercial-invoice/","/purchase-order/"];
  else if(path===directory)targets=[base,"/invoice-templates/word/","/invoice-templates/excel/","/invoice/auto-repair/"];
  else if(path.startsWith(directory))targets=[directory,base,...["word","excel","pdf","google-docs","google-sheets"].map(x=>directory+x+"/")];
  else if(["invoice","estimate","quote"].includes(parts[1])&&parts[2])targets=[parts[1]==="invoice"?directory:"/"+parts[1]+"-generator/",base,...["invoice","estimate","quote"].map(x=>"/"+x+"/"+parts[2]+"/")];

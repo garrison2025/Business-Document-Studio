@@ -11,7 +11,7 @@ function makeStructuredBlankPdf(data,{paper="letter",compactFields=false,compact
  let y=H-M;
  const title=data.rows[0][1];
  function start(){for(const s of wrap(title,Math.floor(C/(16*.6)))){txt(s,M,y,16,true);y-=21}txt(caption,M,y,9,true);y-=22}
- function finish(){txt("Page "+(pages.length+1),M,22,9);pages.push(ops.splice(0).join("\n"));y=H-M}
+ function finish(){txt((data.language==="es-US"?"Página ":"Page ")+(pages.length+1),M,22,9);pages.push(ops.splice(0).join("\n"));y=H-M}
  function ensure(h){if(y-h<55){finish();start()}}
  start();
  if(compactFields){
@@ -41,7 +41,7 @@ function makeStructuredBlankPdf(data,{paper="letter",compactFields=false,compact
   y-=12;
  }
  for(const [label] of data.totals){const labels=wrap(label,Math.floor((C-160)/6));const h=Math.max(23,labels.length*13+6);ensure(h);labels.forEach((v,i)=>txt(v,M,y-13-i*13,10,label==="Total"));rect(W-M-150,y-h+2,150,h-4);y-=h}
- ensure(82);txt("Notes / terms",M,y,10,true);rect(M,y-61,C,46);y-=71;
+ ensure(82);txt(data.language==="es-US"?"Notas y condiciones":"Notes / terms",M,y,10,true);rect(M,y-61,C,46);y-=71;
  for(const v of wrap(footer,Math.floor(C/(9*.6)))){ensure(14);txt(v,M,y,9);y-=14}
  finish();
  const objs=[null,"<< /Type /Catalog /Pages 2 0 R >>",null,"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>","<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>"],refs=[];

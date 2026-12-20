@@ -23,3 +23,15 @@ test("Spanish directly generated PDF is selectable Latin text, Letter and A4; in
  for(const paper of ["letter","a4"]){const pdf=new TextDecoder("latin1").decode(makePdf(d,s,{paper}));assert.match(pdf,/FACTURA/);assert.match(pdf,/64\.92/);assert.match(pdf,/Revisi\\363n y ajuste/);assert.match(pdf,paper==="letter"?/\/MediaBox \[0 0 612 792\]/:/\/MediaBox \[0 0 595 842\]/)}
  assert.throws(()=>changeInvoiceLanguage(d,"fr-FR"),/Invalid document language/);
 });
+
+import {invoiceLanding,invoiceFiles,esPath} from "../src/public/invoice-es-landing.mjs";
+test("P81 links exactly eight files with no sample details in reusable forms",()=>{
+ const files=invoiceFiles(),html=invoiceLanding("",""),links=[...html.matchAll(/download href="([^"]+)"/g)].map(m=>m[1]);
+ assert.equal(links.length,8);assert.deepEqual(links.sort(),Object.keys(files).map(f=>esPath+f).sort());
+ for(const [name,data] of Object.entries(files)){
+  const sample=name.startsWith("example");
+  const text=name.endsWith("pdf")?new TextDecoder("latin1").decode(data):Object.values(zipParts(data)).join("");
+  assert.match(text,/FACTURA/);assert.equal(text.includes("DEMO-ES-081"),sample);assert.equal(text.includes("64.92"),sample);
+  if(name.endsWith("xlsx"))assert.match(text,/<f>/);
+ }
+});

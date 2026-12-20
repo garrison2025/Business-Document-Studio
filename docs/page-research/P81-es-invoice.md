@@ -20,3 +20,6 @@ A Spanish-speaking US small business wants to prepare a USD invoice for products
 - R81 calculation, shared document ID and revision, file-language labels, accented PDF text, Word and formula/snapshot Excel output tested locally.
 - Spanish/bilingual editor candidate at /workspace/invoice-es.html; shares the current invoice library. No public paired route yet.
 - Native Spanish editorial review, mobile browser run, shared quick autosave/history UI, issue/tracker witness, original public route and downloadable blank/example assets remain outstanding. Other locales not approved.
+
+## Public route review
+The paired /es/generador-de-facturas/ entry includes a workshop invoice reconciliation, guidance on sending two language versions without billing twice, and eight distinct downloads. English invoice navigation links back. The template search lists only reusable forms. The four PDFs were parsed locally for accented text and single-page output. Both XLSX packages were opened with openpyxl. Native Office and independent Spanish editorial review remain unverified. The previous editor-only CI passed including confirmation of one unpaid invoice. This paired route requires its own browser run.

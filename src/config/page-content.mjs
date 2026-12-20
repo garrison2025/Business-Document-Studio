@@ -1,4 +1,9 @@
 export const corePages={
+  "/es/generador-de-facturas/": [
+    "Generador de facturas", "invoice-es.html", null,
+    "Cree una factura en español para su negocio en Estados Unidos. Calcule el impuesto y el total en dólares y descargue archivos PDF, Word o Excel.",
+    "Revise el vencimiento y el idioma del documento antes de descargarlo."
+  ],
   "/bill-of-lading-generator/": [
     "Bill of lading generator",
     "bol.html",

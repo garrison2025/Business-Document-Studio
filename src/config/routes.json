@@ -720,6 +720,15 @@
     "indexable": false
   },
   {
+    "id": "P81",
+    "path": "/es/generador-de-facturas/",
+    "primaryIntent": "generador de facturas gratis",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
     "id": "P84",
     "path": "/bill-of-lading-generator/",
     "primaryIntent": "bill of lading generator",

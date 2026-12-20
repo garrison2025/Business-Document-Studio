@@ -1,3 +1,4 @@
+import {esPath,invoiceLanding,invoiceFiles} from "../src/public/invoice-es-landing.mjs";
 import {bolPath,bolLanding} from "../src/public/bol-landing.mjs";
 import {blankBolDocument,blankBolXlsx,publicBolExample,bolPdf,bolDocx,bolXlsx} from "../src/preview/bol-export.mjs";
 import {featuredTemplates} from "../src/public/template-catalog-html.mjs";
@@ -32,7 +33,7 @@ const group=r=>r.path.startsWith("/invoice-templates")?"Templates":r.path.starts
 const groups=["Business documents","Industry invoices","Industry estimates","Industry quotes","Templates","Calculators"];
 function describe(r){const x=industryRoutes.find(i=>i.path===r.path);if(x){const p=profiles[x.industry];const kind=x.kind;return {name:p.name+" "+kind,source:"industry.html",preset:r.path,description:focusedIndustryContent[r.path]?.description||intentContent[r.path]?.description||"Create "+kind+" documents for "+p.name.toLowerCase()+" work with "+p.fields.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+". Itemize "+p.charges.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+".",guide:scopedIndustryGuidance[r.path]??industryGuidance[x.industry],fields:p.fields.map(a=>a[1]),charges:p.charges.map(a=>a[1]+" ("+a[2]+")"),notice:kind==="invoice"?"Draft invoice; no payment is recorded.":kind==="estimate"?"Estimate only; state assumptions and exclusions.":"Proposed quotation; customer acceptance is not recorded."};}const a=corePages[r.path];if(!a)throw Error("Missing page content "+r.path);return {name:a[0],source:a[1],preset:a[2],description:a[3],guide:a[4],fields:[],charges:[],notice:"Development preview; verify the document before use."};}
 const pages=routes.map(r=>({...r,...describe(r),group:group(r)}));
-if(pages.length!==81||new Set(pages.map(x=>x.path)).size!==81)throw Error("Invalid frozen route count");
+if(pages.length!==82||new Set(pages.map(x=>x.path)).size!==82)throw Error("Invalid frozen route count");
 const groupId=g=>g.toLowerCase().replaceAll(" ","-");
 const navLinks='<a href="/">All tools</a><a href="/invoice-generator/">Invoices</a><a href="/estimate-generator/">Estimates</a><a href="/quote-generator/">Quotes</a><a href="/receipt-generator/">Receipts</a><a href="/invoice-templates/">Templates</a><a href="/invoice-tracker/">Tracker</a>';
 const nav='<nav aria-label="Main navigation" class="main-nav">'+navLinks+'</nav><details class="mobile-nav"><summary>Tools</summary><nav aria-label="Mobile navigation">'+navLinks+'</nav></details>';
@@ -50,7 +51,7 @@ await writeFile(root+"/robots.txt","User-agent: *\nDisallow: /\n");
 await writeFile(root+"/404.html",shell("Page not found","This document tool or template was not found.",'<section class="hero"><h1>Page not found</h1><p>This tool or file is unavailable. Return to the directory to choose an existing document tool.</p><a class="primary" href="/">Browse all tools</a></section>'));
 await writeFile(priv+"/404.html",'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Workspace page not found | Document Studio</title><link rel="stylesheet" href="/studio.css"></head><body><main><section class="panel"><h1>Workspace page not found</h1><p>This tool path is unavailable. No document data is loaded on this page.</p><a href="/index.html">Return to Quick Create</a></section></main></body></html>');
 await writeFile(priv+"/robots.txt","User-agent: *\nDisallow: /\n");
-await writeFile(root+"/index.html",shell("Free Invoice, Estimate & Receipt Makers","Create invoices, estimates, quotes and receipts in your browser. Browse editable business templates and calculators without signing up.",'<section class="hero home-hero"><p class="eyebrow">BUSINESS DOCUMENT TOOLS</p><h1>Free business document tools</h1><p>Create invoices, receipts, estimates and quotations. Download blank templates or edit business details locally in the private workspace.</p><div class="home-actions"><a class="primary" href="/invoice-generator/">Create an invoice</a><a class="secondary" href="/invoice-templates/">Browse templates</a></div><p class="trust-line">81 tools · Local editing · No account required</p></section><section class="group"><h2>Start with a common task</h2><div class="quick-grid">'+popular.map(([path,title,desc])=>'<a class="quick-card" href="'+path+'"><strong>'+title+'</strong><span>'+desc+'</span></a>').join("")+'</div></section><section class="group category-index"><h2>Browse by category</h2>'+directoryNav+'</section>'+groups.map(g=>'<section class="group directory-group" id="'+groupId(g)+'"><div class="group-head"><h2>'+g+'</h2><span>'+pages.filter(x=>x.group===g).length+' tools</span></div><div class="tools">'+pages.filter(x=>x.group===g).map(tile).join("")+'</div></section>').join("")));
+await writeFile(root+"/index.html",shell("Free Invoice, Estimate & Receipt Makers","Create invoices, estimates, quotes and receipts in your browser. Browse editable business templates and calculators without signing up.",'<section class="hero home-hero"><p class="eyebrow">BUSINESS DOCUMENT TOOLS</p><h1>Free business document tools</h1><p>Create invoices, receipts, estimates and quotations. Download blank templates or edit business details locally in the private workspace.</p><div class="home-actions"><a class="primary" href="/invoice-generator/">Create an invoice</a><a class="secondary" href="/invoice-templates/">Browse templates</a></div><p class="trust-line">82 tools · Local editing · No account required</p></section><section class="group"><h2>Start with a common task</h2><div class="quick-grid">'+popular.map(([path,title,desc])=>'<a class="quick-card" href="'+path+'"><strong>'+title+'</strong><span>'+desc+'</span></a>').join("")+'</div></section><section class="group category-index"><h2>Browse by category</h2>'+directoryNav+'</section>'+groups.map(g=>'<section class="group directory-group" id="'+groupId(g)+'"><div class="group-head"><h2>'+g+'</h2><span>'+pages.filter(x=>x.group===g).length+' tools</span></div><div class="tools">'+pages.filter(x=>x.group===g).map(tile).join("")+'</div></section>').join("")));
 for(const p of pages){
  const out=root+p.path;await mkdir(out,{recursive:true});
  const title=p.name.charAt(0).toUpperCase()+p.name.slice(1);
@@ -133,7 +134,17 @@ for(const p of pages){
   ?'<div class="receipt-actions"><a class="primary" id="formula-workbook-download" download href="/invoice-templates/google-sheets/invoice-template.xlsx">Download formula XLSX</a>'+privateLink+'</div>'
   :privateLink+receiptActions;
  const body=breadcrumb(p)+'<section class="hero'+(catalogHTML?' bds-catalog-intro':'')+'"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(p.description)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section>'+catalogHTML+'<div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
- if(p.path===bolPath){
+ if(p.path===esPath){
+  for(const [file,bytes] of Object.entries(invoiceFiles()))await writeFile(out+"/"+file,bytes);
+  const crumb=breadcrumb(p).replace("Breadcrumb","Ruta de navegación").replace("All tools","Herramientas").replace("Business documents","Documentos comerciales");
+  const content=invoiceLanding(crumb,privateLink.replace("Open private tool","Abrir el editor"));
+  const links='<a href="/">Inicio</a><a href="/invoice-generator/">Facturas en inglés</a><a href="/estimate-generator/">Presupuestos</a><a href="/quote-generator/">Cotizaciones</a><a href="/receipt-generator/">Recibos</a><a href="/invoice-templates/">Plantillas</a><a href="/invoice-tracker/">Cobros</a>';
+  const html=shell("Generador de facturas gratis",p.description,content).replace('lang="en"','lang="es-US"')
+   .replaceAll(navLinks,links).replace("Main navigation","Herramientas en inglés").replace("Mobile navigation","Herramientas en inglés")
+   .replace(">Tools<",">Herramientas<").replace("Skip to main content","Saltar al contenido")
+   .replace(/Development preview · [^<]+/,"Vista previa · Sin publicidad · Edición local");
+  await writeFile(out+"/index.html",html);
+ }else if(p.path===bolPath){
   const blank=blankBolDocument(),example=publicBolExample();
   await writeFile(out+"/blank-letter.pdf",makeStructuredBlankPdf(blank,{compactFields:true,compactFieldGap:2,caption:"BLANK PRINTABLE TEMPLATE - ROAD FREIGHT",footer:blank.notice}));
   await writeFile(out+"/blank-template.docx",structuredDocx(blank,{density:"compact"}));
@@ -153,5 +164,5 @@ for(const p of pages){
   await writeFile(dir+"/index.html",h);
  }
 }
-await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path],taskContent:!!taskContent[p.path],freightContent:p.path===bolPath})),null,2));
+await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path],taskContent:!!taskContent[p.path],spanishContent:p.path===esPath,freightContent:p.path===bolPath})),null,2));
 console.log("Built "+pages.length+" separate public and private preview routes. All non-indexable.");

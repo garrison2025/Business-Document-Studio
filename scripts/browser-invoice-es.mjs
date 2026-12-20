@@ -10,7 +10,21 @@ let browser;
 try{
  browser=await chromium.launch({headless:true});const c=await browser.newContext({acceptDownloads:true,viewport:{width:390,height:844}}),p=await c.newPage(),errors=[],external=[];
  p.on("pageerror",e=>errors.push(e.message));c.on("request",r=>{if(!r.url().startsWith(origin+"/")&&!r.url().startsWith("blob:")&&!r.url().startsWith("data:"))external.push(r.url())});p.on("dialog",d=>d.accept());
- await p.goto(origin+"/workspace/invoice-es.html");await p.locator("#items [data-key=description]").waitFor();
+ const route="/es/generador-de-facturas/";
+ await p.goto(origin+route);
+ assert.equal(await p.locator("html").getAttribute("lang"),"es-US");
+ await p.locator("main details summary").click();
+ const downloads=p.locator("main a[download]");
+ assert.equal(await downloads.count(),8);
+ for(const a of await downloads.all()){
+  const href=await a.getAttribute("href");
+  assert.ok(href.startsWith(route));
+  const [file]=await Promise.all([p.waitForEvent("download"),a.click()]);
+  assert.equal(await file.failure(),null);
+  assert.deepEqual(await readFile(await file.path()),await readFile(root+href));
+ }
+ await p.getByRole("link",{name:"Abrir el editor",exact:true}).click();
+ await p.waitForURL(origin+"/workspace"+route);await p.locator("#items [data-key=description]").waitFor();
  assert.equal(await p.locator("h1").innerText(),"Generador de facturas");
  await p.locator("#sample").click();assert.match(await p.locator("#paper").innerText(),/64.92/);assert.equal(await p.locator("#save").isDisabled(),true);
  await p.locator("#new").click();

@@ -8,7 +8,7 @@ const unique={title:new Set(),description:new Set(),h1:new Set()},report=[];
 function value(html,pattern,label){const m=html.match(pattern);assert.ok(m?.[1]?.trim(),label);return m[1]}
 for(const path of paths){
  const html=await read(root+path+"index.html"),label=path;
- assert.match(html,/<html lang="en">/);assert.equal((html.match(/<h1>/g)||[]).length,1);
+ assert.match(html,path.startsWith("/es/")?/<html lang="es-US">/:/<html lang="en">/);assert.equal((html.match(/<h1>/g)||[]).length,1);
  const title=value(html,/<title>([^<]+)<\/title>/,label+" title"),description=value(html,/<meta name="description" content="([^"]+)"/,label+" description"),h1=value(html,/<h1>([^<]+)<\/h1>/,label+" H1");
  for(const [k,v] of Object.entries({title,description,h1})){assert.ok(!unique[k].has(v),label+" duplicate "+k);unique[k].add(v)}
  assert.equal(value(html,/<meta property="og:description" content="([^"]+)"/,label+" og description"),description);

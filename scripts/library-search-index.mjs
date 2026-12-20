@@ -9,6 +9,7 @@ const curatedPath='ui-a7s/src/bds/library-entries.json'
 const indexPath='ui-a7s/src/bds/library-index.json'
 const knownAssets=/\.(?:docx|xlsx|pdf)$/
 const formats=new Map([
+ ['/es/generador-de-facturas/','Plantillas de factura en español'],
  ['/bill-of-lading-generator/','Bill of lading templates'],
  ['/invoice-templates/word/','Word invoice templates'],
  ['/invoice-templates/pdf/','Printable and fillable PDF invoice templates'],
@@ -23,7 +24,7 @@ const fileLabel=file=>{
  const size=file.includes('a4')?'A4':'US Letter'
  return ((file.includes('fillable')?'Fillable':'Printable')+' PDF '+size)
 }
-const kindFor=path=> path.startsWith('/estimate')?'estimate':path.startsWith('/quote')?'quote':path.includes('receipt')?'receipt':path.startsWith('/invoice')?'invoice':'other'
+const kindFor=path=> path.startsWith('/estimate')?'estimate':path.startsWith('/quote')?'quote':path.includes('receipt')?'receipt':(path.startsWith('/invoice')||path==='/es/generador-de-facturas/')?'invoice':'other'
 export async function makeLibraryIndex(site, workspaceRoot=resolve(site,"workspace")) {
  const parse=async path=>JSON.parse(await readFile(path,'utf8'))
  const curated=await parse(curatedPath), byRoute=new Map(curated.map(e=>[e.example,e]))
@@ -35,7 +36,7 @@ export async function makeLibraryIndex(site, workspaceRoot=resolve(site,"workspa
   if(!files.length||(!priorityContent[path]&&!formats.has(path)))continue
   const item=byRoute.get(path), doc=priorityContent[path]?priorityDocument(path,true):null
   const title=item?.title||formats.get(path)||doc.rows[0][1]
-  const downloads=files.map(file=>({label:fileLabel(file),href:path+file}))
+  const downloads=files.map(file=>({label:path.startsWith("/es/")?fileLabel(file).replace("US Letter","Carta"):fileLabel(file),href:path+file}))
   const editor='/workspace'+path
   assert(await isFile(resolve(workspaceRoot,'.'+path+'index.html')),editor+' must be a generated route')
   if(item)assert(downloads.some(x=>x.href===item.word),'Missing featured Word template '+path)

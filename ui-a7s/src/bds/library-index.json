@@ -2100,6 +2100,32 @@
     }
   },
   {
+    "id": "es-generador-de-facturas",
+    "title": "Plantillas de factura en español",
+    "kind": "invoice",
+    "keywords": "Plantillas de factura en español generador de facturas gratis Printable PDF A4 Printable PDF Carta Word Excel",
+    "example": "/es/generador-de-facturas/",
+    "editor": "/workspace/es/generador-de-facturas/",
+    "downloads": [
+      {
+        "label": "Printable PDF A4",
+        "href": "/es/generador-de-facturas/blank-a4.pdf"
+      },
+      {
+        "label": "Printable PDF Carta",
+        "href": "/es/generador-de-facturas/blank-letter.pdf"
+      },
+      {
+        "label": "Word",
+        "href": "/es/generador-de-facturas/blank-template.docx"
+      },
+      {
+        "label": "Excel",
+        "href": "/es/generador-de-facturas/blank-template.xlsx"
+      }
+    ]
+  },
+  {
     "id": "invoice-plumbing",
     "title": "Plumbing invoice",
     "kind": "invoice",
