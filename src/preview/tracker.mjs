@@ -18,12 +18,24 @@ function clearLedgerDraft(){
  $("confirmed").checked=false;$("voidConfirmed").checked=false;$("voidPanel").open=false;
  message("");
 }
+function revealLedgerHeading(title,nonPointer){
+ title.focus({preventScroll:true});
+ if(nonPointer&&document.activeElement===title){
+  const {top,bottom,height}=title.getBoundingClientRect(),view=document.documentElement.clientHeight;
+  // Leave pointer/visible selections on the existing nearest path.
+  if(height>0&&height<=view&&(top<0||bottom>view)){
+   title.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+   return;
+  }
+ }
+ title.scrollIntoView({block:"nearest"});
+}
 function render(){
  const summary=$("summary");summary.replaceChildren();
  for(const g of trackerSummary(records,today())){const a=el("article");a.append(el("h2",g.currency+" · "+g.count+" invoices"));const dl=el("dl");for(const [k,v] of [["Invoiced",g.total],["Net received",g.netPaid],["Outstanding",g.due],["Overdue",g.overdue],["Overpaid",g.overpayment]]){const row=el("div");row.append(el("dt",k),el("dd",g.currency+" "+v));dl.append(row)}a.append(dl);summary.append(a)}
  const q=$("search").value.trim().toLowerCase(),filter=$("filter").value,currency=$("currencyFilter").value,list=$("list");list.replaceChildren();let count=0;
  for(const r of records){const s=projectLedger(r,r.events,today());if(q&&![r.number,r.business,r.customer].some(v=>v.toLowerCase().includes(q)))continue;if(currency&&r.currency!==currency)continue;if(filter&&(filter==="overdue"?!s.overdue:s.state!==filter))continue;count++;
- const row=el("div",undefined,"invoice-row"),a=el("div"),b=el("div");a.append(el("strong",r.number+" · "+r.customer),el("p",r.business+" · Due "+r.dueDate));b.append(el("strong",r.currency+" "+s.due),el("p",s.state+(s.overdue?" · overdue":"")));const btn=el("button","View ledger");btn.type="button";btn.onclick=()=>{if(selected!==r.id)clearLedgerDraft();selected=r.id;hideReceipt();renderDetail();const title=$("detailTitle");title.focus({preventScroll:true});title.scrollIntoView({block:"nearest"})};row.append(a,b,btn);list.append(row)}
+ const row=el("div",undefined,"invoice-row"),a=el("div"),b=el("div");a.append(el("strong",r.number+" · "+r.customer),el("p",r.business+" · Due "+r.dueDate));b.append(el("strong",r.currency+" "+s.due),el("p",s.state+(s.overdue?" · overdue":"")));const btn=el("button","View ledger");btn.type="button";btn.onclick=event=>{if(selected!==r.id)clearLedgerDraft();selected=r.id;hideReceipt();renderDetail();revealLedgerHeading($("detailTitle"),event.detail===0)};row.append(a,b,btn);list.append(row)}
  if(!count)list.append(el("p",records.length?"No invoices match these filters.":"No tracked invoices. Create an invoice in Quick Create, then add it to the tracker.","muted"));
  renderDetail();
 }
