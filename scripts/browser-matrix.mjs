@@ -1,5 +1,5 @@
 import {checkCreditFeedback} from "./check-credit-feedback.mjs";
-import {checkR51LinkSafeguards} from "./check-r51-link-safeguards.mjs";
+import {checkNoCreateEdges,checkR51LinkSafeguards} from "./check-r51-link-safeguards.mjs";
 import {checkOperationTypeSwitch} from "./check-operation-type-switch.mjs";
 import {checkInvoiceCalculatorKeyboard} from "./check-invoice-calculator-keyboard.mjs";
 import assert from "node:assert/strict";
@@ -36,6 +36,22 @@ for(const p of palette)assert.ok(p.ratio>=p.min,p.name);
 try{
  servers.push(await start("dist/public-preview",4173),await start("dist/private-preview",4174),await start("dist/site",0));
  const assembled="http://localhost:"+servers[2].address().port;
+ // Diagnostic-only isolated probe; the unchanged full engine matrix still runs.
+ let webkitProbeError;
+ try{
+  const diagnostic=await webkit.launch({headless:true,timeout:20000});let watchdog;
+  try{
+   console.log("R51 WebKit diagnostic start: pinned engine "+diagnostic.version());
+   await Promise.race([
+    checkNoCreateEdges(diagnostic,assembled,{trace:true}),
+    new Promise((_,reject)=>{watchdog=setTimeout(()=>reject(Error("R51 WebKit diagnostic exceeded 45 seconds")),45000)})
+   ]);
+   console.log("R51 WebKit diagnostic passed its original assertions");
+  }finally{clearTimeout(watchdog);await diagnostic.close()}
+ }catch(error){
+  webkitProbeError=error instanceof Error?error:Error(String(error));
+  console.error("R51 WebKit diagnostic failed:",webkitProbeError);
+ }
  for(const [name,engine] of [["chromium",chromium],["firefox",firefox],["webkit",webkit]]){
   const b=await engine.launch({headless:true});try{
    const ctx=await b.newContext({viewport:{width:430,height:932},acceptDownloads:true,reducedMotion:"reduce"}),page=await ctx.newPage(),errors=[],outside=[];
@@ -95,4 +111,5 @@ try{
  }
  await writeFile(out+"/browser-matrix.json",JSON.stringify({records,palette,limitations:["Linux Playwright engines, not real Edge/Safari or mobile devices","720px viewport reflow is not actual 200% browser zoom","Representative paths only; no full WCAG certification"]},null,2));
  console.log("Three-engine representative matrix: "+records.reduce((n,r)=>n+r.checks.length,0)+" viewport checks plus editor storage/export and keyboard smoke.");
+ if(webkitProbeError)throw webkitProbeError;
 }finally{await Promise.all(servers.map(s=>new Promise(ok=>s.close(ok))))}
