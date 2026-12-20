@@ -25,7 +25,31 @@ function transitionQuote(record,revision,next,details,asOf){
  const result={...record,revision:record.revision+1,quoteLifecycle:{state:next,issuedRevision:record.quoteLifecycle?.issuedRevision||record.revision+1,events:[...(record.quoteLifecycle?.events||[]),event]}};
  result.quoteLifecycle=validateQuoteLifecycle(result,asOf);return result;
 }
-function assertQuoteConversion(record,asOf){
- if(record?.kind==="quote"&&record.quoteLifecycle&&record.quoteLifecycle.state!=="accepted")throw Error("Only an explicitly accepted issued quote may be converted. Draft quotes remain drafts.");
+// Reconfirm current use of a saved, already-accepted quote, not its historical status.
+// The proof lives only in this tab, is tied to the saved version and action, and is never archived.
+const reviewedUses=new WeakMap();
+function acceptedQuotePastValidity(record,asOf){
+ return record?.kind==="quote"&&quoteState(record)==="accepted"&&date(asOf)>date(record.document.dueDate);
 }
-export {quoteLocked,quoteState,quoteTargets,validateQuoteLifecycle,transitionQuote,assertQuoteConversion};
+function quoteUseSelection(record,action,message,ask,clock){
+ const shownAt=clock(),needsReview=acceptedQuotePastValidity(record,shownAt);
+ const warning=needsReview?"Quote validity ended on "+record.document.dueDate+". Continue only if the customer reconfirmed that this exact saved quote and its terms still apply. This does not change the earlier acceptance.\n\n":"";
+ if(ask(warning+message)!==true)return null;
+ const asOf=clock();
+ if(record?.kind==="quote"&&quoteState(record)==="accepted"&&shownAt!==asOf)throw Error("The business date changed while reviewing this quote. Reopen it and confirm again.");
+ let review;
+ if(needsReview){
+  if(!["direct-invoice","start-work"].includes(action))throw Error("Unknown new use of accepted quote.");
+  review=Object.freeze({});
+  reviewedUses.set(review,{id:record.id,revision:record.revision,snapshot:JSON.stringify(record.document),asOf,action});
+ }
+ return {asOf,review};
+}
+function assertQuoteConversion(record,asOf,review,action="direct-invoice"){
+ if(record?.kind==="quote"&&record.quoteLifecycle&&record.quoteLifecycle.state!=="accepted")throw Error("Only an explicitly accepted issued quote may be converted. Draft quotes remain drafts.");
+ if(!acceptedQuotePastValidity(record,asOf))return;
+ const check=reviewedUses.get(review);
+ if(!check||check.action!==action||check.asOf!==asOf||check.id!==record.id||check.revision!==record.revision||check.snapshot!==JSON.stringify(record.document))throw Error("Quote validity ended on "+record.document.dueDate+". Reconfirm that this saved quote still applies before creating a new linked draft or work order.");
+ reviewedUses.delete(review);
+}
+export {quoteLocked,quoteState,quoteTargets,validateQuoteLifecycle,transitionQuote,assertQuoteConversion,quoteUseSelection};

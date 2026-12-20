@@ -1,6 +1,7 @@
 import {detailRows} from "./document-details.mjs";
 import {cleanDocument,calculate,newDocument} from "./documents.mjs";
 import {dueDate} from "./calculations.mjs";
+import {assertQuoteConversion} from "./quote-lifecycle.mjs";
 const id=v=>{if(typeof v!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(v))throw Error("Invalid work identity");return v};
 const text=(v,n)=>{if(typeof v!=="string"||!v.trim()||v.length>n)throw Error("Complete required work details");return v.trim()};
 const date=v=>dueDate({date:v,net_days:0});
@@ -34,8 +35,9 @@ function validateWorkOrder(q,raw,asOf){
  if(w.revision!==w.changes.length+(w.status==="open"?0:w.status==="completed"?1:2))throw Error("Invalid work revision");
  workProjection(q,w);return w;
 }
-function startWorkOrder(q,input,newId,asOf){
+function startWorkOrder(q,input,newId,asOf,review){
  sourceOK(q);if(q.workOrder)throw Error("Work order already exists");
+ assertQuoteConversion(q,asOf,review,"start-work");
  return validateWorkOrder(q,{id:newId,sourceQuoteId:q.id,sourceRevision:q.revision,number:input.number,scope:input.scope,assignee:input.assignee,started:input.confirmation,changes:[],status:"open",revision:0},asOf);
 }
 function updateWork(q,expected,action,input,newId,asOf){
