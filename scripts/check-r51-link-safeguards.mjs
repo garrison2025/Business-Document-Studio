@@ -261,7 +261,7 @@ async function checkNativeDeletionBetweenCatalogAndOpen(browser,base){
   const before=await activation.evaluate(()=>{const s=window.r51BarrierTest;return {positive:s.positive,callCount:s.catalogueCallCount,opens:s.opens,released:s.released}});
   assert.deepEqual(before,{positive:[4],callCount:1,opens:[],released:false},"captured a real native V4 catalogue response and held it before any open");
   const deleter=await ctx.newPage();
-  await deleter.goto(base+"/robots.txt");
+  await deleter.goto(base+"/privacy/");
   const deleted=await deleter.evaluate(async n=>{
    const before=(await indexedDB.databases()).filter(x=>x.name===n).map(x=>x.version);
    const event=await new Promise((resolve,reject)=>{
@@ -284,7 +284,7 @@ async function checkNativeDeletionBetweenCatalogAndOpen(browser,base){
   assert.deepEqual({callCount:after.callCount,opens:after.opens,upgrades:after.upgrades,aborts:after.aborts,errors:after.errors,successes:after.successes},
    {callCount:1,opens:[5],upgrades:[0],aborts:[true],errors:["AbortError"],successes:0},"after restoring the actual snapshot, native create was attempted then its real upgrade transaction aborted");
   const observer=await ctx.newPage();
-  await observer.goto(base+"/robots.txt");
+  await observer.goto(base+"/privacy/");
   const afterInFreshTab=await observer.evaluate(async n=>(await indexedDB.databases()).filter(x=>x.name===n).map(x=>x.version),dbName);
   assert.deepEqual(afterInFreshTab,[],"independent fresh observer sees no persisted database, including version 0");
   console.log("R51 deterministic two-tab safety:",JSON.stringify({before,deleted,after,freshCatalogue:afterInFreshTab}));
