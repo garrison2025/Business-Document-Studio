@@ -33,5 +33,11 @@
  #indEditor:has(#indMovingHoursHelper) .industry-line > label:has(> select[data-key="source"]){grid-column:1/-1}
 }
 
+/* Keep the linked cleaning quote's long native quantity choice in its own row. */
+@media screen and (max-width:420px){
+ #indEditor:has(#indPath option[data-r51-linked]) .industry-line > label:has(> select[data-key="source"]){grid-column:1/-1;min-width:0;overflow:hidden}
+ #indEditor:has(#indPath option[data-r51-linked]) .industry-line select[data-key="source"]{width:100%;max-width:100%;text-overflow:ellipsis}
+ #indEditor:has(#indPath option[data-r51-linked]) .industry-line select[data-key="source"]:focus-visible{outline-offset:-3px}
+}
 #indFields .commercial-hint{grid-column:1/-1;margin:4px 0 12px;line-height:1.5}
 .industry-line label[hidden]{display:none!important}

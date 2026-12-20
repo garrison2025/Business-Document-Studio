@@ -2076,3 +2076,13 @@ export const industryRoutes=[
   {"path": "/invoice/pressure-washing/", "kind": "invoice", "industry": "pressure-washing"},
   {"path": "/invoice/interior-design/", "kind": "invoice", "industry": "interior-design"}
 ];
+
+// This descriptor is an internal document type, not a public or workspace URL.
+// It is intentionally absent from industryRoutes (the deployment/SEO inventory).
+export const cleaningLinkedQuotePath="/quote/cleaning/";
+export const cleaningEstimatePath="/estimate/cleaning/";
+const cleaningLinkedQuote=Object.freeze({path:cleaningLinkedQuotePath,kind:"quote",industry:"cleaning"});
+export function industryDocumentRoute(path){
+ return path===cleaningLinkedQuotePath?cleaningLinkedQuote:industryRoutes.find(r=>r.path===path);
+}
+export function isCleaningLinkedQuote(input){return input?.path===cleaningLinkedQuotePath;}

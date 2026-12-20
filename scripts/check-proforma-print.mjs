@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {waitForBridgeEditor} from "./check-bridge-editor-ready.mjs";
 import {writeFile} from "node:fs/promises";
 
 export async function checkProformaPrint(browser,base,out){
@@ -10,6 +11,7 @@ export async function checkProformaPrint(browser,base,out){
   const res=await page.goto(base+"/workspace/proforma-invoice/");
   assert.equal(res?.status(),200);
   assert.match((res?.headers()||{})["x-robots-tag"],/noindex.*nofollow/);
+  await waitForBridgeEditor(page);
   assert.equal(await page.locator("#opKind").inputValue(),"proforma");
   for(const [id,value] of [["opNumber","FICTIVE-PROFORMA-PRINT"],["opFrom","Fictional Vendor"],["opTo","Fictional Customer"],["opReference","FICTIVE-ORDER"],["opTerms","Fictional depot pickup"],["opDate","2026-12-01"],["opTarget","2026-11-30"],["opShipping","5"]])await page.locator("#"+id).fill(value);
   for(const [key,value] of [["description","Fictional spare parts"],["quantity","3"],["price","19.99"],["taxRate","8.25"]])await page.locator('#opLines [data-key="'+key+'"]').fill(value);

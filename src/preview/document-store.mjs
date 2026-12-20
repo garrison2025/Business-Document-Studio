@@ -5,6 +5,8 @@ import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
 import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings} from "./core/document-backup.mjs";
 import {open} from "./tracker-store.mjs";
+import {cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
+import {requireCleaningQuoteGeneration} from "./core/r51-storage-compat.mjs";
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
 export async function tx(names,mode,work){
@@ -45,10 +47,17 @@ function saveDocument(input,active=null){return tx(["documents"],"readwrite",(t,
  if(!active){const r=newDocument(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
  q(s.get(active.id),old=>{if(old?.industryInput)throw Error("Use industry workspace.");const r=reviseDocument(old,active.revision,input);q(s.put(r),()=>done(r))});
 })}
-function deriveDocument(active,target,date,confirmation){return tx(["documents"],"readwrite",(t,q,done)=>{
+// Recheck the live business date after the persisted quote is read, not just when
+// the modal was displayed: a paused or delayed tab cannot backdate a new use.
+function requireCurrentAcceptedQuoteDay(record,asOf){
+ if(record.kind!=="quote"||record.quoteLifecycle?.state!=="accepted")return;
+ const d=new Date(),local=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+ if(local!==asOf)throw Error("The business date changed while confirming this quote. Review the saved quote and try again.");
+}
+function deriveDocument(active,target,date,review){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date,confirmation);q(s.add(r),()=>done(r))};
+  if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date,review);q(s.add(r),()=>done(r))};
   if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");add()});else add();
  });
 })}
@@ -115,20 +124,25 @@ const importPreviews=new WeakMap();
 const recheckImport=()=>Error("The saved workspace changed after preview. No backup data was imported and the recovery snapshot was not replaced. Choose the same file again to review and confirm against the current workspace.");
 function previewDocumentImport(raw,asOf){
  const incoming=parseDocumentBackup(raw,asOf);
- return tx(workspaceStores,"readonly",(t,q,done)=>snapshotForImport(t,q,(state,previous)=>{
+ return tx(workspaceStores,"readonly",(t,q,done)=>{
+  if(incoming.documents.some(r=>isCleaningLinkedQuote(r.industryInput)))requireCleaningQuoteGeneration(t);
+  snapshotForImport(t,q,(state,previous)=>{
   const rows=mergeDocumentBackup(state.documents,state.invoices,incoming,state.operations,asOf,backupWorkspace(state));
   // The preview handle identifies both the parsed file and the reviewed state. Only
   // its counts are exposed to the confirmation UI; the full snapshot stays private.
   const review=Object.freeze({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,bolLibrary:incoming.bolLibrary?.length??0,...(rows.settings?{theme:rows.settings.theme}:{})});
   importPreviews.set(review,{incoming,asOf,state,previous});
   done(review);
- }));
+  });
+ });
 }
 function importDocumentBackup(review,asOf){
  const approved=importPreviews.get(review);
  importPreviews.delete(review);
  if(!approved||asOf!==approved.asOf)throw Error("The import preview is no longer current. Choose the same file again to review and confirm. No backup data was imported.");
- return tx(workspaceStores,"readwrite",(t,q,done)=>snapshotForImport(t,q,(state,previous)=>{
+ return tx(workspaceStores,"readwrite",(t,q,done)=>{
+  if(approved.incoming.documents.some(r=>isCleaningLinkedQuote(r.industryInput)))requireCleaningQuoteGeneration(t);
+  snapshotForImport(t,q,(state,previous)=>{
   if(previous!==approved.previous||!sameBackupState(state,approved.state))throw recheckImport();
   const {documents,invoices,operations}=state,workspace=backupWorkspace(state);
   const rows=mergeDocumentBackup(documents,invoices,approved.incoming,operations,asOf,workspace),before=makeDocumentBackup(documents,invoices,asOf,operations,workspace),w=t.objectStore("workspace");
@@ -142,7 +156,8 @@ function importDocumentBackup(review,asOf){
   if(rows.settings&&workspace.settings===undefined)q(w.add(rows.settings.theme,themeKey),()=>{});
   if(rows.bolLibrary!==undefined)q(w.put(rows.bolLibrary,"bol-library:v1"),()=>{});
   done(review);
- }));
+  });
+ });
 }
 function previousWorkspaceBackup(){return tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get("preImport"),done))}
 export {exportDocumentBackup,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,readWorkspaceTheme,saveWorkspaceTheme};
@@ -157,14 +172,17 @@ function restoreRevision(active,revision){
 export {restoreRevision};
 
 function saveIndustry(input,active=null){return tx(["documents"],"readwrite",(t,q,done)=>{
+ if(isCleaningLinkedQuote(input))requireCleaningQuoteGeneration(t);
  const s=t.objectStore("documents");
  if(!active){const r=newIndustry(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
  q(s.get(active.id),old=>{const r=reviseIndustry(old,active.revision,input);if(r.priorProgressId){q(s.get(r.priorProgressId),prior=>{checkProgressContinuation(prior,r);q(s.put(r),()=>done(r))});return}q(s.put(r),()=>done(r))});
 })}
-function deriveIndustryDocument(active,target,date,confirmation){return tx(["documents"],"readwrite",(t,q,done)=>{
+function deriveIndustryDocument(active,target,date,review){return tx(["documents"],"readwrite",(t,q,done)=>{
+ if(target===cleaningLinkedQuotePath)requireCleaningQuoteGeneration(t);
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  const r=deriveIndustry(old,target,crypto.randomUUID(),date,confirmation);q(s.add(r),()=>done(r));
+  if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);
+  const r=deriveIndustry(old,target,crypto.randomUUID(),date,review);q(s.add(r),()=>done(r));
  });
 })}
 function issueIndustry(active,input,asOf){const x=canonicalIndustry(input);return issueDocument(active,x.projection,asOf,x.input)}
@@ -187,7 +205,7 @@ function changeQuoteState(active,next,details,asOf){
 }
 export {changeQuoteState};
 
-function changeWork(active,action,input,asOf,confirmation){
+function changeWork(active,action,input,asOf,review){
  return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
   const s=t.objectStore("documents"),index=s.index("workflowKey");
   q(s.get(active.id),old=>{
@@ -202,7 +220,8 @@ function changeWork(active,action,input,asOf,confirmation){
       const n=convertWork(old,expected,crypto.randomUUID(),asOf),result={...old,workOrder:n.workOrder};
       q(s.add(n.invoice),()=>q(s.put(result),()=>done({quote:result,invoice:n.invoice})));
      }else{
-      const w=action==="start"?startWorkOrder(old,input,crypto.randomUUID(),asOf,confirmation):updateWork(old,expected,action,input,crypto.randomUUID(),asOf);
+      if(action==="start")requireCurrentAcceptedQuoteDay(old,asOf);
+      const w=action==="start"?startWorkOrder(old,input,crypto.randomUUID(),asOf,review):updateWork(old,expected,action,input,crypto.randomUUID(),asOf);
       const result={...old,workOrder:w};q(s.put(result),()=>done({quote:result}));
      }
     });

@@ -38,9 +38,9 @@ try{
  await page.waitForFunction(()=>document.querySelector("#saveStatus").textContent.includes("revision 1"));
  await page.locator("#history").selectOption("0");await page.locator("#restoreRevision").click();assert.equal(await page.locator('[name="number"]').inputValue(),"DEMO-BOL-084");
  await page.locator("#saveDraft").click();await page.waitForFunction(()=>document.querySelector("#saveStatus").textContent.includes("revision 2"));
- // The real shared backup uses version 5 and includes freight revisions, without altering invoices.
+ // The real shared backup uses version 6 and includes freight revisions, without altering invoices.
  const unified=await page.evaluate(async()=>{const {exportDocumentBackup}=await import("/workspace/document-store.mjs");return JSON.parse(await exportDocumentBackup("2026-12-20"))});
- assert.equal(unified.schemaVersion,5);assert.equal(unified.invoices.length,0);assert.ok(unified.bolLibrary.some(x=>x.input.number==="DEMO-BOL-084"&&x.revision===2));
+ assert.equal(unified.schemaVersion,6);assert.equal(unified.invoices.length,0);assert.ok(unified.bolLibrary.some(x=>x.input.number==="DEMO-BOL-084"&&x.revision===2));
  // Import one additional freight draft through the real shared transaction.
  const imported=await page.evaluate(async()=>{const {previewDocumentImport,importDocumentBackup,exportDocumentBackup,previousWorkspaceBackup}=await import("/workspace/document-store.mjs");const d=JSON.parse(await exportDocumentBackup("2026-12-20"));d.bolLibrary=[{...d.bolLibrary[0],id:"imported-freight",revision:0,history:[]}];d.documents=[];d.invoices=[];d.operations=[];d.library=[];d.quickDraft=null;delete d.settings;const review=await previewDocumentImport(JSON.stringify(d),"2026-12-20");await importDocumentBackup(review,"2026-12-20");return {after:JSON.parse(await exportDocumentBackup("2026-12-20")),before:JSON.parse(await previousWorkspaceBackup())}});
  assert.ok(imported.after.bolLibrary.some(x=>x.id==="imported-freight"));assert.ok(!imported.before.bolLibrary.some(x=>x.id==="imported-freight"));

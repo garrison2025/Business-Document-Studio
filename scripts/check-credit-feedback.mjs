@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {waitForBridgeEditor} from "./check-bridge-editor-ready.mjs";
 
 export async function checkCreditFeedback(browser,base){
  const context=await browser.newContext({viewport:{width:360,height:740}}),page=await context.newPage(),errors=[],outside=[];
@@ -20,6 +21,7 @@ export async function checkCreditFeedback(browser,base){
   const response=await page.goto(base+"/workspace/credit-note/");
   assert.equal(response.status(),200);
   assert.match(response.headers()["x-robots-tag"],/noindex/);
+  await waitForBridgeEditor(page);
   assert.equal(await id("stKind").inputValue(),"credit");
   for(const [field,value] of Object.entries({stNumber:"QA-CREDIT-A11Y",stDate:"2026-01-12",stFrom:"Synthetic issuer",stTo:"Synthetic customer",stAmount:"100",stReference:"QA-INVOICE",stOriginalDate:"2026-01-11",stOriginalTotal:"300",stPriorCredit:"201",stReason:"Synthetic adjustment"}))
    await id(field).fill(value);

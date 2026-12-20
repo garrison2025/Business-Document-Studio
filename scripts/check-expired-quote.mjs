@@ -5,7 +5,7 @@ export async function checkExpiredQuote(browser,base){
  try{
   let approve=false,prompts=0;
   page.on("dialog",dialog=>{
-   if(dialog.message().includes("expired on")){
+   if(dialog.message().includes("Quote validity ended on")){
     prompts++;
     if(!approve)return dialog.dismiss();
    }
