@@ -58,7 +58,7 @@ try{
   await p.locator("#stationery-directory-title").waitFor();
   await p.evaluate(()=>document.fonts.ready);
   await p.locator(".stationery-hero-image").evaluate(img=>img.decode());
-  assert.equal(await p.locator(".stationery-home main #tool-directory .tool").count(),70);
+  assert.equal(await p.locator(".stationery-home main #tool-directory .tool").count(),82);
   assert.equal(await p.locator(".stationery-home main #tool-directory .directory-nav a").count(),6);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"home overflow "+width);
   assert.ok(await p.locator("#tool-directory").evaluate(e=>e.getBoundingClientRect().left>=20),"directory gutter");
@@ -75,7 +75,7 @@ try{
   await query.fill("no-such-document-xyz");
   assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),0);
   await p.getByRole("button",{name:"Clear",exact:true}).click();
-  assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),70);
+  assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),82);
   assert.equal(await query.evaluate(e=>document.activeElement===e),true);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
@@ -272,7 +272,7 @@ try{
   assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(249, 242, 233)",path);
   samplesChecked+=await checkScreenColors(path,".sample th","backgroundColor",warm.tint);
   await checkScreenColors(path,".sample th","color",warm.ink);
-  const link=p.getByRole("link",{name:"Open in workspace",exact:true});
+  const link=p.getByRole("link",{name:path.startsWith("/es/")?"Abrir el editor":"Open in workspace",exact:true});
   const expected="/workspace"+path;
   assert.equal(await link.getAttribute("href"),expected,path);
   const response=await p.goto(base+expected);
@@ -284,7 +284,7 @@ try{
   if(["/invoice-generator/","/estimate-generator/","/quote-generator/"].includes(path))assert.equal(await p.locator("#kind").inputValue(),path.slice(1).split("-")[0],expected+" initial document kind");
   await p.locator("nav[aria-label='Workspace tools']").waitFor({state:"attached"});
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').first().getAttribute("href"),"/",expected);
-  assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').filter({hasText:/^Back to this tool$/}).getAttribute("href"),path,expected);
+  assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').filter({hasText:path.startsWith("/es/")?/^Volver al generador$/:/^Back to this tool$/}).getAttribute("href"),path,expected);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,expected+" mobile overflow");
   for(const source of await p.locator("script[src]").evaluateAll(els=>els.map(x=>x.src)))assert.ok(source.startsWith(base+"/workspace/"),source);
   placeholdersChecked+=await checkScreenColors(expected,".preview-empty","backgroundColor",warm.tint);
@@ -802,5 +802,5 @@ try{
  await checkManualSaveProtection(browser,base);
  await checkIndustryManualSaveProtection(browser,base);
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
- console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
+ console.log("82 public + 82 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}

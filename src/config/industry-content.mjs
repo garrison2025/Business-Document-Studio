@@ -1,3 +1,4 @@
+import {v14IndustrySamples} from "./v14-industry-content.mjs";
 import {intentContent} from "./intent-content.mjs";
 import {remainingSamples} from "./industry-content-remaining.mjs";
 import {profiles,industryRoutes} from "../core/industry-config.mjs";
@@ -16,6 +17,7 @@ const samples={
 };
 
 const routeSamples={
+ ...v14IndustrySamples,
  // Content research: FTC written-estimate guidance and Portland Water Bureau's leak-identification guide.
  "/invoice/plumbing/":{
   fields:{site:"Fictional library staff laundry room",fault:"Leaking exposed laundry shutoff connection",scope:"Scheduled service completed November 30: replaced two accessible supply fittings and checked both connections.",urgency:"Scheduled service; no emergency service billed."},

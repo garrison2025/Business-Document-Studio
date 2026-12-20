@@ -31,10 +31,10 @@ export async function verifyHostedPreview({pub,priv},base="dist") {
  }
  assert.match(await readFile(join(dirs[1],"_headers"),"utf8"),/\bscript-src 'self';/,"Private preview must constrain scripts to its origin");
  const routes=JSON.parse(await readFile(new URL("../src/config/routes.json",import.meta.url),"utf8"));
- assert.equal(new Set(routes.map(r=>r.path)).size,70,"Frozen private entry count changed");
+ assert.equal(new Set(routes.map(r=>r.path)).size,82,"Frozen private entry count changed");
  for(const {path} of routes){
   const html=await readFile(join(dirs[0],path,"index.html"),"utf8");
-  const links=[...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>Open private tool<\/a>/g)];
+  const links=[...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>(?:Open private tool|Abrir el editor)<\/a>/g)];
   assert.equal(links.length,1,path+" must have one private entry");
   assert.equal(links[0][1],priv.origin+path,path+" does not point to its configured private HTTPS origin");
   for(const dir of dirs){

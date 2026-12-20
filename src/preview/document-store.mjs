@@ -90,10 +90,10 @@ function saveWorkspaceTheme(theme){
 }
 function snapshotStores(t,q,done){
  const w=t.objectStore("workspace");
- q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>done({documents,invoices,operations,library,draft,theme})))))));
+ q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>q(w.get("bol-library:v1"),bolLibrary=>done({documents,invoices,operations,library,draft,theme,bolLibrary}))))))));
 }
-function backupWorkspace({library,draft,theme}){
- return {library,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})};
+function backupWorkspace({library,draft,theme,bolLibrary}){
+ return {library,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{}),...(bolLibrary!==undefined?{bolLibrary}:{})};
 }
 function exportDocumentBackup(asOf){return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,state=>done(makeDocumentBackup(state.documents,state.invoices,asOf,state.operations,backupWorkspace(state)))));}
 function snapshotForImport(t,q,done){
@@ -119,7 +119,7 @@ function previewDocumentImport(raw,asOf){
   const rows=mergeDocumentBackup(state.documents,state.invoices,incoming,state.operations,asOf,backupWorkspace(state));
   // The preview handle identifies both the parsed file and the reviewed state. Only
   // its counts are exposed to the confirmation UI; the full snapshot stays private.
-  const review=Object.freeze({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,...(rows.settings?{theme:rows.settings.theme}:{})});
+  const review=Object.freeze({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,bolLibrary:incoming.bolLibrary?.length??0,...(rows.settings?{theme:rows.settings.theme}:{})});
   importPreviews.set(review,{incoming,asOf,state,previous});
   done(review);
  }));
@@ -140,6 +140,7 @@ function importDocumentBackup(review,asOf){
   for(const r of rows.library)q(t.objectStore("entries").add(r),()=>{});
   if(rows.quickDraft!==null)q(w.add(rows.quickDraft,"current"),()=>{});
   if(rows.settings&&workspace.settings===undefined)q(w.add(rows.settings.theme,themeKey),()=>{});
+  if(rows.bolLibrary!==undefined)q(w.put(rows.bolLibrary,"bol-library:v1"),()=>{});
   done(review);
  }));
 }

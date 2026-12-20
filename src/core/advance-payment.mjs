@@ -4,8 +4,10 @@ const precisions={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};
 const text=(v,max)=>{if(typeof v!=="string"||!v.trim()||v.length>max)throw Error("Complete payment evidence.");return v.trim()};
 const ident=v=>{if(typeof v!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(v))throw Error("Invalid deposit identity");return v};
 const key=v=>v.normalize("NFKC").trim().toLowerCase();
+const depositPaths=new Set(["/invoice/contractor/","/invoice/event-planner/"]);
+function supportsAdvancePayment(path){return depositPaths.has(path)}
 function validateDeposit(record,v,asOf){
- if(record?.industryInput?.path!=="/invoice/contractor/"||record.kind!=="invoice"||!["draft","issued"].includes(record.status)||!v||v.confirmed!==true)throw Error("A confirmed contractor deposit is required.");
+ if(!supportsAdvancePayment(record?.industryInput?.path)||record.kind!=="invoice"||!["draft","issued"].includes(record.status)||!v||v.confirmed!==true)throw Error("A confirmed pre-issue deposit is required.");
  const d=record.document,dp=precisions[d.currency],id=ident(v.id),date=dueDate({date:v.date,net_days:0});dueDate({date:asOf,net_days:0});
  if(id===record.id||date>asOf||date>d.issueDate||v.documentId!==record.id||v.currency!==d.currency||v.business!==d.business.trim()||v.customer!==d.customer.trim())throw Error("Deposit identity, parties, currency or date differs from invoice.");
  if(typeof v.amount!=="string"||!(/^\d{1,10}(?:\.\d{1,3})?$/.test(v.amount)))throw Error("Enter a positive deposit amount.");
@@ -15,7 +17,7 @@ function validateDeposit(record,v,asOf){
  return {id,documentId:record.id,business:text(v.business,160),customer:text(v.customer,160),currency:d.currency,date,amount,method:text(v.method,80),reference:text(v.reference,120),confirmed:true};
 }
 function recordDeposit(record,revision,details,newId,asOf){
- if(record?.status!=="draft"||record.revision!==revision||record.advancePayment)throw Error("Reopen a saved contractor draft without a recorded deposit.");
+ if(record?.status!=="draft"||record.revision!==revision||record.advancePayment)throw Error("Reopen a saved eligible draft without a recorded deposit.");
  const d=record.document;if(!d.number.trim())throw Error("Save a document number before recording the deposit.");
  const advancePayment=validateDeposit(record,{...details,id:newId,documentId:record.id,business:d.business.trim(),customer:d.customer.trim(),currency:d.currency},asOf);
  return {...record,advancePayment,revision:revision+1};
@@ -34,4 +36,4 @@ function depositRows(record,total){
  const p=record.advancePayment,dp=precisions[p.currency],v=balance({total,paid:p.amount,credit:"0",refund:"0",dp});
  return [["Confirmed pre-issue deposit",p.currency+" "+p.amount],["Deposit date",p.date],["Deposit reference",p.reference],["Deposit payment ID",p.id],["Outstanding after deposit (before later events)",p.currency+" "+v.due],["Overpayment after deposit (before later events)",p.currency+" "+v.overpayment]];
 }
-export {recordDeposit,validateDeposit,checkDepositEdit,depositEvent,depositKey,depositRows};
+export {supportsAdvancePayment,recordDeposit,validateDeposit,checkDepositEdit,depositEvent,depositKey,depositRows};

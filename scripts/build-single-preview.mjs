@@ -42,11 +42,11 @@ try{
   if(f===join(stage,"index.html")){
    assert.match(h,/<section class="hero home-hero">[\s\S]*?<\/section>/);
    h=h.replace(/<section class="hero home-hero">[\s\S]*?<\/section>/,()=>ledgerHome())
-    .replace('<html lang="en">','<html lang="en" data-d1="home">')
+    .replace(/<html lang="(en|es-US)">/,'<html lang="$1" data-d1="home">')
     .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
    assert.doesNotMatch(h,/<script\b|<iframe\b|<form\b|<base\b/i);
   }else{
-   h=h.replace('<html lang="en">','<html lang="en" data-d1="public">')
+   h=h.replace(/<html lang="(en|es-US)">/,'<html lang="$1" data-d1="public">')
     .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
   }
   if(f===join(stage,"invoice-templates","index.html")){
@@ -65,26 +65,27 @@ try{
    .replaceAll("Development preview · Invoice, estimate and quote only.","Invoice, estimate and quote only.")
    .replaceAll("Do not use real personal data during development tests.","Keep backup files private; they are not encrypted.");
   if(["/","/invoice-generator/","/estimate-generator/","/quote-generator/"].includes(toolPath)){
-   h=h.replace('<html lang="en">','<html lang="en" data-d1="editor">')
+   h=h.replace(/<html lang="(en|es-US)">/,'<html lang="$1" data-d1="editor">')
     .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
   }else if(toolPath!=="/404.html"){
-   h=h.replace('<html lang="en">','<html lang="en" data-d1="workspace">')
+   h=h.replace(/<html lang="(en|es-US)">/,'<html lang="$1" data-d1="workspace">')
     .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
   }else{
-   h=h.replace('<html lang="en">','<html lang="en" data-d1="public">')
+   h=h.replace(/<html lang="(en|es-US)">/,'<html lang="$1" data-d1="public">')
     .replace('</head>','<link rel="stylesheet" href="/d1.css"></head>');
   }
   const pageBack=routesForBuild.has(toolPath)?'<a href="'+toolPath+'">Back to this tool</a>':"";
   h=h.replace('<nav aria-label="Workspace tools">','<nav aria-label="Workspace tools"><a href="/">Public tool directory</a>'+pageBack);
+  if(h.includes('lang="es-US"'))h=h.replace("Back to this tool","Volver al generador").replace("Public tool directory","Directorio de herramientas");
   await writeFile(f,h);
  }
  for(const k of ["_headers","robots.txt"])await rm(join(privateStage,k),{force:true});
  await writeFile(join(stage,"_headers"),"/*\n  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  X-Robots-Tag: noindex, nofollow\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n");
  await writeFile(join(stage,"robots.txt"),"User-agent: *\nDisallow:\n");
- assert.equal(routesForBuild.size,70);
+ assert.equal(routesForBuild.size,82);
  for(const p of routesForBuild){
   const h=await read(join(stage,p,"index.html"));
-  assert.equal(h.split('href="'+workspace+p+'">Open in workspace</a>').length,2,p+" private entry");
+  assert.equal(h.split('href="'+workspace+p+'">'+(p.startsWith("/es/")?"Abrir el editor":"Open in workspace")+'</a>').length,2,p+" private entry");
   assert.ok((await stat(join(privateStage,p,"index.html"))).isFile(),workspace+p);
  }
  await verifyLibraryIndex(stage);
@@ -93,7 +94,7 @@ try{
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html")&&!f.startsWith(privateStage+"/"))){
   let h=await read(f);
   h=h.replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/i,"");
-  await writeFile(f,h.replace("</body>",supportFooter()+"</body>"));
+  await writeFile(f,h.replace("</body>",supportFooter(h.includes('lang="es-US"'))+"</body>"));
  }
  for(const path of supportPaths){
   const dest=join(stage,path);await mkdir(dest,{recursive:true});
@@ -113,5 +114,5 @@ try{
  }
  await rm(output,{recursive:true,force:true});
  await rename(stage,output);
- console.log("Business Document Studio production build (indexing off): 70 public and 70 workspace routes. Cloudflare Pages static output; deployment not performed.");
+ console.log("Business Document Studio production build (indexing off): 82 public and 82 workspace routes. Cloudflare Pages static output; deployment not performed.");
 }finally{await rm(scratch,{recursive:true,force:true})}

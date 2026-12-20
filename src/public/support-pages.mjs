@@ -8,7 +8,7 @@ const entries={
 };
 export const supportPaths=Object.keys(entries);
 const labels=[['/about/','About'],['/privacy/','Privacy'],['/terms/','Terms of use'],['/help/','Help'],['/contact/','Contact']];
-export const supportFooter=()=>'<footer class="bds-support-footer"><p>Business Document Studio · Browser-local tools</p><nav aria-label="Site information">'+labels.map(([href,label])=>'<a href="'+href+'">'+label+'</a>').join('')+'</nav></footer>';
+export const supportFooter=(es=false)=>es?'<footer class="bds-support-footer"><p>Business Document Studio · Edición local</p><nav aria-label="Información en inglés">'+labels.map(([href],i)=>'<a href="'+href+'">'+["Acerca del sitio","Privacidad","Condiciones de uso","Ayuda","Contacto"][i]+'</a>').join('')+'</nav></footer>': '<footer class="bds-support-footer"><p>Business Document Studio · Browser-local tools</p><nav aria-label="Site information">'+labels.map(([href,label])=>'<a href="'+href+'">'+label+'</a>').join('')+'</nav></footer>';
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 export function supportPage(path){
  const [title,description,body]=entries[path];

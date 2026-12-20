@@ -43,7 +43,7 @@ for(const version of [1,2,3,4])test("normal backup version "+version+" remains r
  const n={type:"bds-document-library",schemaVersion:version,documents:[small],invoices:[],...(version>=2?{operations:[]}:{}),...(version>=3?{library:[],quickDraft:null}:{}),...(version>=4?{settings:{theme:"light"}}:{})};
  assert.deepEqual(parseDocumentBackup(JSON.stringify(n),day).documents,[small]);
 });
-test("malformed JSON, unsupported V5 and invalid record graph are rejected",()=>{
+test("malformed JSON, incomplete V5 and invalid record graph are rejected",()=>{
  assert.throws(()=>parseDocumentBackup("{",day),SyntaxError);
  const newer=JSON.parse(smallRaw); newer.schemaVersion=5;
  assert.throws(()=>parseDocumentBackup(JSON.stringify(newer),day),/Unsupported document backup format/);
