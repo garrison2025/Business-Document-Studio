@@ -12,6 +12,11 @@ function createTrackedInvoice(input,id,asOf){
 }
 function addTrackedEvent(record,event,asOf,{allowAdvance=false,allowAllocation=false}={}){
  if(isAllocation(event)&&!allowAllocation)throw Error("Use the deposit allocation action.");
+ if(event.kind==="refund"&&!allowAdvance){
+  const deposit=record.events.find(e=>e.id===event.reversesId&&e.advanceDocumentId);
+  if(deposit&&!record.events.some(e=>e.kind==="deposit-release"&&e.reversesId===deposit.id))
+   throw Error("Refund requires an unallocated deposit. Release the amount from this invoice first.");
+ }
  if(event.date>asOf)throw Error("Only already-confirmed events may be recorded");
  const e={id:event.id,invoiceId:record.id,currency:record.currency,kind:event.kind,date:event.date,amount:event.amount,confirmed:event.confirmed===true,reversesId:event.reversesId||"",method:typeof event.method==="string"?event.method.slice(0,80):"",reference:typeof event.reference==="string"?event.reference.slice(0,120):""};
  if(event.advanceDocumentId!==undefined){if(!allowAdvance||record.events.some(x=>x.advanceDocumentId))throw Error("Pre-issue deposit can only be linked once at issuance.");e.advanceDocumentId=event.advanceDocumentId;}
@@ -27,7 +32,11 @@ function trackerSummary(records,asOf){
  for(const r of records){
   const s=projectLedger(r,r.events,asOf);if(r.status!=="issued")continue;
   const p=dp[r.currency];if(!groups.has(r.currency))groups.set(r.currency,{currency:r.currency,count:0,total:0n,due:0n,overdue:0n,overpayment:0n,netPaid:0n});
-  const g=groups.get(r.currency);g.count++;g.total+=minor(r.total,p);g.due+=minor(s.due,p);g.overpayment+=minor(s.overpayment,p);g.netPaid+=minor(s.paid,p)-minor(s.refund,p);if(s.overdue)g.overdue+=minor(s.due,p);
+  const g=groups.get(r.currency);g.count++;g.total+=minor(r.total,p);g.due+=minor(s.due,p);g.overpayment+=minor(s.overpayment,p);g.netPaid+=minor(s.paid,p)-minor(s.refund,p);
+  if(s.unallocated){
+   const held=minor(s.unallocated,p);
+   g.unallocated=(g.unallocated||0n)+held;g.netPaid+=held;
+  }if(s.overdue)g.overdue+=minor(s.due,p);
  }
  return [...groups.values()].map(g=>{const p=dp[g.currency];return Object.fromEntries(Object.entries(g).map(([k,v])=>[k,typeof v==="bigint"?fmt(v,p):v]))}).sort((a,b)=>a.currency.localeCompare(b.currency));
 }
@@ -72,7 +81,7 @@ export function depositRemaining(r,p){
  let n=amount(p.amount,digits);
  const returned=new Set(r.events.filter(e=>e.kind==="return-in").map(e=>e.reversesId));
  for(const e of r.events)if(e.reversesId===p.id&&(e.kind==="refund"||e.kind==="allocate-out"&&!returned.has(e.id)))n-=amount(e.amount,digits);
- return format(n,digits);
+ return format(n-amount(depositHeld(r,p),digits),digits);
 }
 export function validateAllocationPairs(rows){
  const byEvent=new Map();
@@ -108,4 +117,15 @@ export function moveDeposit(source,target,{operationId,paymentId,value,undoId},d
  if(!a&&!b)return [source,target];
  if(!a||!b)throw Error("Incomplete allocation pair.");
  return [addTrackedEvent(source,a,day,{allowAllocation:true}),addTrackedEvent(target,b,day,{allowAllocation:true})];
+}
+
+export function depositHeld(r,p){
+ const digits=precision(r.currency);
+ let held=0n,started=false;
+ for(const e of r.events){
+  if(e.reversesId!==p.id)continue;
+  if(e.kind==="deposit-release"){started=true;held+=amount(e.amount,digits)}
+  if(e.kind==="deposit-apply"||started&&e.kind==="refund")held-=amount(e.amount,digits);
+ }
+ return format(held,digits);
 }

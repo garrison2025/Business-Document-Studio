@@ -124,13 +124,17 @@ const importPreviews=new WeakMap();
 const recheckImport=()=>Error("The saved workspace changed after preview. No backup data was imported and the recovery snapshot was not replaced. Choose the same file again to review and confirm against the current workspace.");
 function previewDocumentImport(raw,asOf){
  const incoming=parseDocumentBackup(raw,asOf);
+ // Older writers could link an invoice before this quote's recorded acceptance.
+ // Report only a known earlier issued revision; keep the graph and restore policy unchanged.
+ const earlierQuoteRevisions=new Map(incoming.documents.filter(d=>d.kind==="quote"&&d.quoteLifecycle?.state==="accepted").map(d=>[d.id,d.quoteLifecycle.issuedRevision]));
+ const earlierIssuedQuoteLinks=incoming.documents.filter(d=>d.kind==="invoice"&&d.sourceDocumentId!==null&&earlierQuoteRevisions.get(d.sourceDocumentId)===d.sourceRevision).length;
  return tx(workspaceStores,"readonly",(t,q,done)=>{
   if(incoming.documents.some(r=>isCleaningLinkedQuote(r.industryInput)))requireCleaningQuoteGeneration(t);
   snapshotForImport(t,q,(state,previous)=>{
   const rows=mergeDocumentBackup(state.documents,state.invoices,incoming,state.operations,asOf,backupWorkspace(state));
   // The preview handle identifies both the parsed file and the reviewed state. Only
   // its counts are exposed to the confirmation UI; the full snapshot stays private.
-  const review=Object.freeze({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,bolLibrary:incoming.bolLibrary?.length??0,...(rows.settings?{theme:rows.settings.theme}:{})});
+  const review=Object.freeze({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,bolLibrary:incoming.bolLibrary?.length??0,...(rows.settings?{theme:rows.settings.theme}:{}),...(earlierIssuedQuoteLinks?{earlierIssuedQuoteLinks}:{})});
   importPreviews.set(review,{incoming,asOf,state,previous});
   done(review);
   });

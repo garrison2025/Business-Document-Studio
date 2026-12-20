@@ -2,7 +2,7 @@ import {makeTrackerRegister,readTrackerRegister,MIME as XLSX_MIME} from "./track
 import {parseTrackerCsv,guessedMapping,analyzeTrackerCsv,writeTrackerCsv,csvFields,maxBytes} from "./core/tracker-csv.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 import {projectLedger} from "./core/ledger.mjs";
-import {sameAccount,moveDeposit,depositRemaining,trackerSummary,receiptRows,creditRows} from "./core/tracker.mjs";
+import {depositHeld,addTrackedEvent,sameAccount,moveDeposit,depositRemaining,trackerSummary,receiptRows,creditRows} from "./core/tracker.mjs";
 import {parseBackup} from "./core/backup.mjs";
 import {applyDeposit,addCsvInvoices,allInvoices,recordEvent,importBackup,voidInvoice} from "./tracker-store.mjs";
 const $=id=>document.getElementById(id), today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
@@ -32,7 +32,7 @@ function revealLedgerHeading(title,nonPointer){
 }
 function render(){
  const summary=$("summary");summary.replaceChildren();
- for(const g of trackerSummary(records,today())){const a=el("article");a.append(el("h2",g.currency+" · "+g.count+" invoices"));const dl=el("dl");for(const [k,v] of [["Invoiced",g.total],["Net received",g.netPaid],["Outstanding",g.due],["Overdue",g.overdue],["Overpaid",g.overpayment]]){const row=el("div");row.append(el("dt",k),el("dd",g.currency+" "+v));dl.append(row)}a.append(dl);summary.append(a)}
+ for(const g of trackerSummary(records,today())){const a=el("article");a.append(el("h2",g.currency+" · "+g.count+" invoices"));const dl=el("dl");for(const [k,v] of [["Invoiced",g.total],["Net received",g.netPaid],...(g.unallocated?[["Unallocated deposits",g.unallocated]]:[]),["Outstanding",g.due],["Overdue",g.overdue],["Overpaid",g.overpayment]]){const row=el("div");row.append(el("dt",k),el("dd",g.currency+" "+v));dl.append(row)}a.append(dl);summary.append(a)}
  const q=$("search").value.trim().toLowerCase(),filter=$("filter").value,currency=$("currencyFilter").value,list=$("list");list.replaceChildren();let count=0;
  for(const r of records){const s=projectLedger(r,r.events,today());if(q&&![r.number,r.business,r.customer].some(v=>v.toLowerCase().includes(q)))continue;if(currency&&r.currency!==currency)continue;if(filter&&(filter==="overdue"?!s.overdue:s.state!==filter))continue;count++;
  const row=el("div",undefined,"invoice-row"),a=el("div"),b=el("div");a.append(el("strong",r.number+" · "+r.customer),el("p",r.business+" · Due "+r.dueDate));b.append(el("strong",r.currency+" "+s.due),el("p",s.state+(s.overdue?" · overdue":"")));const btn=el("button","View ledger");btn.type="button";btn.onclick=event=>{if(selected!==r.id)clearLedgerDraft();selected=r.id;hideReceipt();renderDetail();revealLedgerHeading($("detailTitle"),event.detail===0)};row.append(a,b,btn);list.append(row)}
@@ -44,13 +44,13 @@ function renderDetail(){
  const s=projectLedger(r,r.events,today());$("detailTitle").textContent=r.number+" · "+r.customer;$("detailBalance").textContent="Outstanding: "+r.currency+" "+s.due+" · "+s.state;
  const list=$("events");list.replaceChildren();
  if(!r.events.length)list.append(el("p","No confirmed transactions.","muted"));
- for(const e of r.events){const row=el("div",undefined,"event-row");row.append(el("span",e.date+" · "+({"allocate-out":"Deposit moved to","allocate-in":"Deposit from","return-out":"Deposit returned to","return-in":"Deposit returned from"}[e.kind]||e.kind)+" · "+r.currency+" "+e.amount+(e.reference?" · "+e.reference:"")));if(["payment","credit"].includes(e.kind)){const b=el("button",e.kind==="payment"?"Receipt":"Credit note");b.type="button";b.onclick=()=>showReceipt(r,e.id,e.kind);row.append(b)}list.append(row)}
+ for(const e of r.events){const row=el("div",undefined,"event-row");row.append(el("span",e.date+" · "+({"deposit-release":"Released to unallocated balance","deposit-apply":"Reapplied deposit","allocate-out":"Deposit moved to","allocate-in":"Deposit from","return-out":"Deposit returned to","return-in":"Deposit returned from"}[e.kind]||e.kind)+" · "+r.currency+" "+e.amount+(e.reference?" · "+e.reference:"")));if(["payment","credit"].includes(e.kind)){const b=el("button",e.kind==="payment"?"Receipt":"Credit note");b.type="button";b.onclick=()=>showReceipt(r,e.id,e.kind);row.append(b)}list.append(row)}
  for(const payment of r.events.filter(e=>e.advanceDocumentId))renderDeposit(r,payment,list);
  $("transactionPanel").hidden=r.status!=="issued";$("voidPanel").hidden=r.status!=="issued"||r.events.length>0;
  $("voidDetails").textContent=r.voidInfo?"Voided "+r.voidInfo.date+" · "+r.voidInfo.by+" · "+r.voidInfo.reason:"";
  originalChoices();
 }
-function originalChoices(){const r=records.find(x=>x.id===selected),kind=$("eventKind").value,reverse=kind==="refund"||kind==="credit-reversal";$("creditReasonWrap").hidden=kind!=="credit";$("referenceLabel").textContent=kind==="credit"?"Credit note number":"Reference";$("originalLabel").hidden=!reverse;$("original").replaceChildren();if(r&&reverse){for(const e of r.events.filter(e=>e.kind===(kind==="refund"?"payment":"credit"))){const o=el("option",e.date+" · "+e.amount+" · "+e.id.slice(0,8));o.value=e.id;$("original").append(o)}}}
+function originalChoices(){const r=records.find(x=>x.id===selected),kind=$("eventKind").value,reverse=kind==="refund"||kind==="credit-reversal";$("creditReasonWrap").hidden=kind!=="credit";$("referenceLabel").textContent=kind==="credit"?"Credit note number":"Reference";$("originalLabel").hidden=!reverse;$("original").replaceChildren();if(r&&reverse){for(const e of r.events.filter(e=>e.kind===(kind==="refund"?"payment":"credit"))){const o=el("option",e.date+" · "+(e.advanceDocumentId?depositHeld(r,e)+" unallocated · "+e.reference:e.amount)+" · "+e.id.slice(0,8));o.value=e.id;$("original").append(o)}}}
 function showReceipt(r,eventId,kind="payment"){
  try{const data=kind==="credit"?creditRows(r,eventId,today()):receiptRows(r,eventId,today()),box=$("receipt");box.replaceChildren();
  $("receiptTitle").textContent=data.rows[0][1];
@@ -170,6 +170,34 @@ function renderDeposit(source,payment,list){
  const box=el("section"),currency=source.currency;
  const remaining=depositRemaining(source,payment);
  box.append(el("h3","Deposit · "+payment.reference),el("p",currency+" "+remaining+" applied here. You can move part to another invoice for "+source.customer+". The original receipt stays here."));
+ const held=depositHeld(source,payment);
+ const funds=el("details"),summary=el("summary","Unallocated · "+currency+" "+held);
+ const help=el("p","Release funds before recording a refund. Reapplying funds reduces this invoice’s balance. Neither action moves money.","muted");
+ const label=el("label","Amount ("+currency+")"),input=el("input");
+ input.inputMode="decimal";input.id="depositBalanceAmount";label.append(input);
+ funds.append(summary,help,label);
+ for(const [kind,title,limit] of [["deposit-release","Release from invoice",remaining],["deposit-apply","Apply to this invoice",held]]){
+  if(!Number(limit))continue;
+  const button=el("button",title);button.type="button";
+  button.onclick=async()=>{
+   if(busy)return;
+   busy=true;button.disabled=true;
+   try{
+    const day=today(),event={kind,date:day,confirmed:true,reversesId:payment.id,amount:input.value.trim(),reference:payment.reference};
+    const next=addTrackedEvent(source,{...event,id:crypto.randomUUID()},day);
+    const after=projectLedger(next,next.events,day);
+    const info="Invoice "+source.number+" · "+currency+" "+after.due+" due"+(Number(after.overpayment)?" · "+after.overpayment+" overpaid":"")+" · "+depositHeld(next,payment)+" unallocated";
+    if(!confirm(title+"?\n"+info+"\nNo money will be sent or received."))return;
+    await recordEvent(source.id,source.revision,event,day);
+    hideReceipt();await load();message(info);
+    const current=$("depositBalanceAmount");
+    if(current){current.closest("details").open=true;current.focus()}
+   }catch(error){message(error.message,true)}
+   finally{busy=false;button.disabled=false}
+  };
+  funds.append(button);
+ }
+ box.append(funds);
  const targets=records.filter(r=>sameAccount(source,r)&&Number(projectLedger(r,r.events,today()).due)>0);
  async function submit(target,input,button){
   if(busy)return;

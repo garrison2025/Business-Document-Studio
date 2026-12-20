@@ -92,5 +92,31 @@ export async function checkDepositAllocation(browser,base){
   await b.getByRole("button",{name:"Reverse USD 50.00 on I1"}).click();
   await b.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("150.00"));
   assert.match(await b.locator(".invoice-row").filter({hasText:"I1"}).textContent(),/300.00/);
+  const funds=b.locator("#events details");
+  await funds.locator("summary").click();
+  await b.fill("#depositBalanceAmount","40");
+  b.once("dialog",d=>d.accept());
+  await b.getByRole("button",{name:"Release from invoice"}).click();
+  await b.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("190.00"));
+  await b.fill("#depositBalanceAmount","15");
+  b.once("dialog",d=>d.accept());
+  await b.getByRole("button",{name:"Apply to this invoice"}).click();
+  await b.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("175.00"));
+  await b.selectOption("#eventKind","refund");
+  await b.fill("#amount","26");await b.check("#confirmed");await b.click("#record");
+  await b.waitForFunction(()=>document.querySelector("#trackerError").textContent.includes("unallocated"));
+  await b.fill("#amount","20");await b.check("#confirmed");await b.click("#record");
+  await b.waitForFunction(()=>document.querySelector("#events details summary").textContent.includes("5.00")&&document.querySelector("#summary").textContent.includes("130.00"));
+  await b.reload();await open(b);
+  assert.match(await b.locator("#detailBalance").textContent(),/175.00/);
+  assert.match(await funds.locator("summary").textContent(),/Unallocated · USD 5[.]00$/);
+  assert.equal(await b.getByRole("button",{name:"Receipt",exact:true}).count(),1);
+  const backup=await b.evaluate(async day=>(await import("/document-store.mjs")).exportDocumentBackup(day),restoreDay);
+  const state=await b.evaluate(async({backup,restoreDay})=>{
+   const m=await import("/core/document-backup.mjs"),t=await import("/core/tracker.mjs");
+   const {invoices}=m.parseDocumentBackup(backup,restoreDay);
+   return t.trackerSummary(invoices,restoreDay)[0];
+  },{backup,restoreDay});
+  assert.equal(state.netPaid,"130.00");assert.equal(state.unallocated,"5.00");
  }finally{await ctx.close();await dest.close()}
 }
