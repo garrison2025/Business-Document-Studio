@@ -128,6 +128,57 @@ function addCateringGuestCountHint(){
  const hint=el("p");hint.id="indGuestCountHint";hint.className="tiny wide";hint.hidden=true;hint.setAttribute("role","status");
  field.parentElement.after(hint);
 }
+function movingPersonHours(workers,elapsed){
+ if(!/^[1-9]\d{0,8}$/.test(workers))throw Error("Enter a whole number of workers greater than zero.");
+ if(!/^\d{1,9}(?:\.\d{1,6})?$/.test(elapsed))throw Error("Enter positive hours per worker with up to six decimal places.");
+ const [whole,fraction=""]=elapsed.split("."),scale=1000000n;
+ const perWorker=BigInt(whole)*scale+BigInt(fraction.padEnd(6,"0"));
+ if(perWorker===0n)throw Error("Enter positive hours per worker.");
+ const hours=BigInt(workers)*perWorker;
+ if(hours>=1000000000n*scale)throw Error("Billable labor hours exceed the supported limit.");
+ const remainder=hours%scale;
+ return String(hours/scale)+(remainder?"."+String(remainder).padStart(6,"0").replace(/0+$/,""):"");
+}
+function addMovingHoursHelper(){
+ if(route().industry!=="moving-company")return;
+ const hours=$("indFields").querySelector('[data-key="hours"]');
+ hours.parentElement.firstChild.nodeValue="Billable labor hours";
+ hours.setAttribute("aria-describedby","indMovingBasis");
+ const basis=el("p","For a per-worker rate, enter the total hours for all workers. For a whole-crew rate, enter the elapsed crew hours once. Only Moving labor set to Use matching industry details uses this field.");
+ basis.id="indMovingBasis";basis.className="tiny wide";
+ const helper=el("details");helper.id="indMovingHoursHelper";helper.className="wide";
+ const summary=el("summary","Calculate hours for a per-worker rate");
+ const description=el("p","Use this helper when each worker worked the same time at a per-worker rate. For different hours, combine the person-hours yourself or itemize the labor charges separately. Nothing changes until you choose Apply.");description.className="tiny";
+ const row=el("div");row.className="fields";
+ const labeled=(caption,id,mode,max)=>{
+  const label=el("label",caption),input=el("input");input.id=id;input.inputMode=mode;input.maxLength=max;label.append(input);row.append(label);return input;
+ };
+ const workers=labeled("Number of workers","indMovingWorkers","numeric",9);
+ const elapsed=labeled("Hours per worker","indMovingElapsed","decimal",16);
+ const apply=el("button","Apply to Billable labor hours");apply.id="indMovingApply";apply.type="button";
+ const note=el("p","");note.id="indMovingStatus";note.className="tiny";note.setAttribute("role","status");
+ helper.append(summary,description,row,apply,note);
+ const calculate=()=>movingPersonHours(workers.value.trim(),elapsed.value.trim());
+ function update(){
+  if(!workers.value.trim()||!elapsed.value.trim()){note.textContent="Enter the number of workers and the hours per worker.";return;}
+  try{note.textContent=calculate()+" billable labor hours ready to apply."}
+  catch(error){note.textContent=error.message;}
+ }
+ // These controls are not document inputs, so typing here never queues an autosave.
+ helper.addEventListener("input",event=>{event.stopPropagation();update();});
+ helper.addEventListener("change",event=>event.stopPropagation());
+ helper.addEventListener("click",event=>event.stopPropagation());
+ apply.onclick=()=>{
+  if(apply.disabled||hours.disabled)return;
+  try{
+   const value=calculate();
+   hours.value=value;hours.dispatchEvent(new Event("input",{bubbles:true}));
+   note.textContent="Applied "+value+" as Billable labor hours.";
+  }catch(error){note.textContent=error.message;}
+ };
+ hours.parentElement.after(basis,helper);
+ update();
+}
 function requireScope(input){
  const kind=route().kind;
  if(kind!=="invoice"&&!input.scope.trim())throw Error("Enter a scope for this "+kind+".");
@@ -135,7 +186,7 @@ function requireScope(input){
 }
 function render(){const box=$("indPaper");box.replaceChildren();box.classList.remove("preview-empty");try{const input=read();syncRoofQuantities(input);syncHotelQuantities(input);current=compileIndustry(requireScope(requireCateringGuests(input,true)));if(active?.status==="issued"){current={...current,status:active.voidInfo?"void":"issued",notice:active.voidInfo?"Voided invoice. Original record retained.":"Issued invoice snapshot. Payment status is tracked separately."}}if(quoteLocked(active)){current={...current,status:quoteState(active),notice:"Quote status recorded locally. No payment is implied."}}const d=rowsForCurrent();logo.attach(box);box.append(el("h2",current.title.toUpperCase()));for(const r of d.rows.slice(1))box.append(el("p",r.join(": ")));const t=el("table"),head=el("thead"),tr=el("tr");for(const cell of d.items[0])tr.append(el("th",cell));head.append(tr);t.append(head);const body=el("tbody");for(const row of d.items.slice(1)){const r=el("tr");for(const cell of row)r.append(el("td",cell));body.append(r)}t.append(body);box.append(t);for(const row of d.totals){const p=el("p",row.join(": "));if(row[0]==="Total")p.className="op-total";box.append(p)}if(d.notes)box.append(el("p","Notes: "+d.notes));box.append(el("p",d.notice));$("indError").textContent=""}catch(e){current=null;box.classList.add("preview-empty");box.append(el("h2","Your document preview"),el("p","Enter the document number, business, customer and applicable industry details. Review quantities, rates and taxes."),el("p","No document is generated until the required details are valid."));$("indError").textContent=e.message}for(const id of ["indWord","indPrint","indExcel"])$(id).disabled=!current||!!active?.voidInfo;syncLandscapeFormula();controls()}
 function syncMode(){const p=v("indMode")==="progress";$("indProgress").hidden=!p;$("indItems").hidden=p;render()}
-function setup(){const r=route(),p=profile();$("indFields").replaceChildren(...p.fields.map(([k,label,type])=>field(label,k,"",type||"text")));addCateringGuestCountHint();$("indLines").replaceChildren();addLine();$("indMode").value="items";$("indModeWrap").hidden=!(r.kind==="invoice"&&r.industry==="construction");$("indProgress").replaceChildren(...[["Contract amount","contract","0"],["Approved changes","approved_change","0"],["Cumulative completion %","completion_percent","0"],["Prior gross billing","prior_gross","0"],["Retainage %","retainage_percent","0"],["Prior retainage held","prior_held","0"],["Retainage release","release","0"],["Tax %","taxRate","0"]].map(([l,k,value])=>field(l,k,value,"decimal")));$("indTargetLabel").textContent=r.kind==="invoice"?"Due date":"Valid until";$("indScope").required=r.kind!=="invoice";$("indScopeWrap").firstChild.nodeValue="Scope / assumptions / exclusions ("+($("indScope").required?"required":"optional")+")";const preset=presetFor(r.path);$("indPreset").hidden=!preset;$("indPreset").textContent=preset?"Apply "+preset.label+" preset":"";syncMode()}
+function setup(){const r=route(),p=profile();$("indFields").replaceChildren(...p.fields.map(([k,label,type])=>field(label,k,"",type||"text")));addCateringGuestCountHint();addMovingHoursHelper();$("indLines").replaceChildren();addLine();$("indMode").value="items";$("indModeWrap").hidden=!(r.kind==="invoice"&&r.industry==="construction");$("indProgress").replaceChildren(...[["Contract amount","contract","0"],["Approved changes","approved_change","0"],["Cumulative completion %","completion_percent","0"],["Prior gross billing","prior_gross","0"],["Retainage %","retainage_percent","0"],["Prior retainage held","prior_held","0"],["Retainage release","release","0"],["Tax %","taxRate","0"]].map(([l,k,value])=>field(l,k,value,"decimal")));$("indTargetLabel").textContent=r.kind==="invoice"?"Due date":"Valid until";$("indScope").required=r.kind!=="invoice";$("indScopeWrap").firstChild.nodeValue="Scope / assumptions / exclusions ("+($("indScope").required?"required":"optional")+")";const preset=presetFor(r.path);$("indPreset").hidden=!preset;$("indPreset").textContent=preset?"Apply "+preset.label+" preset":"";syncMode()}
 if(industryRoutes.some(r=>r.path===document.body.dataset.preset))$("indPath").value=document.body.dataset.preset;
 let previous=v("indPath");$("indPath").onchange=()=>{if(active){$("indPath").value=previous;return}if(!confirm("Switch industry tool? Industry fields and charge rows will be reset.")){$("indPath").value=previous;return}previous=v("indPath");logo.set(undefined);setup()};
 $("indMode").onchange=syncMode;
