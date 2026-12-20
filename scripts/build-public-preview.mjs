@@ -54,14 +54,16 @@ for(const p of pages){
  const title=p.name.charAt(0).toUpperCase()+p.name.slice(1);
  const fields=p.fields.length?'<section><h2>Industry details</h2><ul>'+p.fields.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul></section>':'';
  const charges=p.charges.length?'<section><h2>Available charge types</h2><ul>'+p.charges.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ul></section>':'';
- const extra=priorityContent[p.path],task=taskContent[p.path];
+ const extra=priorityContent[p.path],task=taskContent[p.path],primaryCarpet=p.path==="/estimate/cleaning/";
  let extraHTML="",catalogHTML="";
  if(extra){
-  const data=priorityDocument(p.path,true),blank=priorityDocument(p.path,false);
+  const data=primaryCarpet?specialistExample(p.path):priorityDocument(p.path,true),blank=priorityDocument(p.path,false);
   await writeFile(out+"/blank-template.docx",structuredDocx(blank));
   const detailRows=data.rows.slice(1).map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join("");
   const table=data.items.length?'<table><thead><tr>'+data.items[0].map(v=>'<th scope="col">'+esc(v)+'</th>').join("")+'</tr></thead><tbody>'+data.items.slice(1).map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table>':"";
-  extraHTML='<section class="priority"><div class="sample"><p class="eyebrow">FICTIONAL EXAMPLE</p><h2>'+esc(data.rows[0][1])+'</h2><dl>'+detailRows+'</dl>'+table+'<dl>'+data.totals.map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join("")+'</dl><p class="small">'+esc(data.notice)+'</p></div><div class="sample"><h2>Download a blank Word template</h2><p>Editable DOCX with blank fields. No account or personal data required.</p><a class="primary" download href="'+esc(p.path+'blank-template.docx')+'">Download blank Word</a><h2 class="section-space">How to complete the document</h2><ol>'+extra.steps.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ol></div></section><section class="questions"><h2>Common questions</h2>'+extra.faq.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join("")+(extra.links?'<p>'+extra.links.map(([name,path])=>'<a href="'+esc(path)+'">'+esc(name)+'</a>').join(" · ")+'</p>':"")+'</section>';
+  const exampleBox=primaryCarpet?'<div class="sample specialist-example" id="carpet-cleaning-example">':'<div class="sample">';
+  const instructionBox=primaryCarpet?'<div class="sample" id="receipt-example">':'<div class="sample">';
+  extraHTML='<section class="priority">'+exampleBox+'<p class="eyebrow">FICTIONAL EXAMPLE</p><h2>'+esc(primaryCarpet?intentContent[p.path].exampleTitle:data.rows[0][1])+'</h2><dl>'+detailRows+'</dl>'+table+'<dl>'+data.totals.map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd></div>').join("")+'</dl><p class="small">'+esc(data.notice)+'</p></div>'+instructionBox+'<h2>Download a blank Word template</h2><p>Editable DOCX with blank fields. No account or personal data required.</p><a class="primary" download href="'+esc(p.path+'blank-template.docx')+'">Download blank Word</a><h2 class="section-space">How to complete the document</h2><ol>'+extra.steps.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ol></div></section><section class="questions"><h2>Common questions</h2>'+extra.faq.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join("")+(extra.links?'<p>'+extra.links.map(([name,path])=>'<a href="'+esc(path)+'">'+esc(name)+'</a>').join(" · ")+'</p>':"")+'</section>';
  }
  if(pdfPaths.includes(p.path)){
   const blank=priorityDocument(p.path,false);
@@ -113,15 +115,16 @@ for(const p of pages){
  }
  const exampleLink={
   "/invoice/rental/":{id:"monthly-rent-example",primary:"Monthly rent example",other:"Equipment rental example"},
-  "/estimate/cleaning/":{id:"carpet-cleaning-example",primary:"Carpet cleaning example",other:"Room and window example"}
+  "/estimate/cleaning/":{id:"carpet-cleaning-example",primary:"Carpet cleaning example",other:"Estimate scope and instructions"}
  }[p.path];
- if(intentContent[p.path]){const d=specialistExample(p.path);extraHTML+='<section class="group specialist-example"'+(exampleLink?' id="'+exampleLink.id+'"':"")+'><h2>'+esc(intentContent[p.path].exampleTitle)+'</h2><p>Fictional example, not a real transaction or recommended rates.</p><div class="sample"><dl>'+d.rows.slice(1).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl><table><thead><tr>'+d.items[0].map(v=>'<th scope="col">'+esc(v)+'</th>').join("")+'</tr></thead><tbody>'+d.items.slice(1).map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table><dl>'+d.totals.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl><p class="small">'+esc(d.notice)+'</p></div></section>';}
+ if(intentContent[p.path]&&!primaryCarpet){const d=specialistExample(p.path);extraHTML+='<section class="group specialist-example"'+(exampleLink?' id="'+exampleLink.id+'"':"")+'><h2>'+esc(intentContent[p.path].exampleTitle)+'</h2><p>Fictional example, not a real transaction or recommended rates.</p><div class="sample"><dl>'+d.rows.slice(1).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl><table><thead><tr>'+d.items[0].map(v=>'<th scope="col">'+esc(v)+'</th>').join("")+'</tr></thead><tbody>'+d.items.slice(1).map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table><dl>'+d.totals.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl><p class="small">'+esc(d.notice)+'</p></div></section>';}
  const fastEntry=!!extra,hasPdf=pdfPaths.includes(p.path),hasExcel=xlsxPaths.includes(p.path);
  const exampleLinks=exampleLink
   ?'<a class="secondary" href="#'+exampleLink.id+'">'+esc(exampleLink.primary)+'</a><a class="secondary" href="#receipt-example">'+esc(exampleLink.other)+'</a>'
   :'<a class="secondary" href="#receipt-example">View example</a>';
  const receiptActions=fastEntry?'<div class="receipt-actions"><a class="secondary" href="#blank-word">Blank Word template</a>'+(hasPdf?'<a class="secondary" href="#blank-pdf">Printable PDF templates</a>':"")+(hasExcel?'<a class="secondary" href="#blank-excel">Excel template</a>':"")+exampleLinks+'</div>':"";
- if(fastEntry)extraHTML=extraHTML.replace('<section class="priority">','<section class="priority" id="receipt-example">').replace('<h2>Download a blank Word template</h2>','<h2 id="blank-word">Download a blank Word template</h2>').replace('<h2>Download a blank '+esc(p.name)+' PDF template</h2>','<h2 id="blank-pdf">Download a blank '+esc(p.name)+' PDF template</h2>').replace('download href="'+esc(p.path+"blank-template.xlsx")+'"','id="blank-excel" download href="'+esc(p.path+"blank-template.xlsx")+'"');
+ if(fastEntry&&!primaryCarpet)extraHTML=extraHTML.replace('<section class="priority">','<section class="priority" id="receipt-example">');
+ if(fastEntry)extraHTML=extraHTML.replace('<h2>Download a blank Word template</h2>','<h2 id="blank-word">Download a blank Word template</h2>').replace('<h2>Download a blank '+esc(p.name)+' PDF template</h2>','<h2 id="blank-pdf">Download a blank '+esc(p.name)+' PDF template</h2>').replace('download href="'+esc(p.path+"blank-template.xlsx")+'"','id="blank-excel" download href="'+esc(p.path+"blank-template.xlsx")+'"');
  const privateLink='<a class="'+(["/invoice-templates/","/invoice-templates/pdf/","/invoice-templates/google-sheets/"].includes(p.path)?"secondary":"primary")+'" rel="noreferrer" href="'+esc(origin+p.path)+'">Open private tool</a>';
  const heroActions=p.path==="/invoice-templates/"
   ?'<div class="receipt-actions"><a class="primary" href="#by-format">Browse templates by format</a><a class="secondary" href="#by-industry">Browse templates by industry</a>'+privateLink+'</div>'
@@ -130,8 +133,9 @@ for(const p of pages){
    :p.path==="/invoice-templates/google-sheets/"
   ?'<div class="receipt-actions"><a class="primary" id="formula-workbook-download" download href="/invoice-templates/google-sheets/invoice-template.xlsx">Download formula XLSX</a>'+privateLink+'</div>'
   :privateLink+receiptActions;
- const body=breadcrumb(p)+'<section class="hero'+(catalogHTML?' bds-catalog-intro':'')+'"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(p.description)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section>'+catalogHTML+'<div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
- await writeFile(out+"/index.html",shell(extra?.title||task?.title||title,p.description,body));
+ const pageDescription=extra?.pageDescription??intentContent[p.path]?.pageDescription??p.description;
+ const body=breadcrumb(p)+'<section class="hero'+(catalogHTML?' bds-catalog-intro':'')+'"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(pageDescription)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section>'+catalogHTML+'<div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
+ await writeFile(out+"/index.html",shell(extra?.title||task?.title||title,pageDescription,body));
  if(p.source){
   const dir=priv+p.path;await mkdir(dir,{recursive:true});let h=await readFile(priv+"/"+p.source,"utf8");
   const prefix="../".repeat(p.path.split("/").filter(Boolean).length);
