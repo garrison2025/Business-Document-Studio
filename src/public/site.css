@@ -75,3 +75,15 @@ h2{font-size:clamp(20px,2vw,24px);line-height:1.28;letter-spacing:-.015em;overfl
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 .bol-document-preview{display:block;width:min(100%,390px);height:auto;margin:12px auto;border:1px solid #cdd5dc;background:#fff}.bol-example table{width:100%;table-layout:fixed;overflow-wrap:anywhere}.bol-example tfoot{font-weight:700}
+
+.es-catalog{overflow-wrap:anywhere}
+.es-catalog label{display:grid;gap:.5rem;min-width:0;font-weight:600}
+.es-catalog select{font:inherit;width:100%;min-width:0;min-height:44px;padding:.45rem;color:inherit;background:white;border:1px solid currentColor;border-radius:5px}
+.es-catalog:has(#sector option[value=taller]:checked) article:not([data-sector=taller]),
+.es-catalog:has(#sector option[value=limpieza]:checked) article:not([data-sector=limpieza]),
+.es-catalog:has(#sector option[value=diseno]:checked) article:not([data-sector=diseno]),
+.es-catalog:has(#format option[value=pdf]:checked) a[data-format]:not([data-format=pdf]),
+.es-catalog:has(#format option[value=docx]:checked) a[data-format]:not([data-format=docx]),
+.es-catalog:has(#format option[value=xlsx]:checked) a[data-format]:not([data-format=xlsx]){display:none!important}
+.es-catalog .sample dl>div{flex-wrap:wrap;gap:.5rem}
+.es-catalog .sample dt{min-width:0}

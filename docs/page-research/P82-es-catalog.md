@@ -1,0 +1,3 @@
+# P82 · Plantillas de facturas en español
+The reader is choosing an editable format and a pricing model. The workshop charges per unit. The cleaning contractor has two visits and one separately authorized extra. A designer combines a fixed fee with an hourly adaptation, excluding the included revision. Fictional prices are examples, never suggested market rates. All three previews and their four files each use the same inputs. Blank forms remain separate from the examples.
+Microsoft Support, https://support.microsoft.com/es-es/excel/show-and-print-formulas, consulted for the distinction between formula expressions and displayed results. Browser calculations and package parsing do not constitute native Excel acceptance.

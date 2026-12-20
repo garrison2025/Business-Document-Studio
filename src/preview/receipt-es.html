@@ -1,0 +1,25 @@
+<!doctype html><html lang="es-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Recibo de pago | Business Document Studio</title><link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/receipt-es.css"><script type="module" src="/receipt-es.mjs"></script></head>
+<body><header class="top"><div class="brand">Business Document Studio</div></header><main id="main-content" tabindex="-1" class="recibo">
+<div class="controls"><h1>Generador de recibos de pago</h1>
+<p>Elija un pago guardado o documente un cobro que ya recibió. El recibo no cambia el saldo de la factura.</p>
+<label>Origen del pago<select id="source"><option value="">Completar a mano (USD)</option></select></label>
+<p id="trackerInfo" role="status"></p>
+<form id="payment" autocomplete="off"><fieldset><legend>Datos del cobro</legend>
+<label>Número de recibo<input name="number" maxlength="64" required></label>
+<label>Fecha del pago<input id="date" type="date" name="date" required></label>
+<label>Negocio que recibió el pago<input name="from" maxlength="160" required></label>
+<label>Quién pagó<input name="to" maxlength="160" required></label>
+<label>Importe recibido (USD)<input name="amount" inputmode="decimal" placeholder="125.00" maxlength="15" required></label>
+<label>Método de pago<input name="method" maxlength="80" placeholder="Transferencia" required></label>
+<label>Concepto<input name="purpose" maxlength="500" required></label>
+<label>Referencia (opcional)<input name="reference" maxlength="120"></label>
+</fieldset>
+<label class="confirm"><input type="checkbox" id="confirmed" required> Confirmo que recibí este importe en la fecha indicada.</label>
+<button type="submit" class="primary">Preparar recibo</button></form>
+<p id="status" role="status"></p></div>
+<section class="panel"><div class="controls"><label>Idioma del recibo<select id="language"><option value="es-US">Español</option><option value="en-US">English</option></select></label>
+<p>Guarde una copia en su dispositivo. Los datos manuales se pierden al cerrar esta página.</p></div>
+<article id="receipt" aria-live="polite"></article>
+<div class="controls"><label>Papel<select id="size"><option value="letter">Carta</option><option value="a4">A4</option></select></label>
+<button id="word" disabled>Guardar Word</button> <button id="print" disabled>Imprimir o guardar PDF</button></div></section>
+</main></body></html>

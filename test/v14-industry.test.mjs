@@ -50,10 +50,10 @@ test("R78 confirmed deposit counts once, survives backup and never changes gross
 });
 import {readFileSync} from "node:fs";
 import {approvedScope,v14Additions} from "../src/config/v14-scope.mjs";
-test("V14 scope audit keeps missing P82–P83 visible and rejects unapproved routes",()=>{
+test("V14 scope audit includes all 84 routes and rejects unapproved routes",()=>{
  const routes=JSON.parse(readFileSync(new URL("../src/config/routes.json",import.meta.url),"utf8"));
  const scope=approvedScope(routes);assert.equal(scope.length,84);
- assert.deepEqual(scope.filter(x=>!routes.some(r=>r.id===x.id)).map(x=>x.id),["P82","P83"]);
+ assert.deepEqual(scope.filter(x=>!routes.some(r=>r.id===x.id)).map(x=>x.id),[]);
  assert.equal(v14Additions.length,14);
  assert.throws(()=>approvedScope([...routes,{id:"P85",path:"/unapproved/"}]));
  assert.throws(()=>approvedScope(routes.map(r=>r.id==="P71"?{...r,path:"/renamed/"}:r)));

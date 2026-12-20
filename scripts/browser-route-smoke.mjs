@@ -49,7 +49,7 @@ try{
   await page.setViewportSize({width:390,height:844});
  }
  async function checkPublicMenu(){const menu=page.locator(".mobile-nav > summary");await menu.focus();await page.keyboard.press("Enter");assert.equal(await page.locator(".mobile-nav").getAttribute("open"),"");assert.equal(await page.locator(".mobile-nav nav a").count(),7);assert.ok(await page.locator(".mobile-nav nav a").first().isVisible());assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.keyboard.press("Enter");}
- await page.goto("http://localhost:4173/");assert.equal(await page.locator(".tool").count(),82);assert.equal(await page.locator(".directory-nav a").count(),6);for(const a of await page.locator(".directory-nav a").all()){const href=await a.getAttribute("href");assert.equal(await page.locator(href).count(),1)}await checkWidths("public home","public");await checkPublicMenu();assert.equal(await page.locator(".quick-grid").evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length),2);await page.screenshot({path:"artifacts/browser/public-home-mobile.png",fullPage:true});
+ await page.goto("http://localhost:4173/");assert.equal(await page.locator(".tool").count(),84);assert.equal(await page.locator(".directory-nav a").count(),6);for(const a of await page.locator(".directory-nav a").all()){const href=await a.getAttribute("href");assert.equal(await page.locator(href).count(),1)}await checkWidths("public home","public");await checkPublicMenu();assert.equal(await page.locator(".quick-grid").evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length),2);await page.screenshot({path:"artifacts/browser/public-home-mobile.png",fullPage:true});
  for(const r of routes){
   await page.goto("http://localhost:4173"+r.path);assert.equal(await page.locator("h1").count(),1);await checkWidths("public "+r.path,"public");await checkPublicMenu();assert.equal(await page.locator('[itemtype="https://schema.org/BreadcrumbList"] [itemprop="itemListElement"]').count(),3);assert.equal(await page.locator(".crumb [aria-current=page]").count(),1);
   if(priorityContent[r.path]){const ids=["blank-word","receipt-example",...(pdfPaths.includes(r.path)?["blank-pdf"]:[]),...(xlsxPaths.includes(r.path)?["blank-excel"]:[])];for(const id of ids)assert.equal(await page.locator("#"+id).count(),1,r.path+" "+id);for(const id of r.path==="/invoice-templates/"?["by-format","by-industry"]:ids){assert.equal(await page.locator('.receipt-actions a[href="#'+id+'"]').count(),1,r.path+" "+id);assert.equal(await page.locator("#"+id).count(),1,r.path+" "+id)}assert.ok(await page.locator(".receipt-actions").isVisible());}
@@ -103,7 +103,7 @@ try{
     }finally{await dc.close()}
    }
   }
-  const link=page.getByRole("link",{name:r.id==="P81"?"Abrir el editor":"Open private tool",exact:true});assert.equal(await link.getAttribute("href"),"http://localhost:4174"+r.path);
+  const link=page.getByRole("link",{name:r.path.startsWith("/es/")?"Abrir el editor":"Open private tool",exact:true});assert.equal(await link.getAttribute("href"),"http://localhost:4174"+r.path);
   await link.click();await page.waitForURL("http://localhost:4174"+r.path);await page.waitForLoadState("load");
   const industry=industryRoutes.find(x=>x.path===r.path),core=corePages[r.path];
   if(industry){await page.waitForFunction(p=>document.querySelector("#indPath")?.value===p,r.path);assert.ok(await page.locator("#indFields input").count()>0)}
@@ -127,5 +127,5 @@ try{
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(bad,[]);
  await page.setViewportSize({width:1440,height:1000});await page.goto("http://localhost:4173/");await page.screenshot({path:"artifacts/browser/public-home-desktop.png",fullPage:true});
  await page.goto("http://localhost:4173/invoice/auto-repair/");await page.screenshot({path:"artifacts/browser/public-auto-repair.png",fullPage:true});
- await context.close();console.log("All 82 public/private route pairs passed browser entry, four viewport and workspace navigation checks.");
+ await context.close();console.log("All 84 public/private route pairs passed browser entry, four viewport and workspace navigation checks.");
 }finally{if(browser)await browser.close();for(const s of servers)await new Promise(r=>s.close(r))}

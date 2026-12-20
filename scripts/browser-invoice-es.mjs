@@ -13,16 +13,19 @@ try{
  const route="/es/generador-de-facturas/";
  await p.goto(origin+route);
  assert.equal(await p.locator("html").getAttribute("lang"),"es-US");
- await p.locator("main details summary").click();
- const downloads=p.locator("main a[download]");
+ const visitor=await browser.newContext({acceptDownloads:true,viewport:{width:390,height:844}}),guide=await visitor.newPage();
+ await guide.goto(origin+route);
+ await guide.locator("main details summary").click();
+ const downloads=guide.locator("main a[download]");
  assert.equal(await downloads.count(),8);
  for(const a of await downloads.all()){
   const href=await a.getAttribute("href");
   assert.ok(href.startsWith(route));
-  const [file]=await Promise.all([p.waitForEvent("download"),a.click()]);
+  const [file]=await Promise.all([guide.waitForEvent("download"),a.click()]);
   assert.equal(await file.failure(),null);
   assert.deepEqual(await readFile(await file.path()),await readFile(root+href));
  }
+ await visitor.close();
  await p.getByRole("link",{name:"Abrir el editor",exact:true}).click();
  await p.waitForURL(origin+"/workspace"+route);await p.locator("#items [data-key=description]").waitFor();
  assert.equal(await p.locator("h1").innerText(),"Generador de facturas");
@@ -39,10 +42,44 @@ try{
  const after=await getRecord();assert.equal(before.id,after.id);assert.equal(after.revision,before.revision+1);assert.equal(after.document.language,"en-US");assert.equal(after.document.customer,before.document.customer);
  await p.locator("#language").selectOption("es-US");await p.locator("#uiLanguage").selectOption("es-US");await p.locator("#save").click();await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("Guardado"));
  const dir="artifacts/browser/invoice-es";await mkdir(dir,{recursive:true});
- for(const [id,ext] of [["pdf","pdf"],["word","docx"],["xlsx","xlsx"],["formula","xlsx"]]){const [d]=await Promise.all([p.waitForEvent("download"),p.locator("#"+id).click()]);assert.match(d.suggestedFilename(),new RegExp("\\."+ext+"$"));await d.saveAs(dir+"/"+id+"."+ext)}
+ for(const [id,ext] of [["pdf","pdf"],["word","docx"],["xlsx","xlsx"],["formula","xlsx"]]){console.log("Exporting invoice",id);const [d]=await Promise.all([p.waitForEvent("download"),p.locator("#"+id).click()]);assert.match(d.suggestedFilename(),new RegExp("\\."+ext+"$"));await d.saveAs(dir+"/"+id+"."+ext)}
  for(const w of [320,360,390,430,1440]){await p.setViewportSize({width:w,height:900});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"R81 overflow "+w);if(w===390||w===1440)await p.screenshot({path:dir+"/editor-"+w+".png",fullPage:true})}
  await p.locator("#issue").click();await p.waitForFunction(()=>document.querySelector("#status").textContent.includes("Factura confirmada"));
  const state=await p.evaluate(async()=>{const {listDocuments}=await import("/workspace/document-store.mjs");const {allInvoices}=await import("/workspace/tracker-store.mjs");return {docs:await listDocuments(),invoices:await allInvoices()}});
  assert.equal(state.docs.find(r=>r.id===before.id).status,"issued");assert.equal(state.invoices.length,1);assert.equal(state.invoices[0].total,"64.92");assert.equal(state.invoices[0].events.length,0);
+ const catalog="/es/plantillas-de-facturas/";
+ for(const prefix of ["","/workspace"]){
+  await p.goto(origin+prefix+catalog);
+  for(const sector of ["taller","limpieza","diseno"]){
+   await p.locator("#sector").selectOption(sector);
+   assert.equal(await p.locator("article[data-sector]:visible").count(),1);
+   for(const format of ["pdf","xlsx","docx"]){
+    await p.locator("#format").selectOption(format);
+    const links=p.locator("article[data-sector] a[download]:visible");
+    assert.equal(await links.count(),format==="pdf"?2:1);
+    const href=await links.first().getAttribute("href");
+    assert.ok(href.startsWith(prefix+catalog+sector)&&href.endsWith("."+format));
+    assert.deepEqual(await readFile(root+href),await readFile(root+href.slice(prefix.length)));
+   }
+  }
+ }
+ const stored=await p.evaluate(async()=>{
+  const {saveIssued,recordEvent}=await import("/workspace/tracker-store.mjs");
+  const day="2026-12-19",record=await saveIssued({kind:"invoice",number:"R-214",business:"Taller",customer:"María",currency:"USD",total:"400.00",confirmed:true,issueDate:day,dueDate:day},day);
+  return recordEvent(record.id,record.revision,{kind:"payment",confirmed:true,date:day,amount:"125.00",method:"Transferencia"},day);
+ });
+ await p.goto(origin+"/workspace/es/generador-de-recibos/");
+ await p.locator("#source").selectOption("1");
+ await p.locator("#receipt").getByText("USD 125.00",{exact:true}).waitFor();
+ await p.locator("#language").selectOption("en-US");assert.match(await p.locator("#receipt").innerText(),/PAYMENT RECEIPT/);
+ await p.locator("#language").selectOption("es-US");
+ const [receipt]=await Promise.all([p.waitForEvent("download"),p.locator("#word").click()]);
+ assert.match((await readFile(await receipt.path())).toString(),/RECIBO DE PAGO/);
+ for(const size of ["letter","a4"]){
+  await p.locator("#size").selectOption(size);
+  const bytes=await p.pdf({preferCSSPageSize:true,path:dir+"/recibo-"+size+".pdf"});assert.ok(bytes.length>1000);
+ }
+ const unchanged=await p.evaluate(async id=>(await (await import("/workspace/tracker-store.mjs")).allInvoices()).find(v=>v.id===id),stored.id);
+ assert.deepEqual(unchanged,stored);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);await c.close();console.log("R81 Spanish candidate browser: exact totals, bilingual labels, shared ID/revision, four downloads, mobile widths and one confirmed unpaid invoice.");
 }finally{await browser?.close();server.close()}

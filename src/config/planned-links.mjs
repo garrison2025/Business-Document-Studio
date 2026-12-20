@@ -4,7 +4,10 @@ export function plannedLinks(path,paths){
  let targets;
  if(path===base)targets=[directory,tracker,"/es/generador-de-facturas/"];
  else if(path==="/bill-of-lading-generator/")targets=["/delivery-note/","/invoice/commercial-invoice/","/purchase-order/"];
- else if(path===directory)targets=[base,"/invoice-templates/word/","/invoice-templates/excel/","/invoice/auto-repair/"];
+ else if(path==="/es/plantillas-de-facturas/")targets=[directory,"/es/generador-de-facturas/","/es/generador-de-recibos/"];
+ else if(path==="/es/generador-de-recibos/")targets=["/receipt-generator/",tracker,"/es/generador-de-facturas/"];
+ else if(path==="/receipt-generator/")targets=[directory,base,tracker,"/es/generador-de-recibos/"];
+ else if(path===directory)targets=["/es/plantillas-de-facturas/",base,"/invoice-templates/word/","/invoice-templates/excel/","/invoice/auto-repair/"];
  else if(path.startsWith(directory))targets=[directory,base,...["word","excel","pdf","google-docs","google-sheets"].map(x=>directory+x+"/")];
  else if(["invoice","estimate","quote"].includes(parts[1])&&parts[2])targets=[parts[1]==="invoice"?directory:"/"+parts[1]+"-generator/",base,...["invoice","estimate","quote"].map(x=>"/"+x+"/"+parts[2]+"/")];
  else if(path.includes("calculator"))targets=[base,"/estimate-generator/",tracker];

@@ -729,6 +729,24 @@
     "indexable": false
   },
   {
+    "id": "P82",
+    "path": "/es/plantillas-de-facturas/",
+    "primaryIntent": "plantillas de facturas",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
+    "id": "P83",
+    "path": "/es/generador-de-recibos/",
+    "primaryIntent": "generador de recibos de pago",
+    "indexPlan": "planned",
+    "serpSample": false,
+    "implemented": false,
+    "indexable": false
+  },
+  {
     "id": "P84",
     "path": "/bill-of-lading-generator/",
     "primaryIntent": "bill of lading generator",
