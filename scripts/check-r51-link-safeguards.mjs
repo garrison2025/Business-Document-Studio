@@ -213,7 +213,11 @@ async function checkNoCreateEdges(browser,base){
    const race=await prepare();restore();
    if(witness?.find(x=>x.name===dbName)?.version!==4)throw Error("Expected the verified positive V4 catalog before the deletion race");
    window.r51NativeOpens.length=0;window.r51Provisional.length=0;
-   set(async()=>{await remove();return witness});
+   // Replay only the verified entry. WebKit can keep extra catalog rows
+   // after the earlier delete/recreate, which exercises the duplicate guard
+   // before the intended open. Deletion and the V5 open remain native.
+   const verifiedEntry=witness.find(x=>x.name===dbName&&x.version===4);
+   set(async()=>{await remove();return [{name:verifiedEntry.name,version:verifiedEntry.version}]});
    const raced=await attempt(g.activateCleaningQuoteWorkspace(race.ticket));restore();
    return {canceled,cancelOpens,unchanged,canceledVersion,missing,missingOpens,missingVersion,raced,raceOpens:window.r51NativeOpens.slice(),raceProvisional:window.r51Provisional.slice(),raceVersion:await stamp()};
   },{dbName,draft,day});
