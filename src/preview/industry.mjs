@@ -189,6 +189,15 @@ function syncPaintingRates(input){
   if(paints)rate.setAttribute("aria-describedby",paintingBasisId);else rate.removeAttribute("aria-describedby");
  }
 }
+function addHourlyDecimalHint(){
+ if(route().path!=="/invoice/hourly/")return;
+ const regular=$("indFields").querySelector('[data-key="hours"]'),overtime=$("indFields").querySelector('[data-key="overtime"]');
+ const hint=el("p","Enter decimal hours. For example, 2.25 hours means 2 hours 15 minutes, not 2 hours 25 minutes.");
+ hint.id="indHourlyDecimalHours";hint.className="tiny wide";
+ regular.setAttribute("aria-describedby",hint.id);
+ overtime.setAttribute("aria-describedby",hint.id);
+ overtime.parentElement.after(hint);
+}
 function movingPersonHours(workers,elapsed){
  if(!/^[1-9]\d{0,8}$/.test(workers))throw Error("Enter a whole number of workers greater than zero.");
  if(!/^\d{1,9}(?:\.\d{1,6})?$/.test(elapsed))throw Error("Enter positive hours per worker with up to six decimal places.");
@@ -265,7 +274,7 @@ function syncTruckingNotesHint(r){
   }
  }
 }
-function setup(){const r=route(),p=profile();syncTruckingNotesHint(r);$("indFields").replaceChildren(...p.fields.map(([k,label,type])=>field(label,k,"",type||"text")));addCateringGuestCountHint();addPaintingRateHint();addMovingHoursHelper();$("indLines").replaceChildren();addLine();$("indMode").value="items";$("indModeWrap").hidden=!(r.kind==="invoice"&&r.industry==="construction");$("indProgress").replaceChildren(...[["Contract amount","contract","0"],["Approved changes","approved_change","0"],["Cumulative completion %","completion_percent","0"],["Prior gross billing","prior_gross","0"],["Retainage %","retainage_percent","0"],["Prior retainage held","prior_held","0"],["Retainage release","release","0"],["Tax %","taxRate","0"]].map(([l,k,value])=>field(l,k,value,"decimal")));$("indTargetLabel").textContent=r.kind==="invoice"?"Due date":"Valid until";$("indScope").required=r.kind!=="invoice";$("indScopeWrap").firstChild.nodeValue="Scope / assumptions / exclusions ("+($("indScope").required?"required":"optional")+")";const preset=presetFor(r.path);$("indPreset").hidden=!preset;$("indPreset").textContent=preset?"Apply "+preset.label+" preset":"";syncMode()}
+function setup(){const r=route(),p=profile();syncTruckingNotesHint(r);$("indFields").replaceChildren(...p.fields.map(([k,label,type])=>field(label,k,"",type||"text")));addCateringGuestCountHint();addPaintingRateHint();addHourlyDecimalHint();addMovingHoursHelper();$("indLines").replaceChildren();addLine();$("indMode").value="items";$("indModeWrap").hidden=!(r.kind==="invoice"&&r.industry==="construction");$("indProgress").replaceChildren(...[["Contract amount","contract","0"],["Approved changes","approved_change","0"],["Cumulative completion %","completion_percent","0"],["Prior gross billing","prior_gross","0"],["Retainage %","retainage_percent","0"],["Prior retainage held","prior_held","0"],["Retainage release","release","0"],["Tax %","taxRate","0"]].map(([l,k,value])=>field(l,k,value,"decimal")));$("indTargetLabel").textContent=r.kind==="invoice"?"Due date":"Valid until";$("indScope").required=r.kind!=="invoice";$("indScopeWrap").firstChild.nodeValue="Scope / assumptions / exclusions ("+($("indScope").required?"required":"optional")+")";const preset=presetFor(r.path);$("indPreset").hidden=!preset;$("indPreset").textContent=preset?"Apply "+preset.label+" preset":"";syncMode()}
 if(industryRoutes.some(r=>r.path===document.body.dataset.preset))$("indPath").value=document.body.dataset.preset;
 let previous=v("indPath");$("indPath").onchange=()=>{if(active){$("indPath").value=previous;return}if(!confirm("Switch industry tool? Industry fields and charge rows will be reset.")){$("indPath").value=previous;return}previous=v("indPath");logo.set(undefined);setup()};
 $("indMode").onchange=syncMode;
