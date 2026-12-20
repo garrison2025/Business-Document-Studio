@@ -14,7 +14,12 @@ async function download(p,id){const [f]=await Promise.all([p.waitForEvent("downl
 // synthetic fixtures installed by the test harness, never by this deployment.
 export async function checkR51RollbackBridge(browser,base){
  const ctx=await browser.newContext({viewport:{width:390,height:820},acceptDownloads:true});
- await ctx.addInitScript(()=>{window.bridgeTransactions=[];const before=IDBDatabase.prototype.transaction;IDBDatabase.prototype.transaction=function(...args){window.bridgeTransactions.push(args[1]??"readonly");return before.apply(this,args)}});
+ await ctx.addInitScript(()=>{
+  window.bridgeTransactions=[];const before=IDBDatabase.prototype.transaction;
+  IDBDatabase.prototype.transaction=function(...args){window.bridgeTransactions.push(args[1]??"readonly");return before.apply(this,args)};
+  window.bridgeOpens=[];const open=IDBFactory.prototype.open;
+  IDBFactory.prototype.open=function(...args){window.bridgeOpens.push(args);return open.apply(this,args)};
+ });
  try{
   const p=await ctx.newPage();let requests=[];p.on("request",r=>requests.push(new URL(r.url()).pathname));
   let arrive,release;const firstRequest=new Promise(r=>{arrive=r}),held=new Promise(r=>{release=r});
@@ -22,12 +27,14 @@ export async function checkR51RollbackBridge(browser,base){
   const fresh=p.goto(base+"/workspace/");await firstRequest;
   try{
    assert.equal(await database(p),undefined);assert.deepEqual(await p.evaluate(()=>window.bridgeTransactions),[]);
+   assert.deepEqual(await p.evaluate(()=>window.bridgeOpens),[],"The bridge must not open/create a genuinely missing database");
    const field=p.locator("#business"),initial=await field.inputValue();
    assert.equal(await p.locator("main").evaluate(e=>e.hidden&&e.inert),true);
    assert.equal(await field.evaluate(e=>{e.focus();return document.activeElement===e}),false);
    await p.keyboard.type("Premature synthetic edit");assert.equal(await field.inputValue(),initial);
   }finally{release()}
   await fresh;await bridge(p,"legacy");await p.waitForFunction(async n=>(await indexedDB.databases()).some(x=>x.name===n&&x.version===4),dbName);
+  assert.ok((await p.evaluate(()=>window.bridgeOpens)).some(([n,gen])=>n===dbName&&gen===4),"Only the real legacy editor initializes V4");
   await p.locator("#business").fill("Ready synthetic legacy edit");assert.equal(await p.locator("#business").inputValue(),"Ready synthetic legacy edit");
   await p.goto(base+path);await bridge(p,"legacy");
   const source=await p.evaluate(async draft=>{
@@ -86,6 +93,80 @@ export async function checkR51RollbackBridge(browser,base){
   assert.deepEqual(await p.evaluate(()=>window.bridgeTransactions),["readonly"]);
   await p.evaluate(n=>new Promise((ok,fail)=>{const r=indexedDB.open(n,6);r.onerror=()=>fail(r.error);r.onsuccess=()=>{r.result.close();ok()}}),dbName);
   await p.reload();await bridge(p,"blocked");assert.equal(await database(p),6);assert.deepEqual(await p.evaluate(()=>window.bridgeTransactions),[]);
-  return {v4LegacyArchive:4,stampedV5Recovery:5,knownUnrecognizedV6Stops:true,noWriteRecovery:true};
+  await checkCatalogProbe(browser,base);
+  return {v4LegacyArchive:4,stampedV5Recovery:5,knownUnrecognizedV6Stops:true,noWriteRecovery:true,noOpenForMissingCatalog:true,unsupportedCatalogFailsClosed:true,currentGenerationAfterCatalogRace:true,noOpenAfterDeletionBeforeExport:true,externalDeletionDuringNativeOpenAborts:true};
  }finally{await ctx.close()}
 }
+
+async function checkCatalogProbe(browser,base){
+ for(const catalog of ["missing API","invalid version zero"]){
+  const ctx=await browser.newContext(),p=await ctx.newPage();
+  try{
+   await p.addInitScript(({catalog,dbName})=>{
+    const native=IDBFactory.prototype.open;window.opened=[];
+    IDBFactory.prototype.open=function(...args){window.opened.push(args);return native.apply(this,args)};
+    Object.defineProperty(indexedDB,"databases",{value:catalog==="missing API"?undefined:async()=>[{name:dbName,version:0}],configurable:true});
+   },{catalog,dbName});
+   const seen=[];p.on("request",r=>seen.push(new URL(r.url()).pathname));
+   await p.goto(base+studio);await bridge(p,"blocked");
+   if(catalog==="missing API")assert.match(await p.locator("#r51BridgeBootStatus").innerText(),/Update this browser without clearing site data/);
+   assert.equal(await p.locator("main").evaluate(e=>e.hidden&&e.inert),true);assert.deepEqual(await p.evaluate(()=>window.opened),[]);
+   assert.ok(!seen.includes("/workspace/studio.mjs"));
+  }finally{await ctx.close()}
+ }
+ const ctx=await browser.newContext({acceptDownloads:true});
+ try{
+  const old=await ctx.newPage();await old.goto(base+studio);await bridge(old,"legacy");
+  const seed=await old.evaluate(async draft=>(await import("/workspace/document-store.mjs")).saveIndustry(draft),draft);
+  const race=await ctx.newPage(),seen=[];race.on("request",r=>seen.push(new URL(r.url()).pathname));
+  await race.addInitScript(n=>{
+   const catalog=indexedDB.databases.bind(indexedDB),open=IDBFactory.prototype.open;
+   window.appOpens=[];window.openEvents=[];
+   IDBFactory.prototype.open=function(...args){
+    window.appOpens.push(args);const req=open.apply(this,args);
+    req.addEventListener("upgradeneeded",e=>window.openEvents.push(["upgrade",e.oldVersion]));
+    req.addEventListener("error",()=>window.openEvents.push(["error",req.error?.name]));
+    return req;
+   };
+   let hold=true;
+   indexedDB.databases=async()=>{const rows=await catalog();if(!hold)return rows;hold=false;window.catalogBeforeUpgrade=rows.find(x=>x.name===n)?.version;await new Promise(ok=>{window.releaseOldCatalog=ok});return rows};
+  },dbName);
+  let nav=race.goto(base+studio);
+  await race.waitForFunction(()=>window.catalogBeforeUpgrade===4);
+  try{
+   await old.evaluate(async n=>{
+    const {r51GenerationStamp,R51_MARKER_KEY}=await import("/workspace/r51-bridge-recovery/core/r51-storage-compat.mjs");
+    await new Promise((ok,fail)=>{const r=indexedDB.open(n,5);r.onerror=()=>fail(r.error);r.onblocked=()=>fail(Error("Synthetic catalog race could not upgrade"));r.onupgradeneeded=()=>r.transaction.objectStore("workspace").add(r51GenerationStamp(),R51_MARKER_KEY);r.onsuccess=()=>{r.result.close();ok()}});
+   },dbName);
+  }finally{await race.evaluate(()=>window.releaseOldCatalog())}
+  await nav;await bridge(race,"recovery");assert.ok(!seen.includes("/workspace/studio.mjs"));
+  const archive=JSON.parse(await download(race,"r51RecoveryExport"));assert.equal(archive.generation,5);assert.deepEqual(archive.stores.documents.map(x=>x[1]),[seed]);
+  const originalCount=await race.evaluate(()=>window.appOpens.length);let unexpectedDownloads=0;race.on("download",()=>unexpectedDownloads++);
+  await eraseSyntheticDb(old);
+  await race.locator("#r51RecoveryExport").click();await feedback(race,"r51RecoveryStatus","Nothing was created, upgraded or reset.");
+  assert.equal(unexpectedDownloads,0);assert.equal(await race.evaluate(()=>window.appOpens.length),originalCount);
+  assert.ok([undefined,0].includes(await database(race)),"No persistent workspace after the synthetic external deletion");
+
+  // Recreate only the isolated test data, then deliberately remove it between
+  // a positive read-only catalog result and the native open on the export click.
+  await old.goto(base+studio);await bridge(old,"legacy");
+  await old.evaluate(async draft=>{await (await import("/workspace/document-store.mjs")).saveIndustry({...draft,number:"QA-R51-CATALOG-SECOND"})},draft);
+  await old.evaluate(async n=>{
+   const {r51GenerationStamp,R51_MARKER_KEY}=await import("/workspace/r51-bridge-recovery/core/r51-storage-compat.mjs");
+   await new Promise((ok,fail)=>{const r=indexedDB.open(n,5);r.onerror=()=>fail(r.error);r.onblocked=()=>fail(Error("Synthetic recovery race could not upgrade"));r.onupgradeneeded=()=>r.transaction.objectStore("workspace").add(r51GenerationStamp(),R51_MARKER_KEY);r.onsuccess=()=>{r.result.close();ok()}});
+  },dbName);
+  await race.evaluate(n=>{
+   const catalog=indexedDB.databases.bind(indexedDB);let hold=true;
+   indexedDB.databases=async()=>{const rows=await catalog();if(!hold)return rows;hold=false;window.recoveryCatalogBeforeDelete=rows.find(x=>x.name===n)?.version;await new Promise(ok=>{window.releaseExportCatalog=ok});return rows};
+  },dbName);
+  const clicksBefore=await race.evaluate(()=>({opens:window.appOpens.length,events:window.openEvents.length}));
+  await race.locator("#r51RecoveryExport").click();await race.waitForFunction(()=>window.recoveryCatalogBeforeDelete===5);
+  try{await eraseSyntheticDb(old)}finally{await race.evaluate(()=>window.releaseExportCatalog())}
+  await feedback(race,"r51RecoveryStatus","Nothing was created, upgraded or reset.");
+  await race.waitForFunction(n=>window.openEvents.slice(n).some(e=>e[0]==="error"&&e[1]==="AbortError"),clicksBefore.events);
+  assert.equal(await race.evaluate(()=>window.appOpens.length),clicksBefore.opens+1);
+  assert.ok((await race.evaluate(n=>window.openEvents.slice(n),clicksBefore.events)).some(e=>e[0]==="upgrade"&&e[1]===0),"Observed the native provisional create event before abort");
+  assert.equal(unexpectedDownloads,0);assert.ok([undefined,0].includes(await database(race)),"The unavoidable race never commits a native workspace");
+ }finally{await ctx.close()}
+}
+function eraseSyntheticDb(page){return page.evaluate(n=>new Promise((ok,fail)=>{const r=indexedDB.deleteDatabase(n);r.onsuccess=()=>ok();r.onerror=()=>fail(r.error);r.onblocked=()=>fail(Error("Synthetic deletion still has an open connection"))}),dbName)}
