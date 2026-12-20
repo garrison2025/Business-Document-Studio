@@ -9,6 +9,39 @@ export async function checkTrackerLedgerKeyboard(browser,base){
  const activeId=()=>page.evaluate(()=>document.activeElement?.id);
  const first="KEYBOARD-QA-01",second="KEYBOARD-QA-02";
  try{
+  const firefoxTrace=browser.browserType().name()==="firefox";
+  if(firefoxTrace)await context.addInitScript(()=>{
+   if(location.pathname!=="/workspace/tracker.html")return;
+   const watched=()=>document.getElementById("detailTitle");
+   const currentFocus=()=>{
+    const active=document.activeElement;
+    return active?.id||(active?.matches(".invoice-row button")?"ledger-trigger":active?.localName||null);
+   };
+   const record=type=>{
+    const trace=window.__bdsFirefoxLedgerTrace;
+    if(trace&&trace.events.length<18)trace.events.push({type,at:performance.now(),scrollY,active:currentFocus()});
+   };
+   document.addEventListener("click",e=>{
+    if(!e.isTrusted||e.detail!==0||!e.target.closest?.(".invoice-row button"))return;
+    window.__bdsFirefoxLedgerTrace={events:[],frames:[]};
+    record("trusted keyboard click");
+   },true);
+   document.addEventListener("focusin",e=>{if(e.target===watched())record("heading focusin")},true);
+   window.addEventListener("scroll",()=>record("native scroll"),{capture:true,passive:true});
+   window.__bdsFirefoxCollectLedgerFrames=()=>{
+    const trace=window.__bdsFirefoxLedgerTrace;
+    if(!trace)return;
+    const collect=phase=>{
+     const element=watched(),r=element?.getBoundingClientRect();
+     trace.frames.push({phase,at:performance.now(),scrollY,active:currentFocus(),top:r?.top,bottom:r?.bottom,
+      height:innerHeight,visualHeight:visualViewport?.height,visualOffsetTop:visualViewport?.offsetTop,visibility:document.visibilityState});
+    };
+    collect("after original geometry read");
+    let frame=0;
+    const next=()=>{collect("paint "+(++frame));if(frame<4)requestAnimationFrame(next)};
+    requestAnimationFrame(next);
+   };
+  });
   const editor=await page.goto(base+"/workspace/invoice-generator/");
   assert.equal(editor?.status(),200);
   await page.locator("#main-content:not([inert])").waitFor();
@@ -50,6 +83,14 @@ export async function checkTrackerLedgerKeyboard(browser,base){
     const rect=element.getBoundingClientRect(),style=getComputedStyle(element);
     return {top:rect.top,bottom:rect.bottom,height:innerHeight,outline:style.outlineStyle,reflow:document.documentElement.scrollWidth<=innerWidth+1};
    });
+   if(firefoxTrace&&!pointer&&!(visual.top>=0&&visual.bottom<=visual.height)){
+    try{
+     await page.evaluate(()=>window.__bdsFirefoxCollectLedgerFrames?.());
+     try{await page.waitForFunction(()=>window.__bdsFirefoxLedgerTrace?.frames.length>=5,undefined,{timeout:850})}catch{}
+     const trace=await page.evaluate(()=>window.__bdsFirefoxLedgerTrace??null);
+     console.error("Firefox true-Enter focus geometry:",JSON.stringify({original:visual,trace}));
+    }catch(error){console.error("Firefox true-Enter focus trace unavailable:",error?.name||"Error")}
+   }
    assert.ok(visual.top>=0&&visual.bottom<=visual.height,JSON.stringify(visual));
    if(!pointer)assert.equal(visual.outline,"solid");
    assert.equal(visual.reflow,true);
