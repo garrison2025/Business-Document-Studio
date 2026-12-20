@@ -480,8 +480,9 @@ $("indDepositSave").onclick=()=>action(async()=>{
 
 $("indPreset").onclick=()=>{
  if(active||busy)return;
- const p=presetFor(route().path);if(!p||!confirm("Apply this preset? Existing charge rows will be replaced by blank pricing rows."))return;
- $("indScope").value=p.scope;$("indLines").replaceChildren();
+ const p=presetFor(route().path);if(!p||!confirm("Apply this preset? Existing charge rows will be replaced by blank pricing rows. Existing scope text will be kept."))return;
+ const scope=$("indScope");if(!scope.value.trim())scope.value=p.scope;
+ $("indLines").replaceChildren();
  for(const [category,description] of p.charges.length?p.charges:profile().charges.map(x=>[x[0],x[1]]))addLine({category,description,quantity:"1",price:"0",taxRate:"0",source:"manual"});
  render();
 };
