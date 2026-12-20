@@ -20,3 +20,22 @@ test("two periods reconcile gross billing and retainage and reject overbilling o
  assert.equal(second.progress.prior_held,"300.00");assert.equal(second.progress.held,"500.00");assert.equal(second.progress.retention_released,"100.00");
  for(const changes of [{completion_percent:"25"},{completion_percent:"101"},{release:"601"},{prior_held:"3001"}])assert.throws(()=>run({...next,...changes}));
 });
+
+
+test("consulting invoice labels reimbursable expenses only in the delivered document",()=>{
+ const path="/invoice/consulting/",description="Project support";
+ const lines=[{category:"consulting",description,source:"profile",quantity:"1",price:"100",taxRate:"0"},
+  {category:"expense",description,quantity:"1",price:"40",taxRate:"0"}];
+ const fields={hours:"2.5",period:"Dec 1 to Dec 15, 2026"};
+ const d=compileIndustry({...base,path,fields,lines}),rows=industryRows(d);
+ assert.equal(d.totals.total,"290.00");
+ assert.deepEqual(d.lines.map(x=>x.description),[description,description]);
+ assert.ok(rows.rows.some(r=>r[0]==="Billing period"&&r[1]===fields.period));
+ assert.deepEqual(rows.items.slice(1),[[description,"2.5","hour","100","0","250.00"],["Approved expense: Project support","1","unit","40","0","40.00"]]);
+ for(const explicit of ["Approved expenses — materials","Expense reimbursement: supplies","Reimbursement","Reimbursable expense: travel","Approved expenses for supplies"]){
+  const stated=compileIndustry({...base,path,fields,lines:[lines[0],{...lines[1],description:explicit}]});
+  assert.equal(industryRows(stated).items[2][0],explicit);
+ }
+ const other=compileIndustry({...base,path:"/invoice/appliance-repair/",lines:[{category:profiles["appliance-repair"].charges[0][0],description,quantity:"1",price:"40",taxRate:"0"}]});
+ assert.equal(industryRows(other).items[1][0],description);
+});

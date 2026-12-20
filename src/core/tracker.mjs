@@ -1,4 +1,4 @@
-import {projectLedger,appendEvent,makeReceipt} from "./ledger.mjs";
+import {amount,format,precision,projectLedger,appendEvent,makeReceipt} from "./ledger.mjs";
 import {dueDate} from "./calculations.mjs";
 const dp={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};
 function text(v,max){if(typeof v!=="string"||!v.trim()||v.length>max)throw Error("Invalid required invoice field");return v.trim()}
@@ -10,7 +10,8 @@ function createTrackedInvoice(input,id,asOf){
  if(inv.issueDate>asOf)throw Error("Issue date cannot be in the future");
  projectLedger(inv,[],asOf);return inv;
 }
-function addTrackedEvent(record,event,asOf,{allowAdvance=false}={}){
+function addTrackedEvent(record,event,asOf,{allowAdvance=false,allowAllocation=false}={}){
+ if(isAllocation(event)&&!allowAllocation)throw Error("Use the deposit allocation action.");
  if(event.date>asOf)throw Error("Only already-confirmed events may be recorded");
  const e={id:event.id,invoiceId:record.id,currency:record.currency,kind:event.kind,date:event.date,amount:event.amount,confirmed:event.confirmed===true,reversesId:event.reversesId||"",method:typeof event.method==="string"?event.method.slice(0,80):"",reference:typeof event.reference==="string"?event.reference.slice(0,120):""};
  if(event.advanceDocumentId!==undefined){if(!allowAdvance||record.events.some(x=>x.advanceDocumentId))throw Error("Pre-issue deposit can only be linked once at issuance.");e.advanceDocumentId=event.advanceDocumentId;}
@@ -60,3 +61,51 @@ function creditRows(record,eventId,asOf){
  return {rows:[["Document","Credit note"],["Credit note reference",v.number],["Ledger event ID",v.id],["Invoice",v.invoiceNumber],["Issued by",v.business],["Customer",v.customer],["Credit date",v.date],["Reason",v.reason],["Original invoice total",v.currency+" "+v.originalTotal],["Original credit",v.currency+" "+v.amount],["Credit reversals recorded",v.currency+" "+v.reversedAmount],["Net credit",v.currency+" "+v.netCredit],["Current outstanding",v.currency+" "+v.outstanding]],items:[],notes:"",notice:"Credit adjustment and current ledger snapshot as of "+asOf+". Not a receipt or proof of cash refund. Reprinting does not apply another credit."};
 }
 export {createTrackedInvoice,addTrackedEvent,trackerSummary,receiptFor,creditFor,receiptRows,creditRows,voidTrackedInvoice,validateVoidInfo};
+
+const isAllocation=e=>["allocate-out","allocate-in","return-out","return-in"].includes(e.kind);
+export function sameAccount(a,b){
+ return a.id!==b.id&&a.status==="issued"&&b.status==="issued"&&a.currency===b.currency&&
+  ["business","customer"].every(k=>a[k].trim()!==""&&a[k].trim()===b[k].trim());
+}
+export function depositRemaining(r,p){
+ const digits=precision(r.currency);
+ let n=amount(p.amount,digits);
+ const returned=new Set(r.events.filter(e=>e.kind==="return-in").map(e=>e.reversesId));
+ for(const e of r.events)if(e.reversesId===p.id&&(e.kind==="refund"||e.kind==="allocate-out"&&!returned.has(e.id)))n-=amount(e.amount,digits);
+ return format(n,digits);
+}
+export function validateAllocationPairs(rows){
+ const byEvent=new Map();
+ for(const row of rows)for(const e of row.events)if(isAllocation(e)){
+  if(byEvent.has(e.id))throw Error("Duplicate allocation event.");
+  byEvent.set(e.id,{e,row});
+ }
+ for(const [id,{e,row}] of byEvent){
+  const out=id.startsWith("out-"),key=id.slice(out?4:3);
+  const other=byEvent.get((out?"in-":"out-")+key);
+  if(!key||!other||!sameAccount(row,other.row)||e.reference!==other.row.number||
+     e.amount!==other.e.amount||e.date!==other.e.date||e.kind.split("-")[0]!==other.e.kind.split("-")[0])
+   throw Error("Missing or inconsistent deposit allocation pair.");
+  if(e.kind.startsWith("allocate")){
+   if(e.reversesId!==other.e.reversesId)throw Error("Different original deposit IDs.");
+  }else if(out&&e.reversesId!=="in-"+other.e.reversesId.slice(4))throw Error("Reversal does not match the original pair.");
+ }
+}
+export function moveDeposit(source,target,{operationId,paymentId,value,undoId},day){
+ if(!sameAccount(source,target)||!/^[a-zA-Z0-9_-]{1,90}$/.test(operationId||""))throw Error("Choose another issued invoice for the same business, customer and currency.");
+ const original=undoId&&source.events.find(e=>e.id===undoId&&e.kind==="allocate-out");
+ if(undoId&&!original)throw Error("Missing allocation.");
+ const n=original?original.amount:format(amount(value,precision(source.currency)),precision(source.currency));
+ function part(r,other,from){
+  const id=(from!==!!original?"out-":"in-")+operationId;
+  const kind=(original?"return-":"allocate-")+(from!==!!original?"out":"in");
+  const reversesId=original?(from?undoId:"in-"+undoId.slice(4)):paymentId;
+  const old=r.events.find(x=>x.id===id);
+  if(old&&(old.kind!==kind||old.reference!==other.number||old.amount!==n||old.reversesId!==reversesId))throw Error("Operation ID already used.");
+  return old?null:{id,kind,amount:n,reference:other.number,reversesId,date:day,confirmed:true};
+ }
+ const a=part(source,target,true),b=part(target,source,false);
+ if(!a&&!b)return [source,target];
+ if(!a||!b)throw Error("Incomplete allocation pair.");
+ return [addTrackedEvent(source,a,day,{allowAllocation:true}),addTrackedEvent(target,b,day,{allowAllocation:true})];
+}

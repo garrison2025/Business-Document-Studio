@@ -58,6 +58,10 @@ function compileIndustry(d){
  const gross=totals.gross;
  return {...base,lines:lines.map((l,i)=>({...l,gross:gross[i],discountAmount:totals.line_discounts[i]})),totals,progress:progressResult,discount:d.mode==="progress"?"0":d.discount,inclusive:d.inclusive,notice:kind==="invoice"?"Draft billing document. No payment recorded.":kind==="estimate"?"Estimate only; amounts may change. Not an invoice.":"Proposed quotation; no acceptance or payment is implied."};
 }
+function consultingChargeLabel(path,line){
+ if(path!=="/invoice/consulting/"||line.category!=="expense"||/^(?:approved expenses?|expense reimbursements?|reimbursable expenses?|reimbursements?)\b/i.test(line.description))return line.description;
+ return "Approved expense: "+line.description;
+}
 function industryRows(d){
  const p=profiles[d.industry];const rows=[["Document",d.title],["Number",d.number],["From",d.business],["To",d.customer],["Date",d.date],[d.kind==="invoice"?"Due date":"Valid until",d.target],["Currency",d.currency],["Status",d.status],...p.fields.filter(([k])=>d.fields[k]).map(([k,l])=>[l,d.fields[k]])];
  if(d.scope)rows.push([d.kind==="estimate"?"Assumptions / exclusions":"Scope / terms",d.scope]);
@@ -68,6 +72,6 @@ function industryRows(d){
    if(line.goodsHS)rows.push(["Item "+(index+1)+" HS code",line.goodsHS]);
   });
  }
- const hasDiscount=d.lines.some(l=>Number(l.discountAmount)>0);return {rows,items:[["Item / charge","Qty","Unit","Unit price","Tax %","Gross",...(hasDiscount?["Line discount"]:[])],...d.lines.map((l,i)=>[(l.goodsOrigin||l.goodsHS)?(i+1)+". "+l.description:l.description,l.quantity,l.unit,l.price,l.taxRate,l.gross,...(hasDiscount?[l.discountAmount]:[])])],totals:[["Subtotal",d.totals.subtotal],...(hasDiscount?[["Line discounts",d.totals.line_discount_total]]:[]),["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
+ const hasDiscount=d.lines.some(l=>Number(l.discountAmount)>0);return {rows,items:[["Item / charge","Qty","Unit","Unit price","Tax %","Gross",...(hasDiscount?["Line discount"]:[])],...d.lines.map((l,i)=>[(l.goodsOrigin||l.goodsHS)?(i+1)+". "+l.description:consultingChargeLabel(d.path,l),l.quantity,l.unit,l.price,l.taxRate,l.gross,...(hasDiscount?[l.discountAmount]:[])])],totals:[["Subtotal",d.totals.subtotal],...(hasDiscount?[["Line discounts",d.totals.line_discount_total]]:[]),["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
 }
 export {compileIndustry,industryRows,roofArea,derivedQuantity};

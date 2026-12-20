@@ -2,9 +2,9 @@ import {makeTrackerRegister,readTrackerRegister,MIME as XLSX_MIME} from "./track
 import {parseTrackerCsv,guessedMapping,analyzeTrackerCsv,writeTrackerCsv,csvFields,maxBytes} from "./core/tracker-csv.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 import {projectLedger} from "./core/ledger.mjs";
-import {trackerSummary,receiptRows,creditRows} from "./core/tracker.mjs";
+import {sameAccount,moveDeposit,depositRemaining,trackerSummary,receiptRows,creditRows} from "./core/tracker.mjs";
 import {parseBackup} from "./core/backup.mjs";
-import {addCsvInvoices,allInvoices,recordEvent,importBackup,voidInvoice} from "./tracker-store.mjs";
+import {applyDeposit,addCsvInvoices,allInvoices,recordEvent,importBackup,voidInvoice} from "./tracker-store.mjs";
 const $=id=>document.getElementById(id), today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 let records=[],selected=null,shownDocument=null,busy=false;
 function el(tag,value,cls){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e}
@@ -18,12 +18,24 @@ function clearLedgerDraft(){
  $("confirmed").checked=false;$("voidConfirmed").checked=false;$("voidPanel").open=false;
  message("");
 }
+function revealLedgerHeading(title,nonPointer){
+ title.focus({preventScroll:true});
+ if(nonPointer&&document.activeElement===title){
+  const {top,bottom,height}=title.getBoundingClientRect(),view=document.documentElement.clientHeight;
+  // Leave pointer/visible selections on the existing nearest path.
+  if(height>0&&height<=view&&(top<0||bottom>view)){
+   title.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+   return;
+  }
+ }
+ title.scrollIntoView({block:"nearest"});
+}
 function render(){
  const summary=$("summary");summary.replaceChildren();
  for(const g of trackerSummary(records,today())){const a=el("article");a.append(el("h2",g.currency+" · "+g.count+" invoices"));const dl=el("dl");for(const [k,v] of [["Invoiced",g.total],["Net received",g.netPaid],["Outstanding",g.due],["Overdue",g.overdue],["Overpaid",g.overpayment]]){const row=el("div");row.append(el("dt",k),el("dd",g.currency+" "+v));dl.append(row)}a.append(dl);summary.append(a)}
  const q=$("search").value.trim().toLowerCase(),filter=$("filter").value,currency=$("currencyFilter").value,list=$("list");list.replaceChildren();let count=0;
  for(const r of records){const s=projectLedger(r,r.events,today());if(q&&![r.number,r.business,r.customer].some(v=>v.toLowerCase().includes(q)))continue;if(currency&&r.currency!==currency)continue;if(filter&&(filter==="overdue"?!s.overdue:s.state!==filter))continue;count++;
- const row=el("div",undefined,"invoice-row"),a=el("div"),b=el("div");a.append(el("strong",r.number+" · "+r.customer),el("p",r.business+" · Due "+r.dueDate));b.append(el("strong",r.currency+" "+s.due),el("p",s.state+(s.overdue?" · overdue":"")));const btn=el("button","View ledger");btn.type="button";btn.onclick=()=>{if(selected!==r.id)clearLedgerDraft();selected=r.id;hideReceipt();renderDetail();const title=$("detailTitle");title.focus({preventScroll:true});title.scrollIntoView({block:"nearest"})};row.append(a,b,btn);list.append(row)}
+ const row=el("div",undefined,"invoice-row"),a=el("div"),b=el("div");a.append(el("strong",r.number+" · "+r.customer),el("p",r.business+" · Due "+r.dueDate));b.append(el("strong",r.currency+" "+s.due),el("p",s.state+(s.overdue?" · overdue":"")));const btn=el("button","View ledger");btn.type="button";btn.onclick=event=>{if(selected!==r.id)clearLedgerDraft();selected=r.id;hideReceipt();renderDetail();revealLedgerHeading($("detailTitle"),event.detail===0)};row.append(a,b,btn);list.append(row)}
  if(!count)list.append(el("p",records.length?"No invoices match these filters.":"No tracked invoices. Create an invoice in Quick Create, then add it to the tracker.","muted"));
  renderDetail();
 }
@@ -32,7 +44,8 @@ function renderDetail(){
  const s=projectLedger(r,r.events,today());$("detailTitle").textContent=r.number+" · "+r.customer;$("detailBalance").textContent="Outstanding: "+r.currency+" "+s.due+" · "+s.state;
  const list=$("events");list.replaceChildren();
  if(!r.events.length)list.append(el("p","No confirmed transactions.","muted"));
- for(const e of r.events){const row=el("div",undefined,"event-row");row.append(el("span",e.date+" · "+e.kind+" · "+r.currency+" "+e.amount+(e.reference?" · "+e.reference:"")));if(["payment","credit"].includes(e.kind)){const b=el("button",e.kind==="payment"?"Receipt":"Credit note");b.type="button";b.onclick=()=>showReceipt(r,e.id,e.kind);row.append(b)}list.append(row)}
+ for(const e of r.events){const row=el("div",undefined,"event-row");row.append(el("span",e.date+" · "+({"allocate-out":"Deposit moved to","allocate-in":"Deposit from","return-out":"Deposit returned to","return-in":"Deposit returned from"}[e.kind]||e.kind)+" · "+r.currency+" "+e.amount+(e.reference?" · "+e.reference:"")));if(["payment","credit"].includes(e.kind)){const b=el("button",e.kind==="payment"?"Receipt":"Credit note");b.type="button";b.onclick=()=>showReceipt(r,e.id,e.kind);row.append(b)}list.append(row)}
+ for(const payment of r.events.filter(e=>e.advanceDocumentId))renderDeposit(r,payment,list);
  $("transactionPanel").hidden=r.status!=="issued";$("voidPanel").hidden=r.status!=="issued"||r.events.length>0;
  $("voidDetails").textContent=r.voidInfo?"Voided "+r.voidInfo.date+" · "+r.voidInfo.by+" · "+r.voidInfo.reason:"";
  originalChoices();
@@ -152,3 +165,40 @@ $("trackerXlsxExport").onclick=async()=>{
  try{const data=makeTrackerRegister(await allInvoices()),url=URL.createObjectURL(new Blob([data],{type:XLSX_MIME})),a=el("a");a.href=url;a.download="invoice-register.xlsx";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);csvMessage("XLSX register generated on this device. Store it privately.")}
  catch(e){csvMessage(e.message)}
 };
+
+function renderDeposit(source,payment,list){
+ const box=el("section"),currency=source.currency;
+ const remaining=depositRemaining(source,payment);
+ box.append(el("h3","Deposit · "+payment.reference),el("p",currency+" "+remaining+" applied here. You can move part to another invoice for "+source.customer+". The original receipt stays here."));
+ const targets=records.filter(r=>sameAccount(source,r)&&Number(projectLedger(r,r.events,today()).due)>0);
+ async function submit(target,input,button){
+  if(busy)return;
+  busy=true;button.disabled=true;
+  try{
+   const day=today(),request={...input,operationId:crypto.randomUUID()};
+   const preview=moveDeposit(source,target,request,day);
+   const balances=preview.map(r=>{const s=projectLedger(r,r.events,day);return r.number+" · "+currency+" "+s.due+" due"+(Number(s.overpayment)?" · "+s.overpayment+" overpaid":"")});
+   if(!confirm((input.undoId?"Reverse allocation":"Reallocate deposit")+" "+payment.reference+"?\n"+balances.join("\n")+"\nNo new payment or receipt will be created."))return;
+   await applyDeposit(source,target,request,day);
+   hideReceipt();await load();message("Deposit allocation saved. "+balances.join(" / "));
+  }catch(e){message(e.message,true)}
+  finally{busy=false;button.disabled=false}
+ }
+ if(targets.length&&Number(remaining)>0){
+  const select=el("select"),amount=el("input"),go=el("button","Review allocation");
+  const label=el("label","Apply to invoice"),value=el("label","Amount to move ("+currency+")");
+  for(const t of targets)select.append(new Option(t.number+" · "+projectLedger(t,t.events,today()).due+" due",t.id));
+  amount.inputMode="decimal";amount.id="depositMoveAmount";go.type="button";
+  label.append(select);value.append(amount);
+  go.onclick=()=>submit(targets.find(t=>t.id===select.value),{paymentId:payment.id,value:amount.value.trim()},go);
+  box.append(label,value,go);
+ }else if(!targets.length)box.append(el("p","No other unpaid invoice matches this business, customer and currency.","muted"));
+ for(const e of source.events.filter(e=>e.kind==="allocate-out"&&e.reversesId===payment.id)){
+  if(source.events.some(x=>x.kind==="return-in"&&x.reversesId===e.id))continue;
+  const target=records.find(t=>t.events.some(x=>x.id==="in-"+e.id.slice(4)));
+  if(!target)continue;
+  const undo=el("button","Reverse "+currency+" "+e.amount+" on "+target.number);
+  undo.type="button";undo.onclick=()=>submit(target,{undoId:e.id},undo);box.append(undo);
+ }
+ list.append(box);
+}

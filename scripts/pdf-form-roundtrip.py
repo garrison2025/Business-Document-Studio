@@ -81,6 +81,20 @@ for file in files:
         assert not d.is_repaired and 1 <= len(d) <= 4, file
         if file.name in {"structured-invoice-hvac-letter.pdf", "structured-invoice-hvac-a4.pdf"}:
             assert len(d) == 1, file
+        if file.name in {"structured-invoice-towing-letter.pdf", "structured-invoice-towing-a4.pdf"}:
+            assert len(d) == 1, (file, "keep the entire towing invoice, including totals, on one sheet")
+            page = d[0]
+            labels = page.get_text().splitlines()
+            for label in ("Number", "From", "To", "Date", "Due date", "Currency", "Vehicle / registration",
+                          "Pickup location", "Destination", "Billable tow miles", "Storage days", "Scope / terms",
+                          "Item / charge", "Qty", "Unit", "Unit price", "Tax %", "Gross",
+                          "Subtotal", "Discount", "Tax", "Total", "Notes / terms"):
+                assert labels.count(label) == 1, (file, label)
+            boxes = [x["rect"] for x in page.get_drawings()]
+            width = page.rect.width - 80
+            assert sum(abs(b.height - 20) < 0.1 and abs(b.width - (width - 16) / 2) < 0.1 for b in boxes) == 12, (file, "twelve writable field boxes")
+            assert sum(abs(b.height - 28) < 0.1 for b in boxes) == 30, (file, "five rows of six item cells")
+            assert any(abs(b.width - width) < 0.1 and abs(b.height - 46) < 0.1 for b in boxes), (file, "full-width notes box")
         if file.name in {"structured-estimate-generator-letter.pdf", "structured-quote-generator-letter.pdf",
                          "structured-invoice-generator-letter.pdf"}:
             assert len(d) == 1, file

@@ -3,7 +3,7 @@ import {invoiceKey} from "./core/tracker-csv.mjs";
 import {migrateLegacy} from "./workspace-migration.mjs";
 import {openEnabledCleaningQuoteWorkspace} from "./core/r51-storage-compat.mjs";
 import {mergeBackup,parseBackup} from "./core/backup.mjs";
-import {createTrackedInvoice,addTrackedEvent,voidTrackedInvoice} from "./core/tracker.mjs";
+import {moveDeposit,validateAllocationPairs,createTrackedInvoice,addTrackedEvent,voidTrackedInvoice} from "./core/tracker.mjs";
 // Store one record per invoice. Unique business+number index rejects duplicate invoices;
 // update within a single readwrite transaction, with revision checks across tabs.
 function openLegacy(){return new Promise((resolve,reject)=>{const r=indexedDB.open("bds-private-tracker",4);r.onupgradeneeded=e=>{const db=r.result;if(e.oldVersion<1){const s=db.createObjectStore("invoices",{keyPath:"id"});s.createIndex("businessNumber",["businessKey","numberKey"],{unique:true})}if(e.oldVersion<2){r.transaction.objectStore("invoices").createIndex("sourceRoot","sourceRoot",{unique:true});const s=db.createObjectStore("documents",{keyPath:"id"});s.createIndex("workflowKey","workflowKey",{unique:true});s.createIndex("sourceDocumentId","sourceDocumentId")}if(e.oldVersion<3)db.createObjectStore("operations",{keyPath:"id"});if(e.oldVersion<4){db.createObjectStore("entries",{keyPath:"key"});db.createObjectStore("workspace")}};r.onsuccess=async()=>{const db=r.result;db.onversionchange=()=>db.close();try{await migrateLegacy(db);resolve(db)}catch(e){db.close();reject(e)}};r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Storage blocked by another tab"))})}
@@ -100,3 +100,22 @@ function addCsvInvoices(inputs,asOf){
  });
 }
 export {addCsvInvoices};
+
+export function applyDeposit(source,target,request,day){
+ return tx("readwrite",(s,done,fail)=>{
+  const all=s.getAll();
+  all.onerror=()=>fail(all.error);
+  all.onsuccess=()=>{
+   try{
+    const rows=all.result,a=rows.find(r=>r.id===source.id),b=rows.find(r=>r.id===target.id);
+    if(!a||!b)throw Error("Reopen both invoices.");
+    const [left,right]=moveDeposit(a,b,request,day);
+    if(left===a&&right===b)return done(false);
+    if(a.revision!==source.revision||b.revision!==target.revision)throw Error("An invoice changed. Refresh and review both balances.");
+    validateAllocationPairs([...rows.filter(r=>r!==a&&r!==b),left,right]);
+    for(const row of [left,right]){const w=s.put(row);w.onerror=()=>fail(w.error)}
+    done(true);
+   }catch(e){fail(e)}
+  };
+ });
+}

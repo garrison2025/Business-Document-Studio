@@ -122,6 +122,41 @@ try{
   if(["/invoice-generator/","/invoice/auto-repair/","/rent-receipt/","/purchase-order/","/invoice-tracker/","/invoice-templates/","/invoice-calculator/"].includes(r.path)){
    const name=r.path.split("/").filter(Boolean).join("-");await page.setViewportSize({width:320,height:844});await page.screenshot({path:"artifacts/browser/ui-"+name+"-320.png",fullPage:true});await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:"artifacts/browser/ui-"+name+"-1440.png",fullPage:true});await page.setViewportSize({width:390,height:844});
   }
+  if(r.path==="/invoice/handyman/"){
+   // Synthetic unsaved R31: an independently agreed call-out fee is not an automatic minimum.
+   await page.setViewportSize({width:320,height:844});
+   const hint=page.locator("#indHandymanCalloutHint"),lines=page.locator("#indLines .industry-line");
+   assert.equal(await hint.count(),1);
+   assert.equal(await hint.isVisible(),true);
+   assert.match(await hint.textContent(),/adds the full amount.*does not apply a minimum charge/);
+   assert.match(await hint.textContent(),/only the difference below that minimum is extra/);
+   const line=(index,key)=>lines.nth(index).locator('[data-key="'+key+'"]');
+   const expectTotal=async total=>assert.equal(await page.locator("#indPaper .op-total").textContent(),"Total: USD "+total);
+   for(const [id,value] of [["indNumber","QA-R31"],["indBusiness","Synthetic repairs"],["indCustomer","Synthetic customer"],["indDate","2026-12-15"],["indTarget","2026-12-31"]])await page.locator("#"+id).fill(value);
+   await line(0,"quantity").fill("2");
+   await line(0,"price").fill("55");
+   await page.locator("#indAdd").click();
+   await line(1,"category").selectOption("materials");
+   await line(1,"price").fill("40");
+   await expectTotal("150.00");
+   await line(0,"quantity").fill("1");
+   await line(0,"price").fill("20");
+   await expectTotal("60.00");
+   await page.locator("#indAdd").click();
+   assert.deepEqual(await line(2,"category").locator("option").allTextContents(),["Labor (hour)","Materials (unit)","Call-out fee (visit)","Waste removal (load)"]);
+   assert.equal(await line(2,"category").getAttribute("aria-describedby"),await hint.getAttribute("id"));
+   await line(2,"category").selectOption("callout");
+   await line(2,"price").fill("100");
+   await expectTotal("160.00");
+   // This fixed synthetic input does not assign any tax or imply a separate minimum category.
+   await line(2,"description").fill("Agreed minimum difference");
+   await line(2,"price").fill("40");
+   await expectTotal("100.00");
+   assert.equal(await page.locator("#indError").textContent(),"");
+   assert.equal(await page.locator("#indWord").isEnabled(),true);
+   assert.equal(await page.locator("#indExcel").isEnabled(),true);
+   await checkWidths("handyman filled workbench","private");
+  }
   console.log("Entry route passed: "+r.path);
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(bad,[]);

@@ -12,7 +12,7 @@ function projectLedger(invoice,events=[],asOf){
  if(invoice.dueDate<invoice.issueDate||!["draft","issued","void"].includes(invoice.status))throw Error("Invalid invoice state");
  if(!Array.isArray(events)||events.length>10000)throw Error("Invalid ledger size");
  if(invoice.status!=="issued"&&events.length)throw Error("Cannot attach events to a draft or void invoice");
- const seen=new Set(),payments=new Map(),credits=new Map();let paid=0n,refund=0n,credit=0n;
+ const seen=new Set(),payments=new Map(),moves=new Map(),credits=new Map();let paid=0n,refund=0n,credit=0n;
  for(const e of events){
   const eid=identifier(e.id);if(seen.has(eid))throw Error("Duplicate ledger event");seen.add(eid);
   if(e.invoiceId!==id||e.currency!==invoice.currency||e.confirmed!==true)throw Error("Unconfirmed or mismatched ledger event");
@@ -20,8 +20,26 @@ function projectLedger(invoice,events=[],asOf){
   const advance=e.advanceDocumentId!==undefined;if(advance&&(e.kind!=="payment"||!invoice.sourceDocumentId||e.advanceDocumentId!==invoice.sourceDocumentId||e.date>invoice.issueDate||typeof e.reference!=="string"||!e.reference.trim()||typeof e.method!=="string"||!e.method.trim()))throw Error("Invalid pre-issue deposit link");
   if(e.date<invoice.issueDate&&!advance)throw Error("Event predates invoice");
   const n=amount(e.amount,dp);if(n<=0n)throw Error("Amount must be positive");
-  if(e.kind==="payment"){payments.set(eid,{amount:n,refunded:0n,date:e.date});paid+=n;}
-  else if(e.kind==="refund"){const p=payments.get(e.reversesId);if(!p||e.date<p.date||p.refunded+n>p.amount)throw Error("Refund exceeds available original payment");p.refunded+=n;refund+=n;}
+  if(e.kind==="payment"){payments.set(eid,{deposit:advance,moved:0n,amount:n,refunded:0n,date:e.date});paid+=n;}
+  else if(e.kind==="allocate-out"||e.kind==="allocate-in"){
+   const out=e.kind==="allocate-out",p=payments.get(e.reversesId);
+   if(!eid.startsWith(out?"out-":"in-")||!e.reference||!e.reversesId)throw Error("Invalid deposit allocation");
+   if(out){
+    if(!p?.deposit||p.moved+p.refunded+n>p.amount)throw Error("Allocation exceeds the remaining deposit.");
+    p.moved+=n;paid-=n;
+   }else{
+    if(n>total-paid+refund-credit)throw Error("Allocation exceeds the target balance.");
+    paid+=n;
+   }
+   moves.set(eid,{n,out,date:e.date,p});
+  }
+  else if(e.kind==="return-in"||e.kind==="return-out"){
+   const move=moves.get(e.reversesId);
+   if(!move||move.n!==n||move.date>e.date||move.out!==(e.kind==="return-in")||!eid.startsWith(move.out?"in-":"out-"))throw Error("Invalid allocation reversal.");
+   if(move.out){move.p.moved-=n;paid+=n}else paid-=n;
+   moves.delete(e.reversesId);
+  }
+  else if(e.kind==="refund"){const p=payments.get(e.reversesId);if(!p||e.date<p.date||p.refunded+p.moved+n>p.amount)throw Error("Refund exceeds available original payment");p.refunded+=n;refund+=n;}
   else if(e.kind==="credit"){if(credit+n>total)throw Error("Credit exceeds invoice");credits.set(eid,{amount:n,reversed:0n,date:e.date});credit+=n;}
   else if(e.kind==="credit-reversal"){const c=credits.get(e.reversesId);if(!c||e.date<c.date||c.reversed+n>c.amount)throw Error("Credit reversal exceeds original credit");c.reversed+=n;credit-=n;}
   else throw Error("Unsupported ledger event");
@@ -39,4 +57,4 @@ function makeReceipt(invoice,events,paymentId,receiptId,asOf){
  const dp=precision(invoice.currency),refunded=events.filter(e=>e.kind==="refund"&&e.reversesId===paymentId).reduce((a,e)=>a+amount(e.amount,dp),0n);
  return {kind:"receipt",id:identifier(receiptId),invoiceId:invoice.id,paymentId:p.id,currency:p.currency,receivedAmount:p.amount,paymentDate:p.date,refundedAmount:format(refunded,dp),method:p.method||"",reference:p.reference||""};
 }
-export {projectLedger,appendEvent,makeReceipt};
+export {projectLedger,appendEvent,makeReceipt,amount,format,precision};

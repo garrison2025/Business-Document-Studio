@@ -30,3 +30,46 @@ export async function checkDepositRace(browser,base){
   await assert.rejects(results[0].status==="fulfilled"?manual():deposit(),/reference already recorded/i);
  }finally{await ctx.close()}
 }
+
+export async function checkDepositAllocation(browser,base){
+ const ctx=await browser.newContext({viewport:{width:390,height:844}});
+ const dest=await browser.newContext();
+ try{
+  const a=await ctx.newPage(),b=await dest.newPage();
+  const day="2025-05-12";
+  await a.goto(base+"/tracker.html");
+  await a.evaluate(async day=>{
+   const {saveIndustry,saveContractorDeposit,issueIndustry}=await import("/document-store.mjs");
+   const {saveIssued}=await import("/tracker-store.mjs");
+   const parties={business:"Test Company",customer:"Test Client",currency:"USD"};
+   const draft=await saveIndustry({...parties,path:"/invoice/contractor/",number:"C1",date:day,target:day,scope:"Work",notes:"",mode:"items",discount:"0",inclusive:false,progressTax:"0",progress:{},fields:{site:"Project"},lines:[{category:"labor",description:"Labor",quantity:"3",price:"100",taxRate:"0"}]});
+   const paid=await saveContractorDeposit(draft,{date:day,amount:"150.00",method:"Transfer",reference:"WIRE-17",confirmed:true},day);
+   await issueIndustry(paid,paid.industryInput,day);
+   await saveIssued({...parties,number:"I1",total:"300.00",kind:"invoice",confirmed:true,issueDate:day,dueDate:day},day);
+  },day);
+  const open=async p=>p.locator(".invoice-row").filter({hasText:"C1"}).getByRole("button",{name:"View ledger"}).click();
+  await a.reload();await open(a);
+  await a.fill("#depositMoveAmount","50");
+  const review=a.getByRole("button",{name:"Review allocation"});
+  a.once("dialog",d=>d.dismiss());await review.click();
+  assert.match(await a.locator("#detailBalance").textContent(),/150.00/);
+  a.once("dialog",d=>d.accept());await review.click();
+  await a.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("200.00"));
+  await a.reload();await open(a);
+  const raw=await a.evaluate(async day=>(await import("/document-store.mjs")).exportDocumentBackup(day),new Date().toISOString().slice(0,10));
+  const restoreDay=new Date().toISOString().slice(0,10);
+  await b.goto(base+"/tracker.html");
+  await b.evaluate(async({raw,restoreDay})=>{
+   const m=await import("/document-store.mjs");
+   await m.importDocumentBackup(await m.previewDocumentImport(raw,restoreDay),restoreDay);
+  },{raw,restoreDay});
+  await b.reload();await open(b);
+  assert.match(await b.locator("#detailBalance").textContent(),/200.00/);
+  assert.match(await b.locator(".invoice-row").filter({hasText:"I1"}).textContent(),/250.00/);
+  assert.equal(await b.getByRole("button",{name:"Receipt",exact:true}).count(),1);
+  b.once("dialog",d=>d.accept());
+  await b.getByRole("button",{name:"Reverse USD 50.00 on I1"}).click();
+  await b.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("150.00"));
+  assert.match(await b.locator(".invoice-row").filter({hasText:"I1"}).textContent(),/300.00/);
+ }finally{await ctx.close();await dest.close()}
+}
