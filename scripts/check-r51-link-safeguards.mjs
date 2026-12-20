@@ -38,6 +38,8 @@ export async function checkR51LinkSafeguards(browser,base){
   await p.locator(`#indSaved option[value="${source.estimate.id}"]`).waitFor({state:"attached"});
   await p.locator("#indSaved").selectOption(source.estimate.id);
   p.once("dialog",x=>x.accept());await p.locator("#indOpen").click();await lib(p,"Industry document opened.");
+  assert.equal(await p.locator('#indPath option[data-r51-linked]').count(),0,"ordinary cleaning estimate does not use the linked quote's mobile CSS");
+  assert.equal(await p.locator('.industry-line select[data-key="source"]').first().evaluate(e=>getComputedStyle(e.closest('label')).overflowX),"visible");
 
   const old=await ctx.newPage();await old.goto(base+entry);
   const held=await old.evaluate(async n=>{
@@ -82,38 +84,24 @@ export async function checkR51LinkSafeguards(browser,base){
   await p.locator(`#indSaved option[value="${quote.id}"]`).waitFor({state:"attached"});
   await p.locator("#indSaved").selectOption(quote.id);p.once("dialog",x=>x.accept());await p.locator("#indOpen").click();await lib(p,"Industry document opened.");
   assert.equal(await p.locator("#indNumber").inputValue(),"SYNTHQA-R51-QUOTE");
-  await p.setViewportSize({width:320,height:844});
-  const at320=await p.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
-  if(at320.scroll>at320.width){
-   const geometry=await p.evaluate(async()=>{
-    const fixed=[
-     ["html","html"],["body","body"],["main","main"],["editor","#indEditor"],["library","#indLibrary"],
-     ["saved-label","label:has(>#indSaved)"],["saved","#indSaved"],["convert-label","label:has(>#indConvertTarget)"],["convert","#indConvertTarget"],
-     ["path-label","label:has(>#indPath)"],["path","#indPath"],["activation","#r51Activation"],["status","#indLibraryStatus"],
-     ["preview","#indPreview"],["paper","#indPaper"],["table","#indPaper table"]
-    ];
-    const measure=(key,e)=>{
-     if(!e||!e.getClientRects().length)return null;
-     const r=e.getBoundingClientRect();return [key,Math.round(r.left),Math.round(r.right),e.clientWidth,e.scrollWidth];
-    };
-    function snapshot(){
-     const nodes=fixed.map(([key,q])=>measure(key,document.querySelector(q)));
-     document.querySelectorAll(".industry-line").forEach((row,i)=>{
-      if(i<3)for(const [key,q] of [["category","select[data-key='category']"],["quantity","select[data-key='source']"]]){
-       const el=row.querySelector(q);nodes.push(measure(key+"-"+i,el),measure(key+"-label-"+i,el?.parentElement));
-      }
-     });
-     return {width:innerWidth,scroll:document.documentElement.scrollWidth,nodes:nodes.filter(Boolean)};
-    }
-    const first=snapshot(),twoFrames=await new Promise(done=>{
-     const h=setTimeout(()=>done(false),250);
-     requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(h);done(true)}));
-    });
-    return {first,twoFrames,after:snapshot()};
-   });
-   console.warn("R51 320px WebKit geometry [selector,left,right,client,scroll] "+JSON.stringify(geometry));
+  const sources=p.locator('.industry-line select[data-key="source"]');
+  assert.equal(await sources.count(),3);
+  for(const width of [320,390]){
+   await p.setViewportSize({width,height:844});
+   const edge=await p.evaluate(()=>({scroll:document.documentElement.scrollWidth,width:innerWidth}));
+   assert.equal(edge.scroll<=edge.width,true,`linked cleaning quote ${width}px width: ${edge.scroll}/${edge.width}`);
+   const layout=await sources.evaluateAll(nodes=>nodes.map(select=>{
+    const label=select.closest('label'),row=select.closest('.industry-line');
+    const s=select.getBoundingClientRect(),l=label.getBoundingClientRect(),r=row.getBoundingClientRect();
+    return {inLabel:s.left>=l.left&&s.right<=l.right,fullRow:l.left===r.left&&l.right===r.right,overflow:getComputedStyle(label).overflowX};
+   }));
+   assert.deepEqual(layout,Array.from({length:3},()=>({inLabel:true,fullRow:true,overflow:"hidden"})),`linked cleaning quote quantity confinement at ${width}px`);
   }
-  assert.equal(at320.scroll<=at320.width,true,"linked cleaning quote 320px width");
+  await sources.first().focus();
+  assert.equal(await sources.first().inputValue(),"profile");
+  await p.keyboard.press("Tab");
+  assert.equal(await p.evaluate(()=>document.activeElement.closest('.industry-line')?.querySelector('button')===document.activeElement),true,"keyboard exits the quantity select normally");
+  assert.match(await p.locator("#indPaper").innerText(),/USD 172\.00/);
   await p.goto(base+entry+"?r51=recover");
   const [out]=await Promise.all([p.waitForEvent("download"),p.locator("#r51RecoveryDocumentBackup").click()]);
   libraryRaw=await readFile(await out.path(),"utf8");
@@ -122,7 +110,7 @@ export async function checkR51LinkSafeguards(browser,base){
   assert.deepEqual(restored.documents.find(r=>r.id===quote.id),quote);
   assert.equal(await p.locator("#indEditor").count(),0);
   assert.equal(await readFile(pre.filename,"utf8"),pre.raw);
-  console.log("R51 native: legacy block/cancel/reopen gate, keyboard linked $172 quote, real DOCX/XLSX, 320px, and read-only recovery passed.");
+  console.log("R51 native: legacy block/cancel/reopen gate, keyboard linked $172 quote, real DOCX/XLSX, 320/390px contained quantity choice, and read-only recovery passed.");
  }finally{await ctx.close()}
  await ordinaryRestore(browser,base,libraryRaw);
 }
