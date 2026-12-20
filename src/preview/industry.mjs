@@ -6,14 +6,19 @@ import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {canonicalIndustry,industryTargets} from "./core/industry-workflow.mjs";
 import {createManualSaveGuard,continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
-import {profiles,industryRoutes} from "./core/industry-config.mjs";
+import {profiles,industryRoutes,industryDocumentRoute,cleaningEstimatePath,cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
 import {compileIndustry,industryRows,roofArea,derivedQuantity} from "./core/industry.mjs";
 import {offersLandscapingFormula,landscapingWorkbook} from "./landscaping-formula.mjs";
 import {downloadStructured} from "./structured-export.mjs";
-const $=id=>document.getElementById(id),v=id=>$(id).value,today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
+import {mountCleaningQuoteActivation,mountCleaningQuoteRecoveryLane} from "./r51-workspace-ui.mjs";
+const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
+if(document.body.dataset.preset===cleaningEstimatePath&&new URLSearchParams(location.search).get("r51")==="recover"){
+ mountCleaningQuoteRecoveryLane(document.querySelector("main"),today);
+}else{
+const $=id=>document.getElementById(id),v=id=>$(id).value;
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
 function field(label,key,value="",type="text"){const l=el("label",label),i=el("input");i.dataset.key=key;i.value=value;i.maxLength=type==="text"?500:25;if(type==="date")i.type="date";else if(type!=="text")i.inputMode="decimal";l.append(i);return l}
-const route=()=>industryRoutes.find(r=>r.path===v("indPath")),profile=()=>profiles[route().industry];
+const route=()=>industryDocumentRoute(v("indPath")),profile=()=>profiles[route().industry];
 for(const r of industryRoutes){const o=el("option",profiles[r.industry].name+" · "+r.kind);o.value=r.path;$("indPath").append(o)}
 let roofQuantityHintId=0,hotelQuantityHintId=0;
 function addLine(data=null){if($("indLines").children.length>=500)return;const row=el("div");row.className="industry-line";const l=el("label","Charge type"),select=el("select");select.dataset.key="category";for(const [id,name,unit] of profile().charges){const o=el("option",name+" ("+unit+")");o.value=id;select.append(o)}l.append(select);const desc=field("Description","description",profile().charges[0][1]);const qty=field("Quantity","quantity","1","decimal");let roofHint;if(route().industry==="roofing"){qty.firstChild.replaceWith(el("span","Quantity"));roofHint=el("small");roofHint.id="indRoofQuantity"+(++roofQuantityHintId);roofHint.className="roof-quantity-hint";roofHint.hidden=true;roofHint.setAttribute("role","status")}let hotelHint;if(route().industry==="hotel"){qty.firstChild.replaceWith(el("span","Quantity"));hotelHint=el("small");hotelHint.id="indHotelQuantity"+(++hotelQuantityHintId);hotelHint.className="hotel-quantity-hint";hotelHint.hidden=true;hotelHint.setAttribute("role","status")}
@@ -37,6 +42,24 @@ const logo=logoEditor($("indLogo"),$("indLogoClear"),$("indLogoStatus"),()=>{ren
 function read(){return {...(logo.get()?{logo:logo.get()}:{}),path:v("indPath"),number:v("indNumber"),business:v("indBusiness"),customer:v("indCustomer"),date:v("indDate"),target:v("indTarget"),currency:v("indCurrency"),fields:fieldsOf($("indFields")),scope:v("indScope"),notes:v("indNotes"),mode:v("indMode"),progress:fieldsOf($("indProgress")),progressTax:$("indProgress").querySelector('[data-key="taxRate"]')?.value||"0",lines:[...$("indLines").children].map(fieldsOf),discount:v("indDiscount"),inclusive:$("indInclusive").checked}}
 let current=null,active=null,busy=false,autoTimer,autoSaveInterruptedId=null;
 const manualSave=createManualSaveGuard();
+const r51=mountCleaningQuoteActivation($("indLibrary"),{
+ date:today,usable:()=>!!active&&active.industryInput?.path===cleaningEstimatePath&&!busy&&!dirty()&&active.document.number.trim()!=="",
+ change:()=>{
+  controls();
+  if(active?.industryInput?.path===cleaningEstimatePath&&!dirty()){
+   $("indConvertTarget").value=cleaningLinkedQuotePath;
+   $("indConvertTarget").focus({preventScroll:true});
+   message("Linked cleaning quotes are enabled. Select Create linked draft to continue; no quote has been created.");
+  }
+ }
+});
+function setIndustryPath(path){
+ const sel=$("indPath"),existing=sel.querySelector("option[data-r51-linked]");
+ if(path===cleaningLinkedQuotePath&&!existing){
+  const o=new Option("Cleaning · linked quote",path);o.dataset.r51Linked="true";sel.add(o);
+ }else if(path!==cleaningLinkedQuotePath)existing?.remove();
+ sel.value=path;
+}
 function syncRoofQuantities(input){
  if(route().industry!=="roofing")return;
  let adjusted="";
@@ -238,11 +261,12 @@ function controls(){
  logo.controls();
  $("indSave").disabled=locked;
  $("indNew").disabled=busy;$("indOpen").disabled=busy;$("indSaved").disabled=busy;
- $("indCopy").disabled=busy||!active||changed||legacyFraction;
+ $("indCopy").disabled=busy||!active||changed||legacyFraction||isCleaningLinkedQuote(active?.industryInput);
  $("indDelete").disabled=locked||!active||!!active.sourceDocumentId||!!active.advancePayment;
  $("indIssue").disabled=locked||!active||changed||active.kind!=="invoice"||!current;
- const targets=active&&(!quoteLocked(active)||quoteState(active)==="accepted")?industryTargets(active.industryInput.path):[],key=targets.map(r=>r.path).join(",");
- if($("indConvertTarget").dataset.path!==key){$("indConvertTarget").dataset.path=key;$("indConvertTarget").replaceChildren(...targets.map(r=>new Option(r.kind,r.path)))}
+ const targets=active&&(!quoteLocked(active)||quoteState(active)==="accepted")?industryTargets(active.industryInput.path).filter(r=>r.path!==cleaningLinkedQuotePath||r51.enabled):[],key=targets.map(r=>r.path).join(",");
+ r51.sync(route()?.path===cleaningEstimatePath);
+ if($("indConvertTarget").dataset.path!==key){$("indConvertTarget").dataset.path=key;$("indConvertTarget").replaceChildren(...targets.map(r=>new Option(r.path===cleaningLinkedQuotePath?"Cleaning quote":r.kind,r.path)))}
  $("indConvertTarget").disabled=busy||changed||!targets.length||legacyFraction;
  $("indConvert").disabled=busy||changed||!targets.length||legacyFraction||!active?.document.number.trim();
  $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();
@@ -257,7 +281,7 @@ async function refresh({background=false}={}){
   const select=$("indSaved"),id=active?.id||select.value;
   const options=document.createDocumentFragment();
   options.append(new Option("Choose a saved industry document",""));
-  for(const r of rows)options.append(new Option(profiles[industryRoutes.find(x=>x.path===r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));
+  for(const r of rows)options.append(new Option(profiles[industryDocumentRoute(r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));
   select.replaceChildren(options);
   saved=rows;
   if(saved.some(r=>r.id===id))select.value=id;
@@ -268,7 +292,7 @@ async function refresh({background=false}={}){
 }
 function applyRecord(r){
  if(active?.id!==r.id)stopAuto();else if($("indAutoSave").checked)autoStatus("Automatic saving enabled for this draft.");
- active=r;autoSaveInterruptedId=null;manualSave.clear();const d=r.industryInput;logo.set(d.logo);$("indPath").value=d.path;previous=d.path;setup();
+ active=r;autoSaveInterruptedId=null;manualSave.clear();const d=r.industryInput;logo.set(d.logo);setIndustryPath(d.path);previous=d.path;setup();
  for(const [id,k] of Object.entries({indNumber:"number",indBusiness:"business",indCustomer:"customer",indDate:"date",indTarget:"target",indCurrency:"currency",indScope:"scope",indNotes:"notes",indDiscount:"discount",indMode:"mode"}))$(id).value=d[k];
  $("indInclusive").checked=d.inclusive;
  for(const x of $("indFields").querySelectorAll("[data-key]"))x.value=d.fields[x.dataset.key]||"";
@@ -346,13 +370,14 @@ $("indSave").onclick=()=>action(async()=>{
  message("Industry document saved.");
 });
 $("indOpen").onclick=()=>action(async()=>{const id=$("indSaved").value;if(!confirm("Replace current editor contents? Unsaved edits will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved industry document.");applyRecord(r);message("Industry document opened.")});
-$("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;manualSave.clear();active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};
+$("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;manualSave.clear();if(isCleaningLinkedQuote(active?.industryInput)){setIndustryPath(cleaningEstimatePath);previous=cleaningEstimatePath;}active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};
 $("indCopy").onclick=()=>action(async()=>{if(dirty()||!active)throw Error("Save changes first.");if(fractionalCateringGuests(active.industryInput))throw Error(guestCountError);const copiesIssuedInvoice=active.kind==="invoice"&&(active.status==="issued"||Boolean(active.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance.":"Create independent copy with a blank number?"))return;applyRecord(await deriveIndustryDocument(active,"copy",today()));await refresh();message(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent industry copy created.")});
 $("indConvert").onclick=()=>action(async()=>{if(dirty()||!active)throw Error("Save changes first.");if(fractionalCateringGuests(active.industryInput))throw Error(guestCountError);if(!confirm("Create a linked draft with a blank number? No acceptance or payment is recorded."))return;applyRecord(await deriveIndustryDocument(active,$("indConvertTarget").value,today()));await refresh();message("Linked industry draft created.")});
 $("indDelete").onclick=()=>action(async()=>{if(!active||!confirm("Delete this unlinked draft?"))return;await deleteDocument(active);manualSave.clear();active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDiscount").value="0";$("indInclusive").checked=false;setup();await refresh();message("Industry draft deleted.")});
 $("indIssue").onclick=()=>action(async()=>{if(!active||dirty()||!current)throw Error("Save complete invoice before issuing.");if(!confirm("Confirm this invoice has actually been issued. It will be locked and added to the tracker; nothing is sent."))return;applyRecord(await issueIndustry(active,read(),today()));await refresh();message("Industry invoice issued and added to tracker.")});
 
 function updateQuoteControls(){
+ if(isCleaningLinkedQuote(active?.industryInput)){$("indQuotePanel").hidden=true;return}
  const visible=active?.kind==="quote",targets=quoteTargets(active,today()),s=$("indQuoteTarget"),key=targets.join(",");
  $("indQuotePanel").hidden=!visible;
  if(s.dataset.key!==key){s.dataset.key=key;s.replaceChildren(...targets.map(x=>new Option(x,x)));$("indQuoteDate").value=today();$("indQuoteBy").value="";$("indQuoteReference").value=""}
@@ -395,3 +420,4 @@ $("indPreset").onclick=()=>{
  for(const [category,description] of p.charges.length?p.charges:profile().charges.map(x=>[x[0],x[1]]))addLine({category,description,quantity:"1",price:"0",taxRate:"0",source:"manual"});
  render();
 };
+}

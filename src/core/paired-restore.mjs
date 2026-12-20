@@ -1,6 +1,7 @@
 // Paired backup validation. No database reads or writes here.
 import {parseDocumentBackup,mergeDocumentBackup} from "./document-backup.mjs";
 import {checkArchive} from "./sealed-note-archive.mjs";
+import {isCleaningLinkedQuote} from "./industry-config.mjs";
 const enc=new TextEncoder();
 const canonical=v=>Array.isArray(v)?"["+v.map(canonical).join(",")+"]":v&&typeof v==="object"?"{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canonical(v[k])).join(",")+"}":JSON.stringify(v);
 const hex=async(v)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(JSON.stringify(v)))),n=>n.toString(16).padStart(2,"0")).join("");
@@ -9,7 +10,8 @@ async function pair(backupV3,memoArchive,date){
     typeof memoArchive!=="string"||enc.encode(memoArchive).byteLength>2*1024*1024)throw Error("Two matched files required within separate file limits.");
  let v,notes;
  try{v=JSON.parse(backupV3);notes=JSON.parse(memoArchive)}catch{throw Error("Invalid paired JSON files.")}
- if(v?.schemaVersion!==3)throw Error("Choose the separate workspace v3 backup.");
+ const newer=v?.schemaVersion===5&&Array.isArray(v.documents)&&v.documents.some(r=>isCleaningLinkedQuote(r.industryInput));
+ if(v?.schemaVersion!==3&&!newer)throw Error("Choose the separately prepared workspace backup for this memo.");
  const backup=parseDocumentBackup(backupV3,date),original=notes?.original;
  if(typeof original?.id!=="string"||typeof original?.trackerId!=="string")throw Error("Choose the separate review-only memo archive.");
  const source=backup.documents.find(d=>d.id===original.id),ledger=backup.invoices.find(t=>t.id===original.trackerId);
@@ -23,7 +25,7 @@ async function pair(backupV3,memoArchive,date){
   cursor=prior;
  }
  const checked=await checkArchive(memoArchive,{source,ledger,date});
- const checkpoint=await hex(["bds-memo-pair/1",await hex(["workspace-v3",backupV3]),checked.head,source.id,ledger.id]);
+ const checkpoint=await hex(["bds-memo-pair/1",await hex([newer?"workspace-release-r51":"workspace-v3",backupV3]),checked.head,source.id,ledger.id]);
  return {backup,source,ledger,checkpoint};
 }
 // Capture from a known-good pair; never auto-trust a checkpoint from supplied files.

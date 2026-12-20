@@ -2,14 +2,14 @@ import {logoData} from "./document-logo.mjs";
 import {checkDepositEdit} from "./advance-payment.mjs";
 import {quoteLocked,assertQuoteConversion} from "./quote-lifecycle.mjs";
 import {compileIndustry} from "./industry.mjs";
-import {profiles,industryRoutes} from "./industry-config.mjs";
+import {profiles,industryRoutes,industryDocumentRoute,cleaningEstimatePath,cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./industry-config.mjs";
 import {newDocument,cleanDocument,calculate,conversionTargets} from "./documents.mjs";
 import {dueDate} from "./calculations.mjs";
 const val=(v,n)=>{if(typeof v!=="string"||v.length>n)throw Error("Invalid industry input");return v};
 const progressKeys=["contract","approved_change","completion_percent","prior_gross","retainage_percent","prior_held","release","taxRate"];
 function canonicalIndustry(input){
  if(!input||!["items","progress"].includes(input.mode)||typeof input.inclusive!=="boolean")throw Error("Invalid industry draft");
- const route=industryRoutes.find(r=>r.path===input.path);if(!route)throw Error("Invalid industry route");
+ const route=industryDocumentRoute(input.path);if(!route)throw Error("Invalid industry route");
  const p=profiles[route.industry],d={path:route.path,mode:input.mode,inclusive:input.inclusive};
  for(const [k,n] of Object.entries({number:64,business:160,customer:160,date:10,target:10,currency:3,scope:5000,notes:5000,discount:25,progressTax:25}))d[k]=val(input[k],n);
  d.fields=Object.fromEntries(p.fields.map(([k])=>[k,val(input.fields?.[k]??"",500)]));
@@ -32,7 +32,11 @@ function canonicalIndustry(input){
  if(calculate(projection).total!==compiled.totals.total)throw Error("Industry total differs from tracker projection");
  return {input:d,projection,compiled};
 }
-function newIndustry(input,id){const x=canonicalIndustry(input);return {...newDocument(x.projection,id),industryInput:x.input}}
+function createIndustryRecord(input,id){const x=canonicalIndustry(input);return {...newDocument(x.projection,id),industryInput:x.input}}
+function newIndustry(input,id){
+ if(isCleaningLinkedQuote(input))throw Error("Start a cleaning quote from its saved cleaning estimate.");
+ return createIndustryRecord(input,id);
+}
 const historyLimit=10,historyBytes=256000;
 function cleanIndustryHistory(record){
  const history=record.industryHistory;
@@ -55,8 +59,11 @@ function reviseIndustry(old,revision,input){
  return {...old,revision:old.revision+1,document:x.projection,industryInput:x.input,industryHistory};
 }
 function industryTargets(path){
- const source=industryRoutes.find(r=>r.path===path);if(!source)return [];
- return industryRoutes.filter(r=>r.industry===source.industry&&conversionTargets(source.kind).includes(r.kind));
+ const source=industryDocumentRoute(path);
+ if(!source||path===cleaningLinkedQuotePath)return [];
+ const targets=industryRoutes.filter(r=>r.industry===source.industry&&conversionTargets(source.kind).includes(r.kind));
+ if(path===cleaningEstimatePath)targets.push(industryDocumentRoute(cleaningLinkedQuotePath));
+ return targets;
 }
 function deriveIndustry(old,target,id,date){
  if(!old?.industryInput)throw Error("Not an industry document");
@@ -64,7 +71,7 @@ function deriveIndustry(old,target,id,date){
  if(target==="copy")return newIndustry({...d,number:"",date,target:dueDate({date,net_days:30})},id);
  assertQuoteConversion(old,date);const route=industryTargets(d.path).find(r=>r.path===target);
  if(!route||!old.document.number.trim())throw Error("Choose an available conversion and save a source document number.");
- const n=newIndustry({...d,path:route.path,number:"",date,target:dueDate({date,net_days:30})},id);
+ const n=createIndustryRecord({...d,path:route.path,number:"",date,target:dueDate({date,net_days:30})},id);
  return {...n,rootId:old.rootId,workflowKey:JSON.stringify([old.rootId,n.kind]),sourceDocumentId:old.id,sourceRevision:old.revision};
 }
 function progressContinuation(prior,id,date){

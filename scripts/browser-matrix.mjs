@@ -1,5 +1,5 @@
 import {checkCreditFeedback} from "./check-credit-feedback.mjs";
-import {checkR51RollbackBridge} from "./check-r51-rollback-bridge.mjs";
+import {checkR51LinkSafeguards} from "./check-r51-link-safeguards.mjs";
 import {checkOperationTypeSwitch} from "./check-operation-type-switch.mjs";
 import {checkInvoiceCalculatorKeyboard} from "./check-invoice-calculator-keyboard.mjs";
 import assert from "node:assert/strict";
@@ -88,8 +88,8 @@ try{
    const invoiceCalculatorKeyboard=await checkInvoiceCalculatorKeyboard(b,assembled);
    const operationTypeSwitch=await checkOperationTypeSwitch(b,assembled);
    const creditFeedback=await checkCreditFeedback(b,assembled);
-   const r51RollbackBridge=await checkR51RollbackBridge(b,assembled);
-   records.push({r51RollbackBridge,engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,hotelQuantityUX,movingHoursHelper,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,manualPaymentDuplicates,salesReceiptAddKeyboard,creditNoteOffline,proformaPrint,purchaseApproverFeedback,invoiceCalculatorKeyboard,operationTypeSwitch,creditFeedback,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
+   await checkR51LinkSafeguards(b,assembled);
+   records.push({r51LinkedCleaningQuote:true,engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,hotelQuantityUX,movingHoursHelper,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,manualPaymentDuplicates,salesReceiptAddKeyboard,creditNoteOffline,proformaPrint,purchaseApproverFeedback,invoiceCalculatorKeyboard,operationTypeSwitch,creditFeedback,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
    await ctx.close();
   }finally{await b.close()}
  }

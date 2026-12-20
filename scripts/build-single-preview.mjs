@@ -1,7 +1,6 @@
 import {supportFooter,supportPage,supportPaths} from "../src/public/support-pages.mjs";
 import {verifyLibraryIndex} from "./library-search-index.mjs";
 import {assembleA7s} from "./assemble-a7s-ui.mjs";
-import {applyR51Bridge} from "./build-r51-bridge.mjs";
 import assert from "node:assert/strict";
 import {ledgerHome} from "../src/public/d1-home.mjs";
 import {spawnSync} from "node:child_process";
@@ -100,7 +99,6 @@ try{
   const dest=join(stage,path);await mkdir(dest,{recursive:true});
   await writeFile(join(dest,"index.html"),supportPage(path));
  }
- await applyR51Bridge(stage,(await files(privateStage)).filter(f=>f.endsWith(".html")));
  const root=resolve(stage),origin="https://preview.invalid";
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html"))){
   const p="/"+relative(stage,f).replace(/(^|\/)index\.html$/,"$1"),html=await read(f);

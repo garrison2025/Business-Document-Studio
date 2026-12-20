@@ -352,14 +352,16 @@ $("openNote").onchange=()=>{
  },showNoteFeedback);
 };
 }
+// Document library exports and the locally saved pre-import snapshot share this canonical header.
+function linkedCleaningQuoteBackup(raw){return raw.startsWith('{"type":"bds-document-library","schemaVersion":5,')}
 function downloadWorkspaceBackup(raw,filename){
  const blob=new Blob([raw],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
- return blob.size>10*1024*1024?" This file needs a BDS version that supports workspace backups larger than 10 MiB. Keep any earlier backups.":"";
+ return (linkedCleaningQuoteBackup(raw)?" This version 5 file needs a workspace with linked cleaning quotes enabled. Keep your earlier backups.":"")+(blob.size>10*1024*1024?" This file needs a BDS version that supports workspace backups larger than 10 MiB. Keep any earlier backups.":"");
 }
 $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
  const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today()),compatibility=downloadWorkspaceBackup(raw,"document-library-backup.json");
- docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version 4)":"")+". Store it securely."+compatibility+(parsed.detached?" Some tracker invoices have no saved source document.":""));
+ docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version "+(linkedCleaningQuoteBackup(raw)?"5":"4")+")":"")+". Store it securely."+compatibility+(parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
 $("downloadPreImport").onclick=()=>documentAction(async()=>{const raw=await previousWorkspaceBackup();if(!raw)throw Error("No pre-import recovery snapshot saved.");const compatibility=downloadWorkspaceBackup(raw,"workspace-before-last-import.json");docMessage("Pre-import recovery snapshot exported. It is not encrypted."+compatibility);});
 function restoreStorageError(error){
@@ -375,7 +377,7 @@ function backupImportMessage(text){
 }
 function describeReadOrPreviewError(error){
  if(error instanceof SyntaxError)return Error("This backup could not be read as JSON. No saved data changed. Choose an intact library backup exported by Business Document Studio.");
- if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Business Document Studio library JSON (versions 1 through 4) within the record limit. No saved data changed.");
+ if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Business Document Studio library JSON within the record limit (versions 1 through 4, or version 5 after enabling linked cleaning quotes). No saved data changed.");
  return restoreStorageError(error);
 }
 $("importDocumentBackup").onclick=()=>$("documentBackupFile").click();

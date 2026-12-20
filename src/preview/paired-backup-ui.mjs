@@ -1,5 +1,6 @@
 // Local paired backup UI. Existing v3 library import/export are deliberately separate.
 import {tx} from "./document-store.mjs";
+import {requireCleaningQuoteGeneration} from "./core/r51-storage-compat.mjs";
 import {makeDocumentBackup,parseDocumentBackup} from "./core/document-backup.mjs";
 import {eligibleOriginal,createCorrection,correctionContext} from "./core/correction-draft.mjs";
 import {openArchive,checkArchive,appendSnapshot} from "./core/sealed-note-archive.mjs";
@@ -112,10 +113,12 @@ async function prepare(backupV3,memoArchive,previousCheckpoint){
  const [docs,invoices,ops,library,quickDraft,,old]=state;
  const currentV3=makeDocumentBackup(docs,invoices,date,ops,{library,quickDraft:quickDraft??null});
  const plan=await planMemoRestore({backupV3,memoArchive,previousCheckpoint,date,currentV3,existingHead:old?.head});
- return {key,date,state,plan,memoArchive,currentV3};
+ return {key,date,state,plan,memoArchive,currentV3,newer:JSON.parse(backupV3).schemaVersion===5};
 }
 function commit(x){
- return tx(stores,"readwrite",(t,q,done)=>read(t,q,x.key,state=>{
+ return tx(stores,"readwrite",(t,q,done)=>{
+  if(x.newer)requireCleaningQuoteGeneration(t);
+  read(t,q,x.key,state=>{
   if(x.date!==today()||JSON.stringify(state)!==JSON.stringify(x.state))throw Error("Workspace changed after preview. Check the pair again; no restore was written.");
   const w=t.objectStore("workspace"),p=x.plan.plannedWorkspace;
   if(p){
@@ -126,7 +129,8 @@ function commit(x){
    if(p.quickDraft!==null)q(w.add(p.quickDraft,"current"),()=>{});
   }
   q(w.put({head:x.plan.memoHead,archive:x.memoArchive},x.key),()=>done(x.plan.kind));
- }));
+  });
+ });
 }
 
 function safeDownload(content,name){
@@ -158,17 +162,17 @@ export function mountPairedBackup(library,getActive,getNote){
  const node=document.createElement("details");
  node.id="reviewMemoBackup";
  node.innerHTML=`<summary>Back up or restore a review memo</summary>
-<p id="qaPairHelp" class="tiny">Review memos do not change, replace or issue an invoice. For an issued invoice, first type a proposed memo in the linked note correction panel. Prepare both files, then save the matching code separately from the files. Backup files are not encrypted. Ordinary workspace v3 backup does not include restored memos.</p>
+<p id="qaPairHelp" class="tiny">Review memos do not change, replace or issue an invoice. For an issued invoice, first type a proposed memo in the linked note correction panel. Prepare both files, then save the matching code separately from the files. Backup files are not encrypted. Ordinary document-library backup does not include restored memos.</p>
 <div class="fields">
  <div class="libraryButtons wide">
  <button type="button" id="qaPairExport">Prepare matching files</button>
  <button type="button" class="secondary" id="qaPairRead">Read last restored memo</button></div>
  <pre class="wide" id="qaPairExcerpt" hidden></pre>
  <div class="libraryButtons wide" id="qaPairDownloads" hidden>
- <button type="button" id="qaPairV3Download">Download workspace v3</button>
+ <button type="button" id="qaPairV3Download">Download matching workspace backup</button>
  <button type="button" id="qaPairMemoDownload">Download memo archive</button></div>
  <label class="wide" id="qaPairCodeWrap" hidden>Matching code (store separately)<input id="qaPairCode" readonly autocomplete="off"></label>
- <label class="wide">Workspace v3 file<input id="qaPairV3" type="file" accept=".json,application/json" aria-describedby="qaPairHelp"></label>
+ <label class="wide">Matching workspace backup file<input id="qaPairV3" type="file" accept=".json,application/json" aria-describedby="qaPairHelp"></label>
  <label class="wide">Memo archive file<input id="qaPairNotes" type="file" accept=".json,application/json"></label>
  <label class="wide">Separately saved matching code<input id="qaPairPin" autocomplete="off" maxlength="64" autocapitalize="none" spellcheck="false"></label>
  <div class="libraryButtons wide">

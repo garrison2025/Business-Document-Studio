@@ -1,5 +1,5 @@
 import {invoice,progress,dueDate} from "./calculations.mjs";
-import {profiles,industryRoutes} from "./industry-config.mjs";
+import {profiles,industryDocumentRoute} from "./industry-config.mjs";
 const currencyDP={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};
 function text(v,max,required=false){if(typeof v!=="string"||v.length>max||(required&&!v.trim()))throw Error("Complete required document details.");return v.trim()}
 function units(v){if(typeof v!=="string"||!/^\d{1,9}(?:\.\d{1,6})?$/.test(v))throw Error("Enter a nonnegative decimal (up to six decimal places).");const [a,b=""]=v.split(".");return BigInt(a)*1000000n+BigInt(b.padEnd(6,"0"))}
@@ -17,7 +17,7 @@ function derivedQuantity(profile,category,fields){
  return unitString(units(fields[source]));
 }
 function compileIndustry(d){
- const route=industryRoutes.find(r=>r.path===d.path);if(!route)throw Error("Unsupported industry tool");
+ const route=industryDocumentRoute(d.path);if(!route)throw Error("Unsupported industry tool");
  const profile=profiles[route.industry],kind=route.kind;
  if(!Object.hasOwn(currencyDP,d.currency))throw Error("Unsupported currency");
  const dp=currencyDP[d.currency],date=dueDate({date:d.date,net_days:0}),target=dueDate({date:d.target,net_days:0});if(target<date)throw Error("Due date or validity cannot precede issue date.");
