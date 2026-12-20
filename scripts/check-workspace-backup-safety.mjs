@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {makeDocumentBackup} from "../src/core/document-backup.mjs";
+import {makeDocumentBackup,parseDocumentBackup} from "../src/core/document-backup.mjs";
 import {newDocument} from "../src/core/documents.mjs";
 import {party} from "../src/core/library.mjs";
 
@@ -65,6 +65,7 @@ export async function checkWorkspaceBackupSafety(browser,base) {
   console.log("Workspace backup safety: supersized-legacy archive "+archive.length+" bytes, 20,000 synthetic rows imported/reloaded/re-exported exactly; nested attachment rejected without changing records or pre-import recovery.");
  } finally { await context.close(); }
  await checkStaleWorkspaceApproval(browser,base,today,params,lines[0]);
+ await checkLegacyQuoteLinkNotice(browser,base,today);
 }
 
 export async function checkStaleWorkspaceApproval(browser,base,today,params,line){
@@ -170,5 +171,51 @@ export async function checkStaleWorkspaceApproval(browser,base,today,params,line
   assert.equal(await at("notes").inputValue(),"Unsaved synthetic edit in the current editor.");
   assert.deepEqual({errors,badRequests},{errors:[],badRequests:[]});
   console.log("Workspace backup review: another tab's saved document or recovery change vetoes the stale approval with zero import writes; Cancel preserves state; fresh approval commits; unsaved editor text stays intact.");
+ }finally{await context.close();}
+}
+
+async function checkLegacyQuoteLinkNotice(browser,base,today){
+ // Produced by the actual V0.22 converter with the V0.23 explicit sent→accepted fixture.
+ const raw=(await readFile(new URL("../test/fixtures/legacy-issued-quote-invoice.json",import.meta.url),"utf8")).trim();
+ const expected=parseDocumentBackup(raw,today),quote=expected.documents.find(d=>d.kind==="quote");
+ const invoice=expected.documents.find(d=>d.kind==="invoice");
+ assert.equal(invoice.sourceDocumentId,quote.id);
+ assert.equal(invoice.sourceRevision,quote.quoteLifecycle.issuedRevision);
+ assert.equal(expected.invoices[0].events[0].amount,"100.00");
+ const context=await browser.newContext({viewport:{width:390,height:844}}),errors=[],bad=[];
+ try{
+  const tab=await context.newPage(),at=id=>tab.locator("#"+id);
+  tab.on("pageerror",e=>errors.push(e.message));
+  tab.on("request",r=>{if(!r.url().startsWith(base+"/")||r.method()!=="GET"||r.postData())bad.push(r.url());});
+  await tab.goto(base+"/workspace/",{waitUntil:"domcontentloaded"});
+  await at("documentPanel").locator("summary").first().click();
+  await tab.waitForFunction(()=>!document.querySelector("#importDocumentBackup").disabled);
+  const state=()=>tab.evaluate(async today=>{
+   const m=await import("/workspace/document-store.mjs");
+   return {raw:await m.exportDocumentBackup(today),recovery:await m.previousWorkspaceBackup()??null};
+  },today);
+  const before=await state();assert.deepEqual(parseDocumentBackup(before.raw,today).documents,[]);assert.equal(before.recovery,null);
+  const acknowledge=async yes=>{
+   const confirmed=tab.waitForEvent("dialog",{timeout:15000}).then(async d=>{
+    assert.equal(d.type(),"confirm");
+    assert.match(d.message(),/Import 2 saved documents and 1 tracker invoices/);
+    assert.match(d.message(),/Quote history: 1 invoice record links to earlier issued quote versions rather than their later accepted versions/);
+    assert.match(d.message(),/This can happen in older backups.*keeps the original links, amounts, and payments/);
+    assert.ok(!d.message().includes(quote.id)&&!d.message().includes(quote.document.customer));
+    await (yes?d.accept():d.dismiss());
+   });
+   await Promise.all([confirmed,at("documentBackupFile").setInputFiles({name:"synthetic-legacy-quote.json",mimeType:"application/json",buffer:Buffer.from(raw)})]);
+  };
+  const status=text=>tab.waitForFunction(text=>document.querySelector("#backupImportStatus").textContent.includes(text),text,{timeout:12000});
+  await acknowledge(false);await status("Import canceled. No saved data changed.");assert.deepEqual(await state(),before);
+  await acknowledge(true);await status("Backup imported: 2 documents");
+  const after=await state(),actual=parseDocumentBackup(after.raw,today);
+  const byId=(a,b)=>a.id.localeCompare(b.id);
+  assert.deepEqual(actual.documents.sort(byId),expected.documents.sort(byId));
+  assert.deepEqual(actual.invoices,expected.invoices);
+  assert.deepEqual(JSON.parse(after.recovery),JSON.parse(before.raw));
+  assert.doesNotMatch(after.raw,/earlierIssuedQuoteLinks|Quote history:/);
+  assert.deepEqual({errors,bad},{errors:[],bad:[]});
+  console.log("Legacy quote-link preview: native confirm disclosed the historical revision; Cancel preserved empty data; explicit confirm restored original source, invoice, and payment unchanged.");
  }finally{await context.close();}
 }
