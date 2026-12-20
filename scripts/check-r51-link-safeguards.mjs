@@ -150,7 +150,7 @@ async function ordinaryRestore(browser,base,raw){
 }
 
 // Isolated native IDB checks: this never touches a live project or an existing profile.
-async function checkNoCreateEdges(browser,base){
+export async function checkNoCreateEdges(browser,base){
  const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
  try{
   await ctx.addInitScript(n=>{
@@ -205,23 +205,88 @@ async function checkNoCreateEdges(browser,base){
    const empty=await prepare();await remove();window.r51NativeOpens.length=0;
    const missing=await attempt(g.activateCleaningQuoteWorkspace(empty.ticket));
    const missingOpens=window.r51NativeOpens.slice();const missingVersion=await stamp();
-   await store.saveIndustry(draft);
-   // Force the post-catalog interleaving, rather than rely on a fresh engine
-   // enumeration after several independent creates/deletes in this fixture.
-   let witness;
-   set(async()=>{const observed=await real();witness=structuredClone(observed);return observed});
-   const race=await prepare();restore();
-   if(witness?.find(x=>x.name===dbName)?.version!==4)throw Error("Expected the verified positive V4 catalog before the deletion race");
-   window.r51NativeOpens.length=0;window.r51Provisional.length=0;
-   set(async()=>{await remove();return witness});
-   const raced=await attempt(g.activateCleaningQuoteWorkspace(race.ticket));restore();
-   return {canceled,cancelOpens,unchanged,canceledVersion,missing,missingOpens,missingVersion,raced,raceOpens:window.r51NativeOpens.slice(),raceProvisional:window.r51Provisional.slice(),raceVersion:await stamp()};
+   return {canceled,cancelOpens,unchanged,canceledVersion,missing,missingOpens,missingVersion};
   },{dbName,draft,day});
   assert.match(observations.canceled,/canceled or blocked/i);assert.deepEqual(observations.cancelOpens,[]);
   assert.equal(observations.unchanged,true);assert.equal(observations.canceledVersion,4);
   assert.match(observations.missing,/Nothing was created, upgraded or reset/i);assert.deepEqual(observations.missingOpens,[]);assert.equal(observations.missingVersion,undefined);
-  assert.match(observations.raced,/Nothing was created, upgraded or reset/i);assert.deepEqual(observations.raceOpens,[5]);assert.deepEqual(observations.raceProvisional,[0]);
-  assert.ok([undefined,0].includes(observations.raceVersion),"aborting the externally raced native open never commits a database version");
-  console.log("R51 native B guard: missing or unsupported recovery stayed readonly/no-open, and cancellation, verified-then-missing, and deletion racing activation never committed storage.");
+  console.log("R51 separate missing/unsupported/cancel safety: no native open or export on true-missing or unsupported; canceled V4 snapshot remained byte-identical.");
+ }finally{await ctx.close()}
+ await checkNativeDeletionBetweenCatalogAndOpen(browser,base);
+}
+
+async function checkNativeDeletionBetweenCatalogAndOpen(browser,base){
+ const ctx=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const activation=await ctx.newPage();
+  await activation.goto(base+"/estimate/cleaning/");
+  await activation.evaluate(async ({dbName,draft,day})=>{
+   const g=await import("/workspace/r51-generation.mjs"),store=await import("/workspace/document-store.mjs");
+   await store.saveIndustry(draft);
+   const prepared=await g.prepareCleaningQuoteRecovery(day);
+   const ticket=await g.verifyDownloadedCleaningQuoteRecovery(prepared,prepared.raw,day);
+   const idb=indexedDB,nativeCatalogue=idb.databases.bind(idb),nativeOpen=idb.open.bind(idb);
+   const state={catalogueCallCount:0,positive:null,released:false,opens:[],upgrades:[],aborts:[],errors:[],successes:0};
+   window.r51BarrierTest=state;
+   idb.open=(...args)=>{
+    const r=nativeOpen(...args);
+    if(args[0]!==dbName)return r;
+    state.opens.push(args[1]??null);
+    r.addEventListener("upgradeneeded",e=>{
+     state.upgrades.push(e.oldVersion);
+     r.transaction?.addEventListener("abort",()=>state.aborts.push(true),{once:true});
+    });
+    r.addEventListener("error",()=>state.errors.push(r.error?.name));
+    r.addEventListener("success",()=>state.successes++);
+    return r;
+   };
+   Object.defineProperty(idb,"databases",{configurable:true,value:async()=>{
+    state.catalogueCallCount++;
+    const actual=await nativeCatalogue();
+    state.positive=actual.filter(x=>x.name===dbName).map(x=>x.version);
+    return new Promise(resolve=>{
+     state.releaseCatalogue=()=>{
+      if(state.released)throw Error("The captured real catalogue may be released only once");
+      state.released=true;
+      resolve(actual);
+     };
+    });
+   }});
+   state.result=g.activateCleaningQuoteWorkspace(ticket).then(
+    ()=>({kind:"unexpected success"}),
+    e=>({kind:"rejected",message:e.message})
+   );
+  },{dbName,draft,day});
+  await activation.waitForFunction(()=>typeof window.r51BarrierTest?.releaseCatalogue==="function",{},{timeout:8000});
+  const before=await activation.evaluate(()=>{const s=window.r51BarrierTest;return {positive:s.positive,callCount:s.catalogueCallCount,opens:s.opens,released:s.released}});
+  assert.deepEqual(before,{positive:[4],callCount:1,opens:[],released:false},"captured a real native V4 catalogue response and held it before any open");
+  const deleter=await ctx.newPage();
+  await deleter.goto(base+"/robots.txt");
+  const deleted=await deleter.evaluate(async n=>{
+   const before=(await indexedDB.databases()).filter(x=>x.name===n).map(x=>x.version);
+   const event=await new Promise((resolve,reject)=>{
+    const r=indexedDB.deleteDatabase(n);
+    r.onsuccess=e=>resolve({type:e.type,oldVersion:e.oldVersion});
+    r.onerror=()=>reject(r.error);
+    r.onblocked=()=>reject(Error("Synthetic two-tab delete unexpectedly blocked"));
+   });
+   return {before,event};
+  },dbName);
+  assert.deepEqual(deleted,{before:[4],event:{type:"success",oldVersion:4}},"a different tab completed the actual native deletion of V4");
+  assert.deepEqual(await activation.evaluate(()=>window.r51BarrierTest.opens),[],"the product is still waiting, so no native open has run before the deletion success");
+  await activation.evaluate(()=>{window.r51BarrierTest.releaseCatalogue()});
+  const after=await activation.evaluate(async()=>{
+   const s=window.r51BarrierTest,result=await s.result;
+   return {result,callCount:s.catalogueCallCount,opens:s.opens,upgrades:s.upgrades,aborts:s.aborts,errors:s.errors,successes:s.successes};
+  });
+  assert.equal(after.result.kind,"rejected");
+  assert.match(after.result.message,/Nothing was created, upgraded or reset/i);
+  assert.deepEqual({callCount:after.callCount,opens:after.opens,upgrades:after.upgrades,aborts:after.aborts,errors:after.errors,successes:after.successes},
+   {callCount:1,opens:[5],upgrades:[0],aborts:[true],errors:["AbortError"],successes:0},"after restoring the actual snapshot, native create was attempted then its real upgrade transaction aborted");
+  const observer=await ctx.newPage();
+  await observer.goto(base+"/robots.txt");
+  const afterInFreshTab=await observer.evaluate(async n=>(await indexedDB.databases()).filter(x=>x.name===n).map(x=>x.version),dbName);
+  assert.deepEqual(afterInFreshTab,[],"independent fresh observer sees no persisted database, including version 0");
+  console.log("R51 deterministic two-tab safety:",JSON.stringify({before,deleted,after,freshCatalogue:afterInFreshTab}));
  }finally{await ctx.close()}
 }
