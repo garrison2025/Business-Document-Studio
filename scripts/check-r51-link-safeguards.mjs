@@ -157,7 +157,14 @@ async function checkNoCreateEdges(browser,base){
    const open=indexedDB.open.bind(indexedDB);
    window.r51NativeOpens=[];window.r51Provisional=[];
    indexedDB.open=(...args)=>{
-    const r=open(...args);
+    const trace=args[0]===n?window.r51RaceTrace:null,version=args[1]??null;
+    if(trace)trace.native.push({phase:"enter",version});
+    let r;
+    try{r=open(...args)}catch(e){
+     if(trace)trace.native.push({phase:"throw",version,error:e?.name??"Error"});
+     throw e;
+    }
+    if(trace)trace.native.push({phase:"return",version});
     if(args[0]===n){
      window.r51NativeOpens.push(args[1]??null);
      r.addEventListener("upgradeneeded",e=>window.r51Provisional.push(e.oldVersion));
@@ -181,7 +188,16 @@ async function checkNoCreateEdges(browser,base){
   const observations=await p.evaluate(async ({dbName,draft,day})=>{
    const g=await import('/workspace/r51-generation.mjs'),store=await import('/workspace/document-store.mjs');
    const real=()=>IDBFactory.prototype.databases.call(indexedDB);
-   const stamp=async()=>(await real()).find(x=>x.name===dbName)?.version;
+   const catalogue=list=>({
+    array:Array.isArray(list),entryCount:list?.length??null,
+    invalidNameCount:Array.isArray(list)?list.filter(x=>!x||typeof x.name!=="string").length:null,
+    matchingVersions:Array.isArray(list)?list.filter(x=>x?.name===dbName).map(x=>Number.isSafeInteger(x.version)?x.version:typeof x.version):null
+   });
+   const stamp=async trace=>{
+    const list=await real();
+    if(trace)trace.nativeCatalogueAfterRace=catalogue(list);
+    return list.find(x=>x.name===dbName)?.version;
+   };
    const set=fn=>Object.defineProperty(indexedDB,'databases',{configurable:true,value:fn});
    const restore=()=>delete indexedDB.databases;
    const remove=()=>new Promise((ok,fail)=>{
@@ -213,13 +229,28 @@ async function checkNoCreateEdges(browser,base){
    const race=await prepare();restore();
    if(witness?.find(x=>x.name===dbName)?.version!==4)throw Error("Expected the verified positive V4 catalog before the deletion race");
    window.r51NativeOpens.length=0;window.r51Provisional.length=0;
-   set(async()=>{await remove();return witness});
+   const factory=indexedDB,observedOpen=factory.open;
+   const raceTrace={native:[],catalogueCalls:[]};
+   window.r51RaceTrace=raceTrace;
+   set(async function deliverAfterDelete(){
+    const call={sameReceiver:this===factory,deleteSettled:false};
+    raceTrace.catalogueCalls.push(call);
+    await remove();
+    call.deleteSettled=true;
+    call.sameFactory=indexedDB===factory;
+    call.sameOpen=indexedDB.open===observedOpen;
+    call.sameCatalogueHook=indexedDB.databases===deliverAfterDelete;
+    call.delivered=catalogue(witness);
+    return witness;
+   });
    const raced=await attempt(g.activateCleaningQuoteWorkspace(race.ticket));restore();
-   return {canceled,cancelOpens,unchanged,canceledVersion,missing,missingOpens,missingVersion,raced,raceOpens:window.r51NativeOpens.slice(),raceProvisional:window.r51Provisional.slice(),raceVersion:await stamp()};
+   delete window.r51RaceTrace;
+   return {canceled,cancelOpens,unchanged,canceledVersion,missing,missingOpens,missingVersion,raced,raceOpens:window.r51NativeOpens.slice(),raceProvisional:window.r51Provisional.slice(),raceVersion:await stamp(raceTrace),raceTrace};
   },{dbName,draft,day});
   assert.match(observations.canceled,/canceled or blocked/i);assert.deepEqual(observations.cancelOpens,[]);
   assert.equal(observations.unchanged,true);assert.equal(observations.canceledVersion,4);
   assert.match(observations.missing,/Nothing was created, upgraded or reset/i);assert.deepEqual(observations.missingOpens,[]);assert.equal(observations.missingVersion,undefined);
+  console.log("R51 old stale-catalogue diagnostic: "+JSON.stringify(observations.raceTrace));
   assert.match(observations.raced,/Nothing was created, upgraded or reset/i);assert.deepEqual(observations.raceOpens,[5]);assert.deepEqual(observations.raceProvisional,[0]);
   assert.ok([undefined,0].includes(observations.raceVersion),"aborting the externally raced native open never commits a database version");
   console.log("R51 native B guard: missing or unsupported recovery stayed readonly/no-open, and cancellation, verified-then-missing, and deletion racing activation never committed storage.");
