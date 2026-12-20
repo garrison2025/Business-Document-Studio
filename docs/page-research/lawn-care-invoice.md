@@ -1,0 +1,3 @@
+# Lawn care invoice · distinguish a delay from a second service
+University of Minnesota Extension, https://extension.umn.edu/garden-and-home/yard-and-garden/lawns-and-landscapes-in-minnesota/mowing-practices-for-healthy-lawns, consulted for service scheduling context only. Weather, dates, pricing and the customer's per-visit agreement are illustrative. No universal policy about weather cancellations is implied.
+The completed log has four service dates and one moved appointment. The $35 approved pickup is one separate unit. The 2,500 sq ft property size and included edging must not generate extra charges. Check 4 × $45 + $35 = $215.

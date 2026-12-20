@@ -18,6 +18,67 @@ const samples={
 
 const routeSamples={
  ...v14IndustrySamples,
+ "/invoice/lawn-care/":{
+  exampleNumber:"DEMO-LAWN-11",exampleSeller:"Example Yard Crew",exampleBuyer:"Fictional Courtyard Association",
+  fields:{site:"Shared courtyard (fictional)",area:"2500",cycle:"November 2026 · completed Nov 2, 9, 18 and 23",visits:"4"},
+  scope:"The November 16 visit was moved to November 18. One leaf pickup was approved for November 23. Edging is included in each maintenance visit.",
+  lines:[line("mow","Courtyard maintenance, including edging","1","45","profile"),line("extra","November 23 leaf pickup","1","35")],
+  title:"Lawn care invoice for recurring visits and extras",
+  pageDescription:"Turn a crew log into a lawn care invoice. Show the completed dates, explain a rain delay and bill one approved leaf pickup separately.",
+  guide:"The November calendar shows five dates, but the crew made four visits. Rain moved the November 16 appointment to November 18. The customer needs to see which date replaced it.",
+  steps:[
+   "Nov 2 and 9 · Both crew tickets show routine mowing and edging. Count two visits. Edging is included in this customer’s $45 rate.",
+   "Nov 16 → 18 · Keep the postponement in the notes and put only Nov 18 on the list of completed visits. The running count is three.",
+   "Nov 23 · Count the fourth visit and add one $35 leaf pickup. Four visits cost $180. With the pickup, the invoice comes to $215."
+  ],
+  faq:[
+   ["Why does the invoice show 2,500 sq ft without a charge for it?","The area identifies which lawn the crew serviced. The agreement in this example sets a price per visit. Adding a second mowing charge by area would bill the same work twice."],
+   ["A customer disputes the $35 pickup. What should I send?","Pair the dated approval with the crew note for November 23. If the pickup was included in the original service, remove the extra charge before sending the invoice."],
+   ["What changes for a flat monthly agreement?","Use the agreed monthly charge once and list the service dates in the notes. A visit count can explain the work without multiplying the monthly price."]
+  ]
+ },
+
+ "/estimate/painting/":{
+  exampleNumber:"DEMO-PAINT-07",exampleSeller:"Example Interior Finishes",exampleBuyer:"Fictional Reading Room",
+  fields:{site:"Reading room, east wing (fictional)",area:"400",coats:"2",surface:"Four walls, 8 ft high. Fill small nail holes only.",paint:"Two coats of washable eggshell. Customer to approve color."},
+  scope:"Room measures 16 ft by 12 ft. Deduct 48 sq ft for openings. Walls only. Ceiling, trim, water damage and repairs behind shelving excluded.",
+  lines:[line("painting","Two-coat wall finish","1","2.25","profile"),line("prep","Nail-hole filling and light sanding","1","0.50","profile"),line("materials","Paint and sundries allowance","1","100")],
+  title:"Painting estimate template for interior walls",
+  pageDescription:"Price a room from measured wall area. Deduct openings, define what two coats include and separate preparation from the paint allowance.",
+  guide:"A 16 × 12 ft room has 192 sq ft of floor space. That figure will understate this wall job. Measure the perimeter and the height, then deduct the openings excluded from your quote.",
+  steps:[
+   "Sketch the four walls. Two 16 ft walls and two 12 ft walls give a perimeter of 56 ft. At 8 ft high, that makes 448 sq ft before deductions.",
+   "Subtract the 21 sq ft doorway and two windows totaling 27 sq ft. Enter 400 in Paintable area. Keep the 192 sq ft ceiling out unless the customer asks for it.",
+   "The $2.25 rate here covers both coats. The finish comes to $900. Add $200 for the specified preparation and $100 for supplies to reach $1,200."
+  ],
+  faq:[
+   ["The customer wants the ceiling added. Can I change 400 to 592?","That would also change every preparation line linked to the wall area. If the ceiling has its own finish or prep rate, add a manual painting line for 192 sq ft and name the ceiling in the description."],
+   ["How can I compare a bid that already includes paint?","Mark the $100 supplies allowance on this estimate. Ask which product and how many coats the other bid includes. Compare the two totals only after matching those choices and the surfaces covered."],
+   ["What if the shelving hides damaged plaster?","Leave that repair out of the initial estimate. Record which wall could not be inspected and arrange a separate price once the shelving is moved."]
+  ]
+ },
+
+ "/invoice/roofing/":{
+  exampleNumber:"DEMO-ROOF-18",exampleSeller:"Example Roof Works",exampleBuyer:"Fictional Garden Club",
+  fields:{site:"Clubhouse annex (fictional)",area:"1000",waste:"10",material:"Architectural asphalt shingles",scope:"One existing layer removed. Hauling and disposal included in one load."},
+  scope:"Annex reroof completed November 30. Work order A-18 includes a 10% material allowance. The crew left the main clubhouse roof untouched.",
+  lines:[line("material","Annex shingles including agreed cut allowance","1","2.50","roof-area"),line("tearoff","Remove one layer from the annex","1000","0.40"),line("labor","Install new shingles on the measured area","1000","1.35"),line("disposal","Haul and disposal, ticket D-18","1","180")],
+  guide:"The customer sees 1,100 sq ft of shingles on a 1,000 sq ft roof. Show the agreed allowance on the material line and the area actually worked on each crew line.",
+  title:"Roofing invoice template for completed work",
+  pageDescription:"Build a roofing invoice from the completed job. Separate shingle quantities from tear-off, installation and disposal, then check the total against the work order.",
+  steps:[
+   "Start with the signed work order and completion notes. In this example, only the annex was reroofed. The main building stays off the bill.",
+   "Match the material line to the agreed pricing basis. Here, 1,000 sq ft plus 10% gives 1,100 sq ft at $2.50, or $2,750. Use manual quantity when billing from a different agreed measure.",
+   "Check the crew sheet twice. Removing one layer costs $400 and installing shingles costs $1,350. Each uses the same 1,000 sq ft because the crew did two different jobs on one roof.",
+   "Match disposal ticket D-18 to one $180 charge. The four lines total $4,680 before payments. Check any deposit already recorded before requesting the balance."
+  ],
+  faq:[
+   ["Why is my invoice $175 higher than the agreed total?","If both crew lines use 1,100 instead of 1,000 sq ft, the extra 100 sq ft adds $40 for removal and $135 for installation. Correct those quantities and leave the agreed material line alone."],
+   ["The supplier took back unused bundles. What should I change?","Check the work order and return slip. If the customer pays for actual materials used, reconcile the returned quantity and its unit with the supplier credit. Do not apply a second waste allowance to a quantity that already includes it."],
+   ["Where do I put a second haul?","Check whether the first disposal charge already covered all hauling. For a separately approved trip, enter another disposal line with its own ticket and price. Keep the first ticket visible so the customer can distinguish the trips."]
+  ]
+ },
+
  // Content research: FTC written-estimate guidance and Portland Water Bureau's leak-identification guide.
  "/invoice/plumbing/":{
   fields:{site:"Fictional library staff laundry room",fault:"Leaking exposed laundry shutoff connection",scope:"Scheduled service completed November 30: replaced two accessible supply fittings and checked both connections.",urgency:"Scheduled service; no emergency service billed."},
@@ -147,6 +208,7 @@ const capital=s=>s[0].toUpperCase()+s.slice(1);
 function title(r){const name=profiles[r.industry].name;return r.path==="/invoice/construction/"?"Construction invoice sample and progress billing template":r.path==="/quote/landscaping/"?"Landscaping quotation template and quote maker":capital(name)+" "+r.kind+" template and generator"}
 export const industryContent=Object.fromEntries(routes.map(r=>{
  const s=sampleFor(r),name=profiles[r.industry].name,kind=r.kind,k=kindInfo[kind],links=industryRoutes.filter(x=>x.industry===r.industry&&x.path!==r.path).map(x=>[capital(name)+" "+x.kind,x.path]);links.push([kind==="invoice"?"Invoice tracker":kind==="estimate"?"Estimate maker":"Quotation maker",kind==="invoice"?"/invoice-tracker/":kind==="estimate"?"/estimate-generator/":"/quote-generator/"]);
+ if(s.steps&&s.faq)return [r.path,{title:s.title,pageDescription:s.pageDescription,steps:s.steps,faq:s.faq,links}];
  const faq=[[s.question,s.answer],[kind==="invoice"?"What should I check before issuing this invoice?":kind==="estimate"?"What should I check before sharing this estimate?":"What should be included in the proposed quotation?",s[kind]+" "+s.check],[capital(name)+" "+kind+" in Word: what can I edit?","The blank DOCX includes the industry fields, editable line-item rows and totals. Complete the relevant fields and calculate and verify amounts before issuing. Use the local editor for automatic calculations."]];
  const focused=intentContent[r.path];return [r.path,focused?{title:focused.title,steps:[...focused.steps,k.final],faq:[...focused.faq,...faq],links:[...new Map([...links,...focused.links].map(x=>[x[1],x])).values()]}:{title:title(r),steps:[s[kind],s.rule+" "+s.check,k.final],faq,links}];
 }));

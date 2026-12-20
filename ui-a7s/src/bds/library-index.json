@@ -1807,15 +1807,15 @@
       "rows": [
         [
           "Number",
-          "EXAMPLE-LAWN-CARE-INVOICE"
+          "DEMO-LAWN-11"
         ],
         [
           "From",
-          "Example Lawn care business"
+          "Example Yard Crew"
         ],
         [
           "To",
-          "Example customer"
+          "Fictional Courtyard Association"
         ]
       ],
       "total": "USD 215.00"
@@ -1953,15 +1953,15 @@
       "rows": [
         [
           "Number",
-          "EXAMPLE-PAINTING-ESTIMATE"
+          "DEMO-PAINT-07"
         ],
         [
           "From",
-          "Example Painting business"
+          "Example Interior Finishes"
         ],
         [
           "To",
-          "Example customer"
+          "Fictional Reading Room"
         ]
       ],
       "total": "USD 1200.00"
@@ -2482,15 +2482,15 @@
       "rows": [
         [
           "Number",
-          "EXAMPLE-ROOFING-INVOICE"
+          "DEMO-ROOF-18"
         ],
         [
           "From",
-          "Example Roofing business"
+          "Example Roof Works"
         ],
         [
           "To",
-          "Example customer"
+          "Fictional Garden Club"
         ]
       ],
       "total": "USD 4680.00"

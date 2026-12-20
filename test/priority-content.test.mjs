@@ -79,3 +79,25 @@ test("plumbing invoice bills completed work, while the separate estimate prices 
   assert.ok(d.items.slice(1).every(row=>row.every(value=>value==="")));
  }
 });
+
+test("Roofing final invoice reconciles the crew sheet and a single haul separately from the estimate",()=>{
+ const path="/invoice/roofing/",invoice=priorityDocument(path,true);
+ assert.deepEqual(invoice.items.slice(1).map(row=>[row[1],row[5]]),[["1100","2750.00"],["1000","400.00"],["1000","1350.00"],["1","180.00"]]);
+ assert.ok(invoice.items.at(-1)[0].includes("D-18"));
+ assert.ok(priorityContent[path].faq[0][0].includes("$175"));
+ assert.ok(priorityContent[path].steps.every(step=>!priorityContent["/estimate/roofing/"].steps.includes(step)));
+ assert.ok(!JSON.stringify(priorityDocument(path,false)).includes("D-18"));
+});
+
+test("Painting estimate uses wall area after openings without multiplying by coat count",()=>{
+ const doc=priorityDocument("/estimate/painting/",true);
+ assert.equal(doc.items[1][1],String(2*(16+12)*8-21-27));
+ assert.deepEqual(doc.items.slice(1).map(r=>r[5]),["900.00","200.00","100.00"]);
+ assert.match(doc.rows.find(r=>r[0]==="Assumptions / exclusions")[1],/Ceiling/);
+});
+test("Lawn care invoice counts the postponed appointment once, with one approved pickup",()=>{
+ const doc=priorityDocument("/invoice/lawn-care/",true);
+ assert.deepEqual(doc.items.slice(1).map(r=>[r[1],r[5]]),[["4","180.00"],["1","35.00"]]);
+ assert.match(doc.rows.find(r=>r[0]==="Service period / frequency")[1],/2, 9, 18 and 23/);
+ assert.doesNotMatch(JSON.stringify(priorityDocument("/invoice/lawn-care/",false)),/pickup|November 16/);
+});
