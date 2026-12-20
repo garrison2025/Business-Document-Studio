@@ -13,6 +13,24 @@ export async function checkMovingHoursHelper(browser,base){
   const {listDocuments}=await import(new URL("./document-store.mjs",script).href);
   return (await listDocuments()).find(r=>r.id===id);
  },id);
+ const assertNoHorizontalOverflow=async()=>{
+  const state=await page.evaluate(()=>{
+   const width=innerWidth,documentWidth=document.documentElement.scrollWidth;
+   if(documentWidth<=width+1)return {width,documentWidth};
+   const round=n=>Math.round(n*10)/10;
+   const measure=e=>{
+    const r=e.getBoundingClientRect(),s=getComputedStyle(e),p=e.parentElement;
+    return {tag:e.tagName,left:round(r.left),right:round(r.right),client:e.clientWidth,scroll:e.scrollWidth,overflowX:s.overflowX,fontSize:s.fontSize,whiteSpace:s.whiteSpace,parentRight:p?round(p.getBoundingClientRect().right):null,parentClient:p?.clientWidth,parentScroll:p?.scrollWidth};
+   };
+   const selectors=["main","#indEditor","#indFields","#indMovingHoursHelper","#indMovingHoursHelper summary","#indMovingHoursHelper .fields","#indMovingWorkers","#indMovingElapsed","#indMovingApply","#indMovingStatus","#indItems","#indLines",".industry-line select[data-key=source]","#indPaper"];
+   const controls=selectors.map(selector=>[selector,[...document.querySelectorAll(selector)].slice(0,3).map(measure)]);
+   const overflowing=[...document.querySelectorAll("#main-content *")].filter(e=>{
+    const r=e.getBoundingClientRect();return r.width>0&&r.right>width+1;
+   }).slice(0,12).map(measure);
+   return {width,documentWidth,bodyWidth:document.body.scrollWidth,scale:visualViewport?.scale,fonts:document.fonts.status,controls,overflowing};
+  });
+  assert.ok(state.documentWidth<=state.width+1,"R37 moving editor overflow in "+browser.browserType().name()+": "+JSON.stringify(state));
+ };
  const openSaved=async id=>{
   await page.reload();await m("#indLibrary > summary").click();
   await m("#indSaved").locator("option",{hasText:"QA-R37-NATIVE"}).waitFor({state:"attached"});
@@ -42,7 +60,7 @@ export async function checkMovingHoursHelper(browser,base){
   await workers.fill("3");await elapsed.fill("1.25");assert.match(await note.textContent(),/3\.75 billable labor hours/);
   await workers.fill("2");await elapsed.fill("3");assert.match(await note.textContent(),/6 billable labor hours/);
   assert.equal(await total(),"Total: USD 235.00");assert.deepEqual(await record(id),old);
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await assertNoHorizontalOverflow();
   await apply.press("Enter");
   assert.match(await note.textContent(),/Applied 6 as Billable labor hours/);
   assert.equal(await apply.evaluate(e=>e===document.activeElement),true);
@@ -59,7 +77,7 @@ export async function checkMovingHoursHelper(browser,base){
   assert.equal(await panel.getAttribute("open"),null);assert.equal(await workers.inputValue(),"");assert.equal(await elapsed.inputValue(),"");
   assert.deepEqual(await record(id),next);
   await page.setViewportSize({width:390,height:844});
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await assertNoHorizontalOverflow();
   await page.goto(base+"/workspace/invoice/pest-control/");
   await m('#indFields [data-key="visits"]').waitFor();assert.equal(await panel.count(),0);
   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
