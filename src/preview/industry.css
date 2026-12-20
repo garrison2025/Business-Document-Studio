@@ -32,3 +32,6 @@
  #indEditor:has(#indMovingHoursHelper) .industry-line select[data-key="source"]:focus-visible{outline-offset:-3px}
  #indEditor:has(#indMovingHoursHelper) .industry-line > label:has(> select[data-key="source"]){grid-column:1/-1}
 }
+
+#indFields .commercial-hint{grid-column:1/-1;margin:4px 0 12px;line-height:1.5}
+.industry-line label[hidden]{display:none!important}

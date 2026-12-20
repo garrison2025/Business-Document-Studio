@@ -384,6 +384,38 @@ try{
   await p.keyboard.insertText("Additional QA text");
   assert.equal((await descriptions.first().inputValue()).includes("Additional QA text"),true,path+" keyboard can continue typing");
  }
+ // Commercial invoice details stay on the goods line, including leading zeros.
+ {
+  const isolate=await browser.newContext({viewport:{width:360,height:844},acceptDownloads:true});
+  const page=await isolate.newPage();
+  await page.goto(base+"/workspace/invoice/commercial-invoice/");
+  const rows=page.locator("#indLines .industry-line"),first=rows.first();
+  for(const [id,value] of [["indBusiness","QA Workshop"],["indCustomer","QA Importer"],["indNumber","QA-R75"]])await page.locator("#"+id).fill(value);
+  for(const [key,value] of [["goodsOrigin","Origin A"],["goodsHS","0012.34"],["quantity","10"],["price","20"]])await first.locator('[data-key="'+key+'"]').fill(value);
+  page.once("dialog",dialog=>dialog.dismiss());
+  await first.locator('[data-key="category"]').selectOption("freight");
+  assert.equal(await first.locator('[data-key="category"]').inputValue(),"goods");
+  await page.locator("#indAdd").click();
+  await rows.last().locator('[data-key="category"]').selectOption("freight");
+  assert.equal(await rows.last().locator('[data-key="goodsHS"]').isVisible(),false);
+  await rows.last().locator('[data-key="price"]').fill("25");
+  assert.match(await page.locator("#indPaper").innerText(),/Item 1 HS code: 0012\.34/);
+  assert.equal(await page.locator("#indPaper .op-total").innerText(),"Total: USD 225.00");
+  await page.locator("#indLibrary > summary").click();
+  await page.locator("#indSave").click();
+  await page.locator("#indLibraryStatus").getByText("Industry document saved.",{exact:true}).waitFor();
+  const id=await page.locator("#indSaved").inputValue();assert.ok(id);
+  await page.reload();await page.locator("#indLibrary > summary").click();
+  await page.locator("#indSaved").selectOption(id);page.once("dialog",dialog=>dialog.accept());
+  await page.locator("#indOpen").click();
+  await page.waitForFunction(()=>document.querySelector('#indLines [data-key="goodsHS"]').value==="0012.34");
+  assert.equal(await first.locator('[data-key="goodsOrigin"]').inputValue(),"Origin A");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("#indWord").click()]);
+  const word=await readFile(await file.path());
+  for(const text of ["0012.34","Origin A","225.00"])assert.ok(word.includes(text));
+  await isolate.close();
+ }
  // Keyboard users start the newly appended charge at Charge type, not past the row.
  await p.setViewportSize({width:320,height:800});
  await p.goto(base+"/workspace/estimate/pressure-washing/");

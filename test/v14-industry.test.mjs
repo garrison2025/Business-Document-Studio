@@ -58,3 +58,21 @@ test("V14 scope audit includes all 84 routes and rejects unapproved routes",()=>
  assert.throws(()=>approvedScope([...routes,{id:"P85",path:"/unapproved/"}]));
  assert.throws(()=>approvedScope(routes.map(r=>r.id==="P71"?{...r,path:"/renamed/"}:r)));
 });
+
+test("R75 mixed goods preserve text codes, item references and original amounts through backup and exports",async()=>{
+ const {structuredDocx,structuredXlsx}=await import("../src/preview/structured-export.mjs");
+ const d=input("commercial-invoice");
+ d.fields={...d.fields,origin:"",hs:""};
+ const [goods,freight]=d.lines;
+ d.lines=[{...goods,description:"First item",quantity:"6",goodsOrigin:"Origin A",goodsHS:"0012.34"},freight,{...goods,description:"Other item",quantity:"4",goodsOrigin:"Origin B",goodsHS:"000099"}];
+ const r=newIndustry(d,"mixed-shipment"),copy=parseDocumentBackup(makeDocumentBackup([r],[],day),day).documents[0];
+ assert.deepEqual(copy.industryInput,r.industryInput);
+ const out=industryRows(compileIndustry(copy.industryInput));
+ assert.deepEqual(out.totals.at(-1),["Total","USD 225.00"]);
+ assert.equal(out.items[3][0],"3. Other item");
+ assert.ok(!out.rows.some(row=>row[0].startsWith("Item 2 ")));
+ for(const bytes of [structuredDocx(out),structuredXlsx(out)]){
+  for(const value of ["Item 1 origin","Origin A","0012.34","Item 3 HS code","000099","Origin B","225.00"])assert.ok(Buffer.from(bytes).includes(value),value);
+ }
+ assert.throws(()=>newIndustry({...d,lines:[{...freight,goodsHS:"123"}]},"invalid"),/goods/);
+});

@@ -584,15 +584,15 @@
       "rows": [
         [
           "Number",
-          "EXAMPLE-COMMERCIAL-INVOICE-INVOICE"
+          "DEMO-CI-075"
         ],
         [
           "From",
-          "Example Commercial business"
+          "Fictional Stationery Workshop"
         ],
         [
           "To",
-          "Example customer"
+          "Example Museum Shop"
         ]
       ],
       "total": "USD 225.00"

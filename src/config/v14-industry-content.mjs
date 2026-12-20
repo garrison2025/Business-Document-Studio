@@ -39,14 +39,15 @@ export const v14IndustrySamples={
  invoice:"Record 2.5 approved hours at $160 and $30 documented cost: $430 before tax."
  },
  "/invoice/commercial-invoice/":{
+ exampleNumber:"DEMO-CI-075",exampleSeller:"Fictional Stationery Workshop",exampleBuyer:"Example Museum Shop",
  fields:{reference:"EXAMPLE-SHIPMENT-75",origin:"United States (fictional declaration)",hs:"USER-SUPPLIED-CODE",incoterms:"EXAMPLE agreed term and named place",packages:"2",netWeight:"10",grossWeight:"12",weightUnit:"kg"},
- scope:"Ten fictional goods on a commercial billing document; classifications and terms are supplied by the user. No customs filing or certification.",
- lines:[l("goods","Example goods – declared origin US; user-supplied classification","10","20"),l("freight","Agreed freight charge","1","25")],
- guide:"Match each product description, quantity, price, user-supplied classification and origin to the actual shipment records. Use distinct descriptions for goods with differing origins or classifications.",
+ scope:"Two cartons, each holding five clothbound sketchbooks. Freight is billed once for the whole shipment. This example is not a customs declaration.",
+ lines:[l("goods","A5 clothbound sketchbooks, 96 blank pages each","10","20"),l("freight","Agreed freight charge","1","25")],
+ guide:"Two cartons can contain ten billable units. Enter 2 as the package count and 10 as the goods quantity. Use the shipment fields for a shared origin and HS code, or the individual Goods rows when the contents differ.",
  rule:"List agreed goods and freight independently; record package count and net/gross weights with the same unit.",
  check:"This tool does not determine tariff classification, duty, customs compliance or the appropriate trade term. Unlike a proforma, this document describes actual billed goods; it is not an official shipping declaration.",
- question:"What if goods have different origins?",answer:"Use separate goods descriptions with the supplied origin and classification for each line. Verify all document requirements with the applicable shipping or customs process.",
- invoice:"Ten goods at $20 plus $25 freight yield $225 before tax; shipment references and declared details remain in the document."
+ question:"What if goods have different origins?",answer:"Leave the shared origin blank. Choose Goods for each product, then enter its origin and HS code on that line. The numbered details in your preview refer to the same item numbers in the table. Verify all document requirements with the applicable shipping or customs process.",
+ invoice:"Ten sketchbooks at $20 plus one $25 freight charge come to $225 before tax. The extra 2 kg of packaging explains the difference between 10 kg net and 12 kg gross."
  },
  "/invoice/veterinarian/":{
  fields:{pet:"EXAMPLE-PET-76",visitDate:"2026-11-30",visit:"EXAMPLE-VISIT",services:"Completed service and supplied products",reference:"EXAMPLE-ACCOUNT"},
