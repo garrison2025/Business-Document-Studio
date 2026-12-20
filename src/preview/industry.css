@@ -24,3 +24,11 @@
 @media print{
  #indPaper > table ~ p:has(~ .op-total){break-after:avoid-page;}
 }
+
+/* Fit moving-company native quantity-source options without expanding the page. */
+@media screen and (max-width:420px){
+ #indEditor:has(#indMovingHoursHelper) .industry-line > label:has(> select[data-key="source"]){min-width:0;overflow:hidden}
+ #indEditor:has(#indMovingHoursHelper) .industry-line select[data-key="source"]{width:100%;max-width:100%;text-overflow:ellipsis}
+ #indEditor:has(#indMovingHoursHelper) .industry-line select[data-key="source"]:focus-visible{outline-offset:-3px}
+ #indEditor:has(#indMovingHoursHelper) .industry-line > label:has(> select[data-key="source"]){grid-column:1/-1}
+}
