@@ -5,9 +5,15 @@ export function manualReceipt(input,asOf){
  const r=compileSettlement({...input,kind:"receipt",currency:"USD",notes:""},asOf);
  return {id:r.number,business:r.from,customer:r.to,paymentDate:r.date,receivedAmount:r.amount,method:r.method,reference:r.reference,purpose:r.purpose,currency:r.currency};
 }
+export function paymentLabel(value,currency){
+ // receiptFor already validated currency precision. Preserve the ledger string.
+ const [whole,fraction=""]=value.split(".");
+ const dp=currency==="JPY"?0:currency==="KWD"?3:2;
+ return BigInt(whole).toString()+(dp?"."+fraction.padEnd(dp,"0"):"");
+}
 export function trackedReceipt(record,id,asOf){
  const r=receiptFor(record,id,asOf);
- return {...r,asOf};
+ return {...r,asOf,receivedAmount:paymentLabel(r.receivedAmount,r.currency)};
 }
 export function receiptDocument(r,language="es-US"){
  if(!["en-US","es-US"].includes(language))throw Error("Unsupported receipt language");

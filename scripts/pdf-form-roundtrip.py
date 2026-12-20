@@ -131,3 +131,17 @@ for size in ("letter", "a4"):
             assert label not in pages[0] and label in pages[1], (file, label)
         assert "Save industry draft" not in all_text and "Download Word" not in all_text, file
 print("Industry invoice A4/Letter: 16 item rows and all original totals read back; the summary stays together on page 2.")
+
+# Browser output, including CSS print layout, is checked independently of the DOM.
+for paper, size in [("letter", (612, 792)), ("a4", (595, 842))]:
+    path = Path("artifacts/browser/invoice-es") / f"recibo-{paper}.pdf"
+    with fitz.open(path) as receipt:
+        assert len(receipt) == 1, (path, len(receipt))
+        page = receipt[0]
+        actual = (page.rect.width, page.rect.height)
+        assert all(abs(a-b)<2 for a,b in zip(actual,size)), (path,actual)
+        content = " ".join(page.get_text().split())
+        for field in ["RECIBO DE PAGO", "USD 125.00", "María", "2026-12-19", "R-214"]:
+            assert field in content, (path,field,content)
+        assert "Guardar Word" not in content and "Preparar recibo" not in content, path
+print("R83: both browser-printed receipt sizes, accented payer, original amount and date verified.")

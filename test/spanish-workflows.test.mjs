@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {catalogContent,catalogFiles,catalogPath} from "../src/public/catalog-es.mjs";
-import {manualReceipt,trackedReceipt,receiptDocument} from "../src/core/receipt-es.mjs";
+import {paymentLabel,manualReceipt,trackedReceipt,receiptDocument} from "../src/core/receipt-es.mjs";
 import {createTrackedInvoice,addTrackedEvent} from "../src/core/tracker.mjs";
 import {structuredDocx} from "../src/preview/structured-export.mjs";
 test("R82 independent preview amounts and all 16 linked files match",()=>{
@@ -23,7 +23,7 @@ test("R83 rejects unconfirmed, future, imprecise or zero manual payments",()=>{
 });
 test("R83 repeated receipt copies preserve the original event and separate its refund",()=>{
  const r=createTrackedInvoice({kind:"invoice",confirmed:true,number:"R-214",business:"Taller",customer:"María",currency:"USD",total:"400.00",issueDate:day,dueDate:day},"inv",day);
- const payment=addTrackedEvent(r,{kind:"payment",id:"paid",date:day,amount:"125.00",confirmed:true},day);
+ const payment=addTrackedEvent(r,{kind:"payment",id:"paid",date:day,amount:"125",confirmed:true},day);
  const refunded=addTrackedEvent(payment,{kind:"refund",id:"back",reversesId:"paid",date:day,amount:"25.00",confirmed:true},day);
  const before=structuredClone(refunded);
  for(const lang of ["es-US","en-US","es-US"]){
@@ -32,4 +32,11 @@ test("R83 repeated receipt copies preserve the original event and separate its r
   assert.ok(doc.rows.some(([,v])=>v==="María"));assert.deepEqual(refunded,before);
  }
  assert.throws(()=>trackedReceipt(refunded,"back",day));
+});
+
+test("Receipt currency scales preserve exact fractional digits without float conversion",()=>{
+ assert.equal(paymentLabel("125","USD"),"125.00");
+ assert.equal(paymentLabel("00125.1","USD"),"125.10");
+ assert.equal(paymentLabel("125","JPY"),"125");
+ assert.equal(paymentLabel("125.01","KWD"),"125.010");
 });

@@ -5,4 +5,4 @@
 #receipt{background:white;padding:16px;color:#222}#receipt dt{margin-top:12px;font-size:.9rem}#receipt dd{font-weight:600;margin:0;border-bottom:1px solid #ddd;padding:4px 0}
 @media(max-width:760px){.recibo{grid-template-columns:minmax(0,1fr)}}
 @page reciboCarta{size:letter;margin:15mm}@page reciboA4{size:A4;margin:15mm}
-@media print{body:has(#receipt){page:reciboCarta}body:has(#receipt[data-size=a4]){page:reciboA4}body:has(#receipt) header,.controls,.skip-link,footer{display:none!important}.recibo,.recibo .panel,#receipt{display:block!important;border:0!important;padding:0!important;margin:0!important;box-shadow:none!important;overflow:visible!important}#receipt div{break-inside:avoid}#receipt:empty{display:none!important}}
+@media print{html:has(#receipt){page:reciboCarta}html:has(#receipt[data-size=a4]){page:reciboA4}body:has(#receipt) header,.controls,.skip-link,footer{display:none!important}.recibo,.recibo .panel,#receipt{display:block!important;border:0!important;padding:0!important;margin:0!important;box-shadow:none!important;overflow:visible!important}#receipt div{break-inside:avoid}#receipt:empty{display:none!important}}

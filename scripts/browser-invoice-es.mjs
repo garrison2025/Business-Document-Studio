@@ -60,13 +60,18 @@ try{
     const href=await links.first().getAttribute("href");
     assert.ok(href.startsWith(prefix+catalog+sector)&&href.endsWith("."+format));
     assert.deepEqual(await readFile(root+href),await readFile(root+href.slice(prefix.length)));
+    if(!prefix&&sector==="limpieza"){
+     const [example]=await Promise.all([p.waitForEvent("download"),links.first().click()]);
+     assert.equal(await example.failure(),null);
+     assert.deepEqual(await readFile(await example.path()),await readFile(root+href));
+    }
    }
   }
  }
  const stored=await p.evaluate(async()=>{
   const {saveIssued,recordEvent}=await import("/workspace/tracker-store.mjs");
   const day="2026-12-19",record=await saveIssued({kind:"invoice",number:"R-214",business:"Taller",customer:"María",currency:"USD",total:"400.00",confirmed:true,issueDate:day,dueDate:day},day);
-  return recordEvent(record.id,record.revision,{kind:"payment",confirmed:true,date:day,amount:"125.00",method:"Transferencia"},day);
+  return recordEvent(record.id,record.revision,{kind:"payment",confirmed:true,date:day,amount:"125",method:"Transferencia"},day);
  });
  await p.goto(origin+"/workspace/es/generador-de-recibos/");
  await p.locator("#source").selectOption("1");

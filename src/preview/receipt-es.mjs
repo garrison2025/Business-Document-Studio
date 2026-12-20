@@ -1,4 +1,4 @@
-import {manualReceipt,trackedReceipt,receiptDocument} from "./core/receipt-es.mjs";
+import {paymentLabel,manualReceipt,trackedReceipt,receiptDocument} from "./core/receipt-es.mjs";
 import {allInvoices} from "./tracker-store.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 const $=id=>document.getElementById(id),form=$("payment"),source=$("source"),paper=$("receipt");
@@ -33,7 +33,8 @@ async function refresh(){
   current=trackedReceipt(record,payment,today());render();$("status").textContent="Pago confirmado. Esta copia no modifica el historial.";
  }catch{if(version===id)$("status").textContent="No se encontró el pago confirmado. Actualice la página."}
 }
-source.onchange=refresh;
+source.onchange=()=>{$("confirmed").checked=false;refresh()};
+window.addEventListener("pageshow",e=>{if(e.persisted)refresh()});
 async function output(print){
  if(source.value)await refresh();
  if(!current)return;
@@ -45,7 +46,7 @@ try{
  for(const inv of await allInvoices())for(const e of inv.events){
   if(e.kind!=="payment"||!e.confirmed)continue;
   const key=String(ids.size+1);ids.set(key,[inv.id,e.id]);
-  source.add(new Option([inv.number,inv.customer,e.date,inv.currency+" "+e.amount,e.reference||e.id].join(" · "),key));
+  source.add(new Option([inv.number,inv.customer,e.date,inv.currency+" "+paymentLabel(e.amount,inv.currency),e.reference,e.id].filter(Boolean).join(" · "),key));
  }
  $("trackerInfo").textContent=ids.size?"Los pagos guardados se consultan sin modificarlos.":"No hay pagos confirmados en este navegador.";
 }catch{$("trackerInfo").textContent="No se pudo consultar el historial local. Puede completar el recibo a mano."}
