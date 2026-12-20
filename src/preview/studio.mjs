@@ -10,7 +10,7 @@ import {open as openWorkspace} from "./tracker-store.mjs";
 import {workRows,workProjection} from "./core/work-workflow.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 import {changeWork} from "./document-store.mjs";
-import {quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
+import {reconfirmQuote,quoteLocked,quoteState,quoteTargets} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {assertDocumentBackupSize,parseDocumentBackup} from "./core/document-backup.mjs";
 import {createManualSaveGuard,tx as workspaceTx,listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,readWorkspaceTheme,saveWorkspaceTheme,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
@@ -318,7 +318,10 @@ $("saveDocument").onclick=()=>documentAction(async()=>{
 $("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."+proposedNoteWarning()))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
 $("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."+proposedNoteWarning()))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});docMessage("New unsaved document.")};
 $("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");const copiesIssuedInvoice=activeDocument.kind==="invoice"&&(activeDocument.status==="issued"||Boolean(activeDocument.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance."+($("suggestedNote")&&proposalSource&&$("suggestedNote").value!==proposalSource.document.notes?" Any proposed note will be left out. Download it before switching.":""):"Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent copy created. Assign a new number.")});
-$("convertDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const kind=$("convertTarget").value;if(!confirm("Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded."))return;const r=await deriveDocument(activeDocument,kind,today());await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")});
+$("convertDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const kind=$("convertTarget").value;if(!confirm("Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded."))return;
+ const asOf=today(),confirmation=reconfirmQuote(activeDocument,asOf,message=>confirm(message));
+ if(confirmation===false)return;
+ const r=await deriveDocument(activeDocument,kind,asOf,confirmation);await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")});
 $("deleteDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||!confirm("Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")});
 
 function showNoteFeedback(text){
@@ -507,7 +510,9 @@ const workEvidence=()=>({date:$("workDate").value,by:$("workBy").value,reference
 function workAction(action,input){return documentAction(async()=>{
  if(!activeDocument||docDirty())throw Error("Reopen the saved quote first.");
  if(!confirm(action==="invoice"?"Create a linked invoice draft from completed work? No invoice is issued and no payment is recorded.":"Confirm that the work or change described has actually been authorized or completed?"))return;
- const n=await changeWork(activeDocument,action,input,today());openDocument(n.invoice||n.quote);await refreshDocuments();
+ const asOf=today(),confirmation=action==="start"?reconfirmQuote(activeDocument,asOf,message=>confirm(message)):null;
+ if(confirmation===false)return;
+ const n=await changeWork(activeDocument,action,input,asOf,confirmation);openDocument(n.invoice||n.quote);await refreshDocuments();
  docMessage(action==="start"?"Work order created.":action==="change"?"Approved change order recorded.":action==="complete"?"Work completion recorded.":"Work-linked invoice draft created.");
 })}
 $("workStart").onclick=()=>workAction("start",{number:$("workNumber").value,scope:$("workScope").value,assignee:$("workAssignee").value,confirmation:workEvidence()});

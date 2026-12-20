@@ -65,11 +65,11 @@ function industryTargets(path){
  const source=industryRoutes.find(r=>r.path===path);if(!source)return [];
  return industryRoutes.filter(r=>r.industry===source.industry&&conversionTargets(source.kind).includes(r.kind));
 }
-function deriveIndustry(old,target,id,date){
+function deriveIndustry(old,target,id,date,confirmation){
  if(!old?.industryInput)throw Error("Not an industry document");
  const d=old.industryInput;
  if(target==="copy")return newIndustry({...d,number:"",date,target:dueDate({date,net_days:30})},id);
- assertQuoteConversion(old,date);const route=industryTargets(d.path).find(r=>r.path===target);
+ assertQuoteConversion(old,date,confirmation);const route=industryTargets(d.path).find(r=>r.path===target);
  if(!route||!old.document.number.trim())throw Error("Choose an available conversion and save a source document number.");
  const n=newIndustry({...d,path:route.path,number:"",date,target:dueDate({date,net_days:30})},id);
  return {...n,rootId:old.rootId,workflowKey:JSON.stringify([old.rootId,n.kind]),sourceDocumentId:old.id,sourceRevision:old.revision};

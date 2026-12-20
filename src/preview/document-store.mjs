@@ -45,10 +45,10 @@ function saveDocument(input,active=null){return tx(["documents"],"readwrite",(t,
  if(!active){const r=newDocument(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
  q(s.get(active.id),old=>{if(old?.industryInput)throw Error("Use industry workspace.");const r=reviseDocument(old,active.revision,input);q(s.put(r),()=>done(r))});
 })}
-function deriveDocument(active,target,date){return tx(["documents"],"readwrite",(t,q,done)=>{
+function deriveDocument(active,target,date,confirmation){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date);q(s.add(r),()=>done(r))};
+  if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date,confirmation);q(s.add(r),()=>done(r))};
   if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");add()});else add();
  });
 })}
@@ -161,10 +161,10 @@ function saveIndustry(input,active=null){return tx(["documents"],"readwrite",(t,
  if(!active){const r=newIndustry(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
  q(s.get(active.id),old=>{const r=reviseIndustry(old,active.revision,input);if(r.priorProgressId){q(s.get(r.priorProgressId),prior=>{checkProgressContinuation(prior,r);q(s.put(r),()=>done(r))});return}q(s.put(r),()=>done(r))});
 })}
-function deriveIndustryDocument(active,target,date){return tx(["documents"],"readwrite",(t,q,done)=>{
+function deriveIndustryDocument(active,target,date,confirmation){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  const r=deriveIndustry(old,target,crypto.randomUUID(),date);q(s.add(r),()=>done(r));
+  const r=deriveIndustry(old,target,crypto.randomUUID(),date,confirmation);q(s.add(r),()=>done(r));
  });
 })}
 function issueIndustry(active,input,asOf){const x=canonicalIndustry(input);return issueDocument(active,x.projection,asOf,x.input)}
@@ -187,7 +187,7 @@ function changeQuoteState(active,next,details,asOf){
 }
 export {changeQuoteState};
 
-function changeWork(active,action,input,asOf){
+function changeWork(active,action,input,asOf,confirmation){
  return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
   const s=t.objectStore("documents"),index=s.index("workflowKey");
   q(s.get(active.id),old=>{
@@ -202,7 +202,7 @@ function changeWork(active,action,input,asOf){
       const n=convertWork(old,expected,crypto.randomUUID(),asOf),result={...old,workOrder:n.workOrder};
       q(s.add(n.invoice),()=>q(s.put(result),()=>done({quote:result,invoice:n.invoice})));
      }else{
-      const w=action==="start"?startWorkOrder(old,input,crypto.randomUUID(),asOf):updateWork(old,expected,action,input,crypto.randomUUID(),asOf);
+      const w=action==="start"?startWorkOrder(old,input,crypto.randomUUID(),asOf,confirmation):updateWork(old,expected,action,input,crypto.randomUUID(),asOf);
       const result={...old,workOrder:w};q(s.put(result),()=>done({quote:result}));
      }
     });

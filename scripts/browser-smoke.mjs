@@ -1,3 +1,4 @@
+import {checkExpiredQuote} from "./check-expired-quote.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -19,6 +20,7 @@ async function chooseWorkspaceBackup(page,file){
 let browser;
 try{
  browser=await chromium.launch({headless:true});
+ await checkExpiredQuote(browser,base);
  const ctx=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
  const page=await ctx.newPage(), errors=[], outside=[];
  page.on("pageerror",e=>errors.push(String(e)));

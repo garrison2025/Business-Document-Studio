@@ -1,3 +1,4 @@
+import {assertQuoteConversion} from "./quote-lifecycle.mjs";
 import {detailRows} from "./document-details.mjs";
 import {cleanDocument,calculate,newDocument} from "./documents.mjs";
 import {dueDate} from "./calculations.mjs";
@@ -34,8 +35,8 @@ function validateWorkOrder(q,raw,asOf){
  if(w.revision!==w.changes.length+(w.status==="open"?0:w.status==="completed"?1:2))throw Error("Invalid work revision");
  workProjection(q,w);return w;
 }
-function startWorkOrder(q,input,newId,asOf){
- sourceOK(q);if(q.workOrder)throw Error("Work order already exists");
+function startWorkOrder(q,input,newId,asOf,confirmation){
+ sourceOK(q);assertQuoteConversion(q,asOf,confirmation);if(q.workOrder)throw Error("Work order already exists");
  return validateWorkOrder(q,{id:newId,sourceQuoteId:q.id,sourceRevision:q.revision,number:input.number,scope:input.scope,assignee:input.assignee,started:input.confirmation,changes:[],status:"open",revision:0},asOf);
 }
 function updateWork(q,expected,action,input,newId,asOf){

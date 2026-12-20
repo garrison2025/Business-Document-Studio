@@ -67,7 +67,7 @@ function restoreDocumentRevision(record,revision,oldRevision){
  return nextRevision(record,old.document);
 }
 function conversionTargets(kind){return kind==="estimate"?["quote","invoice"]:kind==="quote"?["invoice"]:[]}
-function convertDocument(source,target,newId,date){if(!source||!conversionTargets(source.kind).includes(target))throw Error("Unsupported document conversion");assertQuoteConversion(source,date);if(source.workOrder)throw Error("Convert the completed work order instead.");const d=complete(cleanDocument(source.document));const next=newDocument({...d,kind:target,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId);return {...next,rootId:id(source.rootId),workflowKey:key(source.rootId,target),sourceDocumentId:id(source.id),sourceRevision:source.revision}}
+function convertDocument(source,target,newId,date,confirmation){if(!source||!conversionTargets(source.kind).includes(target))throw Error("Unsupported document conversion");assertQuoteConversion(source,date,confirmation);if(source.workOrder)throw Error("Convert the completed work order instead.");const d=complete(cleanDocument(source.document));const next=newDocument({...d,kind:target,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId);return {...next,rootId:id(source.rootId),workflowKey:key(source.rootId,target),sourceDocumentId:id(source.id),sourceRevision:source.revision}}
 function duplicateDocument(source,newId,date){const d=cleanDocument(source.document);return newDocument({...d,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId)}
 function prepareIssue(record,revision,input){
  if(!record||record.revision!==revision||record.status!=="draft"||record.kind!=="invoice")throw Error("Reopen the current invoice draft before issuing.");

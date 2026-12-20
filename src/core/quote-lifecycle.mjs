@@ -25,7 +25,18 @@ function transitionQuote(record,revision,next,details,asOf){
  const result={...record,revision:record.revision+1,quoteLifecycle:{state:next,issuedRevision:record.quoteLifecycle?.issuedRevision||record.revision+1,events:[...(record.quoteLifecycle?.events||[]),event]}};
  result.quoteLifecycle=validateQuoteLifecycle(result,asOf);return result;
 }
-function assertQuoteConversion(record,asOf){
+function expiredVersion(record,asOf){
+ if(record?.kind!=="quote"||date(asOf)<=record.document.dueDate)return null;
+ return JSON.stringify([record.id,record.revision,record.document.dueDate,asOf]);
+}
+export function reconfirmQuote(record,asOf,ask){
+ const version=expiredVersion(record,asOf);
+ if(!version)return null;
+ return ask("Quote "+record.document.number+" (revision "+record.revision+") expired on "+record.document.dueDate+". Has the customer reconfirmed the price and scope of this version? Cancel if the terms changed.")?version:false;
+}
+function assertQuoteConversion(record,asOf,confirmation){
  if(record?.kind==="quote"&&record.quoteLifecycle&&record.quoteLifecycle.state!=="accepted")throw Error("Only an explicitly accepted issued quote may be converted. Draft quotes remain drafts.");
+ const version=expiredVersion(record,asOf);
+ if(version&&confirmation!==version)throw Error("Reconfirm the expired quote version before continuing.");
 }
 export {quoteLocked,quoteState,quoteTargets,validateQuoteLifecycle,transitionQuote,assertQuoteConversion};
