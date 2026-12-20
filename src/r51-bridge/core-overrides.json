@@ -1,0 +1,86 @@
+{
+  "document-backup.mjs": {
+    "legacySha256": "cca6daa7819dca6f795e446802c427ffa6ba7b734a1d1045934a9cabe2aea5d4",
+    "readerSha256": "ec69f49633f918ad09e6fabf9f3c91e9b846bcbb4b409b6664cd9160e692d858",
+    "patches": [
+      [
+        "import {cleanDocument,calculate,conversionTargets,cleanHistory} from \"./documents.mjs\";\nimport {parseBackup,mergeBackup} from \"./backup.mjs\";\n",
+        "import {cleanDocument,calculate,conversionTargets,cleanHistory} from \"./documents.mjs\";\nimport {isCleaningLinkedQuote} from \"./industry-config.mjs\";\nimport {parseBackup,mergeBackup} from \"./backup.mjs\";\n"
+      ],
+      [
+        "const DOCUMENT_BACKUP_MAX_BYTES=12*1024*1024,MAX_RECORDS=5000;\nfunction assertDocumentBackupSize(bytes){\n",
+        "const DOCUMENT_BACKUP_MAX_BYTES=12*1024*1024,MAX_RECORDS=5000;\nconst CLEANING_QUOTE_BACKUP_VERSION=5;\nfunction assertDocumentBackupSize(bytes){\n"
+      ],
+      [
+        "function rev(v){if(!Number.isSafeInteger(v)||v<0||v>=Number.MAX_SAFE_INTEGER)throw Error(\"Invalid document revision\");return v}\nfunction canonical(v,asOf){\n",
+        "function rev(v){if(!Number.isSafeInteger(v)||v<0||v>=Number.MAX_SAFE_INTEGER)throw Error(\"Invalid document revision\");return v}\nfunction requiresCleaningQuoteBackup(v){return isCleaningLinkedQuote(v?.industryInput);}\nfunction canonical(v,asOf){\n"
+      ],
+      [
+        "  if(!root||root.sourceDocumentId!==null)throw Error(\"Missing workflow root\");\n  if(r.sourceDocumentId!==null){const source=byId.get(r.sourceDocumentId);if(!source||source.rootId!==r.rootId||source.revision<r.sourceRevision||!conversionTargets(source.kind).includes(r.kind))throw Error(\"Invalid conversion source or revision\");if(!!source.industryInput!==!!r.industryInput||r.industryInput&&!industryTargets(source.industryInput.path).some(t=>t.path===r.industryInput.path))throw Error(\"Invalid industry conversion source\")}\n",
+        "  if(!root||root.sourceDocumentId!==null)throw Error(\"Missing workflow root\");\n  if(requiresCleaningQuoteBackup(r)&&r.sourceDocumentId===null)throw Error(\"A cleaning quote must link to a saved cleaning estimate.\");\n  if(r.sourceDocumentId!==null){const source=byId.get(r.sourceDocumentId);if(!source||source.rootId!==r.rootId||source.revision<r.sourceRevision||!conversionTargets(source.kind).includes(r.kind))throw Error(\"Invalid conversion source or revision\");if(!!source.industryInput!==!!r.industryInput||r.industryInput&&!industryTargets(source.industryInput.path).some(t=>t.path===r.industryInput.path))throw Error(\"Invalid industry conversion source\")}\n"
+      ],
+      [
+        " const data=obj(JSON.parse(raw));\n if(![1,2,3,4].includes(data.schemaVersion)||data.type!==\"bds-document-library\"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error(\"Unsupported document backup format or record count\");\n rejectBackupAttachments(data);\n const documents=data.documents.map(v=>canonical(v,asOf)),invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf);\n",
+        " const data=obj(JSON.parse(raw));\n if(![1,2,3,4,CLEANING_QUOTE_BACKUP_VERSION].includes(data.schemaVersion)||data.type!==\"bds-document-library\"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error(\"Unsupported document backup format or record count\");\n rejectBackupAttachments(data);\n const hasCleaningQuote=data.documents.some(requiresCleaningQuoteBackup);\n if(data.schemaVersion===CLEANING_QUOTE_BACKUP_VERSION&&!hasCleaningQuote)throw Error(\"Unsupported document backup format or record count\");\n if(data.schemaVersion<CLEANING_QUOTE_BACKUP_VERSION&&hasCleaningQuote)throw Error(\"Linked cleaning quotes require the newer backup format. No saved data changed.\");\n const documents=data.documents.map(v=>canonical(v,asOf)),invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf);\n"
+      ],
+      [
+        " const extra=data.schemaVersion>=3?workspaceData(data.library,data.quickDraft):{library:[],quickDraft:null};\n if(data.schemaVersion===4)extra.settings=workspaceSettings(data.settings);\n return {documents,invoices,operations,detached:validateGraph(documents,invoices),...extra};\n",
+        " const extra=data.schemaVersion>=3?workspaceData(data.library,data.quickDraft):{library:[],quickDraft:null};\n if(data.schemaVersion===4||data.schemaVersion>=5&&data.settings!==undefined)extra.settings=workspaceSettings(data.settings);\n return {documents,invoices,operations,detached:validateGraph(documents,invoices),...extra};\n"
+      ],
+      [
+        " if(workspace?.settings!==undefined)extra.settings=workspaceSettings(workspace.settings);\n const raw=JSON.stringify({type:\"bds-document-library\",schemaVersion:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra});\n parseDocumentBackup(raw,asOf);return raw;\n",
+        " if(workspace?.settings!==undefined)extra.settings=workspaceSettings(workspace.settings);\n const hasCleaningQuote=documents.some(requiresCleaningQuoteBackup);\n if(hasCleaningQuote&&workspace===null)throw Error(\"Export the full workspace to back up a linked cleaning quote.\");\n const raw=JSON.stringify({type:\"bds-document-library\",schemaVersion:hasCleaningQuote?CLEANING_QUOTE_BACKUP_VERSION:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra});\n parseDocumentBackup(raw,asOf);return raw;\n"
+      ]
+    ]
+  },
+  "industry-config.mjs": {
+    "legacySha256": "5dd823f0f4e24384b7c3b494d3ebbc91045ce47f645163acf140e6cdc63e014e",
+    "readerSha256": "ca3f7ae5ccb6f0aebabee03db8802579addade1081b4ba4c2c1d4d13ea98dc67",
+    "patches": [
+      [
+        "];\n",
+        "];\n\n// This descriptor is an internal document type, not a public or workspace URL.\n// It is intentionally absent from industryRoutes (the deployment/SEO inventory).\nexport const cleaningLinkedQuotePath=\"/quote/cleaning/\";\nexport const cleaningEstimatePath=\"/estimate/cleaning/\";\nconst cleaningLinkedQuote=Object.freeze({path:cleaningLinkedQuotePath,kind:\"quote\",industry:\"cleaning\"});\nexport function industryDocumentRoute(path){\n return path===cleaningLinkedQuotePath?cleaningLinkedQuote:industryRoutes.find(r=>r.path===path);\n}\nexport function isCleaningLinkedQuote(input){return input?.path===cleaningLinkedQuotePath;}\n"
+      ]
+    ]
+  },
+  "industry-workflow.mjs": {
+    "legacySha256": "60145b3bc73403937d1571d24f192229a729a817233240295a1b0c41db90f724",
+    "readerSha256": "adfa0182a2b83443adb3a1b9ea0f827540622f3afad143855265fcb1839c891a",
+    "patches": [
+      [
+        "import {compileIndustry} from \"./industry.mjs\";\nimport {profiles,industryRoutes} from \"./industry-config.mjs\";\nimport {newDocument,cleanDocument,calculate,conversionTargets} from \"./documents.mjs\";\n",
+        "import {compileIndustry} from \"./industry.mjs\";\nimport {profiles,industryRoutes,industryDocumentRoute,cleaningEstimatePath,cleaningLinkedQuotePath,isCleaningLinkedQuote} from \"./industry-config.mjs\";\nimport {newDocument,cleanDocument,calculate,conversionTargets} from \"./documents.mjs\";\n"
+      ],
+      [
+        " if(!input||![\"items\",\"progress\"].includes(input.mode)||typeof input.inclusive!==\"boolean\")throw Error(\"Invalid industry draft\");\n const route=industryRoutes.find(r=>r.path===input.path);if(!route)throw Error(\"Invalid industry route\");\n const p=profiles[route.industry],d={path:route.path,mode:input.mode,inclusive:input.inclusive};\n",
+        " if(!input||![\"items\",\"progress\"].includes(input.mode)||typeof input.inclusive!==\"boolean\")throw Error(\"Invalid industry draft\");\n const route=industryDocumentRoute(input.path);if(!route)throw Error(\"Invalid industry route\");\n const p=profiles[route.industry],d={path:route.path,mode:input.mode,inclusive:input.inclusive};\n"
+      ],
+      [
+        "}\nfunction newIndustry(input,id){const x=canonicalIndustry(input);return {...newDocument(x.projection,id),industryInput:x.input}}\nconst historyLimit=10,historyBytes=256000;\n",
+        "}\nfunction createIndustryRecord(input,id){const x=canonicalIndustry(input);return {...newDocument(x.projection,id),industryInput:x.input}}\nfunction newIndustry(input,id){\n if(isCleaningLinkedQuote(input))throw Error(\"Start a cleaning quote from its saved cleaning estimate.\");\n return createIndustryRecord(input,id);\n}\nconst historyLimit=10,historyBytes=256000;\n"
+      ],
+      [
+        "function industryTargets(path){\n const source=industryRoutes.find(r=>r.path===path);if(!source)return [];\n return industryRoutes.filter(r=>r.industry===source.industry&&conversionTargets(source.kind).includes(r.kind));\n}\n",
+        "function industryTargets(path){\n const source=industryDocumentRoute(path);\n if(!source||path===cleaningLinkedQuotePath)return [];\n const targets=industryRoutes.filter(r=>r.industry===source.industry&&conversionTargets(source.kind).includes(r.kind));\n if(path===cleaningEstimatePath)targets.push(industryDocumentRoute(cleaningLinkedQuotePath));\n return targets;\n}\n"
+      ],
+      [
+        " if(!route||!old.document.number.trim())throw Error(\"Choose an available conversion and save a source document number.\");\n const n=newIndustry({...d,path:route.path,number:\"\",date,target:dueDate({date,net_days:30})},id);\n return {...n,rootId:old.rootId,workflowKey:JSON.stringify([old.rootId,n.kind]),sourceDocumentId:old.id,sourceRevision:old.revision};\n",
+        " if(!route||!old.document.number.trim())throw Error(\"Choose an available conversion and save a source document number.\");\n const n=createIndustryRecord({...d,path:route.path,number:\"\",date,target:dueDate({date,net_days:30})},id);\n return {...n,rootId:old.rootId,workflowKey:JSON.stringify([old.rootId,n.kind]),sourceDocumentId:old.id,sourceRevision:old.revision};\n"
+      ]
+    ]
+  },
+  "industry.mjs": {
+    "legacySha256": "f7285b630580ad16336f04eef2d3933e9231afb15687813b86e3b12159ebe421",
+    "readerSha256": "f082b6383f5e6e055fbc0b68ed13a6e6e6fc8e2b21973ed4f3821c602e5c671c",
+    "patches": [
+      [
+        "import {invoice,progress,dueDate} from \"./calculations.mjs\";\nimport {profiles,industryRoutes} from \"./industry-config.mjs\";\nconst currencyDP={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};\n",
+        "import {invoice,progress,dueDate} from \"./calculations.mjs\";\nimport {profiles,industryDocumentRoute} from \"./industry-config.mjs\";\nconst currencyDP={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};\n"
+      ],
+      [
+        "function compileIndustry(d){\n const route=industryRoutes.find(r=>r.path===d.path);if(!route)throw Error(\"Unsupported industry tool\");\n const profile=profiles[route.industry],kind=route.kind;\n",
+        "function compileIndustry(d){\n const route=industryDocumentRoute(d.path);if(!route)throw Error(\"Unsupported industry tool\");\n const profile=profiles[route.industry],kind=route.kind;\n"
+      ]
+    ]
+  }
+}

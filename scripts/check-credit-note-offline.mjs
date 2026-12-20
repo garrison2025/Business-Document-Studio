@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {waitForBridgeEditor} from "./check-bridge-editor-ready.mjs";
 import {readFile} from "node:fs/promises";
 import {inflateRawSync} from "node:zlib";
 
@@ -35,6 +36,8 @@ export async function checkCreditNoteOffline(browser,base){
    const response=await page.goto(base+"/workspace/credit-note/");
    assert.equal(response?.status(),200);
    assert.match((response?.headers()||{})["x-robots-tag"],/noindex.*nofollow/);
+   const bridge=await waitForBridgeEditor(page),actionableRequests=requests.length;
+   if(bridge){await context.setOffline(true);assert.equal(await page.evaluate(()=>navigator.onLine),false);}
    assert.equal(await page.locator("#stKind").inputValue(),"credit");
    for(const [id,val] of [["stNumber",heading],["stFrom","Fictional Business"],["stTo","Fictional Customer"],["stReference","FICTIVE-INV-OFFLINE"],["stOriginalTotal","300"],["stPriorCredit","201"],["stAmount","100"],["stReason","Fictional returned item"]])
     await page.locator("#"+id).fill(val);
@@ -49,7 +52,7 @@ export async function checkCreditNoteOffline(browser,base){
    assert.deepEqual(await Promise.all(exports.map(el=>el.isEnabled())),[true,true,true]);
    assert.ok(requests.every(r=>r.url.startsWith(base+"/")&&r.method==="GET"));
    const before=requests.length;
-   await context.setOffline(true);
+   if(!bridge)await context.setOffline(true);
    assert.equal(await page.evaluate(()=>navigator.onLine),false);
    const [download]=await Promise.all([page.waitForEvent("download",{timeout:10000}),page.locator(selector).click()]);
    assert.equal(await download.failure(),null);
@@ -69,6 +72,7 @@ export async function checkCreditNoteOffline(browser,base){
    assert.ok(parsed.values.some(value=>value.includes("Not a payment receipt or proof that a refund was made")));
    assert.ok(!parsed.values.some(value=>value.includes("Amount received")));
    assert.equal(requests.length,before,"First offline "+ext+" attempted a request");
+   if(bridge)assert.equal(requests.length,actionableRequests,"First actionable A editor, inputs and first "+ext+" export attempted a request");
    assert.deepEqual(errors,[]);
    reports.push({format:ext,bytes:bytes.length,offline:true,firstExport:true,networkRequestsAfterOffline:0,expectedAmounts:true,nonPaymentDisclaimer:true,overCreditRejected:true});
   }finally{await context.close()}

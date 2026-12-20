@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {waitForBridgeEditor} from "./check-bridge-editor-ready.mjs";
 
 export async function checkOperationTypeSwitch(browser,base){
  const context=await browser.newContext({viewport:{width:360,height:720}}),page=await context.newPage(),errors=[],outside=[],dialogs=[];
@@ -20,6 +21,7 @@ export async function checkOperationTypeSwitch(browser,base){
   const response=await page.goto(base+"/workspace/purchase-order/");
   assert.equal(response.status(),200);
   assert.match(response.headers()["x-robots-tag"],/noindex/);
+  await waitForBridgeEditor(page);
   assert.equal(await kind.inputValue(),"purchase");
   assert.deepEqual(await fields(),purchase);
   await swap("delivery");assert.deepEqual(await fields(),delivery);

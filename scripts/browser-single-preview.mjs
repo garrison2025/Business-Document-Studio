@@ -26,6 +26,13 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const base="http://127.0.0.1:"+server.address().port;
+async function gotoReady(page,url){
+ const response=await page.goto(url);
+ // Private actions/assertions refer to the actual pre-existing editor, not the inert shell.
+ if(response?.ok()&&new URL(url).pathname.startsWith("/workspace/")&&await page.locator('script[src="/workspace/r51-bridge-start.mjs"]').count())
+  await page.locator('html[data-r51-bridge-mode="legacy"] main:not([hidden]):not([inert])').waitFor({state:"visible"});
+ return response;
+}
 let browser;
 try{
  browser=await chromium.launch(process.env.BDS_CHROMIUM_PATH?{executablePath:process.env.BDS_CHROMIUM_PATH}:{});
@@ -51,7 +58,7 @@ try{
   return colors.length;
  }
  let samplesChecked=0,placeholdersChecked=0;
- await p.goto(base+"/");
+ await gotoReady(p,base+"/");
  await mkdir("artifacts/browser",{recursive:true});
  for(const width of [320,390,768,1440,2048]){
   await p.setViewportSize({width,height:900});
@@ -80,12 +87,12 @@ try{
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
  for(const path of ["/about/","/privacy/","/terms/","/help/","/contact/"]){
-  const response=await p.goto(base+path);assert.equal(response.status(),200);
+  const response=await gotoReady(p,base+path);assert.equal(response.status(),200);
   assert.match(response.headers()["x-robots-tag"],/noindex/);
   assert.equal(await p.locator("main h1").count(),1);
   assert.equal(await p.getByRole("navigation",{name:"Site information"}).getByRole("link").count(),5);
  }
- await p.goto(base+"/");
+ await gotoReady(p,base+"/");
  await p.setViewportSize({width:390,height:844});
  await p.locator("#stationery-kind").selectOption("/workspace/quote-generator/");
  assert.equal(await p.locator("#stationery-create").getAttribute("href"),"/workspace/quote-generator/");
@@ -104,7 +111,7 @@ try{
    ["receipt-editor","/workspace/sales-receipt/"],["style-picker","/workspace/invoice-templates/"],
    ["tracker","/workspace/tracker.html"],["purchase-order","/workspace/purchase-order/"]
   ]){
-   await p.goto(base+path);await p.evaluate(()=>document.fonts.ready);
+   await gotoReady(p,base+path);await p.evaluate(()=>document.fonts.ready);
    const ui=await p.evaluate(()=>{
     const heading=document.querySelector("main h1"),mark=document.querySelector(".stationery-brand>span"),nav=document.querySelector(".stationery-shell .stationery-button");
     return {h1:heading&&getComputedStyle(heading).fontFamily,mark:mark&&getComputedStyle(mark).color,nav:nav&&getComputedStyle(nav).backgroundColor,h1s:document.querySelectorAll("main h1").length,overflow:document.documentElement.scrollWidth>innerWidth}
@@ -122,7 +129,7 @@ try{
   }
  }
  await p.setViewportSize({width:390,height:844});
- await p.goto(base+"/invoice-generator/");
+ await gotoReady(p,base+"/invoice-generator/");
  const more=p.getByText("More tools",{exact:true});
  await more.press("Enter");
  assert.equal(await p.getByRole("navigation",{name:"Document tool links"}).getByRole("link",{name:"Receipts",exact:true}).getAttribute("href"),"/receipt-generator/");
@@ -130,7 +137,7 @@ try{
  assert.equal(await p.getByRole("navigation",{name:"Document tool links",includeHidden:true}).isVisible(),false);
  console.log("Stationer 12 families x 4 sizes; image/font/primary action/navigation checks passed.");
  for(const {path} of routes){
-  const publicResponse=await p.goto(base+path);
+  const publicResponse=await gotoReady(p,base+path);
   assert.equal(publicResponse.status(),200,path);
   assert.equal(await p.locator(".stationery-shell .stationery-brand:visible").count(),1,path);
   assert.equal(await p.locator('link[href="/a7s-ui/brand/stationer-tools.css"]').count(),1,path);
@@ -153,7 +160,7 @@ try{
    assert.equal(await allTools.getAttribute("href"),"/");
    assert.equal(await allTools.getAttribute("itemprop"),"item");
    await allTools.press("Enter");assert.equal(p.url(),base+"/");
-   await p.goto(base+path);
+   await gotoReady(p,base+path);
    const checkIndex=JSON.parse(await readFile("ui-a7s/src/bds/library-index.json","utf8"));
    {
     // Read actual download URLs, independently of the React matcher and display labels.
@@ -220,7 +227,7 @@ try{
     await reset.press("Enter");
     const fallback=await browser.newContext({javaScriptEnabled:false,viewport:{width:320,height:844}});
     try{
-     const page=await fallback.newPage(),response=await page.goto(base+path);
+     const page=await fallback.newPage(),response=await gotoReady(page,base+path);
      assert.equal(response.headers()["x-robots-tag"],"noindex, nofollow");
      assert.match(response.headers()["content-security-policy"],/connect-src 'none'/);
      await page.getByRole("navigation",{name:"Full directory"}).getByRole("link",{name:/By format/}).press("Enter");
@@ -275,7 +282,7 @@ try{
   const link=p.getByRole("link",{name:"Open in workspace",exact:true});
   const expected="/workspace"+path;
   assert.equal(await link.getAttribute("href"),expected,path);
-  const response=await p.goto(base+expected);
+  const response=await gotoReady(p,base+expected);
   assert.equal(response.status(),200,expected);
   assert.equal(await p.locator(".stationery-shell .stationery-brand:visible").count(),1,expected);
   assert.equal(await p.locator('link[href="/a7s-ui/brand/stationer-tools.css"]').count(),1,expected);
@@ -297,7 +304,7 @@ try{
  assert.ok(samplesChecked>30&&placeholdersChecked>30,"shared palette coverage fell unexpectedly");
  console.log("Computed screen palette matched for "+samplesChecked+" public table cells and "+placeholdersChecked+" workspace placeholders.");
  await p.setViewportSize({width:1440,height:900});
- await p.goto(base+"/workspace/invoice-generator/");
+ await gotoReady(p,base+"/workspace/invoice-generator/");
  await p.locator("#main-content:not([inert])").waitFor();
  assert.equal(await checkScreenColors("invoice workbench","#paper th","backgroundColor","rgb(242, 239, 231)")>0,true);
  await p.emulateMedia({media:"print"});
@@ -307,7 +314,7 @@ try{
  await p.emulateMedia({media:"screen"});
  await p.setViewportSize({width:320,height:540});
  for(const kind of ["purchase-order","delivery-note"]){
-  await p.goto(base+"/workspace/"+kind+"/");
+  await gotoReady(p,base+"/workspace/"+kind+"/");
   const library=p.locator("#opLibrary > summary"),save=p.locator("#opSave");
   const initialOption=await p.locator("#opSaved option").elementHandle();
   await library.focus();await p.keyboard.press("Enter");
@@ -324,7 +331,7 @@ try{
   assert.equal(await p.evaluate(()=>import("/workspace/operation-store.mjs").then(m=>m.listOperations()).then(rows=>rows.length)),0);
  }
  // An unsaved standalone dispatch review must not apply to edited shipment details.
- await p.goto(base+"/workspace/delivery-note/");
+ await gotoReady(p,base+"/workspace/delivery-note/");
  {
   const form=id=>p.locator("#"+id),rows=p.locator("#opLines .op-row"),
    exports=["opWord","opExcel","opPrint"],enabled=()=>Promise.all(exports.map(id=>form(id).isEnabled()));
@@ -366,7 +373,7 @@ try{
   ["/workspace/delivery-note/","opLines","opAdd",""],
   ["/workspace/invoice/hvac/","indLines","indAdd","Diagnostic visit"]
  ]){
-  await p.goto(base+path);
+  await gotoReady(p,base+path);
   const rows=p.locator("#"+rootId),descriptions=rows.locator('[data-key="description"]');
   assert.equal(await descriptions.first().inputValue(),defaultDescription,path);
   await descriptions.first().fill("First QA item");
@@ -386,7 +393,7 @@ try{
  }
  // Keyboard users start the newly appended charge at Charge type, not past the row.
  await p.setViewportSize({width:320,height:800});
- await p.goto(base+"/workspace/estimate/pressure-washing/");
+ await gotoReady(p,base+"/workspace/estimate/pressure-washing/");
  assert.equal(await p.locator("#indPath").inputValue(),"/estimate/pressure-washing/");
  {
   const add=p.locator("#indAdd"),rows=p.locator("#indLines .industry-line");
@@ -426,7 +433,7 @@ try{
  }
  // Exercise an actual two-page industry invoice at the calculation-summary break.
  await p.setViewportSize({width:390,height:844});
- await p.goto(base+"/workspace/invoice/tree-service/");
+ await gotoReady(p,base+"/workspace/invoice/tree-service/");
  {
   const paper=p.locator("#indPaper"),rows=p.locator("#indLines .industry-line");
   for(const [selector,value] of [["#indNumber","Tree Number"],["#indBusiness","Synthetic service"],["#indCustomer","Synthetic parcel owner"],["#indDate","2026-12-10"],["#indTarget","2026-12-31"],["#indScope","Synthetic print proof, no live data"],["#indFields [data-key=trees]","3"]])await p.locator(selector).fill(value);
@@ -454,7 +461,7 @@ try{
   await p.emulateMedia({media:"screen"});
  }
  await p.setViewportSize({width:390,height:844});
- await p.goto(base+"/invoice-templates/");
+ await gotoReady(p,base+"/invoice-templates/");
  const [publicFile]=await Promise.all([p.waitForEvent("download"),p.getByRole("link",{name:"Download Classic DOCX",exact:true}).click()]);
  assert.equal(publicFile.suggestedFilename(),"invoice-classic.docx");
 
@@ -465,7 +472,7 @@ try{
  const styleContext=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
  const stylePage=await styleContext.newPage();
  try{
-  await stylePage.goto(base+"/workspace/invoice-templates/");
+  await gotoReady(stylePage,base+"/workspace/invoice-templates/");
   await stylePage.locator('[data-template="letterhead"]').click();
   const startStyle=stylePage.getByRole("link",{name:"Create an invoice in this style"});
   assert.equal(await startStyle.getAttribute("href"),"/workspace/invoice-generator/?design=letterhead");
@@ -495,7 +502,7 @@ try{
   await stylePage.waitForFunction(()=>document.querySelector("#documentStatus").textContent==="Document saved on this device.");
   const stored=await stylePage.evaluate(()=>import("/workspace/document-store.mjs").then(x=>x.listDocuments()));
   assert.equal(stored.find(x=>x.document.number==="SYNTHQA-STYLE").document.style,"print-friendly");
-  await stylePage.goto(base+"/workspace/quote-generator/?design=letterhead");
+  await gotoReady(stylePage,base+"/workspace/quote-generator/?design=letterhead");
   await stylePage.locator("#main-content:not([inert])").waitFor();
   assert.deepEqual(await stylePage.locator("#style option").evaluateAll(o=>o.map(e=>e.value)),["classic","modern","minimal"]);
   assert.equal(await stylePage.locator("#style").inputValue(),"classic");
@@ -504,7 +511,7 @@ try{
  }
  assert.equal(results.docx.size,12);assert.equal(results.pdf.size,12);
  console.log("All twelve selected, previewed, and exported true filled DOCX/PDF; new style persisted and quote remains on the original three.");
- await p.goto(base+"/invoice-generator/");
+ await gotoReady(p,base+"/invoice-generator/");
  await p.getByRole("link",{name:"Open in workspace",exact:true}).click();assert.equal(p.url(),base+"/workspace/invoice-generator/");
  await p.locator(".workspace-menu > summary").click();
  await p.getByRole("link",{name:"Back to this tool",exact:true}).click();assert.equal(p.url(),base+"/invoice-generator/");
@@ -589,7 +596,7 @@ try{
   try{
    const page=await context.newPage(),requests=[];
    page.on("request",request=>{if(/^https?:/.test(request.url()))requests.push(request.url())});
-   await page.goto(base+"/workspace/invoice-generator/");
+   await gotoReady(page,base+"/workspace/invoice-generator/");
    await page.locator("#main-content:not([inert])").waitFor();
    for(const [id,value] of [["business","Müller & Noël"],["customer","François – José"],["number","FIRST-OFFLINE"]])
     await page.locator("#"+id).fill(value);
@@ -611,7 +618,7 @@ try{
   const [current,stale]=await Promise.all([draftContext.newPage(),draftContext.newPage()]);
   const draftPage="/workspace/invoice-generator/";
   for(const tab of [current,stale]){
-   await tab.goto(base+draftPage);
+   await gotoReady(tab,base+draftPage);
    await tab.locator("#main-content:not([inert])").waitFor();
    await tab.locator("#restore").click();
    await tab.waitForFunction(()=>document.querySelector("#status").textContent==="No saved draft.");
@@ -658,7 +665,7 @@ try{
  const interrupted=await browser.newContext({viewport:{width:390,height:740}});
  try{
   const tab=await interrupted.newPage();
-  await tab.goto(base+"/workspace/invoice-generator/");
+  await gotoReady(tab,base+"/workspace/invoice-generator/");
   await tab.locator("#main-content:not([inert])").waitFor();
   await tab.locator("#documentPanel > summary").click();
   const saved="Saved before the simulated storage interruption",pending="Editor text not yet saved";
@@ -773,7 +780,7 @@ try{
   };
   const pending=()=>autoNotice.getByText(/automatic save pending/).waitFor({state:"attached"});
   const savedRevision=()=>autoNotice.getByText(/Automatically saved revision/).waitFor({timeout:7000});
-  await tab.goto(base+"/workspace/invoice/hvac/");await disclosure.click();await ready();
+  await gotoReady(tab,base+"/workspace/invoice/hvac/");await disclosure.click();await ready();
   const first=await save("A");tab.once("dialog",d=>d.accept());await el("New").click();const second=await save("B");
   assert.ok(first&&second&&first!==second);
   await choose(first,true);await auto.check();

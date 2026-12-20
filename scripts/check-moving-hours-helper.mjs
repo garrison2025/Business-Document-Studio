@@ -9,8 +9,12 @@ export async function checkMovingHoursHelper(browser,base){
  const total=()=>m("#indPaper .op-total").textContent(),status=s=>m("#indLibraryStatus").getByText(s,{exact:true}).waitFor();
  const workers=m("#indMovingWorkers"),elapsed=m("#indMovingElapsed"),panel=m("#indMovingHoursHelper"),apply=m("#indMovingApply"),note=m("#indMovingStatus");
  const record=id=>page.evaluate(async id=>{
-  const script=document.querySelector('script[type="module"][src$="industry.mjs"]').src;
-  const {listDocuments}=await import(new URL("./document-store.mjs",script).href);
+  const wrapped=document.querySelector('script[type="module"][src="/workspace/r51-bridge-start.mjs"]');
+  if(wrapped&&document.documentElement.dataset.r51BridgeMode!=="legacy")throw Error("The original industry editor did not start.");
+  const script=wrapped?document.querySelector('meta[name="bds-r51-legacy-module"][content="/workspace/industry.mjs"]')?.content:document.querySelector('script[type="module"][src$="industry.mjs"]')?.src;
+  const url=script&&new URL(script,location.href);
+  if(!url||url.origin!==location.origin||url.pathname!=="/workspace/industry.mjs")throw Error("Expected the same-origin legacy industry module.");
+  const {listDocuments}=await import(new URL("./document-store.mjs",url).href);
   return (await listDocuments()).find(r=>r.id===id);
  },id);
  const openSaved=async id=>{

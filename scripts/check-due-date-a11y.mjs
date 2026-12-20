@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {waitForBridgeEditor} from "./check-bridge-editor-ready.mjs";
 
 export async function checkDueDateA11y(browser,base){
  const ctx=await browser.newContext({viewport:{width:360,height:800}}),page=await ctx.newPage(),errors=[],outside=[];
@@ -29,6 +30,7 @@ export async function checkDueDateA11y(browser,base){
   const r=await page.goto(base+"/workspace/invoice-due-date-calculator/");
   assert.equal(r.status(),200);
   assert.match(r.headers()["x-robots-tag"],/noindex/);
+  await waitForBridgeEditor(page);
   assert.equal(await page.locator('#calcEditor [role="alert"]').count(),1);
   assert.equal(await alert.getAttribute("role"),"alert");
   assert.equal(await result.getAttribute("aria-live"),"polite");
