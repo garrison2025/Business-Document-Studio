@@ -1,5 +1,5 @@
 import {checkDepositRace,checkDepositAllocation} from "./check-deposit-race.mjs";
-import {checkExpiredQuote} from "./check-expired-quote.mjs";
+import {checkExpiredQuote,checkQuoteBilling} from "./check-expired-quote.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -22,6 +22,7 @@ let browser;
 try{
  browser=await chromium.launch({headless:true});
  await checkExpiredQuote(browser,base);
+ await checkQuoteBilling(browser,base);
  await checkDepositRace(browser,base);
  await checkDepositAllocation(browser,base);
  const ctx=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});

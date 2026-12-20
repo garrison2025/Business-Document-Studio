@@ -7,7 +7,7 @@ import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSett
 import {open} from "./tracker-store.mjs";
 import {cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
 import {requireCleaningQuoteGeneration} from "./core/r51-storage-compat.mjs";
-import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
+import {reserveQuoteParts,newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
 export async function tx(names,mode,work){
  const db=await open();try{return await new Promise((resolve,reject)=>{
@@ -54,11 +54,33 @@ function requireCurrentAcceptedQuoteDay(record,asOf){
  const d=new Date(),local=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
  if(local!==asOf)throw Error("The business date changed while confirming this quote. Review the saved quote and try again.");
 }
+function guardQuoteUsage(store,q,source,proceed){
+ if(source.kind!=="quote")return proceed();
+ q(store.getAll(),rows=>{
+  if(rows.some(r=>r.quoteParts?.some(part=>part.sourceId===source.id)))throw Error("This quote has split invoices. Use Split or combine quotes to bill the remaining amount.");
+  proceed();
+ });
+}
+export function saveQuoteAllocation(parts,operationId,day,reviews=new Map()){
+ return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+  const s=t.objectStore("documents");
+  q(s.getAll(),rows=>{
+   const draft=reserveQuoteParts(rows,parts,operationId,day,reviews);
+   if(rows.includes(draft))return done(draft);
+   const ids=new Set(parts.map(p=>p.sourceId));
+   for(const r of rows)if(ids.has(r.id))requireCurrentAcceptedQuoteDay(r,day);
+   q(t.objectStore("invoices").getAll(),invoices=>{
+    if(invoices.some(i=>ids.has(i.sourceRoot)))throw Error("A source already has a linked invoice.");
+    q(s.add(draft),()=>done(draft));
+   });
+  });
+ });
+}
 function deriveDocument(active,target,date,review){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
   if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date,review);q(s.add(r),()=>done(r))};
-  if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");add()});else add();
+  if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");guardQuoteUsage(s,q,old,add)});else add();
  });
 })}
 function deleteDocument(active){return tx(["documents"],"readwrite",(t,q,done)=>{
@@ -225,8 +247,9 @@ function changeWork(active,action,input,asOf,review){
       q(s.add(n.invoice),()=>q(s.put(result),()=>done({quote:result,invoice:n.invoice})));
      }else{
       if(action==="start")requireCurrentAcceptedQuoteDay(old,asOf);
-      const w=action==="start"?startWorkOrder(old,input,crypto.randomUUID(),asOf,review):updateWork(old,expected,action,input,crypto.randomUUID(),asOf);
-      const result={...old,workOrder:w};q(s.put(result),()=>done({quote:result}));
+      const update=()=>{const w=action==="start"?startWorkOrder(old,input,crypto.randomUUID(),asOf,review):updateWork(old,expected,action,input,crypto.randomUUID(),asOf);
+      const result={...old,workOrder:w};q(s.put(result),()=>done({quote:result}))};
+      if(action==="start")guardQuoteUsage(s,q,old,update);else update();
      }
     });
    });

@@ -1,3 +1,4 @@
+import {amount,format} from "./ledger.mjs";
 import {cleanDetails} from "./document-details.mjs";
 import {isDocumentStyle} from "./invoice-styles.mjs";
 import {logoData} from "./document-logo.mjs";
@@ -55,13 +56,13 @@ function newDocument(input,newId){const d=cleanDocument(input);id(newId);return 
 function reviseDocument(record,revision,input){
  checkRevision(record,revision);const d=cleanDocument(input);
  if(d.kind!==record.kind)throw Error("Use conversion or a new document to change type.");
- if(record.workOrderId){const fixed=x=>{const {number,issueDate,dueDate,style,...rest}=x;return JSON.stringify(rest)};if(fixed(d)!==fixed(record.document))throw Error("Work-linked invoice scope and financial details are locked.")}
+ if(record.quoteParts||record.workOrderId){const fixed=x=>{const {number,issueDate,dueDate,style,...rest}=x;return JSON.stringify(rest)};if(fixed(d)!==fixed(record.document))throw Error("Linked invoice scope and financial details are locked.")}
  if(JSON.stringify(d)===JSON.stringify(record.document))return record;
  return nextRevision(record,d);
 }
 function restoreDocumentRevision(record,revision,oldRevision){
  checkRevision(record,revision);
- if(record.workOrderId)throw Error("Work-linked invoice history cannot be restored.");
+ if(record.quoteParts||record.workOrderId)throw Error("Linked invoice history cannot be restored.");
  const old=cleanHistory(record).find(v=>v.revision===oldRevision);
  if(!old)throw Error("Historical version is no longer available.");
  return nextRevision(record,old.document);
@@ -75,3 +76,61 @@ function prepareIssue(record,revision,input){
  return {...d,total:calculate(d).total,confirmed:true,sourceDocumentId:record.id,sourceRoot:record.rootId};
 }
 export {cleanDocument,calculate,newDocument,reviseDocument,convertDocument,duplicateDocument,conversionTargets,prepareIssue,restoreDocumentRevision,archiveRevision,cleanHistory,HISTORY_LIMIT,HISTORY_BYTES};
+
+// Each invoice is its own workflow. The immutable parts point to the accepted
+// source revision and line, including a separate shipping row when applicable.
+export function quoteBudget(records){
+ const budgets=new Map(),blocked=new Set(records.filter(r=>r.kind==="invoice"&&r.sourceDocumentId).map(r=>r.rootId));
+ for(const r of records){
+  if(r.kind!=="quote"||r.quoteLifecycle?.state!=="accepted"||r.industryInput||r.workOrder||r.rootId!==r.id||r.document.inclusive||blocked.has(r.id))continue;
+  const d=r.document,dp=prec[d.currency];
+  const t=invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,dp,details:true});
+  const rows=d.lines.map((l,i)=>({name:l.description,net:t.line_net[i],rate:l.taxRate}));
+  rows.push({name:"Shipping",net:t.shipping,rate:d.shippingRate});
+  budgets.set(r.id,{source:r,dp,rows:rows.map(l=>({...l,issued:0n,reserved:0n,left:amount(l.net,dp)}))});
+ }
+ for(const record of records)if(record.quoteParts){
+  const plan=buildParts(budgets,record.quoteParts,record.voidInfo?"void":record.status);
+  const d=record.document;
+  if(record.kind!=="invoice"||record.rootId!==record.id||record.industryInput||d.inclusive||Number(d.shipping)||Number(d.discount)||
+   d.business!==plan.base.business||d.customer!==plan.base.customer||d.currency!==plan.base.currency||
+   JSON.stringify(cleanDetails(d))!==JSON.stringify(cleanDetails(plan.base))||
+   JSON.stringify(d.lines)!==JSON.stringify(plan.lines))throw Error("Invoice differs from its reserved quote lines.");
+ }
+ return budgets;
+}
+function buildParts(budgets,parts,status){
+ if(!Array.isArray(parts)||!parts.length||parts.length>1000)throw Error("Select at least one quote amount.");
+ let base;
+ const used=new Set(),lines=[];
+ for(const part of parts){
+  const b=budgets.get(part.sourceId),row=b?.rows[part.line];
+  if(!b||!row||!Number.isInteger(part.line)||part.revision!==b.source.revision)throw Error("Quote unavailable or changed. Reopen the saved quote.");
+  const d=b.source.document;
+  base??=d;
+  if(d.business!==base.business||d.customer!==base.customer||d.currency!==base.currency||d.language!==base.language||
+     JSON.stringify(cleanDetails(d))!==JSON.stringify(cleanDetails(base)))throw Error("Choose quotes for the same business, customer, currency and billing details.");
+  const key=part.sourceId+"/"+part.line;
+  if(used.has(key))throw Error("Duplicate quote line.");used.add(key);
+  const n=amount(part.value,b.dp);
+  if(!n||n>amount(row.net,b.dp)||status!=="void"&&n>row.left)throw Error("Requested amount exceeds the available quote line. Refresh and retry.");
+  if(status!=="void"){row.left-=n;row[status==="issued"?"issued":"reserved"]+=n}
+  const label=d.number+" · "+(part.line+1)+" · "+row.name;
+  if(label.length>500)throw Error("The quote number and line description exceed 500 characters together.");
+  lines.push({description:label,quantity:"1",price:format(n,b.dp),taxRate:row.rate});
+ }
+ return {base,lines};
+}
+export function reserveQuoteParts(records,parts,operationId,day,reviews){
+ parts=parts.map(({sourceId,revision,line,value})=>({sourceId,revision,line,value}));
+ const old=records.find(r=>r.id===operationId);
+ if(old){
+  if(old.quoteParts&&JSON.stringify(old.quoteParts)===JSON.stringify(parts))return old;
+  throw Error("This operation ID is already in use.");
+ }
+ const budgets=quoteBudget(records);
+ const {base,lines}=buildParts(budgets,parts,"draft");
+ if(reviews)for(const sourceId of new Set(parts.map(p=>p.sourceId)))assertQuoteConversion(budgets.get(sourceId).source,day,reviews.get(sourceId));
+ const draft=newDocument({...base,style:"classic",kind:"invoice",number:"",notes:"",issueDate:day,dueDate:dueDate({date:day,net_days:30}),lines,shipping:"0",shippingRate:"0",discount:"0"},operationId);
+ return {...draft,quoteParts:parts};
+}

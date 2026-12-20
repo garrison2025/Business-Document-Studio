@@ -6,7 +6,7 @@ import {validateWorkOrder,checkWorkInvoice} from "./work-workflow.mjs";
 import {validateQuoteLifecycle} from "./quote-lifecycle.mjs";
 import {validateOperations} from "./operation-workflow.mjs";
 import {checkProgressContinuation,cleanIndustryHistory,canonicalIndustry,industryTargets} from "./industry-workflow.mjs";
-import {cleanDocument,calculate,conversionTargets,cleanHistory} from "./documents.mjs";
+import {quoteBudget,cleanDocument,calculate,conversionTargets,cleanHistory} from "./documents.mjs";
 import {isCleaningLinkedQuote} from "./industry-config.mjs";
 import {parseBackup,mergeBackup} from "./backup.mjs";
 // Keep browser-local parsing bounded; tracker-only and paired-memo limits are separate.
@@ -25,6 +25,10 @@ function canonical(v,asOf){
  const sourceDocumentId=v.sourceDocumentId===null?null:id(v.sourceDocumentId),sourceRevision=sourceDocumentId===null?null:rev(v.sourceRevision),revision=rev(v.revision);
  if(sourceDocumentId===null&&(rootId!==recordId||v.sourceRevision!==null)||sourceDocumentId!==null&&(rootId===recordId||sourceDocumentId===recordId))throw Error("Invalid conversion identity");
  const r={id:recordId,rootId,kind:document.kind,workflowKey:JSON.stringify([rootId,document.kind]),sourceDocumentId,sourceRevision,status:v.status,revision,document};
+ if(v.quoteParts!==undefined){
+  if(!Array.isArray(v.quoteParts)||!v.quoteParts.length||v.quoteParts.length>1000)throw Error("Invalid quote allocations.");
+  r.quoteParts=v.quoteParts.map(({sourceId,revision,line,value})=>({sourceId:id(sourceId),revision:rev(revision),line:rev(line),value}));
+ }
  if(v.history!==undefined)r.history=cleanHistory({...r,history:v.history});
  if(v.industryInput!==undefined){const x=canonicalIndustry(v.industryInput);if(JSON.stringify(x.projection)!==JSON.stringify(r.document)||r.history?.length)throw Error("Industry input and calculated document do not match");r.industryInput=x.input}
  if(v.priorProgressId!==undefined)r.priorProgressId=id(v.priorProgressId);
@@ -41,6 +45,7 @@ function canonical(v,asOf){
  return r;
 }
 function validateGraph(documents,invoices){
+ if(documents.some(d=>d.quoteParts))quoteBudget(documents);
  const byId=new Map(),workflow=new Set(),trackerById=new Map(invoices.map(r=>[r.id,r])),trackerByRoot=new Map(invoices.filter(r=>r.sourceRoot).map(r=>[r.sourceRoot,r])),roots=new Set();
  for(const r of documents){if(byId.has(r.id)||workflow.has(r.workflowKey))throw Error("Duplicate document or conversion workflow");byId.set(r.id,r);workflow.add(r.workflowKey);roots.add(r.rootId)}
  const workIds=new Set(byId.keys()),depositIds=new Set(),depositKeys=new Set(),ledgerIds=new Set(invoices.flatMap(x=>x.events.map(e=>e.id)));
@@ -103,7 +108,8 @@ function parseDocumentBackup(raw,asOf){
  assertDocumentBackupSize(raw.length);
  assertDocumentBackupSize(new TextEncoder().encode(raw).byteLength);
  const data=obj(JSON.parse(raw));
- if(![1,2,3,4,CLEANING_QUOTE_BACKUP_VERSION,6].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
+ if(![1,2,3,4,CLEANING_QUOTE_BACKUP_VERSION,6,7].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
+ if((data.schemaVersion===7)!==data.documents.some(d=>d?.quoteParts!==undefined))throw Error("Split invoices require backup version 7.");
  if(data.schemaVersion===6&&!Array.isArray(data.bolLibrary))throw Error("Unsupported document backup format: version 6 requires a freight library.");
  rejectBackupAttachments(data);
  const hasCleaningQuote=data.documents.some(requiresCleaningQuoteBackup);
@@ -121,12 +127,12 @@ function parseDocumentBackup(raw,asOf){
  return {documents,invoices,operations,detached:validateGraph(documents,invoices),...extra};
 }
 function makeDocumentBackup(documents,invoices,asOf,operations=[],workspace=null){
- const extra=workspace===null?{}:workspaceData(workspace.library,workspace.quickDraft);
+ const extra=workspace===null?(documents.some(d=>d.quoteParts)?{library:[],quickDraft:null}:{}):workspaceData(workspace.library,workspace.quickDraft);
  if(workspace?.settings!==undefined)extra.settings=workspaceSettings(workspace.settings);
  if(workspace?.bolLibrary!==undefined)extra.bolLibrary=bolBackup(workspace.bolLibrary).records;
  const hasCleaningQuote=documents.some(requiresCleaningQuoteBackup);
  if(hasCleaningQuote&&workspace===null)throw Error("Export the full workspace to back up a linked cleaning quote.");
- const raw=JSON.stringify({type:"bds-document-library",schemaVersion:extra.bolLibrary!==undefined?6:hasCleaningQuote?CLEANING_QUOTE_BACKUP_VERSION:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra});
+ const raw=JSON.stringify({type:"bds-document-library",schemaVersion:documents.some(d=>d.quoteParts)?7:extra.bolLibrary!==undefined?6:hasCleaningQuote?CLEANING_QUOTE_BACKUP_VERSION:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra});
  parseDocumentBackup(raw,asOf);return raw;
 }
 function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existingOperations=[],asOf,existingWorkspace=null){
