@@ -7,7 +7,7 @@ import {changeQuoteState} from "./document-store.mjs";
 import {canonicalIndustry,industryTargets} from "./core/industry-workflow.mjs";
 import {createManualSaveGuard,continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
 import {profiles,industryRoutes} from "./core/industry-config.mjs";
-import {compileIndustry,industryRows,roofArea} from "./core/industry.mjs";
+import {compileIndustry,industryRows,roofArea,derivedQuantity} from "./core/industry.mjs";
 import {offersLandscapingFormula,landscapingWorkbook} from "./landscaping-formula.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 const $=id=>document.getElementById(id),v=id=>$(id).value,today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
@@ -15,8 +15,8 @@ function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.
 function field(label,key,value="",type="text"){const l=el("label",label),i=el("input");i.dataset.key=key;i.value=value;i.maxLength=type==="text"?500:25;if(type==="date")i.type="date";else if(type!=="text")i.inputMode="decimal";l.append(i);return l}
 const route=()=>industryRoutes.find(r=>r.path===v("indPath")),profile=()=>profiles[route().industry];
 for(const r of industryRoutes){const o=el("option",profiles[r.industry].name+" · "+r.kind);o.value=r.path;$("indPath").append(o)}
-let roofQuantityHintId=0;
-function addLine(data=null){if($("indLines").children.length>=500)return;const row=el("div");row.className="industry-line";const l=el("label","Charge type"),select=el("select");select.dataset.key="category";for(const [id,name,unit] of profile().charges){const o=el("option",name+" ("+unit+")");o.value=id;select.append(o)}l.append(select);const desc=field("Description","description",profile().charges[0][1]);const qty=field("Quantity","quantity","1","decimal");let roofHint;if(route().industry==="roofing"){qty.firstChild.replaceWith(el("span","Quantity"));roofHint=el("small");roofHint.id="indRoofQuantity"+(++roofQuantityHintId);roofHint.className="roof-quantity-hint";roofHint.hidden=true;roofHint.setAttribute("role","status")}
+let roofQuantityHintId=0,hotelQuantityHintId=0;
+function addLine(data=null){if($("indLines").children.length>=500)return;const row=el("div");row.className="industry-line";const l=el("label","Charge type"),select=el("select");select.dataset.key="category";for(const [id,name,unit] of profile().charges){const o=el("option",name+" ("+unit+")");o.value=id;select.append(o)}l.append(select);const desc=field("Description","description",profile().charges[0][1]);const qty=field("Quantity","quantity","1","decimal");let roofHint;if(route().industry==="roofing"){qty.firstChild.replaceWith(el("span","Quantity"));roofHint=el("small");roofHint.id="indRoofQuantity"+(++roofQuantityHintId);roofHint.className="roof-quantity-hint";roofHint.hidden=true;roofHint.setAttribute("role","status")}let hotelHint;if(route().industry==="hotel"){qty.firstChild.replaceWith(el("span","Quantity"));hotelHint=el("small");hotelHint.id="indHotelQuantity"+(++hotelQuantityHintId);hotelHint.className="hotel-quantity-hint";hotelHint.hidden=true;hotelHint.setAttribute("role","status")}
  row.append(l,desc,qty,field("Unit price","price","0","decimal"),field("Tax %","taxRate","0","decimal"),field("Line discount (amount)","lineDiscount","0","decimal"));if(route().industry==="roofing"||profile().sources){const l=el("label","Quantity source"),sel=el("select");sel.dataset.key="source";for(const [id,t] of [["manual","Manual"],...(route().industry==="roofing"?[["roof-area","Adjusted roof area (materials only)"]]:[["profile","Use matching industry details"]])]){const o=el("option",t);o.value=id;sel.append(o)}l.append(sel);row.append(l)}select.onchange=()=>{const source=row.querySelector('[data-key="source"]');if(source&&route().industry!=="roofing")source.value="manual";desc.querySelector("input").value=profile().charges.find(x=>x[0]===select.value)[1];render()};const b=el("button","Remove");b.type="button";b.onclick=event=>{
  const keyboard=event.detail===0&&document.activeElement===b;
  const next=keyboard?(row.nextElementSibling||row.previousElementSibling):null;
@@ -31,7 +31,7 @@ function addLine(data=null){if($("indLines").children.length>=500)return;const r
    if(top<0||bottom>window.innerHeight)target.scrollIntoView({block:"center",inline:"nearest"});
   }
  }
-};row.append(b);if(roofHint)row.append(roofHint);$("indLines").append(row);if(data)for(const i of row.querySelectorAll("[data-key]"))if(data[i.dataset.key]!==undefined)i.value=data[i.dataset.key];return row}
+};row.append(b);if(roofHint)row.append(roofHint);if(hotelHint)row.append(hotelHint);$("indLines").append(row);if(data)for(const i of row.querySelectorAll("[data-key]"))if(data[i.dataset.key]!==undefined)i.value=data[i.dataset.key];return row}
 const fieldsOf=n=>Object.fromEntries([...n.querySelectorAll("[data-key]")].map(i=>[i.dataset.key,i.value]));
 const logo=logoEditor($("indLogo"),$("indLogoClear"),$("indLogoStatus"),()=>{render();scheduleAuto();});
 function read(){return {...(logo.get()?{logo:logo.get()}:{}),path:v("indPath"),number:v("indNumber"),business:v("indBusiness"),customer:v("indCustomer"),date:v("indDate"),target:v("indTarget"),currency:v("indCurrency"),fields:fieldsOf($("indFields")),scope:v("indScope"),notes:v("indNotes"),mode:v("indMode"),progress:fieldsOf($("indProgress")),progressTax:$("indProgress").querySelector('[data-key="taxRate"]')?.value||"0",lines:[...$("indLines").children].map(fieldsOf),discount:v("indDiscount"),inclusive:$("indInclusive").checked}}
@@ -72,6 +72,34 @@ function syncRoofQuantities(input){
   if(hint.textContent!==explanation)hint.textContent=explanation;
  }
 }
+function syncHotelQuantities(input){
+ if(route().industry!=="hotel")return;
+ for(const [index,row] of [...$("indLines").children].entries()){
+  const {category,source}=input.lines[index],qty=row.querySelector('[data-key="quantity"]');
+  const selector=row.querySelector('[data-key="source"]'),label=qty.previousElementSibling,hint=row.querySelector(".hotel-quantity-hint");
+  const isDerived=source==="profile"&&(category==="room"||category==="parking");
+  const caption=isDerived?"Saved manual quantity":"Quantity";
+  if(label.textContent!==caption)label.textContent=caption;
+  qty.readOnly=isDerived;
+  for(const control of [qty,selector]){
+   if(isDerived)control.setAttribute("aria-describedby",hint.id);else control.removeAttribute("aria-describedby");
+  }
+  hint.hidden=!isDerived;
+  let explanation="";
+  if(isDerived){
+   try{
+    const effective=derivedQuantity(profile(),category,input.fields);
+    if(effective==="0")throw Error("No billable quantity");
+    const unit=category==="room"?(effective==="1"?"room-night":"room-nights"):(effective==="1"?"night":"nights");
+    explanation="Calculated quantity: "+effective+" "+unit+". ";
+   }catch{
+    explanation=category==="room"?"Review the Check-in, Check-out, and Number of rooms fields. ":"Review the Check-in and Check-out fields. ";
+   }
+   explanation+="Select Manual to use the saved quantity.";
+  }
+  if(hint.textContent!==explanation)hint.textContent=explanation;
+ }
+}
 const guestCountError="Enter a whole number for Guest count.";
 function fractionalCateringGuests(input){
  if(!["/invoice/catering/","/quote/catering/"].includes(input?.path))return false;
@@ -105,7 +133,7 @@ function requireScope(input){
  if(kind!=="invoice"&&!input.scope.trim())throw Error("Enter a scope for this "+kind+".");
  return input;
 }
-function render(){const box=$("indPaper");box.replaceChildren();box.classList.remove("preview-empty");try{const input=read();syncRoofQuantities(input);current=compileIndustry(requireScope(requireCateringGuests(input,true)));if(active?.status==="issued"){current={...current,status:active.voidInfo?"void":"issued",notice:active.voidInfo?"Voided invoice. Original record retained.":"Issued invoice snapshot. Payment status is tracked separately."}}if(quoteLocked(active)){current={...current,status:quoteState(active),notice:"Quote status recorded locally. No payment is implied."}}const d=rowsForCurrent();logo.attach(box);box.append(el("h2",current.title.toUpperCase()));for(const r of d.rows.slice(1))box.append(el("p",r.join(": ")));const t=el("table"),head=el("thead"),tr=el("tr");for(const cell of d.items[0])tr.append(el("th",cell));head.append(tr);t.append(head);const body=el("tbody");for(const row of d.items.slice(1)){const r=el("tr");for(const cell of row)r.append(el("td",cell));body.append(r)}t.append(body);box.append(t);for(const row of d.totals){const p=el("p",row.join(": "));if(row[0]==="Total")p.className="op-total";box.append(p)}if(d.notes)box.append(el("p","Notes: "+d.notes));box.append(el("p",d.notice));$("indError").textContent=""}catch(e){current=null;box.classList.add("preview-empty");box.append(el("h2","Your document preview"),el("p","Enter the document number, business, customer and applicable industry details. Review quantities, rates and taxes."),el("p","No document is generated until the required details are valid."));$("indError").textContent=e.message}for(const id of ["indWord","indPrint","indExcel"])$(id).disabled=!current||!!active?.voidInfo;syncLandscapeFormula();controls()}
+function render(){const box=$("indPaper");box.replaceChildren();box.classList.remove("preview-empty");try{const input=read();syncRoofQuantities(input);syncHotelQuantities(input);current=compileIndustry(requireScope(requireCateringGuests(input,true)));if(active?.status==="issued"){current={...current,status:active.voidInfo?"void":"issued",notice:active.voidInfo?"Voided invoice. Original record retained.":"Issued invoice snapshot. Payment status is tracked separately."}}if(quoteLocked(active)){current={...current,status:quoteState(active),notice:"Quote status recorded locally. No payment is implied."}}const d=rowsForCurrent();logo.attach(box);box.append(el("h2",current.title.toUpperCase()));for(const r of d.rows.slice(1))box.append(el("p",r.join(": ")));const t=el("table"),head=el("thead"),tr=el("tr");for(const cell of d.items[0])tr.append(el("th",cell));head.append(tr);t.append(head);const body=el("tbody");for(const row of d.items.slice(1)){const r=el("tr");for(const cell of row)r.append(el("td",cell));body.append(r)}t.append(body);box.append(t);for(const row of d.totals){const p=el("p",row.join(": "));if(row[0]==="Total")p.className="op-total";box.append(p)}if(d.notes)box.append(el("p","Notes: "+d.notes));box.append(el("p",d.notice));$("indError").textContent=""}catch(e){current=null;box.classList.add("preview-empty");box.append(el("h2","Your document preview"),el("p","Enter the document number, business, customer and applicable industry details. Review quantities, rates and taxes."),el("p","No document is generated until the required details are valid."));$("indError").textContent=e.message}for(const id of ["indWord","indPrint","indExcel"])$(id).disabled=!current||!!active?.voidInfo;syncLandscapeFormula();controls()}
 function syncMode(){const p=v("indMode")==="progress";$("indProgress").hidden=!p;$("indItems").hidden=p;render()}
 function setup(){const r=route(),p=profile();$("indFields").replaceChildren(...p.fields.map(([k,label,type])=>field(label,k,"",type||"text")));addCateringGuestCountHint();$("indLines").replaceChildren();addLine();$("indMode").value="items";$("indModeWrap").hidden=!(r.kind==="invoice"&&r.industry==="construction");$("indProgress").replaceChildren(...[["Contract amount","contract","0"],["Approved changes","approved_change","0"],["Cumulative completion %","completion_percent","0"],["Prior gross billing","prior_gross","0"],["Retainage %","retainage_percent","0"],["Prior retainage held","prior_held","0"],["Retainage release","release","0"],["Tax %","taxRate","0"]].map(([l,k,value])=>field(l,k,value,"decimal")));$("indTargetLabel").textContent=r.kind==="invoice"?"Due date":"Valid until";$("indScope").required=r.kind!=="invoice";$("indScopeWrap").firstChild.nodeValue="Scope / assumptions / exclusions ("+($("indScope").required?"required":"optional")+")";const preset=presetFor(r.path);$("indPreset").hidden=!preset;$("indPreset").textContent=preset?"Apply "+preset.label+" preset":"";syncMode()}
 if(industryRoutes.some(r=>r.path===document.body.dataset.preset))$("indPath").value=document.body.dataset.preset;
