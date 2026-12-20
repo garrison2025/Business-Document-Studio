@@ -56,6 +56,27 @@ export async function checkDepositAllocation(browser,base){
   a.once("dialog",d=>d.accept());await review.click();
   await a.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("200.00"));
   await a.reload();await open(a);
+  // Both tabs read the same $100 residual before either write begins.
+  const concurrent=await ctx.newPage();
+  await concurrent.goto(base+"/tracker.html");
+  const snapshot=await a.evaluate(async()=> (await import("/tracker-store.mjs")).allInvoices());
+  const from=snapshot.find(r=>r.number==="C1"),to=snapshot.find(r=>r.number==="I1");
+  const attempt=(p,value)=>p.evaluate(async({from,to,value})=>{
+   const {applyDeposit}=await import("/tracker-store.mjs");
+   const day=new Date().toISOString().slice(0,10);
+   return applyDeposit(from,to,{operationId:"race-"+value,paymentId:from.events[0].id,value},day);
+  },{from,to,value});
+  const outcomes=await Promise.allSettled([attempt(a,"70"),attempt(concurrent,"60")]);
+  assert.equal(outcomes.filter(r=>r.status==="fulfilled"&&r.value).length,1);
+  assert.match(outcomes.find(r=>r.status==="rejected").reason.message,/remaining deposit|invoice changed/i);
+  await concurrent.reload();
+  const winner=outcomes[0].status==="fulfilled"?"70":"60";
+  await open(concurrent);
+  assert.match(await concurrent.locator("#detailBalance").textContent(),new RegExp((200+Number(winner))+"[.]00"));
+  concurrent.once("dialog",d=>d.accept());
+  await concurrent.getByRole("button",{name:"Reverse USD "+winner+".00 on I1"}).click();
+  await concurrent.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("200.00"));
+  await concurrent.close();
   const raw=await a.evaluate(async day=>(await import("/document-store.mjs")).exportDocumentBackup(day),new Date().toISOString().slice(0,10));
   const restoreDay=new Date().toISOString().slice(0,10);
   await b.goto(base+"/tracker.html");
