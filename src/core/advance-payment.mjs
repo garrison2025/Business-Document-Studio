@@ -37,3 +37,21 @@ function depositRows(record,total){
  return [["Confirmed pre-issue deposit",p.currency+" "+p.amount],["Deposit date",p.date],["Deposit reference",p.reference],["Deposit payment ID",p.id],["Outstanding after deposit (before later events)",p.currency+" "+v.due],["Overpayment after deposit (before later events)",p.currency+" "+v.overpayment]];
 }
 export {supportsAdvancePayment,recordDeposit,validateDeposit,checkDepositEdit,depositEvent,depositKey,depositRows};
+
+// An issued deposit appears on its source document and once in the ledger.
+// Ordinary payments may share references with each other, but never with a deposit.
+export function checkDepositReferences(documents,invoices){
+ const deposits=new Map(),payments=new Set();
+ for(const {advancePayment:p} of documents)if(p)deposits.set(depositKey(p),p);
+ for(const {business,currency,events} of invoices){
+  for(const e of events){
+   if(e.kind!=="payment"||!e.reference?.trim())continue;
+   const k=depositKey({business,currency,reference:e.reference});
+   if(e.advanceDocumentId===undefined){payments.add(k);continue}
+   const p=deposits.get(k);
+   if(p&&(p.id!==e.id||p.documentId!==e.advanceDocumentId||p.posted))throw Error("Deposit reference already linked to another payment.");
+   deposits.set(k,{posted:true});
+  }
+ }
+ for(const k of payments)if(deposits.has(k))throw Error("Payment reference already recorded as a deposit. Check the original payment before continuing.");
+}

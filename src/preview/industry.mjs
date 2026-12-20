@@ -204,6 +204,15 @@ function syncPaintingRates(input){
   if(paints)rate.setAttribute("aria-describedby",paintingBasisId);else rate.removeAttribute("aria-describedby");
  }
 }
+function addHourlyDecimalHint(){
+ if(route().path!=="/invoice/hourly/")return;
+ const regular=$("indFields").querySelector('[data-key="hours"]'),overtime=$("indFields").querySelector('[data-key="overtime"]');
+ const hint=el("p","Enter decimal hours. For example, 2.25 hours means 2 hours 15 minutes, not 2 hours 25 minutes.");
+ hint.id="indHourlyDecimalHours";hint.className="tiny wide";
+ regular.setAttribute("aria-describedby",hint.id);
+ overtime.setAttribute("aria-describedby",hint.id);
+ overtime.parentElement.after(hint);
+}
 function movingPersonHours(workers,elapsed){
  if(!/^[1-9]\d{0,8}$/.test(workers))throw Error("Enter a whole number of workers greater than zero.");
  if(!/^\d{1,9}(?:\.\d{1,6})?$/.test(elapsed))throw Error("Enter positive hours per worker with up to six decimal places.");
@@ -262,10 +271,29 @@ function requireScope(input){
 }
 function render(){const box=$("indPaper");box.replaceChildren();box.classList.remove("preview-empty");try{const input=read();syncRoofQuantities(input);syncHotelQuantities(input);syncPaintingRates(input);current=compileIndustry(requireScope(requireCateringGuests(input,true)));if(active?.status==="issued"){current={...current,status:active.voidInfo?"void":"issued",notice:active.voidInfo?"Voided invoice. Original record retained.":"Issued invoice snapshot. Payment status is tracked separately."}}if(quoteLocked(active)){current={...current,status:quoteState(active),notice:"Quote status recorded locally. No payment is implied."}}const d=rowsForCurrent();logo.attach(box);box.append(el("h2",current.title.toUpperCase()));for(const r of d.rows.slice(1))box.append(el("p",r.join(": ")));const t=el("table"),head=el("thead"),tr=el("tr");for(const cell of d.items[0])tr.append(el("th",cell));head.append(tr);t.append(head);const body=el("tbody");for(const row of d.items.slice(1)){const r=el("tr");for(const cell of row)r.append(el("td",cell));body.append(r)}t.append(body);box.append(t);for(const row of d.totals){const p=el("p",row.join(": "));if(row[0]==="Total")p.className="op-total";box.append(p)}if(d.notes)box.append(el("p","Notes: "+d.notes));box.append(el("p",d.notice));$("indError").textContent=""}catch(e){current=null;box.classList.add("preview-empty");box.append(el("h2","Your document preview"),el("p","Enter the document number, business, customer and applicable industry details. Review quantities, rates and taxes."),el("p","No document is generated until the required details are valid."));$("indError").textContent=e.message}syncRentalQuantities();for(const id of ["indWord","indPrint","indExcel"])$(id).disabled=!current||!!active?.voidInfo;syncLandscapeFormula();controls()}
 function syncMode(){const p=v("indMode")==="progress";$("indProgress").hidden=!p;$("indItems").hidden=p;render()}
-function setup(){const r=route(),p=profile();$("indFields").replaceChildren(...p.fields.map(([k,label,type])=>field(label,k,"",type||"text")));if(r.industry==="commercial-invoice"){
+function syncTruckingNotesHint(r){
+ const id="indTruckingWeightNote",notes=$("indNotes"),existing=$(id);
+ const ids=(notes.getAttribute("aria-describedby")||"").split(/\s+/).filter(Boolean);
+ const other=ids.filter(value=>value!==id);
+ if(r.path==="/invoice/trucking/"&&r.industry==="trucking"&&r.kind==="invoice"){
+  if(!existing){
+   const hint=el("p","Record cargo weight and its unit in Notes for reference. Weight does not affect the total.");
+   hint.id=id;hint.className="tiny";notes.closest("label").after(hint);
+  }
+  notes.setAttribute("aria-describedby",[...other,id].join(" "));
+ }else{
+  existing?.remove();
+  if(ids.includes(id)){
+   if(other.length)notes.setAttribute("aria-describedby",other.join(" "));
+   else notes.removeAttribute("aria-describedby");
+  }
+ }
+}
+function setup(){const r=route(),p=profile();syncTruckingNotesHint(r);$("indFields").replaceChildren(...p.fields.map(([k,label,type])=>field(label,k,"",type||"text")));if(r.industry==="commercial-invoice"){
  const hint=el("p","Use the shipment fields above only for details shared by all goods. For mixed shipments, leave shared origin or HS code blank and enter each product’s details on its Goods line. Copy codes exactly, including any leading zeros. Freight is a separate charge.");
  hint.className="commercial-hint";$("indFields").append(hint)
-}addCateringGuestCountHint();addPaintingRateHint();addMovingHoursHelper();$("indLines").replaceChildren();addLine();$("indMode").value="items";$("indModeWrap").hidden=!(r.kind==="invoice"&&r.industry==="construction");$("indProgress").replaceChildren(...[["Contract amount","contract","0"],["Approved changes","approved_change","0"],["Cumulative completion %","completion_percent","0"],["Prior gross billing","prior_gross","0"],["Retainage %","retainage_percent","0"],["Prior retainage held","prior_held","0"],["Retainage release","release","0"],["Tax %","taxRate","0"]].map(([l,k,value])=>field(l,k,value,"decimal")));$("indTargetLabel").textContent=r.kind==="invoice"?"Due date":"Valid until";$("indScope").required=r.kind!=="invoice";$("indScopeWrap").firstChild.nodeValue="Scope / assumptions / exclusions ("+($("indScope").required?"required":"optional")+")";const preset=presetFor(r.path);$("indPreset").hidden=!preset;$("indPreset").textContent=preset?"Apply "+preset.label+" preset":"";syncMode()}
+}addCateringGuestCountHint();addPaintingRateHint();addHourlyDecimalHint();addMovingHoursHelper();$("indLines").replaceChildren();addLine();$("indMode").value="items";$("indModeWrap").hidden=!(r.kind==="invoice"&&r.industry==="construction");$("indProgress").replaceChildren(...[["Contract amount","contract","0"],["Approved changes","approved_change","0"],["Cumulative completion %","completion_percent","0"],["Prior gross billing","prior_gross","0"],["Retainage %","retainage_percent","0"],["Prior retainage held","prior_held","0"],["Retainage release","release","0"],["Tax %","taxRate","0"]].map(([l,k,value])=>field(l,k,value,"decimal")));$("indTargetLabel").textContent=r.kind==="invoice"?"Due date":"Valid until";$("indScope").required=r.kind!=="invoice";$("indScopeWrap").firstChild.nodeValue="Scope / assumptions / exclusions ("+($("indScope").required?"required":"optional")+")";const preset=presetFor(r.path);$("indPreset").hidden=!preset;$("indPreset").textContent=preset?"Apply "+preset.label+" preset":"";syncMode()}
+
 if(industryRoutes.some(r=>r.path===document.body.dataset.preset))$("indPath").value=document.body.dataset.preset;
 let previous=v("indPath");$("indPath").onchange=()=>{if(active){$("indPath").value=previous;return}if(!confirm("Switch industry tool? Industry fields and charge rows will be reset.")){$("indPath").value=previous;return}previous=v("indPath");logo.set(undefined);setup()};
 $("indMode").onchange=syncMode;

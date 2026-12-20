@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+
+export async function checkDepositRace(browser,base){
+ const ctx=await browser.newContext();
+ try{
+  const a=await ctx.newPage(),b=await ctx.newPage();
+  await Promise.all([a.goto(base+"/"),b.goto(base+"/")]);
+  const day="2025-05-12";
+  const {draft,invoice}=await a.evaluate(async day=>{
+   const {saveIndustry}=await import("/document-store.mjs");
+   const {saveIssued}=await import("/tracker-store.mjs");
+   const parties={business:"Test Company",customer:"Test Client",currency:"USD"};
+   const draft=await saveIndustry({...parties,path:"/invoice/contractor/",number:"C1",date:day,target:day,scope:"Work",notes:"",mode:"items",discount:"0",inclusive:false,progressTax:"0",progress:{},fields:{site:"Project"},lines:[{category:"labor",description:"Labor",quantity:"3",price:"100",taxRate:"0"}]});
+   const invoice=await saveIssued({...parties,number:"I1",total:"300.00",kind:"invoice",confirmed:true,issueDate:day,dueDate:day},day);
+   return {draft,invoice};
+  },day);
+  const pay={date:day,amount:"100.00",method:"Transfer",reference:"WIRE-17",confirmed:true};
+  const deposit=()=>a.evaluate(async({draft,pay,day})=>(await import("/document-store.mjs")).saveContractorDeposit(draft,pay,day),{draft,pay,day});
+  const manual=()=>b.evaluate(async({invoice,pay,day})=>(await import("/tracker-store.mjs")).recordEvent(invoice.id,0,{...pay,kind:"payment",reference:"  wire-17 "},day),{invoice,pay,day});
+  const results=await Promise.allSettled([deposit(),manual()]);
+  assert.equal(results.filter(r=>r.status==="fulfilled").length,1);
+  assert.match(results.find(r=>r.status==="rejected").reason.message,/reference already recorded/i);
+  await Promise.all([a.reload(),b.reload()]);
+  const saved=await a.evaluate(async()=>{
+   const [d]=await (await import("/document-store.mjs")).listDocuments();
+   const [i]=await (await import("/tracker-store.mjs")).allInvoices();
+   return [Number(!!d.advancePayment),i.events.length,d.revision,i.revision];
+  });
+  assert.deepEqual(saved,results[0].status==="fulfilled"?[1,0,1,0]:[0,1,0,1]);
+  await assert.rejects(results[0].status==="fulfilled"?manual():deposit(),/reference already recorded/i);
+ }finally{await ctx.close()}
+}
