@@ -16,6 +16,30 @@ const samples={
 };
 
 const routeSamples={
+ // Content research: FTC written-estimate guidance and Portland Water Bureau's leak-identification guide.
+ "/invoice/plumbing/":{
+  fields:{site:"Fictional library staff laundry room",fault:"Leaking exposed laundry shutoff connection",scope:"Scheduled service completed November 30: replaced two accessible supply fittings and checked both connections.",urgency:"Scheduled service; no emergency service billed."},
+  scope:"Bill only the completed laundry-room repair: one agreed visit, two installed fittings and two technician hours. Other fixtures were not part of the service.",
+  lines:[line("call","Agreed scheduled service visit","1","50"),line("parts","Installed supply fittings","2","30"),line("labor","Completed fitting replacement and check","2","65")],
+  guide:"Reconcile the technician's completed service record to the authorized visit, installed parts and billable labor. Keep any unperformed work off the invoice.",
+  rule:"Show a visit fee only when it was agreed separately. List the fittings actually installed rather than all the materials carried for the visit.",
+  check:"This was scheduled work with no after-hours charge. For a different job, list an agreed emergency fee separately if applicable; the service label itself does not add a fee.",
+  question:"Can the visit fee be listed separately from the repair?",
+  answer:"Yes, if it was agreed as a separate charge. If the visit was included in the labor price, do not bill it again. Use the completed job record to check the quantities actually charged.",
+  invoice:"Record the completed service date, the repaired connection, two installed fittings and the agreed labor hours."
+ },
+ "/estimate/plumbing/":{
+  fields:{site:"Fictional duplex common utility room",fault:"Unexplained water-use alert; source not confirmed",scope:"Proposed diagnostic visit and up to 1.5 additional hours checking accessible fixtures and piping. Concealed repairs, replacement parts and restoration are excluded.",urgency:"Proposed daytime investigation; no emergency visit assumed."},
+  scope:"Price the proposed investigation only. The water-use alert does not identify the source. Any repair or access behind a wall needs a separate estimate and approval; no work has been approved or performed.",
+  lines:[line("call","Proposed diagnostic visit","1","95"),line("labor","Proposed additional investigation time","1.5","110")],
+  exampleValidUntil:"2026-12-15",
+  guide:"Separate the cost of investigating an unexplained water-use alert from the cost of a repair whose source and scope are not yet known.",
+  rule:"State which accessible areas will be checked, the number of additional hours included and the total proposed price. Do not include repair parts that have not been identified.",
+  check:"Flag concealed access, repair and restoration as excluded. Valid until tells the customer when to recheck the estimate, not when money is due.",
+  question:"How do I estimate a leak investigation when the source is unknown?",
+  answer:"Estimate the diagnostic visit and the included investigation time separately. If the source is found or access outside the quoted scope is needed, price that work separately before it is approved.",
+  estimate:"Write down what is known, what the visit will investigate, the time included and which work is excluded."
+ },
  // For examples only: IRS, What kind of records should I keep? (supporting sales records).
  "/invoice/catering/":{
   fields:{venue:"Fictional repair-workshop training room",event:"2026-11-30",guests:"32",menu:"32 boxed lunches delivered; iced tea was included in the meal price.",service:"One completed drop-off and 1.5 separately authorized staff-hours for room setup.",terms:"Bill the 32 boxes accepted at delivery and the approved setup. No payment has been recorded."},

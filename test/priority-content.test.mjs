@@ -15,7 +15,7 @@ test("additional core pages have real task-specific fictional samples and blank 
 });
 
 test("22 enriched industry pages preserve profile-specific fields and exact derived quantities",()=>{
- const examples=[["/invoice/catering/","634.00","32"],["/invoice/consulting/","765.00","6"],["/invoice/electrical/","365.00","3"],["/invoice/hvac/","424.00","2.5"],["/invoice/plumbing/","283.00","1"],["/invoice/photography/","565.00","5"],["/invoice/roofing/","4680.00","1100"],["/invoice/landscaping/","918.00","4"],["/invoice/lawn-care/","215.00","4"],["/invoice/hourly/","660.00","8"],["/invoice/construction/","3240.00","1"]];
+ const examples=[["/invoice/catering/","634.00","32"],["/invoice/consulting/","765.00","6"],["/invoice/electrical/","365.00","3"],["/invoice/hvac/","424.00","2.5"],["/invoice/plumbing/","240.00","1"],["/invoice/photography/","565.00","5"],["/invoice/roofing/","4680.00","1100"],["/invoice/landscaping/","918.00","4"],["/invoice/lawn-care/","215.00","4"],["/invoice/hourly/","660.00","8"],["/invoice/construction/","3240.00","1"]];
  for(const [path,total,qty] of examples){const d=priorityDocument(path,true);assert.deepEqual(d.totals.at(-1),["Total","USD "+total],path);assert.equal(d.items[1][1],qty,path);assert.ok(priorityDocument(path).rows.slice(1).every(r=>r[1]===""),path);}
  for(const [path,expected] of [["/estimate/roofing/","4680.00"],["/quote/catering/","1578.00"],["/quote/construction/","1690.00"],["/quote/electrical/","365.00"]])assert.deepEqual(priorityDocument(path,true).totals.at(-1),["Total","USD "+expected],path);
  const d=priorityDocument("/invoice/construction/",true);assert.equal(d.rows.find(r=>r[0]==="Current gross billing")[1],"3600.00");assert.equal(d.rows.find(r=>r[0]==="Remaining retainage")[1],"660.00");
@@ -51,4 +51,31 @@ test("catering invoice bills completed delivery and quote prices a separate unac
  assert.match(priorityContent[quote].faq[0][0],/six more seats before accepting/);
  assert.match(delivered.notice,/FICTIONAL/);assert.match(offered.notice,/FICTIONAL/);
  for(const path of [invoice,quote])assert.ok(priorityDocument(path).items.slice(1).every(row=>row.every(v=>v==="")));
+});
+
+
+test("plumbing invoice bills completed work, while the separate estimate prices investigation only",()=>{
+ const invoice="/invoice/plumbing/",estimate="/estimate/plumbing/";
+ const bill=priorityDocument(invoice,true),proposal=priorityDocument(estimate,true);
+ const amounts=d=>d.items.slice(1).map(([,quantity,unit,price,,gross])=>[quantity,unit,price,gross]);
+ const field=(d,k)=>d.rows.find(([label])=>label===k)?.[1];
+ assert.deepEqual(amounts(bill),[["1","visit","50","50.00"],["2","unit","30","60.00"],["2","hour","65","130.00"]]);
+ assert.deepEqual(amounts(proposal),[["1","visit","95","95.00"],["1.5","hour","110","165.00"]]);
+ assert.deepEqual(bill.totals.at(-1),["Total","USD 240.00"]);
+ assert.deepEqual(proposal.totals.at(-1),["Total","USD 260.00"]);
+ assert.equal(field(bill,"Due date"),"2026-12-31");
+ assert.equal(field(bill,"Valid until"),undefined);
+ assert.equal(field(proposal,"Valid until"),"2026-12-15");
+ assert.equal(field(proposal,"Due date"),undefined);
+ assert.match(field(bill,"Repair scope"),/completed.*replaced two accessible supply fittings/i);
+ assert.match(field(proposal,"Assumptions / exclusions"),/alert does not identify the source.*no work has been approved or performed/i);
+ assert.match(bill.notice,/Draft billing document\. No payment recorded/);
+ assert.match(proposal.notice,/Estimate only.*Not an invoice/);
+ assert.match(priorityContent[invoice].faq[0][0],/visit fee.*separately from the repair/i);
+ assert.match(priorityContent[estimate].faq[0][0],/investigation when the source is unknown/i);
+ for(const path of [invoice,estimate]){
+  const d=priorityDocument(path);
+  assert.ok(d.rows.slice(1).every(([,value])=>value===""));
+  assert.ok(d.items.slice(1).every(row=>row.every(value=>value==="")));
+ }
 });
