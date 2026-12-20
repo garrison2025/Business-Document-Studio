@@ -83,7 +83,37 @@ export async function checkR51LinkSafeguards(browser,base){
   await p.locator("#indSaved").selectOption(quote.id);p.once("dialog",x=>x.accept());await p.locator("#indOpen").click();await lib(p,"Industry document opened.");
   assert.equal(await p.locator("#indNumber").inputValue(),"SYNTHQA-R51-QUOTE");
   await p.setViewportSize({width:320,height:844});
-  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"linked cleaning quote 320px width");
+  const at320=await p.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
+  if(at320.scroll>at320.width){
+   const geometry=await p.evaluate(async()=>{
+    const fixed=[
+     ["html","html"],["body","body"],["main","main"],["editor","#indEditor"],["library","#indLibrary"],
+     ["saved-label","label:has(>#indSaved)"],["saved","#indSaved"],["convert-label","label:has(>#indConvertTarget)"],["convert","#indConvertTarget"],
+     ["path-label","label:has(>#indPath)"],["path","#indPath"],["activation","#r51Activation"],["status","#indLibraryStatus"],
+     ["preview","#indPreview"],["paper","#indPaper"],["table","#indPaper table"]
+    ];
+    const measure=(key,e)=>{
+     if(!e||!e.getClientRects().length)return null;
+     const r=e.getBoundingClientRect();return [key,Math.round(r.left),Math.round(r.right),e.clientWidth,e.scrollWidth];
+    };
+    function snapshot(){
+     const nodes=fixed.map(([key,q])=>measure(key,document.querySelector(q)));
+     document.querySelectorAll(".industry-line").forEach((row,i)=>{
+      if(i<3)for(const [key,q] of [["category","select[data-key='category']"],["quantity","select[data-key='source']"]]){
+       const el=row.querySelector(q);nodes.push(measure(key+"-"+i,el),measure(key+"-label-"+i,el?.parentElement));
+      }
+     });
+     return {width:innerWidth,scroll:document.documentElement.scrollWidth,nodes:nodes.filter(Boolean)};
+    }
+    const first=snapshot(),twoFrames=await new Promise(done=>{
+     const h=setTimeout(()=>done(false),250);
+     requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(h);done(true)}));
+    });
+    return {first,twoFrames,after:snapshot()};
+   });
+   console.warn("R51 320px WebKit geometry [selector,left,right,client,scroll] "+JSON.stringify(geometry));
+  }
+  assert.equal(at320.scroll<=at320.width,true,"linked cleaning quote 320px width");
   await p.goto(base+entry+"?r51=recover");
   const [out]=await Promise.all([p.waitForEvent("download"),p.locator("#r51RecoveryDocumentBackup").click()]);
   libraryRaw=await readFile(await out.path(),"utf8");
