@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {waitForBridgeEditor} from "./check-bridge-editor-ready.mjs";
 
 export async function checkPurchaseApproverFeedback(browser,base){
  const context=await browser.newContext({viewport:{width:360,height:800},reducedMotion:"reduce"});
@@ -14,6 +15,7 @@ export async function checkPurchaseApproverFeedback(browser,base){
  try{
   const response=await page.goto(base+"/workspace/purchase-order/");
   assert.equal(response?.status(),200);
+  await waitForBridgeEditor(page);
   assert.equal(await page.locator("#opKind").inputValue(),"purchase");
   const trigger=page.locator("#opFinalize"),approver=page.locator("#opApprover"),inline=page.locator("#opApproverError");
   const save=page.locator("#opSave"),number=page.locator("#opNumber"),record=page.locator("#opRecord"),link=page.locator("#opLink"),status=page.locator("#opLibraryStatus"),paper=page.locator("#opPaper"),saved=page.locator("#opSaved");
