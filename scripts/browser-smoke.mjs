@@ -245,6 +245,20 @@ try{
  await qp.locator("#docQuoteTarget").selectOption("accepted");await qp.locator("#docQuoteBy").fill("Customer");await qp.locator("#docQuoteReference").fill("Customer approval email");await qp.locator("#docQuoteConfirm").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Quote status recorded: accepted"));
  assert.equal(await qp.locator("#convertDocument").isDisabled(),false);await qp.locator("#convertDocument").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Linked invoice created"));
  await qp.locator("#savedDocument").selectOption(qid);await qp.locator("#openDocument").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.match(await qp.locator("#docQuoteEvents").textContent(),/accepted/);assert.equal(await qp.locator("#number").isDisabled(),true);
+ assert.equal(await qp.locator("#workStart").isDisabled(),true);
+ assert.match(await qp.locator("#workInfo").textContent(),/An invoice already exists for this workflow/);
+ assert.equal(await qp.locator("#convertDocument").isDisabled(),true);
+ assert.match(await qp.locator("#conversionAvailabilityHint").textContent(),/An invoice already exists/);
+ let duplicateDialogs=0;const countDuplicateDialog=()=>{duplicateDialogs++};qp.on("dialog",countDuplicateDialog);
+ await qp.locator("#workStart").click({force:true});await qp.locator("#convertDocument").click({force:true});qp.off("dialog",countDuplicateDialog);
+ assert.equal(duplicateDialogs,0);
+ const directBlocked=await qp.evaluate(async id=>{
+  const m=await import("/document-store.mjs"),tracker=await import("/tracker-store.mjs"),before=await m.listDocuments(),q=before.find(d=>d.id===id),ledger=await tracker.allInvoices();
+  const now=new Date(),day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+  let error="";try{await m.changeWork(q,"start",{number:"W-BLOCKED",scope:"Synthetic",assignee:"QA",confirmation:{date:day,by:"QA",reference:"Synthetic"}},day)}catch(e){error=e.message}
+  return {error,unchanged:JSON.stringify(before)===JSON.stringify(await m.listDocuments())&&JSON.stringify(ledger)===JSON.stringify(await tracker.allInvoices())};
+ },qid);
+ assert.match(directBlocked.error,/A linked invoice already exists/);assert.equal(directBlocked.unchanged,true);
  await qp.locator("#newDocument").click();await qp.locator("#kind").selectOption("quote");
  for(const [id,v] of [["business","Work business"],["customer","Work customer"],["number","Q-WORK"]])await qp.locator("#"+id).fill(v);
  await qp.locator('[data-key="description"]').fill("Base work");await qp.locator('[data-key="price"]').fill("100");
@@ -325,6 +339,10 @@ try{
   await capPage.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
   assert.equal(await capPage.locator("#deleteDocument").textContent(),"Discard linked invoice draft");
   await capPage.locator("#deleteDocument").click();await capPage.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document deleted"));
+  await capPage.locator("#savedDocument").selectOption(result.uiQuote);await capPage.locator("#openDocument").click();
+  await capPage.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
+  assert.equal(await capPage.locator("#convertDocument").isEnabled(),true);assert.equal(await capPage.locator("#workStart").isEnabled(),true);
+  assert.equal(await capPage.locator("#conversionAvailabilityHint").isVisible(),false);assert.match(await capPage.locator("#workInfo").textContent(),/No work order created/);
   await capPage.goto(base+"/industry.html");await capPage.locator("#indLibrary > summary").click();
   await capPage.locator("#indSaved").selectOption(result.uiIndustryDraft);await capPage.locator("#indOpen").click();
   await capPage.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document opened"));
@@ -439,8 +457,19 @@ try{
  const invoiceId=await w.locator("#savedDocument").inputValue();await w.locator("#number").fill("I-1");await w.locator("#saveDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
  await w.locator("#issue").click();await w.waitForFunction(()=>document.querySelector("#status").textContent.includes("Issued invoice added"));assert.equal(await w.locator("#number").isDisabled(),true);
  await w.locator("#savedDocument").selectOption(rootId);await w.locator("#openDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
- assert.equal(await w.locator("#number").inputValue(),"E-1");await w.locator("#convertTarget").selectOption("invoice");await w.locator("#convertDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("already exists"));
- await w.locator("#deleteDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("cannot be deleted"));
+ assert.equal(await w.locator("#number").inputValue(),"E-1");await w.locator("#convertTarget").selectOption("invoice");
+ assert.equal(await w.locator("#convertDocument").isDisabled(),true);assert.match(await w.locator("#conversionAvailabilityHint").textContent(),/invoice already exists/);
+ assert.equal(await w.locator("#deleteDocument").isDisabled(),true);assert.equal(await w.locator("#deleteDocument").textContent(),"Delete source draft");
+ assert.equal(await w.locator("#deleteSourceHint").isVisible(),true);assert.match(await w.locator("#deleteSourceHint").textContent(),/cannot be deleted/);
+ let sourceDialogs=0;const countSourceDialog=()=>{sourceDialogs++};w.on("dialog",countSourceDialog);
+ await w.locator("#deleteDocument").click({force:true});w.off("dialog",countSourceDialog);assert.equal(sourceDialogs,0);
+ const protectedState=await w.evaluate(async id=>{
+  const m=await import("/document-store.mjs"),tracker=await import("/tracker-store.mjs"),before=await m.listDocuments(),root=before.find(d=>d.id===id),ledger=await tracker.allInvoices();
+  const now=new Date(),day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+  let conversion="",deletion="";try{await m.deriveDocument(root,"invoice",day)}catch(e){conversion=e.message}try{await m.deleteDocument(root)}catch(e){deletion=e.message}
+  return {conversion,deletion,unchanged:JSON.stringify(before)===JSON.stringify(await m.listDocuments())&&JSON.stringify(ledger)===JSON.stringify(await tracker.allInvoices())};
+ },rootId);
+ assert.match(protectedState.conversion,/already exists/);assert.match(protectedState.deletion,/cannot be deleted/);assert.equal(protectedState.unchanged,true);
  // Two tabs reopen the same revision; second write must be rejected.
  const w2=await workflow.newPage();w2.on("dialog",d=>d.accept());await w2.goto(base+"/");await w2.locator("#documentPanel > summary").click();await w2.locator("#savedDocument").selectOption(rootId);await w2.locator("#openDocument").click();await w2.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
  await w.locator("#notes").fill("first revision");await w.locator("#saveDocument").click();await w.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
