@@ -100,5 +100,25 @@ export async function checkStableRowsRealBrowser(browser,base){
   assert.match(await quick('stableQuoteReviewStatus').innerText(),/USD 12\.34 → USD 12\.34/);
   assert.equal(await quick('stableQuoteConfirm').isVisible(),true);assert.equal(await quick('stableQuoteSetupLink').isVisible(),false);
   await quick('stableQuoteCancel').click();assert.equal(await dbVersion(p),6);
+  // Use the already verified V6 context and actual store transactions. The
+  // first invoice has the same total as its quote but shifts 10 to another row.
+  const cap=await p.evaluate(async()=>{
+   const m=await import('/workspace/document-store.mjs'),tracker=await import('/workspace/tracker-store.mjs');
+   const now=new Date(),day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+   const details={date:day,by:'Fictional customer',reference:'Synthetic approval'};
+   const raw={kind:'quote',currency:'USD',style:'classic',business:'Fictional stable supplier',customer:'Fictional customer',number:'STABLE-Q-CAP',issueDate:day,dueDate:day,discount:'0',shipping:'0',shippingRate:'0',notes:'',inclusive:false,example:false,allocationMode:'stable-line-id-v1',lines:[{id:'labor',description:'Labor',quantity:'1',price:'60',taxRate:'0'},{id:'parts',description:'Parts',quantity:'1',price:'40',taxRate:'0'}]};
+   const quote=await m.changeQuoteState(await m.changeQuoteState(await m.saveDocument(raw),'issued',details,day),'accepted',details,day);
+   let draft=await m.deriveDocument(quote,'invoice',day);
+   draft=await m.saveDocument({...draft.document,number:'STABLE-I-CAP',lines:[{...draft.document.lines[0],price:'70'},{...draft.document.lines[1],price:'30'}]},draft);
+   const docsBefore=JSON.stringify(await m.listDocuments()),ledgerBefore=JSON.stringify(await tracker.allInvoices());
+   const refused=await m.issueDocument(draft,draft.document,day).then(()=> 'unexpected success',e=>e.message);
+   const unchanged=docsBefore===JSON.stringify(await m.listDocuments())&&ledgerBefore===JSON.stringify(await tracker.allInvoices());
+   draft=await m.saveDocument({...draft.document,lines:[{...draft.document.lines[1],price:'40'},{...draft.document.lines[0],price:'60',taxRate:'10'}]},draft);
+   const issued=await m.issueDocument(draft,draft.document,day),ledger=await tracker.allInvoices(),docs=await m.listDocuments();
+   return {refused,unchanged,status:issued.status,ids:issued.document.lines.map(l=>l.id),sourceUnchanged:JSON.stringify(docs.find(r=>r.id===quote.id))===JSON.stringify(quote),ledger:ledger.map(r=>({total:r.total,sourceDocumentId:r.sourceDocumentId,events:r.events.length})),issuedId:issued.id};
+  });
+  assert.match(cap.refused,/line 1 exceeds its accepted quote/);assert.equal(cap.unchanged,true);assert.equal(cap.status,'issued');
+  assert.deepEqual(cap.ids,['parts','labor']);assert.equal(cap.sourceUnchanged,true);assert.deepEqual(cap.ledger,[{total:'106.00',sourceDocumentId:cap.issuedId,events:0}]);
+  console.log('Stable quote line caps: same-total redistribution refused without writes; reorder and independent tax issued correctly.');
  }finally{await ctx.close();}
 }
