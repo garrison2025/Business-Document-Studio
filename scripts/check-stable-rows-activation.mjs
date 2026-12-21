@@ -29,6 +29,7 @@ export async function checkStableRowsRealBrowser(browser,base){
   await quick('number').fill('SYNTH-V4-CANCEL-SETUP');
   await quick('stableQuoteReview').click();await quickMessage('Nothing was upgraded or saved.');
   assert.equal(await quick('stableQuoteSetupLink').isVisible(),true);
+  assert.match(await quick('stableQuoteSetup').innerText(), /\. Open Saved industry documents\./);
   assert.equal(await quick('stableQuoteConfirm').isVisible(),false);
   assert.equal(await quick('stableQuoteSetupLink').getAttribute('href'),u.origin+route+'#indLibrary');
   assert.equal(await p.locator('meta[name="robots"]').getAttribute('content'),'noindex,nofollow');
@@ -39,6 +40,7 @@ export async function checkStableRowsRealBrowser(browser,base){
   assert.deepEqual(await v4Counts(p),beforeQuick,'guidance and canceled navigation do not write records');
   p.once('dialog',d=>d.accept());await quick('stableQuoteSetupLink').click();
   await p.waitForURL(u.origin+route+'#indLibrary');
+  assert.equal(await p.locator('#indLibrary > summary').innerText(),'Saved industry documents');
   assert.equal(await dbVersion(p),4,'visiting setup by itself is not authorization');
   await p.evaluate(async name=>{
    const m=await import('/workspace/document-store.mjs');

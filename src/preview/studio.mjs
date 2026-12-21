@@ -74,7 +74,7 @@ const stableMoveUp=stableOption("Move selected item up","stableQuoteMoveUp"),sta
 const stableSetup=document.createElement("p"),stableSetupLink=document.createElement("a");
 stableSetup.id="stableQuoteSetup";stableSetup.hidden=true;
 stableSetupLink.id="stableQuoteSetupLink";stableSetupLink.href=new URL("./estimate/cleaning/#indLibrary",import.meta.url).href;stableSetupLink.textContent="Open storage setup in Cleaning Estimate";
-stableSetup.append(stableSetupLink,". Open Document Library. If linked quotes aren’t enabled yet, first open a saved Cleaning Estimate to enable them. Follow the recovery-backup checks before upgrading. Save any unfinished quote separately before leaving this page.");
+stableSetup.append(stableSetupLink,". Open Saved industry documents. If linked quotes aren’t enabled yet, first open a saved Cleaning Estimate to enable them. Follow the recovery-backup checks before upgrading. Save any unfinished quote separately before leaving this page.");
 stableRail.append(stableHeading,stableReviewButton,stableApplyButton,stableCancelButton,stableRowLabel,stableMoveUp,stableMoveDown,stableNotice,stableSetup);
 $("items").after(stableRail);
 const canReviewStableQuote=()=>freshAllocationDraft&&!activeDocument&&!example&&!stableAllocationMode&&$("kind").value==="quote";
