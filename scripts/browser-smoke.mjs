@@ -98,7 +98,7 @@ try{
  await page.locator("#issue").click();await page.waitForFunction(()=>document.querySelector("#status").textContent.includes("already exists"));
  await page.goto(base+"/tracker.html");
  await page.getByRole("button",{name:"View ledger"}).click();
- await page.locator("#amount").fill("20.00");await page.locator("#confirmed").check();await page.locator("#record").click();
+ await page.locator("#amount").fill("20");await page.locator("#confirmed").check();await page.locator("#record").click();
  await page.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("44.92"));
  await page.locator("#eventKind").selectOption("refund");await page.locator("#amount").fill("5.00");await page.locator("#confirmed").check();await page.locator("#record").click();
  await page.waitForFunction(()=>document.querySelector("#detailBalance").textContent.includes("49.92"));
