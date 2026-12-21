@@ -1,3 +1,4 @@
+import {readStableRecoveryAssets,stageStableRecoveryBridge} from "./build-stable-recovery-bridge.mjs";
 import {supportFooter,supportPage,supportPaths} from "../src/public/support-pages.mjs";
 import {verifyLibraryIndex} from "./library-search-index.mjs";
 import {assembleA7s} from "./assemble-a7s-ui.mjs";
@@ -99,6 +100,8 @@ try{
   const dest=join(stage,path);await mkdir(dest,{recursive:true});
   await writeFile(join(dest,"index.html"),supportPage(path));
  }
+ // Add only the verified, noindex, same-origin recovery package. Existing editors and stored generations are unchanged.
+ await stageStableRecoveryBridge(stage,await readStableRecoveryAssets());
  const root=resolve(stage),origin="https://preview.invalid";
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html"))){
   const p="/"+relative(stage,f).replace(/(^|\/)index\.html$/,"$1"),html=await read(f);
