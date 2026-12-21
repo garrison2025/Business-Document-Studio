@@ -16,6 +16,31 @@ const samples={
 };
 
 const routeSamples={
+ // Scope reference: Adobe's graphic design invoice guide separates the delivery date from invoice terms; all rates here are fictional.
+ "/invoice/graphic-design/":{
+  fields:{project:"Fictional community center wayfinding signs",deliverables:"Two approved sign layouts delivered as print PDFs on November 30.",concepts:"2",revisions:"1",rights:"Agreed use: signs at this center only. Editable files and printing were not part of the job."},
+  scope:"Bill the two delivered layouts and the separate, approved round to update the directory after the center supplied new room names. The first review was included in the layout price.",
+  lines:[line("concept","Delivered directory sign layouts","1","150","profile"),line("revision","Approved directory update after the first review","1","60","profile")],
+  guide:"Match the invoice to the delivered print files and the approved directory update. Use the delivery date in the description and the invoice date and due date for billing.",
+  rule:"List the $60 revision only because it was separately approved and completed outside the included first review.",
+  check:"The revised print PDFs were delivered; physical printing and editable source files are not on this bill. No payment has been recorded.",
+  question:"Should I bill the first round of feedback as an extra revision?",
+  answer:"Not for this job. The first review was part of the layout price. Only the later directory update was separately approved, completed and listed on the invoice.",
+  invoice:"Record the final sign layouts and delivery date, then reconcile the extra directory update against the customer's approval."
+ },
+ // Scope reference: Adobe Illustrator's design brief guide recommends setting scope, deliverables and review rounds before work starts.
+ "/quote/graphic-design/":{
+  fields:{project:"Fictional museum evening exhibition poster",deliverables:"Two directions to review, then one selected design as a print PDF and a web PNG.",concepts:"2",revisions:"0",rights:"Proposed use: promotion of this exhibition. Editable artwork, printing and adapting the unselected design are excluded."},
+  scope:"Offer two poster concepts at $115 each. The $130 final-file package covers one selected concept and one consolidated review round. No design has been chosen, and the quote has not been accepted.",
+  lines:[line("concept","Proposed exhibition poster directions","1","115","profile"),line("project","Final-file package for one selected design","1","130")],
+  exampleValidUntil:"2026-12-18",
+  guide:"Show what the museum can agree to now: two directions to compare, one to develop, and the final print PDF and web PNG. The validity date is for reviewing the offer, not paying a bill.",
+  rule:"The price includes one round of feedback on the selected design. No additional review or editable artwork is priced in this offer.",
+  check:"Do not imply that the second concept will be delivered as finished artwork. Show any additional design, format or use in a revised quote before acceptance.",
+  question:"What if the museum wants both poster directions finished?",
+  answer:"This offer includes final files for one chosen direction. If both need to be prepared for use, list the additional deliverables and price in a revised quote before acceptance.",
+  quote:"Define which designs are for review, which files will be delivered, and what happens if the customer asks to finish both."
+ },
  // Stage research: Square Support, Create and send invoice estimates (US); example prices are fictional.
  "/estimate/electrical/":{
   fields:{site:"Fictional rehearsal-room renovation",circuits:"One proposed practice-room supply run",permit:"$40 entered as a proposed fee for this example; not verified",scope:"The proposed route assumes access through the open renovation area. No inspection, approval or completed work is recorded."},
