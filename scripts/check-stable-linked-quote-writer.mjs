@@ -148,6 +148,28 @@ export async function checkStableLinkedQuoteWriter(browser,base){
   p.once("dialog",dialog=>{confirmations++;return dialog.accept();});await remove.click();await status(p,"indLibraryStatus","Industry draft deleted.");
   assert.equal(confirmations,2);assert.deepEqual(await observeDelete(),[{method:"delete",store:"documents",key:independent.id}]);
   assert.deepEqual(await state(p),pruned);
+  // Repeated keyboard activation must expose a different position each time.
+  // The third fictional zero-priced row is added only in the editor, never saved.
+  await open(p,qu.id);await p.evaluate(()=>{window.syntheticDeleteWrites=[];});
+  const rowOrder=()=>p.locator("#indStableQuoteRows option").evaluateAll(options=>options.map(o=>o.value));
+  const focused=()=>p.evaluate(()=>document.activeElement?.id);
+  const choices=p.locator("#indStableQuoteRows"),down=p.locator("#indStableQuoteMoveDown"),moveStatus=p.locator("#indStableQuoteStatus");
+  assert.deepEqual(await rowOrder(),ids);
+  await p.locator("#indAdd").click();await p.locator('#indLines [data-key="description"]').last().fill("Fictional zero-priced third row");
+  const initialOrder=await rowOrder();assert.equal(initialOrder.length,3);assert.deepEqual(initialOrder.slice(0,2),ids);assert.equal(new Set(initialOrder).size,3);
+  await choices.selectOption(ids[0]);assert.equal(await moveStatus.getAttribute("role"),"status");assert.equal(await moveStatus.getAttribute("aria-live"),"polite");
+  await down.press("Enter");
+  assert.equal(await moveStatus.innerText(),"Quote item moved to position 2 of 3. Review and save this draft.");
+  assert.deepEqual(await rowOrder(),[ids[1],ids[0],initialOrder[2]]);assert.equal(await choices.inputValue(),ids[0]);
+  assert.equal(await focused(),"indStableQuoteMoveDown");assert.equal(await down.isEnabled(),true);
+  assert.match(await p.locator("#indPaper .op-total").innerText(),/USD 2\.19/);
+  await down.press("Enter");
+  assert.equal(await moveStatus.innerText(),"Quote item moved to position 3 of 3. Review and save this draft.");
+  assert.deepEqual(await rowOrder(),[ids[1],initialOrder[2],ids[0]]);assert.equal(await choices.inputValue(),ids[0]);
+  assert.equal(await focused(),"indStableQuoteRows");assert.equal(await down.isEnabled(),false);
+  assert.match(await p.locator("#indPaper .op-total").innerText(),/USD 2\.19/);
+  assert.deepEqual(await observeDelete(),[]);assert.deepEqual(await state(p),pruned);
+  await p.reload();await open(p,qu.id);assert.deepEqual(await rowOrder(),ids);assert.deepEqual(await state(p),pruned);
   return {stableLinkedWriter:true,totalBefore:"2.19",totalAfter:"2.19",noWriteBeforeSave:true,readOnlyFiles:4,officeDownloads:2,printSnapshot:true,ledgerEntries:0};
  }finally{await c.close();}
 }
