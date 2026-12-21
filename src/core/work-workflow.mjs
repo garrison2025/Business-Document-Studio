@@ -25,7 +25,15 @@ function validateWorkOrder(q,raw,asOf){
   const approval=event(c.approval,previous,asOf),l=c.line;
   if(!l||typeof l.quantity!=="string"||!/[1-9]/.test(l.quantity)||typeof l.price!=="string"||!/[1-9]/.test(l.price))throw Error("Additional change requires positive quantity and price");
   const description=text(l.description,500);
-  const line=cleanDocument({...q.document,lines:[{description,quantity:l.quantity,price:l.price,taxRate:l.taxRate}],discount:"0",shipping:"0",shippingRate:"0"}).lines[0];
+  let stableLineId;
+  if(q.document.allocationMode==="stable-line-id-v1"){
+   const used=new Set([...q.document.lines.map(l=>l.id),...w.changes.map(c=>c.line.id)]);
+   const prefix="change-"+cid.slice(0,80);
+   stableLineId=prefix;
+   let next=2;
+   while(used.has(stableLineId))stableLineId=prefix+"-"+next++;
+  }
+  const line=cleanDocument({...q.document,lines:[{description,quantity:l.quantity,price:l.price,taxRate:l.taxRate,...(stableLineId?{id:stableLineId}:{})}],discount:"0",shipping:"0",shippingRate:"0"}).lines[0];
   w.changes.push({id:cid,number,scope:text(c.scope,2000),approval,line});previous=approval.date;
  }
  if(w.status!=="open")w.completed=event(raw.completed,previous,asOf);

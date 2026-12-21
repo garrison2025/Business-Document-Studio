@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {newDocument,convertDocument} from "../src/core/documents.mjs";
 import {transitionQuote} from "../src/core/quote-lifecycle.mjs";
+import {gateR51CompatibleTransaction,requireStableRowGeneration,r51GenerationStamp,R51_STORE_NAMES} from "../src/core/r51-storage-compat.mjs";
 import {assertDocumentBackupSize,makeDocumentBackup,mergeDocumentBackup,parseDocumentBackup} from "../src/core/document-backup.mjs";
 
 const day="2026-12-19", workspace={library:[],quickDraft:null,settings:{theme:"light"}};
@@ -17,9 +18,19 @@ test("ordinary workspace restore describes only known earlier issued quote links
  const source=readFileSync(new URL("../src/preview/document-store.mjs",import.meta.url),"utf8");
  const start=source.indexOf("const importPreviews="),end=source.indexOf("function importDocumentBackup(",start);
  assert.ok(start>=0&&end>start);
- const preview=new Function("parseDocumentBackup","tx","workspaceStores","isCleaningLinkedQuote","snapshotForImport","mergeDocumentBackup","backupWorkspace",source.slice(start,end)+"return previewDocumentImport;")(
-   parseDocumentBackup,(_stores,mode,work)=>{assert.equal(mode,"readonly");return new Promise(done=>work(null,null,done));},[],()=>false,
-   (_t,_q,done)=>done({documents:[],invoices:[],operations:[]},null),mergeDocumentBackup,()=>workspace);
+ const guardStart=source.indexOf("const stableDocument="),guardEnd=source.indexOf("\nimport {newDocument",guardStart);
+ assert.ok(guardStart>=0&&guardEnd>guardStart);
+ const guard=source.slice(guardStart,guardEnd);
+ let generation=5,enabled=false,snapshots=0;
+ const preview=new Function("parseDocumentBackup","tx","workspaceStores","isCleaningLinkedQuote","snapshotForImport","mergeDocumentBackup","backupWorkspace","requireStableRowGeneration",guard+"\n"+source.slice(start,end)+"return previewDocumentImport;")(
+   parseDocumentBackup,(_stores,mode,work)=>{
+    assert.equal(mode,"readonly");
+    const db={name:"bds-private-tracker",version:generation,objectStoreNames:{length:R51_STORE_NAMES.length,contains:n=>R51_STORE_NAMES.includes(n)}};
+    const t={db,objectStore:n=>{assert.equal(n,"workspace");return {get:key=>key==="r51Generation"?r51GenerationStamp():enabled?{scope:"bds-stable-row-allocation",generation:6}:undefined};}};
+    const req=(value,use)=>use(value);
+    return new Promise(done=>gateR51CompatibleTransaction(t,req,()=>work(t,req,done)));
+   },[],()=>false,
+   (_t,_q,done)=>{snapshots++;done({documents:[],invoices:[],operations:[]},null);},mergeDocumentBackup,()=>workspace,requireStableRowGeneration);
  const text=readFileSync(new URL("../src/preview/studio.mjs",import.meta.url),"utf8");
  const first=text.indexOf('$("documentBackupFile").onchange=()=>{'),last=text.indexOf("\n};",first)+3;
  assert.ok(first>=0&&last>first);
@@ -38,5 +49,17 @@ test("ordinary workspace restore describes only known earlier issued quote links
   assert.doesNotMatch(prompt,/Synthetic (?:business|customer)|synthetic-quote-id|QA-only/);
   assert.match(feedback,/Import canceled\. No saved data changed/);
  }
+ const stable=newDocument({...fixture,allocationMode:"stable-line-id-v1",lines:[{...fixture.lines[0],id:"synthetic-stable-row"}]},"synthetic-unrelated-stable-quote");
+ const stableRaw=makeDocumentBackup([stable],[],day,[],workspace);
+ const before=snapshots;
+ await assert.rejects(preview(stableRaw,day),/Enable stable rows/);
+ assert.equal(snapshots,before);
+ generation=6;
+ await assert.rejects(preview(stableRaw,day),/Missing verified stable-row marker/);
+ assert.equal(snapshots,before);
+ enabled=true;
+ const recovered=await preview(stableRaw,day);
+ assert.equal(recovered.documents,1);
+ assert.equal(snapshots,before+1);
  assert.equal(commits,0);
 });
