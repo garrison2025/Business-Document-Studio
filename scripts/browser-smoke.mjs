@@ -260,7 +260,14 @@ try{
  await qp.locator("#workInvoice").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Work-linked invoice draft created"));assert.equal(await qp.locator("#kind").inputValue(),"invoice");assert.equal(await qp.locator("#number").inputValue(),"");assert.equal(await qp.locator("#totals dd").last().textContent(),"USD 120.00");assert.equal(await qp.locator('[data-key="price"]').first().isDisabled(),true);
  await qp.locator("#number").fill("I-WORK");await qp.locator("#saveDocument").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
  const [wb]=await Promise.all([qp.waitForEvent("download"),qp.locator("#exportDocumentBackup").click()]);const workBackup=JSON.parse((await readFile(await wb.path())).toString());assert.equal(workBackup.documents.find(x=>x.id===workQuoteId).workOrder.status,"invoiced");assert.equal(workBackup.invoices.length,0);
- await qp.goto(base+"/tracker.html");assert.equal(await qp.getByRole("button",{name:"View ledger"}).count(),0);assert.deepEqual(qe,[]);await qc.close();
+ await qp.locator("#issue").click();await qp.waitForFunction(()=>document.querySelector("#status").textContent.includes("Issued invoice added"));
+ const [issuedWorkFile]=await Promise.all([qp.waitForEvent("download"),qp.locator("#exportDocumentBackup").click()]);
+ const afterWork=JSON.parse(await readFile(await issuedWorkFile.path(),"utf8"));
+ assert.deepEqual(afterWork.documents.find(x=>x.id===workQuoteId),workBackup.documents.find(x=>x.id===workQuoteId));
+ const workIssued=afterWork.documents.find(x=>x.workOrderId&&x.sourceDocumentId===workQuoteId);
+ assert.equal(workIssued?.status,"issued");assert.equal(workIssued.document.number,"I-WORK");
+ assert.deepEqual(afterWork.invoices.map(r=>[r.id,r.sourceDocumentId,r.total,r.events.length]),[[workIssued.trackerId,workIssued.id,"120.00",0]]);
+ await qp.goto(base+"/tracker.html");await qp.getByRole("button",{name:"View ledger"}).waitFor();assert.equal(await qp.getByRole("button",{name:"View ledger"}).count(),1);assert.deepEqual(qe,[]);await qc.close();
  // Use a separate synthetic origin context to exercise the real IndexedDB
  // transaction, including an unsuccessful issue followed by a corrected retry.
  const capContext=await browser.newContext({viewport:{width:390,height:844}});
