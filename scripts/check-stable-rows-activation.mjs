@@ -120,5 +120,41 @@ export async function checkStableRowsRealBrowser(browser,base){
   assert.match(cap.refused,/line 1 exceeds its accepted quote/);assert.equal(cap.unchanged,true);assert.equal(cap.status,'issued');
   assert.deepEqual(cap.ids,['parts','labor']);assert.equal(cap.sourceUnchanged,true);assert.deepEqual(cap.ledger,[{total:'106.00',sourceDocumentId:cap.issuedId,events:0}]);
   console.log('Stable quote line caps: same-total redistribution refused without writes; reorder and independent tax issued correctly.');
+  // A separate real saved draft exercises the existing editor before any native
+  // confirmation; keep the earlier atomic transaction check intact.
+  const preflight=await p.evaluate(async()=>{
+   const m=await import('/workspace/document-store.mjs');
+   const now=new Date(),day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+   const source=(await m.listDocuments()).find(d=>d.document.number==='STABLE-Q-CAP');
+   const raw={...source.document,number:'STABLE-Q-PREFLIGHT'},details={date:day,by:'Fictional QA',reference:'Synthetic only'};
+   const quote=await m.changeQuoteState(await m.changeQuoteState(await m.saveDocument(raw),'issued',details,day),'accepted',details,day);
+   const invoice=await m.deriveDocument(quote,'invoice',day);
+   const draft=await m.saveDocument({...invoice.document,number:'STABLE-I-PREFLIGHT',lines:invoice.document.lines.map((l,i)=>({...l,price:i===0?'70':'30'}))},invoice);
+   return {quote,draft};
+  });
+  await p.goto(u.origin+'/workspace/');await quick('documentPanel').locator('summary').first().click();
+  await quick('savedDocument').selectOption(preflight.draft.id);p.once('dialog',d=>d.accept());await quick('openDocument').click();
+  const so=(word)=>p.waitForFunction(word=>document.querySelector('#documentStatus')?.textContent.includes(word),word);
+  await so('Saved document opened.');const issue=quick('issue'),hint=quick('linkedIssuePreflightHint');
+  const savedState=()=>p.evaluate(async()=>{
+   const m=await import('/workspace/document-store.mjs'),t=await import('/workspace/tracker-store.mjs');
+   return {docs:await m.listDocuments(),ledger:await t.allInvoices()};
+  });
+  const beforePreflight=await savedState();
+  assert.equal(await issue.isEnabled(),false);assert.equal(await issue.getAttribute('aria-describedby'),'linkedIssuePreflightHint');
+  assert.equal(await hint.isVisible(),true);assert.match(await hint.innerText(),/Saved draft: Invoice line 1 exceeds its accepted quote/);
+  let blockedDialogs=0;const rejectDialog=d=>{blockedDialogs++;return d.dismiss();};p.on('dialog',rejectDialog);await issue.click({force:true});p.off('dialog',rejectDialog);
+  assert.equal(blockedDialogs,0);assert.deepEqual(await savedState(),beforePreflight);
+  const prices=p.locator('#items [data-key="price"]');await prices.nth(0).fill('60');await prices.nth(1).fill('40');await p.locator('#items [data-key="taxRate"]').nth(0).fill('10');
+  assert.equal(await issue.isEnabled(),false,'form edits do not clear the saved draft blocker');
+  await quick('saveDocument').click();await so('Document saved on this device.');assert.equal(await issue.isEnabled(),true);assert.equal(await hint.isVisible(),false);
+  const fixed=await savedState();
+  p.on('dialog',rejectDialog);await issue.click();p.off('dialog',rejectDialog);
+  assert.equal(blockedDialogs,1);assert.deepEqual(await savedState(),fixed);
+  p.once('dialog',d=>d.accept());await issue.click();await p.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('Issued invoice added to tracker.'));
+  const finalPreflight=await savedState(),tracked=finalPreflight.ledger.find(i=>i.number==='STABLE-I-PREFLIGHT');
+  assert.equal(tracked.total,'106.00');assert.equal(tracked.events.length,0);assert.equal(finalPreflight.ledger.length,fixed.ledger.length+1);
+  assert.deepEqual(finalPreflight.docs.find(d=>d.id===preflight.quote.id),preflight.quote);
+  console.log('Stable linked invoice preflight: blocked before confirmation, corrected save reenabled and issued once.');
  }finally{await ctx.close();}
 }
