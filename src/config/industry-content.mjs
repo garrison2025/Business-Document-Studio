@@ -20,9 +20,9 @@ const routeSamples={
  "/invoice/painting/":{
   fields:{site:"Fictional rehearsal studio",area:"320",coats:"2",surface:"Completed wall repaint; approved patch repair",paint:"Customer-approved interior eggshell"},
   scope:"Repainted 320 sq ft of rehearsal-room walls with two coats. The agreed wall rate includes both coats. The customer separately approved patching damaged anchor holes; ceiling and trim were not painted.",
-  lines:[line("painting","Completed wall repaint, two coats included","1","2.40","profile"),line("labor","Approved repair of anchor holes","1","72")],
+  lines:[line("painting","Completed wall repaint, two coats included","1","3.50","profile"),line("labor","Approved repair of anchor holes","1","80")],
   guide:"Use the completed wall area and the approved repair record. Show the patching separately so the customer can reconcile the extra charge with the agreed wall rate.",
-  rule:"Bill 320 sq ft at $2.40 once because that rate includes both coats. The separately approved one-hour repair adds $72.",
+  rule:"Bill 320 sq ft at $3.50 once because that rate includes both coats. The separately approved one-hour repair adds $80.",
   check:"Do not bill the ceiling or trim. This sample records no payment.",
   question:"The wall rate covers two coats. Do I double the billable area?",
   answer:"No. Apply the agreed rate once to the 320 sq ft of completed wall area. Record two coats under the finish specification and list the approved repair separately.",
@@ -31,9 +31,9 @@ const routeSamples={
  "/estimate/painting/":{
   fields:{site:"Fictional gallery lobby",area:"480",coats:"2",surface:"Proposed wall prep; ceiling, trim and door frames excluded",paint:"Proposed washable matte wall finish"},
   scope:"Propose repainting gallery lobby walls: 540 sq ft gross wall area minus 60 sq ft of unpainted openings. Two finish coats and light preparation are included; significant substrate repairs are excluded pending inspection.",
-  lines:[line("painting","Proposed two-coat wall finish","1","2.10","profile"),line("prep","Light preparation of paintable walls","1","0.35","profile")],
+  lines:[line("painting","Proposed two-coat wall finish","1","2.10","profile"),line("prep","Light preparation of paintable walls","1","0.40","profile")],
   guide:"Show how the wall measurement was taken so another bidder can compare like with like. Specify what light preparation includes before the customer chooses a bid.",
-  rule:"Use 480 sq ft for both lines: $1,008 for the finish and $168 for light preparation. The paintable area is a takeoff, not a gallon estimate.",
+  rule:"Use 480 sq ft for both lines: $1,008 for the finish and $192 for light preparation. The paintable area is a takeoff, not a gallon estimate.",
   check:"If inspection reveals significant repairs, revise this proposal before approval. No work is approved and no payment is due.",
   question:"Why do both proposed lines use 480 sq ft?",
   answer:"This estimate excludes 60 sq ft of unpainted openings from the gross 540 sq ft. The remaining 480 sq ft is the area both prepared and painted. Paint purchases are a separate coverage calculation using the actual product and surface condition.",
