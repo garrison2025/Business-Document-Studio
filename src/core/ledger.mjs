@@ -37,6 +37,6 @@ function makeReceipt(invoice,events,paymentId,receiptId,asOf){
  const p=events.find(e=>e.id===paymentId&&e.kind==="payment"&&e.confirmed===true);
  if(!p)throw Error("Receipt requires a confirmed payment");
  const dp=precision(invoice.currency),refunded=events.filter(e=>e.kind==="refund"&&e.reversesId===paymentId).reduce((a,e)=>a+amount(e.amount,dp),0n);
- return {kind:"receipt",id:identifier(receiptId),invoiceId:invoice.id,paymentId:p.id,currency:p.currency,receivedAmount:p.amount,paymentDate:p.date,refundedAmount:format(refunded,dp),method:p.method||"",reference:p.reference||""};
+ return {kind:"receipt",id:identifier(receiptId),invoiceId:invoice.id,paymentId:p.id,currency:p.currency,receivedAmount:format(amount(p.amount,dp),dp),paymentDate:p.date,refundedAmount:format(refunded,dp),method:p.method||"",reference:p.reference||""};
 }
 export {projectLedger,appendEvent,makeReceipt};
