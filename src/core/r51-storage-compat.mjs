@@ -78,7 +78,7 @@ export function requireStableRowGeneration(t){if(t.db.version!==6||!verifiedGen6
 export async function openExistingCompatibleWorkspace(){
  const idb=globalThis.indexedDB;
  const bad=()=>Error(R51_INCOMPATIBLE_WORKSPACE);
- if(!idb||typeof idb.databases!=="function")throw Error("This browser cannot safely check saved workspace compatibility. Update without clearing site data.");
+ if(!idb||typeof idb.databases!=="function")throw Error("This browser cannot safely check saved workspace compatibility. Update this browser without clearing site data, then reload. Nothing was enabled or changed.");
  const list=await idb.databases();
  if(!Array.isArray(list)||list.some(e=>!e||typeof e.name!=="string"))throw bad();
  const hits=list.filter(e=>e.name===workspaceDatabase);
