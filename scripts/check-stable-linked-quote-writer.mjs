@@ -57,6 +57,15 @@ export async function checkStableLinkedQuoteWriter(browser,base){
   assert.deepEqual(qu.document.lines.map(l=>l.id),ids.slice().reverse());assert.equal(qu.revision,promoted.revision+1);
   assert.deepEqual(after.ledger,[]);assert.deepEqual(after.docs.find(x=>x.id===seeded.estimate.id),seeded.estimate);
   await p.reload();await open(p,qu.id);assert.match(await p.locator("#indPaper .op-total").innerText(),/USD 2\.19/);
+  await p.locator("#indHistory").selectOption(String(seeded.quote.revision));
+  assert.equal(await p.locator("#indHistory option:checked").innerText(),"Revision "+seeded.quote.revision+" (read-only)");
+  assert.equal(await p.locator("#indRestore").isEnabled(),false);
+  assert.equal(await p.locator("#indHistoryRestoreHint").isVisible(),true);
+  assert.match(await p.locator("#indHistoryRestoreHint").innerText(),/preserved in history.*different line-allocation mode/);
+  assert.deepEqual(await state(p),after);
+  await p.locator("#indHistory").selectOption(String(promoted.revision));
+  assert.equal(await p.locator("#indRestore").isEnabled(),true);
+  assert.equal(await p.locator("#indHistoryRestoreHint").isVisible(),false);
   for(const id of ["indWord","indExcel"]){const f=await dl(p,id);assert.equal(f.readUInt32LE(0),0x04034b50);assert.ok(f.includes("2.19"));assert.ok(f.indexOf("Fictional untaxed")<f.indexOf("Fictional taxable"));}
   await p.evaluate(()=>{window.print=()=>{window.syntheticPrinted=document.querySelector("#indPaper").innerText;};});
   await p.locator("#indPrint").click();assert.match(await p.evaluate(()=>window.syntheticPrinted),/USD 2\.19/);
@@ -69,6 +78,17 @@ export async function checkStableLinkedQuoteWriter(browser,base){
   await p.goto(origin.origin+route+"?r51=recover");
   assert.deepEqual(JSON.parse((await dl(p,"r51RecoveryExport")).toString("utf8")),complete);
   assert.deepEqual(JSON.parse((await dl(p,"r51RecoveryDocumentBackup")).toString("utf8")),library);
+  await p.goto(origin.origin+route);await open(p,qu.id);
+  await p.locator("#indHistory").selectOption(String(promoted.revision));
+  p.once("dialog",d=>d.accept());await p.locator("#indRestore").click();await status(p,"indLibraryStatus","Industry revision restored.");
+  const replayed=await state(p), restored=replayed.docs.find(r=>r.id===qu.id);
+  assert.equal(restored.revision,qu.revision+1);assert.equal(restored.document.allocationMode,"stable-line-id-v1");
+  assert.deepEqual(restored.document.lines.map(l=>l.id),ids);
+  assert.deepEqual(restored.industryHistory.at(-1).input,qu.industryInput);
+  assert.deepEqual(restored.industryHistory.find(h=>h.revision===seeded.quote.revision).input,seeded.quote.industryInput);
+  assert.equal(restored.status,"draft");assert.equal(restored.quoteLifecycle,undefined);assert.equal(restored.sourceDocumentId,seeded.estimate.id);
+  assert.match(await p.locator("#indPaper .op-total").innerText(),/USD 2\.19/);
+  assert.deepEqual(replayed.ledger,[]);assert.deepEqual(replayed.docs.find(r=>r.id===seeded.estimate.id),seeded.estimate);
   return {stableLinkedWriter:true,totalBefore:"2.19",totalAfter:"2.19",noWriteBeforeSave:true,readOnlyFiles:4,officeDownloads:2,printSnapshot:true,ledgerEntries:0};
  }finally{await c.close();}
 }

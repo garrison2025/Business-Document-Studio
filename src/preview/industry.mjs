@@ -18,6 +18,18 @@ if(document.body.dataset.preset===cleaningEstimatePath&&new URLSearchParams(loca
 }else{
 const $=id=>document.getElementById(id),v=id=>$(id).value;
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n}
+const industryHistoryHint=el("p");industryHistoryHint.id="indHistoryRestoreHint";industryHistoryHint.hidden=true;industryHistoryHint.setAttribute("role","status");
+$("indRestore").setAttribute("aria-describedby",industryHistoryHint.id);$("indRestore").after(industryHistoryHint);
+const historyModeWarning="This revision is preserved in history but cannot be restored here because it uses a different line-allocation mode.";
+function selectedIndustryRevision(){return active?.industryHistory?.find(h=>String(h.revision)===$("indHistory").value)}
+function compatibleIndustryRevision(h){return !!h&&h.input.allocationMode===active?.industryInput?.allocationMode}
+function updateIndustryHistoryRestore(){
+ const selected=selectedIndustryRevision(),incompatible=!!selected&&!compatibleIndustryRevision(selected);
+ $("indRestore").disabled=$("indHistory").disabled||!selected||incompatible;
+ industryHistoryHint.textContent=incompatible?historyModeWarning:"";
+ industryHistoryHint.hidden=!incompatible;
+}
+$("indHistory").addEventListener("change",updateIndustryHistoryRestore);
 function field(label,key,value="",type="text"){const l=el("label",label),i=el("input");i.dataset.key=key;i.value=value;i.maxLength=type==="text"?500:25;if(type==="date")i.type="date";else if(type!=="text")i.inputMode="decimal";l.append(i);return l}
 const route=()=>industryDocumentRoute(v("indPath")),profile=()=>profiles[route().industry];
 for(const r of industryRoutes){const o=el("option",profiles[r.industry].name+" · "+r.kind);o.value=r.path;$("indPath").append(o)}
@@ -414,10 +426,16 @@ function controls(){
  const opt=$("indAutoSave");
  opt.disabled=locked||!!linkedAllocationPreview||active?.status!=="draft";
  if(issued||!active) stopAuto();
- const history=active?.industryHistory||[], historySelect=$("indHistory"), keyHistory=history.map(h=>h.revision).join(",");
- if(historySelect.dataset.key!==keyHistory){historySelect.dataset.key=keyHistory;historySelect.replaceChildren(...history.map(h=>new Option("Revision "+h.revision,String(h.revision))))}
+ const history=active?.industryHistory||[], historySelect=$("indHistory"), keyHistory=JSON.stringify([active?.id,history.map(h=>[h.revision,compatibleIndustryRevision(h)])]);
+ if(historySelect.dataset.key!==keyHistory){
+  const previous=historySelect.value;
+  const sameRecord=historySelect.dataset.documentId===active?.id;
+  historySelect.dataset.documentId=active?.id??"";historySelect.dataset.key=keyHistory;
+  historySelect.replaceChildren(...history.map(h=>new Option("Revision "+h.revision+(compatibleIndustryRevision(h)?"":" (read-only)"),String(h.revision))));
+  if(sameRecord&&history.some(h=>String(h.revision)===previous))historySelect.value=previous;
+ }
  historySelect.disabled=locked||!history.length;
- $("indRestore").disabled=historySelect.disabled;
+ updateIndustryHistoryRestore();
  $("indNextPeriod").disabled=busy||active?.status!=="issued"||!!active.voidInfo||active.industryInput.mode!=="progress";
  logo.controls();
  $("indSave").disabled=locked;
@@ -506,10 +524,11 @@ window.addEventListener("beforeunload",e=>{
 $("indLibrary").addEventListener("toggle",()=>{if($("indLibrary").open&&!busy)void refresh({background:true})});
 $("indRestore").onclick=async event=>{
  const button=event.currentTarget,keyboard=event.detail===0&&document.activeElement===button;
+ if(button.disabled)return;
  let restored=false;
  await action(async()=>{
-  const target=active?.industryHistory?.find(h=>String(h.revision)===$("indHistory").value);
-  if(!target||!confirm("Restore this revision as a new draft revision? Unsaved edits will be replaced."))return;
+  const target=selectedIndustryRevision();
+  if(!target||!compatibleIndustryRevision(target)||!confirm("Restore this revision as a new draft revision? Unsaved edits will be replaced."))return;
   active=await saveIndustry(target.input,active);applyRecord(active);restored=true;await refresh();message("Industry revision restored.");
  });
  // Keep the user in history without stealing focus if they moved it during the save.
