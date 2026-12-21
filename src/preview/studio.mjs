@@ -43,6 +43,22 @@ let logo,logoRevision=0,stableAllocationMode;
 let proposalSource = null;
 let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null,autoSaveInterruptedId=null,quickBusy=false;
 const manualSave=createManualSaveGuard();
+let documents=[];
+const knownDependent=record=>!!record&&!record.sourceDocumentId&&record.status==="draft"&&!quoteLocked(record)&&!record.advancePayment&&documents.some(d=>d.sourceDocumentId===record.id);
+const knownWorkflowTarget=(record,target)=>!!record&&documents.some(d=>d.rootId===record.rootId&&d.kind===target);
+function makeLibraryHint(buttonId,id){
+ const button=$(buttonId),hint=document.createElement("p");
+ hint.id=id;hint.className="tiny wide";hint.hidden=true;hint.setAttribute("role","status");
+ button.setAttribute("aria-describedby",id);button.parentElement.after(hint);return hint;
+}
+const deleteSourceHint=makeLibraryHint("deleteDocument","deleteSourceHint");
+const conversionHint=makeLibraryHint("convertDocument","conversionAvailabilityHint");
+function setLibraryHint(hint,message){
+ if(message)hint.hidden=false;
+ if(hint.textContent!==message)hint.textContent=message;
+ if(!message)hint.hidden=true;
+}
+$("workStart").setAttribute("aria-describedby","workInfo");
 const allocationMode="stable-line-id-v1";
 const signature=d=>JSON.stringify(d);
 const selectable=d=>d?.kind==="quote"&&!d.example&&!d.allocationMode&&Array.isArray(d.lines)&&d.lines.length>0&&d.lines.length<=1000;
@@ -394,16 +410,19 @@ function updateDocumentControls(){
  $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;$("downloadPreImport").disabled=documentBusy;
  $("saveDocument").disabled=example||issued||documentBusy;
  $("copyDocument").disabled=!activeDocument||dirty||documentBusy;
- const canDiscard=canDiscardLinkedInvoiceDraft(activeDocument);
- $("deleteDocument").disabled=!activeDocument||issued||documentBusy||!!activeDocument?.advancePayment||!!activeDocument?.sourceDocumentId&&!canDiscard;
- $("deleteDocument").textContent=activeDocument?.sourceDocumentId?"Discard linked invoice draft":"Delete unlinked draft";
+ const canDiscard=canDiscardLinkedInvoiceDraft(activeDocument),sourceBlocked=knownDependent(activeDocument);
+ $("deleteDocument").disabled=!activeDocument||issued||documentBusy||!!activeDocument?.advancePayment||sourceBlocked||!!activeDocument?.sourceDocumentId&&!canDiscard;
+ $("deleteDocument").textContent=sourceBlocked?"Delete source draft":activeDocument?.sourceDocumentId?"Discard linked invoice draft":"Delete unlinked draft";
+ setLibraryHint(deleteSourceHint,sourceBlocked?"This draft is the source of a linked document and cannot be deleted.":"");
  const targets=activeDocument&&!activeDocument.workOrder&&(!quoteLocked(activeDocument)||quoteState(activeDocument)==="accepted")?conversionTargets(activeDocument.kind):[];
- $("convertDocument").disabled=!targets.length||dirty||documentBusy;
  $("convertTarget").disabled=!targets.length||dirty||documentBusy;
  if($("convertTarget").dataset.kind!==targets.join(",")){
   $("convertTarget").replaceChildren(...targets.map(t=>new Option(t[0].toUpperCase()+t.slice(1),t)));
   $("convertTarget").dataset.kind=targets.join(",");
  }
+ const chosenTarget=$("convertTarget").value,targetAlreadyExists=targets.includes(chosenTarget)&&knownWorkflowTarget(activeDocument,chosenTarget);
+ $("convertDocument").disabled=!targets.length||dirty||documentBusy||targetAlreadyExists;
+ setLibraryHint(conversionHint,targetAlreadyExists?(chosenTarget==="invoice"?"An ":"A ")+chosenTarget+" already exists for this workflow. Open the saved document instead.":"");
  $("documentInfo").textContent=activeDocument?(quoteLocked(activeDocument)?("Quote · "+quoteState(activeDocument)+" · Read-only"):activeDocument.voidInfo?"Void · Read-only · "+activeDocument.voidInfo.reason:activeDocument.status==="issued"?"Issued · Read-only":("Draft · Revision "+activeDocument.revision+(dirty?" · Unsaved changes":"")))+(activeDocument.sourceDocumentId?" · Converted from saved document":""):"No saved document open";
  for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=locked||!!activeDocument?.workOrderId;
  $("autoSave").disabled=!activeDocument||issued||documentBusy;
@@ -411,7 +430,6 @@ function updateDocumentControls(){
  updateNoteProposal();
  updateHistory(dirty);updateQuoteControls();updateWorkControls();refreshStableRail();
 }
-let documents=[];
 async function refreshDocuments(){
  documents=(await listDocuments()).filter(r=>!r.industryInput);const select=$("savedDocument"),previous=activeDocument?.id||select.value;
  select.replaceChildren(new Option("Choose a saved document",""));
@@ -436,8 +454,8 @@ $("saveDocument").onclick=()=>documentAction(async()=>{
 $("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."+proposedNoteWarning()))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
 $("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."+proposedNoteWarning()))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"},true);docMessage("New unsaved document.")};
 $("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");const copiesIssuedInvoice=activeDocument.kind==="invoice"&&(activeDocument.status==="issued"||Boolean(activeDocument.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance."+($("suggestedNote")&&proposalSource&&$("suggestedNote").value!==proposalSource.document.notes?" Any proposed note will be left out. Download it before switching.":""):"Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent copy created. Assign a new number.")});
-$("convertDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const source=activeDocument,kind=$("convertTarget").value,selection=quoteUseSelection(source,"direct-invoice","Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded.",confirm,today);if(!selection)return;const r=await deriveDocument(source,kind,selection.asOf,selection.review);await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")});
-$("deleteDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||!confirm(activeDocument.sourceDocumentId?"Permanently discard this linked invoice draft and any unsaved edits? The original source stays saved; no issued invoice or payment is removed.":"Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")});
+$("convertDocument").onclick=()=>{if($("convertDocument").disabled||knownWorkflowTarget(activeDocument,$("convertTarget").value))return;return documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const source=activeDocument,kind=$("convertTarget").value,selection=quoteUseSelection(source,"direct-invoice","Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded.",confirm,today);if(!selection)return;const r=await deriveDocument(source,kind,selection.asOf,selection.review);await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")})};
+$("deleteDocument").onclick=()=>{if($("deleteDocument").disabled||knownDependent(activeDocument))return;return documentAction(async()=>{if(!activeDocument||!confirm(activeDocument.sourceDocumentId?"Permanently discard this linked invoice draft and any unsaved edits? The original source stays saved; no issued invoice or payment is removed.":"Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")})};
 
 function showNoteFeedback(text){
  const message=$("noteFeedback");message.textContent=text;
@@ -620,12 +638,13 @@ function updateWorkControls(){
  }
  $("workStartFields").hidden=!["new","open"].includes(mode);$("workAssigneeWrap").hidden=mode!=="new";$("workChangeFields").hidden=mode!=="open";$("workEvidence").hidden=!["new","open"].includes(mode);
  $("workStart").hidden=mode!=="new";$("workAddChange").hidden=mode!=="open";$("workComplete").hidden=mode!=="open";$("workInvoice").hidden=mode!=="completed";$("workExport").hidden=!w;$("workChangeExport").hidden=!w?.changes.length;$("workExportChange").hidden=!w?.changes.length;
- for(const id of ["workStart","workAddChange","workComplete","workInvoice","workExport","workExportChange"])$(id).disabled=documentBusy;
- $("workInfo").textContent=w?("Work order "+w.number+" · "+w.status+" · "+w.changes.length+" approved changes · "+q.document.currency+" "+calc(workProjection(q,w)).total):"No work order created.";
+ const existingDirectInvoice=mode==="new"&&knownWorkflowTarget(q,"invoice");
+ for(const id of ["workStart","workAddChange","workComplete","workInvoice","workExport","workExportChange"])$(id).disabled=documentBusy||id==="workStart"&&existingDirectInvoice;
+ $("workInfo").textContent=existingDirectInvoice?"An invoice already exists for this workflow. Open the saved invoice; only an eligible unissued direct draft can be discarded before starting work.":w?("Work order "+w.number+" · "+w.status+" · "+w.changes.length+" approved changes · "+q.document.currency+" "+calc(workProjection(q,w)).total):"No work order created.";
  $("workChanges").replaceChildren(...(w?.changes||[]).map(c=>{const p=document.createElement("li");p.textContent=c.number+" · "+c.scope+" · "+c.approval.date+" · "+c.approval.by;return p}));
 }
 const workEvidence=()=>({date:$("workDate").value,by:$("workBy").value,reference:$("workReference").value});
-function workAction(action,input){return documentAction(async()=>{
+function workAction(action,input){if(action==="start"&&($("workStart").disabled||knownWorkflowTarget(activeDocument,"invoice")))return;return documentAction(async()=>{
  if(!activeDocument||docDirty())throw Error("Reopen the saved quote first.");
  const source=activeDocument,prompt=action==="invoice"?"Create a linked invoice draft from completed work? No invoice is issued and no payment is recorded.":"Confirm that the work or change described has actually been authorized or completed?";
  const selection=action==="start"?quoteUseSelection(source,"start-work",prompt,confirm,today):confirm(prompt)?{asOf:today()}:null;
