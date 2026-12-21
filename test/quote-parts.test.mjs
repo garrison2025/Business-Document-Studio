@@ -68,3 +68,36 @@ test("V15-10 cancellation remains deducted when a separate issued invoice is voi
  const changed=JSON.parse(raw);changed.documents[0].quoteCancellations[0].date="2099-01-01";
  assert.throws(()=>parseDocumentBackup(JSON.stringify(changed),day),/cancellation evidence/);
 });
+
+test("tax-inclusive discounted quote splits preserve the exact gross cap and source tax mode",()=>{
+ const q=quote("Q","120",{inclusive:true,discount:"10",shipping:"11",shippingRate:"10",lines:[{description:"Parts",quantity:"1",price:"120",lineDiscount:"10",taxRate:"10"}]});
+ const original=calculate(q.document);
+ assert.equal(original.total,"111.00");assert.equal(original.tax,"10.09");
+ const a=reserve([q],[part("Q","30"),part("Q","11",1)],"a");
+ const b=reserve([q,a],[part("Q","70")],"b");
+ assert.equal(a.document.inclusive,true);assert.equal(b.document.inclusive,true);
+ assert.deepEqual([calculate(a.document).total,calculate(b.document).total],["41.00","70.00"]);
+ const restored=parseDocumentBackup(makeDocumentBackup([q,a,b],[],day),day).documents;
+ const [parts,shipping]=quoteBudget(restored).get("Q").rows;
+ assert.deepEqual([parts.left,shipping.left],[0n,0n]);
+ assert.throws(()=>reserve(restored,[part("Q","0.01")],"over"),/exceeds/);
+ assert.throws(()=>reviseDocument(a,0,{...a.document,inclusive:false}),/locked/);
+ const e=quote("E","100");
+ assert.throws(()=>reserve([q,e],[part("Q","10"),part("E","10")],"mixed"),/tax mode/);
+});
+test("per-invoice rounding is visible and does not consume extra inclusive quote value",()=>{
+ const q=quote("Q","0.14",{inclusive:true,lines:[{description:"Small charge",quantity:"1",price:"0.14",taxRate:"7.5"}]});
+ const a=reserve([q],[part("Q","0.07")],"a"),b=reserve([q,a],[part("Q","0.07")],"b");
+ const row=quoteBudget([q,a,b]).get("Q").rows[0];
+ assert.equal(row.originalTax,"0.01");
+ assert.equal(row.billedTax,0n);assert.equal(row.left,0n);
+ assert.equal(calculate(a.document).total,"0.07");assert.equal(calculate(b.document).total,"0.07");
+});
+test("tax included with zero and three decimal currencies preserves each currency cap",()=>{
+ for(const [currency,total,split,remain] of [["JPY","110","55","55"],["KWD","1.101","0.001","1.100"]]){
+  const q=quote("Q",total,{currency,inclusive:true,lines:[{description:"Goods",quantity:"1",price:total,taxRate:"10"}]});
+  const a=reserve([q],[part("Q",split)],"a"),b=reserve([q,a],[part("Q",remain)],"b");
+  assert.equal(quoteBudget([q,a,b]).get("Q").rows[0].left,0n);
+  assert.equal(calculate(a.document).total,split);assert.equal(calculate(b.document).total,remain);
+ }
+});

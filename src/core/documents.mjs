@@ -82,18 +82,18 @@ export {cleanDocument,calculate,newDocument,reviseDocument,convertDocument,dupli
 export function quoteBudget(records){
  const budgets=new Map(),blocked=new Set(records.filter(r=>r.kind==="invoice"&&r.sourceDocumentId).map(r=>r.rootId));
  for(const r of records){
-  if(r.kind!=="quote"||r.quoteLifecycle?.state!=="accepted"||r.industryInput||r.workOrder||r.rootId!==r.id||r.document.inclusive||blocked.has(r.id))continue;
+  if(r.kind!=="quote"||r.quoteLifecycle?.state!=="accepted"||r.industryInput||r.workOrder||r.rootId!==r.id||blocked.has(r.id))continue;
   const d=r.document,dp=prec[d.currency];
-  const t=invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,dp,details:true});
-  const rows=d.lines.map((l,i)=>({name:l.description,net:t.line_net[i],rate:l.taxRate}));
-  rows.push({name:"Shipping",net:t.shipping,rate:d.shippingRate});
-  budgets.set(r.id,{source:r,dp,rows:rows.map(l=>({...l,issued:0n,reserved:0n,canceled:0n,left:amount(l.net,dp)}))});
+  const t=invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp,details:true});
+  const rows=d.lines.map((l,i)=>({name:l.description,net:t.line_net[i],rate:l.taxRate,originalTax:t.line_tax[i]}));
+  rows.push({name:"Shipping",net:t.shipping,rate:d.shippingRate,originalTax:invoice({lines:[],shipping:t.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp}).tax});
+  budgets.set(r.id,{source:r,dp,rows:rows.map(l=>({...l,issued:0n,reserved:0n,canceled:0n,billedTax:0n,left:amount(l.net,dp)}))});
  }
  for(const record of records)if(record.quoteParts){
   const plan=buildParts(budgets,record.quoteParts,record.voidInfo?"void":record.status);
   const d=record.document;
-  if(record.kind!=="invoice"||record.rootId!==record.id||record.industryInput||d.inclusive||Number(d.shipping)||Number(d.discount)||
-   d.business!==plan.base.business||d.customer!==plan.base.customer||d.currency!==plan.base.currency||
+  if(record.kind!=="invoice"||record.rootId!==record.id||record.industryInput||d.inclusive!==plan.base.inclusive||Number(d.shipping)||Number(d.discount)||
+   d.business!==plan.base.business||d.customer!==plan.base.customer||d.currency!==plan.base.currency||d.language!==plan.base.language||
    JSON.stringify(cleanDetails(d))!==JSON.stringify(cleanDetails(plan.base))||
    JSON.stringify(d.lines)!==JSON.stringify(plan.lines))throw Error("Invoice differs from its reserved quote lines.");
  }
@@ -124,8 +124,8 @@ function buildParts(budgets,parts,status){
   if(!b||!row||!Number.isInteger(part.line)||part.revision!==b.source.revision)throw Error("Quote unavailable or changed. Reopen the saved quote.");
   const d=b.source.document;
   base??=d;
-  if(d.business!==base.business||d.customer!==base.customer||d.currency!==base.currency||d.language!==base.language||
-     JSON.stringify(cleanDetails(d))!==JSON.stringify(cleanDetails(base)))throw Error("Choose quotes for the same business, customer, currency and billing details.");
+  if(d.business!==base.business||d.customer!==base.customer||d.currency!==base.currency||d.language!==base.language||d.inclusive!==base.inclusive||
+     JSON.stringify(cleanDetails(d))!==JSON.stringify(cleanDetails(base)))throw Error("Choose quotes for the same business, customer, currency, tax mode and billing details.");
   const key=part.sourceId+"/"+part.line;
   if(used.has(key))throw Error("Duplicate quote line.");used.add(key);
   const n=amount(part.value,b.dp);
@@ -133,7 +133,12 @@ function buildParts(budgets,parts,status){
   if(status!=="void"){row.left-=n;row[status==="issued"?"issued":status==="canceled"?"canceled":"reserved"]+=n}
   const label=d.number+" · "+(part.line+1)+" · "+row.name;
   if(label.length>500)throw Error("The quote number and line description exceed 500 characters together.");
-  lines.push({description:label,quantity:"1",price:format(n,b.dp),taxRate:row.rate});
+  const line={description:label,quantity:"1",price:format(n,b.dp),taxRate:row.rate};
+  lines.push(line);
+  if(status==="issued"||status==="draft"){
+   const tax=invoice({lines:[line],inclusive:d.inclusive,dp:b.dp}).tax;
+   row.billedTax+=amount(tax,b.dp);
+  }
  }
  return {base,lines};
 }

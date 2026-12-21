@@ -568,17 +568,18 @@ function renderQuoteBilling(){
  panel.hidden=!budgets.size;panel.replaceChildren();
  if(!budgets.size)return;
  const make=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
- panel.append(make("summary","Split or combine quotes"),make("p","Choose amounts from accepted standalone quotes with tax added separately. Leave unused lines blank. Prices below include discounts. Each invoice calculates its own tax."));
+ panel.append(make("summary","Split or combine quotes"),make("p","Choose discounted amounts from accepted standalone quotes. Match the tax mode on all selected quotes. Each invoice rounds tax independently, so the combined tax subtotal can differ slightly from the original quote."));
  const entries=[];
  for(const [sourceId,{source,dp,rows}] of budgets){
   const d=source.document,group=make("section","");
-  group.append(make("h3",d.number+" · "+d.customer+" · "+d.currency),make("p",d.business+" · Revision "+source.revision+" · Valid through "+d.dueDate));
+  group.append(make("h3",d.number+" · "+d.customer+" · "+d.currency),make("p",d.business+" · Revision "+source.revision+" · Valid through "+d.dueDate+" · "+(d.inclusive?"Tax included":"Tax added separately")));
   rows.forEach((r,line)=>{
    if(!Number(r.net))return;
    const label=make("label",(line+1)+". "+r.name+" · "+r.rate+"% tax");
    label.append(make("small","Issued "+quoteMoney(r.issued,dp)+" · Reserved "+quoteMoney(r.reserved,dp)+" · Canceled "+quoteMoney(r.canceled,dp)+" · Available "+quoteMoney(r.left,dp)));
+   if(Number(r.originalTax))label.append(make("small","Original tax "+r.originalTax+" · Tax on issued and reserved amounts "+quoteMoney(r.billedTax,dp)));
    if(r.left>0n){
-    const input=document.createElement("input");input.inputMode="decimal";input.placeholder="Amount before tax";input.maxLength=20;
+    const input=document.createElement("input");input.inputMode="decimal";input.placeholder=d.inclusive?"Amount including tax":"Amount before tax";input.maxLength=20;
     label.append(input);entries.push({input,sourceId,line,revision:source.revision});
    }
    group.append(label);
@@ -617,7 +618,8 @@ function renderQuoteBilling(){
   const candidate=reserveQuoteParts(documents,parts,op,day),totals=quoteTotals(candidate.document);
   const sources=[...new Set(parts.map(p=>p.sourceId))].map(id=>budgets.get(id).source);
   const outline=sources.map(s=>s.document.number+" (revision "+s.revision+")").join(", ");
-  if(!confirm("Reserve these quote lines for "+candidate.document.customer+"?\n"+outline+"\n"+candidate.document.currency+" "+totals.subtotal+" before tax + "+totals.tax+" tax = "+totals.total+"\nNo invoice number or payment will be created."))return;
+  const taxReview=candidate.document.inclusive?totals.total+" total (includes "+totals.tax+" tax)":totals.subtotal+" before tax + "+totals.tax+" tax = "+totals.total;
+  if(!confirm("Reserve these quote lines for "+candidate.document.customer+"?\n"+outline+"\n"+candidate.document.currency+" "+taxReview+"\nTax is rounded independently on each invoice. No invoice number or payment will be created."))return;
   for(const source of sources)if(day>source.document.dueDate){
    const selection=quoteUseSelection(source,"direct-invoice","Use "+source.document.number+" for this draft?",confirm,today);
    if(!selection)return;

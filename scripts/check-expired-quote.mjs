@@ -115,3 +115,70 @@ export async function checkQuoteBilling(browser,base){
   }finally{await dest.close()}
  }finally{await ctx.close()}
 }
+
+export async function checkInclusiveBilling(browser,base){
+ const ctx=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const p=await ctx.newPage(),other=await ctx.newPage(),dialogs=[];
+  p.on("dialog",async d=>{dialogs.push(d.message());await d.accept()});
+  await p.goto(base+"/");
+  const {day,id}=await p.evaluate(async()=>{
+   const {saveDocument,changeQuoteState}=await import("/document-store.mjs");
+   const now=new Date(),day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+   let id;
+   for(const [number,inclusive] of [["INCL",true],["EXCL",false]]){
+    let r=await saveDocument({kind:"quote",currency:"USD",style:"classic",business:"Acme",customer:"Client",number,issueDate:day,dueDate:day,discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive,example:false,lines:[{description:"Parts",quantity:"1",price:"110",taxRate:"10"}]});
+    for(const state of ["issued","accepted"])r=await changeQuoteState(r,state,{date:day,by:"Manager",reference:"Sample"},day);
+    if(inclusive)id=r.id;
+   }
+   return {day,id};
+  });
+  await p.reload();await other.goto(base+"/");
+  await p.locator("#documentPanel > summary").click();await p.locator("#quoteBilling > summary").click();
+  const input=id=>p.locator("#quoteBilling section").filter({hasText:id+" · Client"}).locator("input");
+  const reserve=p.getByRole("button",{name:"Review and reserve"});
+  assert.equal(await input("INCL").getAttribute("placeholder"),"Amount including tax");
+  await input("INCL").fill("44");await input("EXCL").fill("10");await reserve.click();
+  await p.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("tax mode"));
+  await input("EXCL").fill("");await reserve.click();
+  await p.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("44.00"));
+  assert.ok(dialogs.some(d=>d.includes("44.00 total (includes 4.00 tax)")));
+  await p.click("#openDocument");
+  await p.waitForFunction(()=>document.querySelector("#kind").value==="invoice"&&document.querySelector("#inclusive").checked);
+  assert.match(await p.locator("#totals").innerText(),/Tax included\s*USD 4.00/);
+  assert.match(await p.locator("#totals").innerText(),/Total\s*USD 44.00/);
+  await p.fill("#number","INCL-1");await p.click("#saveDocument");
+  await p.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
+  await p.evaluate(async day=>{
+   const s=await import("/document-store.mjs");
+   const record=(await s.listDocuments()).find(r=>r.document.number==="INCL-1");
+   await s.issueDocument(record,record.document,day);
+  },day);
+  const attempt=(page,value)=>page.evaluate(async({id,day,value})=>{
+   const s=await import("/document-store.mjs"),quote=(await s.listDocuments()).find(r=>r.id===id);
+   return s.saveQuoteAllocation([{sourceId:id,revision:quote.revision,line:0,value}],"inclusive-"+value,day);
+  },{id,day,value});
+  const outcomes=await Promise.allSettled([attempt(p,"66"),attempt(other,"65")]);
+  assert.equal(outcomes.filter(x=>x.status==="fulfilled").length,1);
+  assert.match(outcomes.find(x=>x.status==="rejected").reason.message,/exceeds/);
+  const result=await p.evaluate(async({id,day})=>{
+   const s=await import("/document-store.mjs"),{quoteBudget,calculate}=await import("/core/documents.mjs"),t=await import("/tracker-store.mjs");
+   const records=await s.listDocuments(),row=quoteBudget(records).get(id).rows[0],amounts=records.filter(r=>r.quoteParts).map(r=>calculate(r.document).total);
+   return {remaining:String(row.left),tax:String(row.billedTax),amounts,issued:(await t.allInvoices())[0].total,raw:await s.exportDocumentBackup(day)};
+  },{id,day});
+  const winner=outcomes[0].status==="fulfilled";
+  assert.equal(result.remaining,winner?"0":"100");assert.equal(result.issued,"44.00");
+  assert.equal(result.tax,winner?"1000":"991");
+  const dest=await browser.newContext();
+  try{
+   const fresh=await dest.newPage();await fresh.goto(base+"/");
+   const restored=await fresh.evaluate(async({raw,day,id})=>{
+    const s=await import("/document-store.mjs"),{quoteBudget}=await import("/core/documents.mjs");
+    await s.importDocumentBackup(await s.previewDocumentImport(raw,day),day);
+    const row=quoteBudget(await s.listDocuments()).get(id).rows[0];
+    return [String(row.left),String(row.billedTax)];
+   },{raw:result.raw,day,id});
+   assert.deepEqual(restored,[result.remaining,result.tax]);
+  }finally{await dest.close()}
+ }finally{await ctx.close()}
+}
