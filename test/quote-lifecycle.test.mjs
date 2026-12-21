@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {newDocument,reviseDocument,convertDocument,duplicateDocument,restoreDocumentRevision,assertLinkedQuoteIssue} from "../src/core/documents.mjs";
+import {newDocument,reviseDocument,convertDocument,duplicateDocument,restoreDocumentRevision,assertLinkedQuoteIssue,canDiscardLinkedInvoiceDraft,assertDiscardLinkedInvoiceDraft} from "../src/core/documents.mjs";
 import {transitionQuote,validateQuoteLifecycle,quoteTargets} from "../src/core/quote-lifecycle.mjs";
 import {makeDocumentBackup,parseDocumentBackup} from "../src/core/document-backup.mjs";
 const day="2026-12-15",d={kind:"quote",currency:"USD",style:"classic",business:"Acme",customer:"Client",number:"Q1",issueDate:day,dueDate:"2026-12-20",discount:"0",shipping:"0",shippingRate:"0",notes:"scope",inclusive:false,example:false,lines:[{description:"Labor",quantity:"1",price:"100",taxRate:"0"}]},q=newDocument(d,"q1"),details={date:day,by:"Manager",reference:"Email confirmation"},issued=transitionQuote(q,0,"issued",details,day),accepted=transitionQuote(issued,1,"accepted",details,day);
@@ -38,4 +38,23 @@ test("existing estimate and unconfirmed draft quote paths stay compatible; work 
  const work={...converted,workOrderId:"w-cap",document:{...converted.document,lines:[{...d.lines[0],price:"125"}]}};
  assert.doesNotThrow(()=>assertLinkedQuoteIssue(work,{...accepted,workOrder:{id:"w-cap",invoiceId:"i-work",status:"invoiced"}}));
  assert.throws(()=>assertLinkedQuoteIssue(work,accepted),/work order/);
+});
+
+test("only a safe direct linked draft may release its workflow",()=>{
+ const invoice=convertDocument(accepted,"invoice","discard-test",day);
+ assert.equal(canDiscardLinkedInvoiceDraft(invoice),true);
+ assert.doesNotThrow(()=>assertDiscardLinkedInvoiceDraft(invoice,[accepted,invoice],[]));
+ for(const invalid of [{status:"issued"},{advancePayment:{}},{workOrderId:"work"},{trackerId:"tracker"},{priorProgressId:"prior"},{voidInfo:{}},{kind:"quote"},{sourceDocumentId:null}]) {
+  const changed={...invoice,...invalid};
+  assert.equal(canDiscardLinkedInvoiceDraft(changed),false);
+  assert.throws(()=>assertDiscardLinkedInvoiceDraft(changed,[accepted,changed],[]),/cannot be deleted/);
+ }
+});
+test("discard rejects missing sources, dependent records and related ledger history",()=>{
+ const invoice=convertDocument(accepted,"invoice","discard-refs",day);
+ for(const source of [undefined,{...accepted,revision:0},{...accepted,rootId:"other"},{...accepted,workOrder:{id:"work"}}]){
+  assert.throws(()=>assertDiscardLinkedInvoiceDraft(invoice,source?[invoice,source]:[invoice],[]),/source/);
+ }
+ for(const dependent of [{sourceDocumentId:invoice.id},{priorProgressId:invoice.id},{workOrder:{invoiceId:invoice.id}}])assert.throws(()=>assertDiscardLinkedInvoiceDraft(invoice,[accepted,invoice,dependent],[]),/dependent/);
+ for(const ledger of [{sourceRoot:invoice.rootId},{sourceDocumentId:invoice.id},{events:[{advanceDocumentId:invoice.id}]}])assert.throws(()=>assertDiscardLinkedInvoiceDraft(invoice,[accepted,invoice],[ledger]),/ledger/);
 });
