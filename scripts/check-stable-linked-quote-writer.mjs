@@ -121,7 +121,15 @@ export async function checkStableLinkedQuoteWriter(browser,base){
   assert.equal(afterDrift.documents.find(d=>d.id===qu.id).sourceRevision,0);
   // A known source cannot enter the delete dialog or touch any store; normal
   // independent drafts still require explicit confirmation, and cancel is inert.
-  await p.goto(origin.origin+route);await open(p,seeded.estimate.id);
+  await p.goto(origin.origin+route);
+  // Seed the unrelated draft before reopening the library. A direct store
+  // write does not update the existing editor's cached select options.
+  const independent=await p.evaluate(async draft=>{const {saveIndustry}=await import("/workspace/document-store.mjs");return saveIndustry({...draft,number:"SYNTH-INDEPENDENT-EST"});},draft);
+  await p.reload();await open(p,seeded.estimate.id);
+  const withIndependent=await state(p);
+  assert.deepEqual(withIndependent.docs.find(d=>d.id===independent.id),independent);
+  assert.deepEqual(withIndependent.docs.filter(d=>d.id!==independent.id),pruned.docs);
+  assert.deepEqual(withIndependent.ledger,pruned.ledger);
   await p.evaluate(()=>{window.syntheticDeleteWrites=[];for(const method of ["put","add","delete","clear"]){const original=IDBObjectStore.prototype[method];IDBObjectStore.prototype[method]=function(...args){window.syntheticDeleteWrites.push({method,store:this.name,key:method==="delete"?args[0]:null});return Reflect.apply(original,this,args);};}});
   const remove=p.locator("#indDelete"),removeHint=p.locator("#indDeleteSourceHint");
   const observeDelete=p.evaluate.bind(p,()=>window.syntheticDeleteWrites);
@@ -130,10 +138,10 @@ export async function checkStableLinkedQuoteWriter(browser,base){
   assert.equal(await removeHint.isVisible(),true);assert.match(await removeHint.innerText(),/source of a linked document and cannot be deleted/);
   let confirmations=0;const countDialog=dialog=>{confirmations++;return dialog.dismiss();};p.on("dialog",countDialog);
   await remove.click({force:true});p.off("dialog",countDialog);
-  assert.equal(confirmations,0);assert.deepEqual(await observeDelete(),[]);assert.deepEqual(await state(p),pruned);
-  const independent=await p.evaluate(async draft=>{const {saveIndustry}=await import("/workspace/document-store.mjs");return saveIndustry({...draft,number:"SYNTH-INDEPENDENT-EST"});},draft);
+  assert.equal(confirmations,0);assert.deepEqual(await observeDelete(),[]);assert.deepEqual(await state(p),withIndependent);
   await open(p,independent.id);
-  const withIndependent=await state(p);await p.evaluate(()=>{window.syntheticDeleteWrites=[];});
+  assert.deepEqual(await state(p),withIndependent);
+  assert.deepEqual(await observeDelete(),[]);
   assert.equal(await remove.isEnabled(),true);assert.equal(await remove.innerText(),"Delete unlinked draft");assert.equal(await removeHint.isVisible(),false);
   p.on("dialog",countDialog);await remove.click();p.off("dialog",countDialog);
   assert.equal(confirmations,1);assert.deepEqual(await observeDelete(),[]);assert.deepEqual(await state(p),withIndependent);
