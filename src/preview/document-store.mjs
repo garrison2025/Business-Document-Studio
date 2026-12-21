@@ -55,9 +55,10 @@ function requireCurrentAcceptedQuoteDay(record,asOf){
  if(local!==asOf)throw Error("The business date changed while confirming this quote. Review the saved quote and try again.");
 }
 function guardQuoteUsage(store,q,source,proceed){
- if(source.kind!=="quote")return proceed();
  q(store.getAll(),rows=>{
-  if(source.quoteCancellations||rows.some(r=>r.quoteParts?.some(part=>part.sourceId===source.id)))throw Error("This quote has split invoices. Use Split or combine quotes to bill the remaining amount.");
+  const quotes=rows.filter(r=>r.rootId===source.rootId&&r.kind==="quote");
+  const quoteIds=new Set(quotes.map(r=>r.id));
+  if(quotes.some(r=>r.quoteCancellations)||rows.some(r=>r.quoteParts?.some(part=>quoteIds.has(part.sourceId))))throw Error("This quote has split invoices. Use Split or combine quotes to bill the remaining amount.");
   proceed();
  });
 }
@@ -67,10 +68,10 @@ export function saveQuoteAllocation(parts,operationId,day,reviews=new Map()){
   q(s.getAll(),rows=>{
    const draft=reserveQuoteParts(rows,parts,operationId,day,reviews);
    if(rows.includes(draft))return done(draft);
-   const ids=new Set(parts.map(p=>p.sourceId));
-   for(const r of rows)if(ids.has(r.id))requireCurrentAcceptedQuoteDay(r,day);
+   const ids=new Set(parts.map(p=>p.sourceId)),roots=new Set();
+   for(const r of rows)if(ids.has(r.id)){requireCurrentAcceptedQuoteDay(r,day);roots.add(r.rootId);}
    q(t.objectStore("invoices").getAll(),invoices=>{
-    if(invoices.some(i=>ids.has(i.sourceRoot)))throw Error("A source already has a linked invoice.");
+    if(invoices.some(i=>roots.has(i.sourceRoot)))throw Error("A source already has a linked invoice.");
     q(s.add(draft),()=>done(draft));
    });
   });
@@ -83,18 +84,18 @@ export function saveQuoteCancellation(parts,operationId,day,reason){
    const updates=cancelQuoteAmounts(rows,parts,operationId,day,reason);
    for(const r of updates)requireCurrentAcceptedQuoteDay(r,day);
    q(t.objectStore("invoices").getAll(),invoices=>{
-    if(invoices.some(i=>updates.some(r=>r.id===i.sourceRoot)))throw Error("A source already has a linked invoice.");
+    if(invoices.some(i=>updates.some(r=>r.rootId===i.sourceRoot)))throw Error("A source already has a linked invoice.");
     for(const r of updates)q(s.put(r),()=>{});
     done(updates);
    });
   });
  });
 }
-function deriveDocument(active,target,date,review){return tx(["documents"],"readwrite",(t,q,done)=>{
+function deriveDocument(active,target,date,review){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
   if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date,review);q(s.add(r),()=>done(r))};
-  if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");guardQuoteUsage(s,q,old,add)});else add();
+  if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");q(t.objectStore("invoices").index("sourceRoot").get(old.rootId),issued=>{if(issued)throw Error("An issued invoice already exists.");guardQuoteUsage(s,q,old,add)})});else add();
  });
 })}
 function deleteDocument(active){return tx(["documents"],"readwrite",(t,q,done)=>{

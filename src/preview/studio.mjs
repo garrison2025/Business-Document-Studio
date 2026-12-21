@@ -568,11 +568,11 @@ function renderQuoteBilling(){
  panel.hidden=!budgets.size;panel.replaceChildren();
  if(!budgets.size)return;
  const make=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
- panel.append(make("summary","Split or combine quotes"),make("p","Choose discounted amounts from accepted standalone quotes. Match the tax mode on all selected quotes. Each invoice rounds tax independently, so the combined tax subtotal can differ slightly from the original quote."));
+ panel.append(make("summary","Split or combine quotes"),make("p","Choose discounted amounts from accepted quotes, including those converted from estimates. Match the tax mode on all selected quotes. Each invoice rounds tax independently, so the combined tax subtotal can differ slightly from the original quote."));
  const entries=[];
  for(const [sourceId,{source,dp,rows}] of budgets){
   const d=source.document,group=make("section","");
-  group.append(make("h3",d.number+" · "+d.customer+" · "+d.currency),make("p",d.business+" · Revision "+source.revision+" · Valid through "+d.dueDate+" · "+(d.inclusive?"Tax included":"Tax added separately")));
+  group.append(make("h3",d.number+" · "+d.customer+" · "+d.currency),make("p",d.business+(source.sourceDocumentId?" · From estimate "+(documents.find(r=>r.id===source.sourceDocumentId)?.document.number||""):"")+" · Revision "+source.revision+" · Valid through "+d.dueDate+" · "+(d.inclusive?"Tax included":"Tax added separately")));
   rows.forEach((r,line)=>{
    if(!Number(r.net))return;
    const label=make("label",(line+1)+". "+r.name+" · "+r.rate+"% tax");

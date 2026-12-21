@@ -182,3 +182,50 @@ export async function checkInclusiveBilling(browser,base){
   }finally{await dest.close()}
  }finally{await ctx.close()}
 }
+
+export async function checkEstimateQuoteBilling(browser,base){
+ const ctx=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const p=await ctx.newPage(),other=await ctx.newPage();
+  p.on("dialog",d=>d.accept());
+  await p.goto(base+"/");await other.goto(base+"/");
+  const setup=async page=>page.evaluate(async()=>{
+   const s=await import("/document-store.mjs");
+   const now=new Date(),day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+   const e=await s.saveDocument({kind:"estimate",currency:"USD",style:"classic",business:"Acme",customer:"Client",number:"EST",issueDate:day,dueDate:day,discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"Labor",quantity:"1",price:"100",taxRate:"0"}]});
+   let q=await s.deriveDocument(e,"quote",day);
+   q=await s.saveDocument({...q.document,number:"DERIVED"},q);
+   for(const state of ["issued","accepted"])q=await s.changeQuoteState(q,state,{date:day,by:"Manager",reference:"Sample"},day);
+   return {e,q,day};
+  });
+  const first=await setup(p);
+  await p.reload();await p.locator("#documentPanel > summary").click();await p.locator("#quoteBilling > summary").click();
+  const section=p.locator("#quoteBilling section").filter({hasText:"DERIVED · Client"});
+  assert.match(await section.innerText(),/From estimate EST/);
+  await section.locator("input").fill("60");await p.getByRole("button",{name:"Review and reserve"}).click();
+  await p.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("60.00"));
+  const check=await other.evaluate(async({e,q,day})=>{
+   const s=await import("/document-store.mjs"),{quoteBudget}=await import("/core/documents.mjs");
+   const work={number:"WO1",scope:"Labor",assignee:"Team",confirmation:{date:day,by:"Manager",reference:"Sample"}};
+   const outcomes=await Promise.allSettled([s.deriveDocument(e,"invoice",day),s.deriveDocument(q,"invoice",day),s.changeWork(q,"start",work,day)]);
+   const rows=await s.listDocuments();
+   return {messages:outcomes.map(x=>x.status==="rejected"?x.reason.message:x.status),left:String(quoteBudget(rows).get(q.id).rows[0].left),raw:await s.exportDocumentBackup(day)};
+  },first);
+  assert.equal(check.left,"4000");assert.ok(check.messages.every(m=>m.includes("split invoices")));
+  const second=await setup(p);
+  const alloc=other.evaluate(async({q,day})=>(await import("/document-store.mjs")).saveQuoteAllocation([{sourceId:q.id,revision:q.revision,line:0,value:"60"}],"race-split",day),second);
+  const convert=p.evaluate(async({e,day})=>(await import("/document-store.mjs")).deriveDocument(e,"invoice",day),second);
+  const race=await Promise.allSettled([alloc,convert]);
+  assert.equal(race.filter(r=>r.status==="fulfilled").length,1);
+  const dest=await browser.newContext();
+  try{
+   const restored=await dest.newPage();await restored.goto(base+"/");
+   const left=await restored.evaluate(async({raw,first})=>{
+    const s=await import("/document-store.mjs"),{quoteBudget}=await import("/core/documents.mjs");
+    await s.importDocumentBackup(await s.previewDocumentImport(raw,first.day),first.day);
+    return String(quoteBudget(await s.listDocuments()).get(first.q.id).rows[0].left);
+   },{raw:check.raw,first});
+   assert.equal(left,"4000");
+  }finally{await dest.close()}
+ }finally{await ctx.close()}
+}

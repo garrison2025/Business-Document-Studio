@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cancelQuoteAmounts,quoteBudget,reserveQuoteParts,newDocument,reviseDocument,calculate,prepareIssue} from "../src/core/documents.mjs";
+import {cancelQuoteAmounts,quoteBudget,reserveQuoteParts,convertDocument,newDocument,reviseDocument,calculate,prepareIssue} from "../src/core/documents.mjs";
 import {transitionQuote} from "../src/core/quote-lifecycle.mjs";
 import {makeDocumentBackup,parseDocumentBackup} from "../src/core/document-backup.mjs";
 import {createTrackedInvoice,voidTrackedInvoice} from "../src/core/tracker.mjs";
@@ -100,4 +100,24 @@ test("tax included with zero and three decimal currencies preserves each currenc
   assert.equal(quoteBudget([q,a,b]).get("Q").rows[0].left,0n);
   assert.equal(calculate(a.document).total,split);assert.equal(calculate(b.document).total,remain);
  }
+});
+
+test("estimate-derived accepted quote uses its own lines but shares the original workflow exclusion",()=>{
+ const e=newDocument({...quote("sample","100").document,kind:"estimate",number:"E1"},"estimate");
+ let q=convertDocument(e,"quote","Q",day);
+ q=reviseDocument(q,0,{...q.document,number:"Q1",dueDate:day});
+ for(const state of ["issued","accepted"])q=transitionQuote(q,q.revision,state,{date:day,by:"Client",reference:"Email"},day);
+ const p={...part(q.id,"60"),revision:q.revision},a=reserve([e,q],[p],"split");
+ assert.equal(a.rootId,a.id);
+ assert.equal(quoteBudget([e,q,a]).get(q.id).rows[0].left,4000n);
+ assert.equal(quoteBudget([q]).size,0);
+ const direct=convertDocument(e,"invoice","direct",day);
+ assert.equal(quoteBudget([e,q,direct]).size,0);
+ assert.throws(()=>quoteBudget([e,q,a,direct]),/unavailable/);
+ assert.throws(()=>quoteBudget([e,{...q,workOrder:{}},a]),/unavailable/);
+ const restored=parseDocumentBackup(makeDocumentBackup([e,q,a],[],day),day).documents;
+ assert.equal(quoteBudget(restored).get(q.id).rows[0].left,4000n);
+ const [canceled]=cancelQuoteAmounts(restored,[{...p,value:"10"}],"cancel",day,"Scope reduced");
+ assert.equal(quoteBudget([e,canceled,a]).get(q.id).rows[0].left,3000n);
+ assert.throws(()=>makeDocumentBackup([e,canceled,a,direct],[],day),/unavailable/);
 });

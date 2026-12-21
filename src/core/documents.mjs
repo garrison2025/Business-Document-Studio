@@ -82,7 +82,8 @@ export {cleanDocument,calculate,newDocument,reviseDocument,convertDocument,dupli
 export function quoteBudget(records){
  const budgets=new Map(),blocked=new Set(records.filter(r=>r.kind==="invoice"&&r.sourceDocumentId).map(r=>r.rootId));
  for(const r of records){
-  if(r.kind!=="quote"||r.quoteLifecycle?.state!=="accepted"||r.industryInput||r.workOrder||r.rootId!==r.id||blocked.has(r.id))continue;
+  if(r.kind!=="quote"||r.quoteLifecycle?.state!=="accepted"||r.industryInput||r.workOrder||blocked.has(r.rootId))continue;
+  if(r.rootId!==r.id&&!records.some(e=>e.id===r.rootId&&e.id===r.sourceDocumentId&&e.kind==="estimate"&&!e.industryInput&&e.revision>=r.sourceRevision))continue;
   const d=r.document,dp=prec[d.currency];
   const t=invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp,details:true});
   const rows=d.lines.map((l,i)=>({name:l.description,net:t.line_net[i],rate:l.taxRate,originalTax:t.line_tax[i]}));
