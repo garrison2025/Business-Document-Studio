@@ -1,6 +1,6 @@
 import {recordDeposit,depositEvent,depositKey} from "./core/advance-payment.mjs";
 import {addTrackedEvent} from "./core/tracker.mjs";
-import {startWorkOrder,updateWork,convertWork} from "./core/work-workflow.mjs";
+import {startWorkOrder,updateWork,convertWork,checkWorkInvoice} from "./core/work-workflow.mjs";
 import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
 import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings} from "./core/document-backup.mjs";
@@ -88,7 +88,7 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
   const persist=()=>q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
   const commit=()=>{
    if(old.sourceDocumentId===null)return persist();
-   q(s.get(old.sourceDocumentId),source=>{assertLinkedQuoteIssue(old,source);persist()});
+   q(s.get(old.sourceDocumentId),source=>{assertLinkedQuoteIssue(old,source);if(old.workOrderId)checkWorkInvoice(source,old);persist()});
   };
   const write=()=>{if(!old.priorProgressId)return commit();q(s.getAll(),records=>{
    checkProgressContinuation(records.find(d=>d.id===old.priorProgressId),old);
