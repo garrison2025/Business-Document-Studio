@@ -95,9 +95,21 @@ function assertLinkedQuoteIssue(record,source){
  const allowed=quoteBillingBasis(q),requested=quoteBillingBasis(d);
  if(requested.net>allowed.net||requested.shipping>allowed.shipping)throw Error("Linked invoice exceeds the accepted quote's net charges or shipping. Review the authorized amount before issuing.");
 }
+// Eligibility is deliberately narrow: a never-issued direct invoice draft,
+ // no deposit, work order or progress chain. The store rechecks its graph and ledger.
+function canDiscardLinkedInvoiceDraft(record){
+ return !!(record?.kind==="invoice"&&record.status==="draft"&&record.sourceDocumentId&&record.rootId!==record.id&&!record.workOrderId&&!record.advancePayment&&!record.priorProgressId&&!record.trackerId&&!record.voidInfo);
+}
+function assertDiscardLinkedInvoiceDraft(record,documents,invoices){
+ if(!canDiscardLinkedInvoiceDraft(record))throw Error("Issued, financial or work-linked documents cannot be deleted.");
+ const source=documents.find(d=>d.id===record.sourceDocumentId);
+ if(!source||source.rootId!==record.rootId||source.revision<record.sourceRevision||!conversionTargets(source.kind).includes("invoice")||source.workOrder)throw Error("Linked invoice source is missing or has a work order; the draft cannot be deleted.");
+ if(documents.some(d=>d.sourceDocumentId===record.id||d.priorProgressId===record.id||d.workOrder?.invoiceId===record.id))throw Error("A dependent document exists; this draft cannot be deleted.");
+ if(invoices.some(r=>r.sourceRoot===record.rootId||r.sourceDocumentId===record.id||r.events?.some(e=>e.advanceDocumentId===record.id)))throw Error("A related ledger record exists; this draft cannot be deleted.");
+}
 function prepareIssue(record,revision,input){
  if(!record||record.revision!==revision||record.status!=="draft"||record.kind!=="invoice")throw Error("Reopen the current invoice draft before issuing.");
  const d=complete(cleanDocument(input));if(JSON.stringify(d)!==JSON.stringify(record.document))throw Error("Save changes to the invoice in the document library before issuing.");
  return {...d,total:calculate(d).total,confirmed:true,sourceDocumentId:record.id,sourceRoot:record.rootId};
 }
-export {cleanDocument,calculate,newDocument,reviseDocument,convertDocument,duplicateDocument,conversionTargets,assertLinkedQuoteIssue,prepareIssue,restoreDocumentRevision,archiveRevision,cleanHistory,HISTORY_LIMIT,HISTORY_BYTES};
+export {cleanDocument,calculate,newDocument,reviseDocument,convertDocument,duplicateDocument,conversionTargets,assertLinkedQuoteIssue,canDiscardLinkedInvoiceDraft,assertDiscardLinkedInvoiceDraft,prepareIssue,restoreDocumentRevision,archiveRevision,cleanHistory,HISTORY_LIMIT,HISTORY_BYTES};
