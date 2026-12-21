@@ -6,12 +6,12 @@ import {quoteLocked,quoteState,quoteTargets,quoteUseSelection} from "./core/quot
 import {changeQuoteState} from "./document-store.mjs";
 import {canonicalIndustry,industryTargets} from "./core/industry-workflow.mjs";
 import {canDiscardLinkedInvoiceDraft} from "./core/documents.mjs";
-import {createManualSaveGuard,continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument} from "./document-store.mjs";
+import {createManualSaveGuard,continueProgress,listDocuments,saveIndustry,deriveIndustryDocument,issueIndustry,deleteDocument,prepareLinkedStableAllocation,confirmLinkedStableAllocation,saveLinkedStableAllocation} from "./document-store.mjs";
 import {profiles,industryRoutes,industryDocumentRoute,cleaningEstimatePath,cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
 import {compileIndustry,industryRows,roofArea,derivedQuantity} from "./core/industry.mjs";
 import {offersLandscapingFormula,landscapingWorkbook} from "./landscaping-formula.mjs";
 import {downloadStructured} from "./structured-export.mjs";
-import {mountCleaningQuoteActivation,mountCleaningQuoteRecoveryLane} from "./r51-workspace-ui.mjs";
+import {mountCleaningQuoteActivation,mountCleaningQuoteRecoveryLane,mountStableRowsActivation} from "./r51-workspace-ui.mjs";
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 if(document.body.dataset.preset===cleaningEstimatePath&&new URLSearchParams(location.search).get("r51")==="recover"){
  mountCleaningQuoteRecoveryLane(document.querySelector("main"),today);
@@ -24,7 +24,7 @@ for(const r of industryRoutes){const o=el("option",profiles[r.industry].name+" �
 const rentalInvoicePath="/invoice/rental/",daycareInvoicePath="/invoice/daycare/";
 const handymanInvoicePath="/invoice/handyman/",handymanCalloutHintId="indHandymanCalloutHint";
 let roofQuantityHintId=0,hotelQuantityHintId=0,rentalQuantityHintId=0;
-function addLine(data=null){if($("indLines").children.length>=500)return;const row=el("div");row.className="industry-line";const l=el("label","Charge type"),select=el("select");select.dataset.key="category";if(route().path===handymanInvoicePath)select.setAttribute("aria-describedby",handymanCalloutHintId);for(const [id,name,unit] of profile().charges){const o=el("option",name+" ("+unit+")");o.value=id;select.append(o)}l.append(select);const desc=field("Description","description",profile().charges[0][1]);const qty=field("Quantity","quantity","1","decimal");let roofHint;if(route().industry==="roofing"){qty.firstChild.replaceWith(el("span","Quantity"));roofHint=el("small");roofHint.id="indRoofQuantity"+(++roofQuantityHintId);roofHint.className="roof-quantity-hint";roofHint.hidden=true;roofHint.setAttribute("role","status")}let hotelHint;if(route().industry==="hotel"){qty.firstChild.replaceWith(el("span","Quantity"));hotelHint=el("small");hotelHint.id="indHotelQuantity"+(++hotelQuantityHintId);hotelHint.className="hotel-quantity-hint";hotelHint.hidden=true;hotelHint.setAttribute("role","status")}
+function addLine(data=null){if($("indLines").children.length>=500)return;const row=el("div");row.className="industry-line";if(linkedAllocationMode())row.dataset.allocationLineId=data?.id??("row-"+crypto.randomUUID());const l=el("label","Charge type"),select=el("select");select.dataset.key="category";if(route().path===handymanInvoicePath)select.setAttribute("aria-describedby",handymanCalloutHintId);for(const [id,name,unit] of profile().charges){const o=el("option",name+" ("+unit+")");o.value=id;select.append(o)}l.append(select);const desc=field("Description","description",profile().charges[0][1]);const qty=field("Quantity","quantity","1","decimal");let roofHint;if(route().industry==="roofing"){qty.firstChild.replaceWith(el("span","Quantity"));roofHint=el("small");roofHint.id="indRoofQuantity"+(++roofQuantityHintId);roofHint.className="roof-quantity-hint";roofHint.hidden=true;roofHint.setAttribute("role","status")}let hotelHint;if(route().industry==="hotel"){qty.firstChild.replaceWith(el("span","Quantity"));hotelHint=el("small");hotelHint.id="indHotelQuantity"+(++hotelQuantityHintId);hotelHint.className="hotel-quantity-hint";hotelHint.hidden=true;hotelHint.setAttribute("role","status")}
  let rentalHint;if(route().path===rentalInvoicePath){qty.firstChild.replaceWith(el("span","Quantity"));rentalHint=el("small");rentalHint.id="indRentalQuantity"+(++rentalQuantityHintId);rentalHint.className="tiny wide rental-quantity-hint";rentalHint.hidden=true;rentalHint.setAttribute("role","status")}
  row.append(l,desc,qty,field("Unit price","price","0","decimal"),field("Tax %","taxRate","0","decimal"),field("Line discount (amount)","lineDiscount","0","decimal"));if(route().industry==="roofing"||profile().sources){const l=el("label","Quantity source"),sel=el("select");sel.dataset.key="source";for(const [id,t] of [["manual","Manual"],...(route().industry==="roofing"?[["roof-area","Adjusted roof area (materials only)"]]:[["profile","Use matching industry details"]])]){const o=el("option",t);o.value=id;sel.append(o)}l.append(sel);row.append(l)}select.onchange=()=>{const source=row.querySelector('[data-key="source"]'),r=route();
  const preserveDaycare=r.path===daycareInvoicePath&&source?.value==="profile"&&(!Object.hasOwn(profile().sources,select.value)||source.getAttribute("aria-invalid")==="true");
@@ -45,13 +45,74 @@ function addLine(data=null){if($("indLines").children.length>=500)return;const r
 };row.append(b);if(roofHint)row.append(roofHint);if(hotelHint)row.append(hotelHint);if(rentalHint)row.append(rentalHint);$("indLines").append(row);if(data)for(const i of row.querySelectorAll("[data-key]"))if(data[i.dataset.key]!==undefined)i.value=data[i.dataset.key];return row}
 const fieldsOf=n=>Object.fromEntries([...n.querySelectorAll("[data-key]")].map(i=>[i.dataset.key,i.value]));
 const logo=logoEditor($("indLogo"),$("indLogoClear"),$("indLogoStatus"),()=>{render();scheduleAuto();});
-function read(){return {...(logo.get()?{logo:logo.get()}:{}),path:v("indPath"),number:v("indNumber"),business:v("indBusiness"),customer:v("indCustomer"),date:v("indDate"),target:v("indTarget"),currency:v("indCurrency"),fields:fieldsOf($("indFields")),scope:v("indScope"),notes:v("indNotes"),mode:v("indMode"),progress:fieldsOf($("indProgress")),progressTax:$("indProgress").querySelector('[data-key="taxRate"]')?.value||"0",lines:[...$("indLines").children].map(fieldsOf),discount:v("indDiscount"),inclusive:$("indInclusive").checked}}
+function read(){return {...(linkedAllocationMode()?{allocationMode:linkedAllocationMode()}:{}),...(logo.get()?{logo:logo.get()}:{}),path:v("indPath"),number:v("indNumber"),business:v("indBusiness"),customer:v("indCustomer"),date:v("indDate"),target:v("indTarget"),currency:v("indCurrency"),fields:fieldsOf($("indFields")),scope:v("indScope"),notes:v("indNotes"),mode:v("indMode"),progress:fieldsOf($("indProgress")),progressTax:$("indProgress").querySelector('[data-key="taxRate"]')?.value||"0",lines:[...$("indLines").children].map(row=>({...fieldsOf(row),...(linkedAllocationMode()?{id:row.dataset.allocationLineId}:{})})),discount:v("indDiscount"),inclusive:$("indInclusive").checked}}
 let current=null,active=null,busy=false,autoTimer,autoSaveInterruptedId=null;
 const manualSave=createManualSaveGuard();
+// A review confirms only intention. The library Save below is the sole path
+// that can write a new revision; there is no export, issue, or auto-save side effect.
+let linkedAllocationPreview=null,linkedAllocationConfirmed=false;
+const linkedAllocationRail=el("section"),linkedAllocationHeading=el("h3","Stable linked quote line order"),linkedAllocationStatus=el("p","");
+linkedAllocationRail.hidden=true;linkedAllocationHeading.id="indStableQuoteHeading";linkedAllocationRail.setAttribute("aria-labelledby",linkedAllocationHeading.id);
+linkedAllocationStatus.id="indStableQuoteStatus";linkedAllocationStatus.setAttribute("role","status");linkedAllocationStatus.setAttribute("aria-live","polite");
+function allocationButton(id,text){const b=el("button",text);b.id=id;b.type="button";return b;}
+const linkedReviewButton=allocationButton("indStableQuoteReview","Review stable row allocation");
+const linkedConfirmButton=allocationButton("indStableQuoteConfirm","Confirm review; do not save yet");
+const linkedCancelButton=allocationButton("indStableQuoteCancel","Cancel review");
+const linkedMoveUp=allocationButton("indStableQuoteMoveUp","Move selected quote item up"),linkedMoveDown=allocationButton("indStableQuoteMoveDown","Move selected quote item down");
+const linkedRowLabel=el("label","Choose a linked quote item to move"),linkedRowChoice=el("select");linkedRowChoice.id="indStableQuoteRows";linkedRowLabel.append(linkedRowChoice);
+linkedAllocationRail.append(linkedAllocationHeading,linkedReviewButton,linkedConfirmButton,linkedCancelButton,linkedRowLabel,linkedMoveUp,linkedMoveDown,linkedAllocationStatus);
+$("indLibrary").append(linkedAllocationRail);
+const linkedDraftOpen=()=>isCleaningLinkedQuote(active?.industryInput)&&active?.status==="draft"&&!quoteLocked(active)&&!active.workOrder&&!active.workOrderId&&!active.advancePayment&&!active.trackerId;
+const linkedAllocationMode=()=>active?.industryInput?.allocationMode;
+function clearLinkedAllocationReview(){
+ if(linkedAllocationPreview)confirmLinkedStableAllocation(linkedAllocationPreview.token,false);
+ linkedAllocationPreview=null;linkedAllocationConfirmed=false;
+}
+function updateLinkedAllocationControls(changed){
+ const base=linkedDraftOpen(),stable=base&&linkedAllocationMode()==="stable-line-id-v1";
+ if(linkedAllocationPreview&&(!base||stable||changed)){clearLinkedAllocationReview();linkedAllocationStatus.textContent="Draft or quote status changed. Review again; nothing was saved.";}
+ linkedAllocationRail.hidden=!base;
+ linkedReviewButton.hidden=stable||!!linkedAllocationPreview;linkedReviewButton.disabled=busy||!!changed;
+ linkedConfirmButton.hidden=stable||!linkedAllocationPreview?.applicable||linkedAllocationConfirmed;linkedConfirmButton.disabled=busy||!!changed;
+ linkedCancelButton.hidden=!linkedAllocationPreview;linkedCancelButton.disabled=busy;
+ linkedRowLabel.hidden=linkedMoveUp.hidden=linkedMoveDown.hidden=!stable;
+ if(stable){const previous=linkedRowChoice.value;
+  const rows=read().lines;linkedRowChoice.replaceChildren(...rows.map((r,i)=>new Option((i+1)+". "+(r.description.trim()||"Untitled item"),r.id)));
+  if(rows.some(r=>r.id===previous))linkedRowChoice.value=previous;
+ }
+ linkedRowChoice.disabled=!stable||busy;
+ linkedMoveUp.disabled=!stable||busy||linkedRowChoice.selectedIndex<=0;
+ linkedMoveDown.disabled=!stable||busy||linkedRowChoice.selectedIndex<0||linkedRowChoice.selectedIndex>=linkedRowChoice.options.length-1;
+}
+linkedRowChoice.onchange=()=>updateLinkedAllocationControls(dirty());
+function moveLinkedLine(delta,button){
+ if(busy||!linkedDraftOpen()||!linkedAllocationMode())return;
+ const items=$("indLines"),i=linkedRowChoice.selectedIndex,row=items.children[i],other=items.children[i+delta];
+ if(!row||!other)return;
+ if(delta<0)items.insertBefore(row,other);else items.insertBefore(other,row);
+ render();if(button.disabled)linkedRowChoice.focus({preventScroll:true});
+ linkedAllocationStatus.textContent="Quote item moved. Review and save this draft.";
+}
+linkedMoveUp.onclick=()=>moveLinkedLine(-1,linkedMoveUp);linkedMoveDown.onclick=()=>moveLinkedLine(1,linkedMoveDown);
+linkedReviewButton.onclick=()=>action(async()=>{
+ if(!linkedDraftOpen()||linkedAllocationMode()||dirty())throw Error("Save and reopen the linked draft before review.");
+ stopAuto();linkedAllocationPreview=await prepareLinkedStableAllocation(active);
+ const r=linkedAllocationPreview,c=active.document.currency;
+ linkedAllocationStatus.textContent="Total "+c+" "+r.before.total+" → "+c+" "+r.proposed.total+"; tax "+c+" "+r.before.tax+" → "+c+" "+r.proposed.tax+". "+(r.applicable?"All line amounts match. Confirm the review, then use Save in this library to create a draft revision.":"Amounts differ. Nothing can be saved from this review.");
+});
+linkedConfirmButton.onclick=()=>{
+ if(busy||!linkedAllocationPreview?.applicable||dirty()||!linkedDraftOpen()||linkedAllocationMode())return;
+ if(!confirm("Keep these same amounts and prepare stable line order for this draft only? Nothing will be saved until you click Save in this library.")){clearLinkedAllocationReview();linkedAllocationStatus.textContent="Review canceled. Nothing was saved.";controls();linkedReviewButton.focus({preventScroll:true});return;}
+ linkedAllocationConfirmed=confirmLinkedStableAllocation(linkedAllocationPreview.token,true);stopAuto();linkedAllocationStatus.textContent="Review confirmed. Click the existing Save in Document Library to create a new draft revision. No quote, payment or acceptance was changed.";controls();$("indSave").focus({preventScroll:true});
+};
+linkedCancelButton.onclick=()=>{
+ clearLinkedAllocationReview();linkedAllocationStatus.textContent="Review canceled. Nothing was saved.";controls();linkedReviewButton.focus({preventScroll:true});
+};
+const stableRows=mountStableRowsActivation($("indLibrary"),{date:today,usable:()=>!busy&&!dirty(),change:()=>controls()});
 const r51=mountCleaningQuoteActivation($("indLibrary"),{
  date:today,usable:()=>!!active&&active.industryInput?.path===cleaningEstimatePath&&!busy&&!dirty()&&active.document.number.trim()!=="",
  change:()=>{
-  controls();
+  controls();stableRows.refresh();
   if(active?.industryInput?.path===cleaningEstimatePath&&!dirty()){
    $("indConvertTarget").value=cleaningLinkedQuotePath;
    $("indConvertTarget").focus({preventScroll:true});
@@ -348,10 +409,10 @@ function controls(){
  // Keep route locked while a saved identity is open.
  for(const x of $("indEditor").querySelectorAll("input,textarea,select,button")){
   if(x.closest("#indLibrary")||["indWord","indExcel","indPrint","landscapingFormula"].includes(x.id))continue;
-  x.disabled=locked||(["indPath","indPreset"].includes(x.id)&&!!active)||!!active?.advancePayment&&["indBusiness","indCustomer","indCurrency"].includes(x.id);
+  x.disabled=locked||linkedAllocationConfirmed||(["indPath","indPreset"].includes(x.id)&&!!active)||!!active?.advancePayment&&["indBusiness","indCustomer","indCurrency"].includes(x.id);
  }
  const opt=$("indAutoSave");
- opt.disabled=locked||active?.status!=="draft";
+ opt.disabled=locked||!!linkedAllocationPreview||active?.status!=="draft";
  if(issued||!active) stopAuto();
  const history=active?.industryHistory||[], historySelect=$("indHistory"), keyHistory=history.map(h=>h.revision).join(",");
  if(historySelect.dataset.key!==keyHistory){historySelect.dataset.key=keyHistory;historySelect.replaceChildren(...history.map(h=>new Option("Revision "+h.revision,String(h.revision))))}
@@ -367,10 +428,11 @@ function controls(){
  $("indIssue").disabled=locked||!active||changed||active.kind!=="invoice"||!current;
  const targets=active&&(!quoteLocked(active)||quoteState(active)==="accepted")?industryTargets(active.industryInput.path).filter(r=>r.path!==cleaningLinkedQuotePath||r51.enabled):[],key=targets.map(r=>r.path).join(",");
  r51.sync(route()?.path===cleaningEstimatePath);
+ stableRows.sync(route()?.path===cleaningEstimatePath);
  if($("indConvertTarget").dataset.path!==key){$("indConvertTarget").dataset.path=key;$("indConvertTarget").replaceChildren(...targets.map(r=>new Option(r.path===cleaningLinkedQuotePath?"Cleaning quote":r.kind,r.path)))}
  $("indConvertTarget").disabled=busy||changed||!targets.length||legacyFraction;
  $("indConvert").disabled=busy||changed||!targets.length||legacyFraction||!active?.document.number.trim();
- $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();
+ $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();updateLinkedAllocationControls(changed);
 }
 let saved=[],libraryReadRevision=0;
 async function refresh({background=false}={}){
@@ -392,6 +454,7 @@ async function refresh({background=false}={}){
  }
 }
 function applyRecord(r){
+ clearLinkedAllocationReview();linkedAllocationStatus.textContent="";
  if(active?.id!==r.id)stopAuto();else if($("indAutoSave").checked)autoStatus("Automatic saving enabled for this draft.");
  active=r;autoSaveInterruptedId=null;manualSave.clear();const d=r.industryInput;logo.set(d.logo);setIndustryPath(d.path);previous=d.path;setup();
  for(const [id,k] of Object.entries({indNumber:"number",indBusiness:"business",indCustomer:"customer",indDate:"date",indTarget:"target",indCurrency:"currency",indScope:"scope",indNotes:"notes",indDiscount:"discount",indMode:"mode"}))$(id).value=d[k];
@@ -417,7 +480,7 @@ function autoStatus(text){$("indAutoStatus").textContent=text}
 function stopAuto(){clearTimeout(autoTimer);autoTimer=undefined;if($("indAutoSave").checked){$("indAutoSave").checked=false;autoStatus("Automatic saving is off.")}}
 function scheduleAuto(){
  clearTimeout(autoTimer);autoTimer=undefined;
- if(!$("indAutoSave").checked||busy||active?.status!=="draft"||quoteLocked(active)||!dirty())return;
+ if(!$("indAutoSave").checked||busy||linkedAllocationPreview||active?.status!=="draft"||quoteLocked(active)||!dirty())return;
  const selected=active;
  autoStatus("Unsaved changes; automatic save pending.");
  autoTimer=setTimeout(async()=>{
@@ -465,13 +528,18 @@ $("indNextPeriod").onclick=()=>action(async()=>{
  const next=await continueProgress(active,date);applyRecord(next);await refresh();message("Next billing period draft created.");
 });
 $("indSave").onclick=()=>action(async()=>{
- const input=requireScope(requireCateringGuests(read())),saved=await manualSave.run(()=>saveIndustry(input,active));
+ const input=requireScope(requireCateringGuests(read())),review=linkedAllocationPreview,selected=active;
+ let saved;
+ if(review&&linkedAllocationConfirmed){
+  try{saved=await manualSave.run(()=>saveLinkedStableAllocation(selected,review.token,review.input))}
+  catch(e){clearLinkedAllocationReview();linkedAllocationStatus.textContent=e.message;throw e;}
+ }else{if(review)clearLinkedAllocationReview();saved=await manualSave.run(()=>saveIndustry(input,active));}
  applyRecord(saved);
  try{await refresh()}catch{message("Industry document saved, but the library list could not refresh.");return}
  message("Industry document saved.");
 });
 $("indOpen").onclick=()=>action(async()=>{const id=$("indSaved").value;if(!confirm("Replace current editor contents? Unsaved edits will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved industry document.");applyRecord(r);message("Industry document opened.")});
-$("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;manualSave.clear();if(isCleaningLinkedQuote(active?.industryInput)){setIndustryPath(cleaningEstimatePath);previous=cleaningEstimatePath;}active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};
+$("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;clearLinkedAllocationReview();manualSave.clear();if(isCleaningLinkedQuote(active?.industryInput)){setIndustryPath(cleaningEstimatePath);previous=cleaningEstimatePath;}active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};
 $("indCopy").onclick=()=>action(async()=>{if(dirty()||!active)throw Error("Save changes first.");if(fractionalCateringGuests(active.industryInput))throw Error(guestCountError);const copiesIssuedInvoice=active.kind==="invoice"&&(active.status==="issued"||Boolean(active.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance.":"Create independent copy with a blank number?"))return;applyRecord(await deriveIndustryDocument(active,"copy",today()));await refresh();message(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent industry copy created.")});
 $("indConvert").onclick=()=>action(async()=>{if(dirty()||!active)throw Error("Save changes first.");if(fractionalCateringGuests(active.industryInput))throw Error(guestCountError);const source=active,target=$("indConvertTarget").value,selection=quoteUseSelection(source,"direct-invoice","Create a linked draft with a blank number? No acceptance or payment is recorded.",confirm,today);if(!selection)return;applyRecord(await deriveIndustryDocument(source,target,selection.asOf,selection.review));await refresh();message("Linked industry draft created.")});
 $("indDelete").onclick=()=>action(async()=>{if(!active||!confirm(active.sourceDocumentId?"Permanently discard this linked invoice draft and any unsaved edits? The original source stays saved; no issued invoice or payment is removed.":"Delete this unlinked draft?"))return;await deleteDocument(active);manualSave.clear();active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDiscount").value="0";$("indInclusive").checked=false;setup();await refresh();message("Industry draft deleted.")});

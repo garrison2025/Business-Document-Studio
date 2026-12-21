@@ -1,6 +1,6 @@
 import {invoiceKey} from "./core/tracker-csv.mjs";
 import {migrateLegacy} from "./workspace-migration.mjs";
-import {openEnabledCleaningQuoteWorkspace} from "./core/r51-storage-compat.mjs";
+import {openExistingCompatibleWorkspace} from "./core/r51-storage-compat.mjs";
 import {mergeBackup,parseBackup} from "./core/backup.mjs";
 import {createTrackedInvoice,addTrackedEvent,voidTrackedInvoice} from "./core/tracker.mjs";
 // Store one record per invoice. Unique business+number index rejects duplicate invoices;
@@ -9,7 +9,7 @@ function openLegacy(){return new Promise((resolve,reject)=>{const r=indexedDB.op
 async function open(){
  try{return await openLegacy()}
  catch(e){if(e?.name!=="VersionError")throw e}
- return openEnabledCleaningQuoteWorkspace();
+ return openExistingCompatibleWorkspace();
 }
 async function tx(mode,operation){const db=await open();try{return await new Promise((resolve,reject)=>{const t=db.transaction("invoices",mode),s=t.objectStore("invoices");let result,err;const fail=e=>{err=e;try{t.abort()}catch{reject(e)}};t.oncomplete=()=>resolve(result);t.onabort=()=>reject(err||t.error||Error("Storage transaction aborted"));t.onerror=()=>{};try{operation(s,v=>result=v,fail)}catch(e){fail(e)}})}finally{db.close()}}
 function allInvoices(){return tx("readonly",(s,done,fail)=>{const r=s.getAll();r.onsuccess=()=>done(r.result);r.onerror=()=>fail(r.error)})}

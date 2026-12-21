@@ -2,20 +2,23 @@ import {recordDeposit,depositEvent,depositKey} from "./core/advance-payment.mjs"
 import {addTrackedEvent} from "./core/tracker.mjs";
 import {startWorkOrder,updateWork,convertWork,checkWorkInvoice} from "./core/work-workflow.mjs";
 import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
-import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry} from "./core/industry-workflow.mjs";
+import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry,linkedStableReviewLogic} from "./core/industry-workflow.mjs";
 import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings} from "./core/document-backup.mjs";
 import {open} from "./tracker-store.mjs";
 import {cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
-import {requireCleaningQuoteGeneration} from "./core/r51-storage-compat.mjs";
+import {requireCleaningQuoteGeneration,gateR51CompatibleTransaction,requireStableRowGeneration} from "./core/r51-storage-compat.mjs";
+const stableDocument=d=>d?.allocationMode==="stable-line-id-v1";
+const requireSavedRows=(t,r)=>{if(stableDocument(r.document))requireStableRowGeneration(t)};
+const requireImportedRows=(t,incoming)=>{if(stableDocument(incoming.quickDraft)||incoming.documents.some(r=>stableDocument(r.document)||r.history?.some(v=>stableDocument(v.document))))requireStableRowGeneration(t)};
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,assertLinkedQuoteIssue,assertDiscardLinkedInvoiceDraft,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
 export async function tx(names,mode,work){
  const db=await open();try{return await new Promise((resolve,reject)=>{
-  const t=db.transaction(names,mode);let result,error;
+  const scoped=db.version===6?[...new Set([...(Array.isArray(names)?names:[names]),"workspace"])]:names;const t=db.transaction(scoped,mode);let result,error;
   const fail=e=>{if(error)return;error=e||Error("Document transaction failed");try{t.abort()}catch{reject(error)}};
   const req=(r,fn)=>{r.onsuccess=()=>{try{fn(r.result)}catch(e){fail(e)}};r.onerror=()=>fail(r.error?.name==="ConstraintError"?Error("A document of this type already exists for this workflow, or the invoice number is already used."):r.error)};
   t.oncomplete=()=>resolve(result);t.onabort=()=>reject(error||t.error||Error("Document transaction aborted"));t.onerror=()=>{};
-  try{work(t,req,v=>result=v)}catch(e){fail(e)}
+  try{gateR51CompatibleTransaction(t,req,()=>work(t,req,v=>result=v))}catch(e){fail(e)}
  })}finally{db.close()}
 }
 // A failed manual write leaves the editor intact. Ask the browser to warn on normal
@@ -44,8 +47,8 @@ export function createManualSaveGuard(){
 const listDocuments=()=>tx(["documents"],"readonly",(t,q,done)=>q(t.objectStore("documents").getAll(),done));
 function saveDocument(input,active=null){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");
- if(!active){const r=newDocument(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
- q(s.get(active.id),old=>{if(old?.industryInput)throw Error("Use industry workspace.");const r=reviseDocument(old,active.revision,input);q(s.put(r),()=>done(r))});
+ if(!active){const r=newDocument(input,crypto.randomUUID());requireSavedRows(t,r);q(s.add(r),()=>done(r));return}
+ q(s.get(active.id),old=>{if(old?.industryInput)throw Error("Use industry workspace.");const r=reviseDocument(old,active.revision,input);requireSavedRows(t,r);q(s.put(r),()=>done(r))});
 })}
 // Recheck the live business date after the persisted quote is read, not just when
 // the modal was displayed: a paused or delayed tab cannot backdate a new use.
@@ -57,7 +60,7 @@ function requireCurrentAcceptedQuoteDay(record,asOf){
 function deriveDocument(active,target,date,review){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date,review);q(s.add(r),()=>done(r))};
+  if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date,review);requireSavedRows(t,r);q(s.add(r),()=>done(r))};
   if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");add()});else add();
  });
 })}
@@ -140,6 +143,7 @@ function previewDocumentImport(raw,asOf){
  const earlierQuoteRevisions=new Map(incoming.documents.filter(d=>d.kind==="quote"&&d.quoteLifecycle?.state==="accepted").map(d=>[d.id,d.quoteLifecycle.issuedRevision]));
  const earlierIssuedQuoteLinks=incoming.documents.filter(d=>d.kind==="invoice"&&d.sourceDocumentId!==null&&earlierQuoteRevisions.get(d.sourceDocumentId)===d.sourceRevision).length;
  return tx(workspaceStores,"readonly",(t,q,done)=>{
+  requireImportedRows(t,incoming);
   if(incoming.documents.some(r=>isCleaningLinkedQuote(r.industryInput)))requireCleaningQuoteGeneration(t);
   snapshotForImport(t,q,(state,previous)=>{
   const rows=mergeDocumentBackup(state.documents,state.invoices,incoming,state.operations,asOf,backupWorkspace(state));
@@ -156,6 +160,7 @@ function importDocumentBackup(review,asOf){
  importPreviews.delete(review);
  if(!approved||asOf!==approved.asOf)throw Error("The import preview is no longer current. Choose the same file again to review and confirm. No backup data was imported.");
  return tx(workspaceStores,"readwrite",(t,q,done)=>{
+  requireImportedRows(t,approved.incoming);
   if(approved.incoming.documents.some(r=>isCleaningLinkedQuote(r.industryInput)))requireCleaningQuoteGeneration(t);
   snapshotForImport(t,q,(state,previous)=>{
   if(previous!==approved.previous||!sameBackupState(state,approved.state))throw recheckImport();
@@ -185,18 +190,47 @@ function restoreRevision(active,revision){
 }
 export {restoreRevision};
 
+const linkedStableDraft=linkedStableReviewLogic({canonicalIndustry,quoteLocked,makeId:()=>crypto.randomUUID()});
+function withCurrentLinkedStableDraft(t,q,active,step){
+ // This guard recognizes only the transaction approved by the existing two
+ // V6 marker checks; never infer permission from a page-load status or DB name.
+ requireStableRowGeneration(t);
+ const store=t.objectStore("documents");
+ q(store.get(active.id),quote=>{
+  if(!quote||quote.revision!==active.revision||!isCleaningLinkedQuote(quote.industryInput)||!quote.sourceDocumentId)
+   throw Error("Reopen the current linked cleaning quote.");
+  q(store.get(quote.sourceDocumentId),source=>{
+   q(store.index("sourceDocumentId").count(quote.id),n=>{
+    if(n!==0)throw Error("This quote has dependent documents. Nothing changed.");
+    step(store,quote,source);
+   });
+  });
+ });
+}
+export function prepareLinkedStableAllocation(active){
+ return tx(["documents"],"readonly",(t,q,done)=>withCurrentLinkedStableDraft(t,q,active,(_,quote,source)=>{
+  done(linkedStableDraft.prepare(quote,source,[]));
+ }));
+}
+export function confirmLinkedStableAllocation(token,accepted){return linkedStableDraft.confirm(token,accepted)}
+export function saveLinkedStableAllocation(active,token,input){
+ return tx(["documents"],"readwrite",(t,q,done)=>withCurrentLinkedStableDraft(t,q,active,(store,quote,source)=>{
+  const record=linkedStableDraft.commit(token,quote,source,[],input);
+  requireSavedRows(t,record);q(store.put(record),()=>done(record));
+ }));
+}
 function saveIndustry(input,active=null){return tx(["documents"],"readwrite",(t,q,done)=>{
  if(isCleaningLinkedQuote(input))requireCleaningQuoteGeneration(t);
  const s=t.objectStore("documents");
- if(!active){const r=newIndustry(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
- q(s.get(active.id),old=>{const r=reviseIndustry(old,active.revision,input);if(r.priorProgressId){q(s.get(r.priorProgressId),prior=>{checkProgressContinuation(prior,r);q(s.put(r),()=>done(r))});return}q(s.put(r),()=>done(r))});
+ if(!active){const r=newIndustry(input,crypto.randomUUID());requireSavedRows(t,r);q(s.add(r),()=>done(r));return}
+ q(s.get(active.id),old=>{const r=reviseIndustry(old,active.revision,input);requireSavedRows(t,r);if(r.priorProgressId){q(s.get(r.priorProgressId),prior=>{checkProgressContinuation(prior,r);q(s.put(r),()=>done(r))});return}q(s.put(r),()=>done(r))});
 })}
 function deriveIndustryDocument(active,target,date,review){return tx(["documents"],"readwrite",(t,q,done)=>{
  if(target===cleaningLinkedQuotePath)requireCleaningQuoteGeneration(t);
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
   if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);
-  const r=deriveIndustry(old,target,crypto.randomUUID(),date,review);q(s.add(r),()=>done(r));
+  const r=deriveIndustry(old,target,crypto.randomUUID(),date,review);requireSavedRows(t,r);q(s.add(r),()=>done(r));
  });
 })}
 function issueIndustry(active,input,asOf){const x=canonicalIndustry(input);return issueDocument(active,x.projection,asOf,x.input)}
@@ -213,7 +247,7 @@ export {saveIndustry,deriveIndustryDocument,issueIndustry,continueProgress};
 function changeQuoteState(active,next,details,asOf){
  return tx(["documents"],"readwrite",(t,q,done)=>{
   const s=t.objectStore("documents");q(s.get(active.id),old=>{
-   const r=transitionQuote(old,active.revision,next,details,asOf);q(s.put(r),()=>done(r));
+   const r=transitionQuote(old,active.revision,next,details,asOf);requireSavedRows(t,r);q(s.put(r),()=>done(r));
   });
  });
 }

@@ -8,6 +8,9 @@ export {R51_STORE_NAMES,R51_MARKER_KEY,r51GenerationStamp,validR51GenerationStam
 
 const TYPE="bds-r51-workspace-recovery";
 const keys=["type","schemaVersion","generation","date","stores"];
+const stableKey="stableRowGeneration";
+const stableStamp=v=>plain(v)&&Object.keys(v).length===2&&v.scope==="bds-stable-row-allocation"&&v.generation===6;
+
 const memoKey=/^review-only-memo:v1:([A-Za-z0-9_-]{1,100})$/;
 const known=new Set(["current","preImport","settings:theme:v1","companyBrandProfiles","companyBrandProfilesBeforeImport","legacyMigration",R51_MARKER_KEY]);
 const encoder=new TextEncoder();
@@ -30,7 +33,7 @@ function jsonable(obj){
  }
 }
 function shape(envelope){
- assert(plain(envelope)&&Object.keys(envelope).length===keys.length&&keys.every(k=>own(envelope,k))&&envelope.type===TYPE&&envelope.schemaVersion===1&&[4,5].includes(envelope.generation),"Unsupported cleaning quote recovery file.");
+ assert(plain(envelope)&&Object.keys(envelope).length===keys.length&&keys.every(k=>own(envelope,k))&&envelope.type===TYPE&&((envelope.schemaVersion===1&&[4,5].includes(envelope.generation))||(envelope.schemaVersion===2&&envelope.generation===6)),"Unsupported cleaning quote recovery file.");
  dueDate({date:envelope.date,net_days:0});
  const stores=envelope.stores;
  assert(plain(stores)&&Object.keys(stores).length===R51_STORE_NAMES.length,"Recovery snapshot must cover every current store.");
@@ -43,7 +46,7 @@ function shape(envelope){
    assert(Array.isArray(pair)&&pair.length===2&&id(pair[0])&&!dst.has(pair[0]),"Invalid or duplicate recovery record key.");
    const [key,value]=pair;
    if(name!=="workspace")assert(plain(value)&&value[name==="entries"?"key":"id"]===key,"Recovery key does not match the stored record.");
-   else assert(known.has(key)||memoKey.test(key),"Recovery snapshot contains an unrecognized workspace entry.");
+   else assert(known.has(key)||(envelope.generation===6&&key===stableKey)||memoKey.test(key),"Recovery snapshot contains an unrecognized workspace entry.");
    dst.set(key,value);
   }
   maps.set(name,dst);
@@ -54,7 +57,7 @@ function shape(envelope){
 // or document parsing while the exclusive transaction is live. The reviewed file
 // is itself only accepted after the validators below complete.
 export function formatR51RecoverySnapshot({generation,date,stores}){
- const snapshot={type:TYPE,schemaVersion:1,generation,date,stores};
+ const snapshot={type:TYPE,schemaVersion:generation===6?2:1,generation,date,stores};
  jsonable(snapshot);shape(snapshot);
  const raw=JSON.stringify(snapshot);
  assertDocumentBackupSize(raw.length);assertDocumentBackupSize(encoder.encode(raw).byteLength);
@@ -70,6 +73,7 @@ export async function validateR51RecoverySnapshot(raw,asOf){
  const w=maps.get("workspace");
  assert(w.get("legacyMigration")===1,"Legacy workspace setup must be completed before backing up this workspace for cleaning quotes.");
  assert(e.generation===4?!w.has(R51_MARKER_KEY):validR51GenerationStamp(w.get(R51_MARKER_KEY)),"Recovery file does not match the cleaning quote workspace generation.");
+ if(e.generation===6)assert(stableStamp(w.get(stableKey)),"Recovery file does not match the stable row workspace generation.");
  for(const key of ["companyBrandProfiles","companyBrandProfilesBeforeImport"])if(w.has(key))parseBrands(w.get(key));
  if(w.has("preImport"))parseDocumentBackup(w.get("preImport"),asOf);
  const current={library:[...maps.get("entries").values()],quickDraft:w.get("current")??null,...(w.has("settings:theme:v1")?{settings:{theme:w.get("settings:theme:v1")}}:{})};

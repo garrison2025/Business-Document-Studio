@@ -1,3 +1,7 @@
+import {requireStableRowGeneration,openExistingCompatibleWorkspace} from "./core/r51-storage-compat.mjs";
+const stableLineMode=d=>d?.allocationMode==="stable-line-id-v1";
+const differs=(a,b)=>a!==undefined&&b!==undefined&&a.allocationMode!==b.allocationMode&&(stableLineMode(a)||stableLineMode(b));
+const switchMode=()=>Error("The shared quick draft uses a different line order rule. Restore it or save this draft separately. Nothing was replaced.");
 import {detailFields,cleanDetails} from "./core/document-details.mjs";
 import {stylesForDocument,isDocumentStyle,isAdvancedStyle} from "./core/invoice-styles.mjs";
 import {mountCompanyBrands} from "./company-brand-ui.mjs";
@@ -35,14 +39,106 @@ for(const [anchor,id] of [["pvBusiness","pvBusinessDetails"],["pvCustomer","pvCu
 ids.push(...detailFields.map(([key])=>key));
 const clearPartyDetails=kind=>{for(const [key] of detailFields)if(key.startsWith(kind))$(key).value="";};
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
-let logo,logoRevision=0;
+let logo,logoRevision=0,stableAllocationMode;
 let proposalSource = null;
 let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null,autoSaveInterruptedId=null,quickBusy=false;
 const manualSave=createManualSaveGuard();
+const allocationMode="stable-line-id-v1";
+const signature=d=>JSON.stringify(d);
+const selectable=d=>d?.kind==="quote"&&!d.example&&!d.allocationMode&&Array.isArray(d.lines)&&d.lines.length>0&&d.lines.length<=1000;
+function reviewFreshStableQuote(d,{fresh,generation,makeId,validate,snapshot}){
+ if(fresh!==true||generation!==6||!selectable(d))throw Error("A fresh, unsaved quote and an explicitly verified version-6 workspace are required.");
+ const original=validate(d);const candidate=validate({...d,allocationMode,lines:d.lines.map((line,i)=>({...line,id:"row-"+String(i).padStart(4,"0")+"-"+makeId()}))});
+ const before=snapshot(original),after=snapshot(candidate);
+ const used=["subtotal","tax","total","discount_allocations","line_discounts","line_net","line_tax","document_discount","shipping"];
+ const differences=used.filter(k=>signature(before[k])!==signature(after[k]));
+ return {source:signature(d),before,after,differences,candidate};
+}
+function selectFreshStableQuote(review,current,{fresh,generation,confirmed}){
+ if(confirmed!==true)return null;
+ if(fresh!==true||generation!==6||!selectable(current)||signature(current)!==review.source)throw Error("Draft or workspace changed. Review again. Nothing was saved.");
+ return structuredClone(review.candidate);
+}
+let freshAllocationDraft=false, freshStableChosen=false, stableQuoteReview=null, allocationReviewBusy=false;
+const stableOption=(label,id)=>{const button=document.createElement("button");button.type="button";button.textContent=label;button.id=id;return button;};
+const stableRail=document.createElement("section"),stableHeading=document.createElement("h3"),stableNotice=document.createElement("p");
+stableHeading.id="stableQuoteHeading";stableHeading.textContent="Stable quote line order";
+stableRail.setAttribute("aria-labelledby",stableHeading.id);stableRail.hidden=true;
+stableNotice.id="stableQuoteReviewStatus";stableNotice.setAttribute("role","status");stableNotice.setAttribute("aria-live","polite");
+const stableReviewButton=stableOption("Review stable row allocation","stableQuoteReview");
+const stableApplyButton=stableOption("Confirm for this unsaved quote","stableQuoteConfirm");
+const stableCancelButton=stableOption("Cancel review","stableQuoteCancel");
+const stableRowLabel=document.createElement("label"),stableRowChoice=document.createElement("select");
+stableRowLabel.textContent="Choose a quote item to move";stableRowChoice.id="stableQuoteRows";stableRowLabel.append(stableRowChoice);
+const stableMoveUp=stableOption("Move selected item up","stableQuoteMoveUp"),stableMoveDown=stableOption("Move selected item down","stableQuoteMoveDown");
+stableRail.append(stableHeading,stableReviewButton,stableApplyButton,stableCancelButton,stableRowLabel,stableMoveUp,stableMoveDown,stableNotice);
+$("items").after(stableRail);
+const canReviewStableQuote=()=>freshAllocationDraft&&!activeDocument&&!example&&!stableAllocationMode&&$("kind").value==="quote";
+const canMoveStableQuote=()=>!example&&stableAllocationMode==="stable-line-id-v1"&&$("kind").value==="quote"&&(!activeDocument||activeDocument.status==="draft"&&!quoteLocked(activeDocument)&&!activeDocument.workOrder&&!activeDocument.workOrderId);
+const confirmedStableGeneration=async()=>{const db=await openExistingCompatibleWorkspace();try{return db.version}finally{db.close()}};
+const canCommitReview=()=>Boolean(stableQuoteReview&&stableQuoteReview.differences.length===0);
+function refreshStableRail(){
+ const canReview=canReviewStableQuote(),canMove=canMoveStableQuote(),weCanEdit=!documentBusy&&!allocationReviewBusy;
+ if(stableQuoteReview&&(!canReview||signature(read())!==stableQuoteReview.source)){
+  stableQuoteReview=null;stableNotice.textContent="Draft edited. Review again; nothing was saved.";
+ }
+ stableRail.hidden=!canReview&&!canMove;
+ stableReviewButton.hidden=!canReview||!!stableQuoteReview;stableReviewButton.disabled=!weCanEdit;
+ stableApplyButton.hidden=!canCommitReview();stableApplyButton.disabled=!weCanEdit;
+ stableCancelButton.hidden=!stableQuoteReview;stableCancelButton.disabled=!weCanEdit;
+ stableRowLabel.hidden=stableMoveUp.hidden=stableMoveDown.hidden=!canMove;
+ if(canMove){
+  const previous=stableRowChoice.value;const rows=read().lines;
+  stableRowChoice.replaceChildren(...rows.map((r,i)=>new Option((i+1)+". "+(r.description.trim()||"Untitled item"),r.id)));
+  if(rows.some(r=>r.id===previous))stableRowChoice.value=previous;
+ }
+ stableRowChoice.disabled=!canMove||!weCanEdit;
+ stableMoveUp.disabled=!canMove||!weCanEdit||stableRowChoice.selectedIndex<=0;
+ stableMoveDown.disabled=!canMove||!weCanEdit||stableRowChoice.selectedIndex<0||stableRowChoice.selectedIndex>=stableRowChoice.options.length-1;
+}
+stableRowChoice.onchange=refreshStableRail;
+function moveStableRow(delta,button){
+ if(!canMoveStableQuote()||documentBusy)return;
+ const items=$("items"),i=stableRowChoice.selectedIndex,row=items.children[i],other=items.children[i+delta];
+ if(!row||!other)return;
+ if(delta<0)items.insertBefore(row,other);else items.insertBefore(other,row);
+ render();if(button.disabled)stableRowChoice.focus({preventScroll:true});
+ stableNotice.textContent="Quote item moved. Review the preview and save in Document Library.";
+}
+stableMoveUp.onclick=()=>moveStableRow(-1,stableMoveUp);
+stableMoveDown.onclick=()=>moveStableRow(1,stableMoveDown);
+stableReviewButton.onclick=async()=>{
+ if(!canReviewStableQuote()||allocationReviewBusy||documentBusy)return;
+ const base=read();allocationReviewBusy=true;refreshStableRail();
+ try{
+  const gen=await confirmedStableGeneration();
+  if(!canReviewStableQuote()||signature(read())!==signature(base))throw Error("Draft edited. Review again; nothing was saved.");
+  stableQuoteReview=reviewFreshStableQuote(base,{fresh:true,generation:gen,makeId:()=>crypto.randomUUID(),validate,snapshot:calc});
+  const {before,after,differences}=stableQuoteReview;
+  stableNotice.textContent="Total "+base.currency+" "+before.total+" → "+base.currency+" "+after.total+"; tax "+base.currency+" "+before.tax+" → "+base.currency+" "+after.tax+". "+(differences.length?"Amounts differ. This review cannot be applied.":"Line amounts match. Confirmation changes only this unsaved quote; use Document Library Save separately.");
+ }catch(e){stableNotice.textContent=e.message}
+ finally{allocationReviewBusy=false;refreshStableRail();if(stableQuoteReview)(canCommitReview()?stableApplyButton:stableCancelButton).focus({preventScroll:true});}
+};
+stableCancelButton.onclick=()=>{
+ stableQuoteReview=null;stableNotice.textContent="Review canceled. The quote and saved workspace are unchanged.";refreshStableRail();stableReviewButton.focus({preventScroll:true});
+};
+stableApplyButton.onclick=async()=>{
+ if(!canReviewStableQuote()||!canCommitReview()||allocationReviewBusy||documentBusy)return;
+ const review=stableQuoteReview;allocationReviewBusy=true;refreshStableRail();
+ try{
+  const gen=await confirmedStableGeneration(),candidate=selectFreshStableQuote(review,read(),{fresh:canReviewStableQuote()&&!documentBusy,generation:gen,confirmed:true});
+  const items=$("items").children;
+  candidate.lines.forEach((row,i)=>{items[i].dataset.allocationLineId=row.id;});
+  stableAllocationMode=candidate.allocationMode;freshStableChosen=true;stableQuoteReview=null;
+  stableNotice.textContent="Stable allocation is on for this unsaved quote. Save through Document Library to keep it.";
+ }catch(e){stableQuoteReview=null;stableNotice.textContent=e.message}
+ finally{allocationReviewBusy=false;render();if(canMoveStableQuote())stableRowChoice.focus({preventScroll:true});else if(!stableReviewButton.hidden)stableReviewButton.focus({preventScroll:true});}
+};
 const status=s=>$("status").textContent=s, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
 function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
 function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
  if($("items").children.length>=1000)return;const r=document.createElement("div");r.className="item";
+ if(stableAllocationMode)r.dataset.allocationLineId=d.id??("row-"+crypto.randomUUID());
  for(const [label,k] of [["Description","description"],["Qty","quantity"],["Rate","price"],["Tax %","taxRate"]])r.append(field(label,k,d[k]));
  const label=document.createElement("label");label.textContent="Line discount type";const mode=document.createElement("select");mode.dataset.discountMode="1";for(const [v,t] of [["none","None"],["amount","Amount"],["percent","Percent"]])mode.append(new Option(t,v));mode.value=d.discountPercent!==undefined?"percent":d.lineDiscount!==undefined?"amount":"none";label.append(mode);r.append(label);
  const dl=document.createElement("label");dl.textContent="Line discount value";const value=document.createElement("input");value.dataset.discountValue="1";value.inputMode="decimal";value.maxLength=25;value.value=d.discountPercent??d.lineDiscount??"0";dl.append(value);r.append(dl);
@@ -61,7 +157,7 @@ function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
   }
  };r.append(b);$("items").append(r)
 }
-function read(){return {...(logo?{logo}:{}),...Object.fromEntries(ids.map(id=>[id,$(id).value])),inclusive:$("inclusive").checked,example,lines:Array.from($("items").children,r=>{const l=Object.fromEntries(Array.from(r.querySelectorAll("input[data-key]"),i=>[i.dataset.key,i.value]));const mode=r.querySelector("[data-discount-mode]").value,value=r.querySelector("[data-discount-value]").value;if(mode==="amount")l.lineDiscount=value;else if(mode==="percent")l.discountPercent=value;return l})}}
+function read(){return {...(stableAllocationMode?{allocationMode:stableAllocationMode}:{}),...(logo?{logo}:{}),...Object.fromEntries(ids.map(id=>[id,$(id).value])),inclusive:$("inclusive").checked,example,lines:Array.from($("items").children,r=>{const l=Object.fromEntries(Array.from(r.querySelectorAll("input[data-key]"),i=>[i.dataset.key,i.value]));const mode=r.querySelector("[data-discount-mode]").value,value=r.querySelector("[data-discount-value]").value;if(stableAllocationMode)l.id=r.dataset.allocationLineId;if(mode==="amount")l.lineDiscount=value;else if(mode==="percent")l.discountPercent=value;return l})}}
 function monetaryInputMessage(d,error){
  const decimal=/^(?:\d+\.?\d{0,6}|\.\d{1,6})$/;
  const fields=[];
@@ -104,7 +200,7 @@ function syncStyleOptions(kind, requested=$("style").value){
 function render(){syncStyleOptions($("kind").value);const d=current=read(),img=$("pvLogo");syncDeskKind(d.kind);img.hidden=!logo;if(logo){const url="data:image/png;base64,"+logo;if(img.getAttribute("src")!==url)img.src=url}else img.removeAttribute("src");const paper=$("paper");paper.className="paper "+d.style;
  if(d.kind==="invoice"&&isAdvancedStyle(d.style))paper.dataset.invoiceDesign=d.style;else delete paper.dataset.invoiceDesign;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;for(const [id,v] of [["pvBusinessDetails",[d.businessAddress,d.businessContact].filter(Boolean).join("\n")],["pvCustomerDetails",[d.customerAddress,d.customerContact].filter(Boolean).join("\n")],["pvPurchaseOrder",d.purchaseOrderNumber?"PO / ref: "+d.purchaseOrderNumber:""]]){$(id).textContent=v;$(id).hidden=!v;}$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [(l.description||"Item")+(l.discountPercent!==undefined||l.lineDiscount!==undefined?" · discount "+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+" ("+snapshot.line_discounts[i]+")":""),l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Line discounts",snapshot.line_discount_total],["Document discount",snapshot.document_discount],["Shipping",snapshot.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=monetaryInputMessage(d,e)}for(const id of ["print","pdf","docx","xlsx","documentZip"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo;$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||!formulaCompatible(d);$("xlsxFormula").title=d.lines.some(l=>l.lineDiscount!==undefined||l.discountPercent!==undefined)?"Line discounts: use Excel snapshot. Editable formulas do not support this mode.":"Editable formulas with allocated document discount; numeric range limits apply.";$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;updateDocumentControls();scheduleAutosave()}
 function blank(){return {kind:"invoice",currency:"USD",style:"classic",business:"",customer:"",number:"",issueDate:today(),dueDate:dueDate({date:today(),net_days:30}),discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"",quantity:"1",price:"0",taxRate:"0"}]}}
-function apply(d){manualSave.clear();logoRevision++;logo=d.logo;$("documentLogo").value="";$("logoStatus").textContent="";for(const id of ids)if(id!=="style")$(id).value=d[id]??"";detailPanel.open=detailFields.some(([key])=>d[key]);syncStyleOptions(d.kind,d.style);$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
+function apply(d,fresh=false){freshAllocationDraft=fresh;freshStableChosen=false;stableQuoteReview=null;stableNotice.textContent="";stableAllocationMode=d.allocationMode;manualSave.clear();logoRevision++;logo=d.logo;$("documentLogo").value="";$("logoStatus").textContent="";for(const id of ids)if(id!=="style")$(id).value=d[id]??"";detailPanel.open=detailFields.some(([key])=>d[key]);syncStyleOptions(d.kind,d.style);$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
 function validate(d){return cleanDocument(d)}
 async function store(mode,fn){const conn=await openWorkspace();try{return await new Promise((resolve,reject)=>{const tx=conn.transaction("workspace",mode),req=fn(tx.objectStore("workspace"));tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error||Error("Transaction aborted"));tx.onerror=()=>reject(tx.error||Error("Storage failed"))})}finally{conn.close()}}
 const quickRaceMessage="The saved quick draft changed in another tab or was restored from backup. Your current form was not changed. To keep your edits separately, use Save in the document library. To reload the shared draft, use Restore.";
@@ -121,6 +217,8 @@ function mutateQuickDraft(expected,value){
   const s=t.objectStore("workspace");
   q(s.get("current"),actual=>{
    if(!sameQuickDraft(actual,expected))throw Error(quickRaceMessage);
+   if(differs(actual,value))throw switchMode();
+   if(stableLineMode(actual)||stableLineMode(value))requireStableRowGeneration(t);
    q(value===undefined?s.delete("current"):s.put(value,"current"),()=>done(value));
   });
  });
@@ -145,17 +243,18 @@ $("add").onclick=()=>{addLine();render()};document.addEventListener("input",e=>{
  finally{themeBusy=false;syncThemeButton()}
 };for(const [id,v] of [["editTab",false],["previewTab",true]])$(id).onclick=()=>{document.body.classList.toggle("show-preview",v);$("editTab").setAttribute("aria-pressed",String(!v));$("previewTab").setAttribute("aria-pressed",String(v))};
 $("save").onclick=()=>withQuickAction("Save",async()=>{
- if(activeDocument)throw Error("Use Save in document library for this linked document.");
+ if(activeDocument||freshStableChosen)throw Error("Use Save in Document Library for this document.");
  const d=validate(read());if(d.example)throw Error("Clear the example before saving.");
  await manualSave.run(async()=>{
   const expected=await currentQuickBaseline();
+  if(differs(expected,d))throw switchMode();
   if(expected!==undefined&&expected?.kind!==d.kind){
    // Ensure the warning names the current shared draft, not a stale tab's observation.
    if(!sameQuickDraft(await store("readonly",s=>s.get("current")),expected))throw Error(quickRaceMessage);
    if(!confirm("Replace the shared "+quickLabel(expected)+" with this "+d.kind+"? To keep both documents, cancel and use Save in the document library."))return;
   }
   const saved=await mutateQuickDraft(expected,d);
-  rememberQuickDraft(saved);status("Draft saved on this device.");return saved;
+  rememberQuickDraft(saved);freshAllocationDraft=false;stableQuoteReview=null;refreshStableRail();status("Draft saved on this device.");return saved;
  });
 });
 $("restore").onclick=()=>withQuickAction("Restore",async()=>{
@@ -207,7 +306,7 @@ $("documentZip").onclick=()=>downloadBundle("zip");
 $("issue").onclick=async()=>{if(!ready()||current.kind!=="invoice")return;if(!confirm("Confirm that this invoice has actually been issued. This stores a local tracker record; it does not send the invoice."))return;const b=$("issue");b.disabled=true;try{if(activeDocument){documentBusy=true;render();activeDocument=await issueDocument(activeDocument,current,today());apply(activeDocument.document);try{await refreshDocuments()}catch(e){docMessage("Issued; library list refresh failed: "+e.message)}}else await saveIssued({...current,total:snapshot.total,confirmed:true},today());status("Issued invoice added to tracker.")}catch(e){status("Tracker save failed: "+e.message)}finally{documentBusy=false;render()}};
 $("print").onclick=()=>{if(ready())window.print()};const initialKind=["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice";
 const requestedStyle=new URLSearchParams(location.search).get("design");
-apply({...blank(),kind:initialKind,style:isDocumentStyle(initialKind,requestedStyle)?requestedStyle:"classic"});
+apply({...blank(),kind:initialKind,style:isDocumentStyle(initialKind,requestedStyle)?requestedStyle:"classic"},true);
 let library=[];
 const libStatus=v=>$("libraryStatus").textContent=v;
 function fillLibrary(){for(const [id,kind] of [["savedBusiness","business"],["savedCustomer","customer"],["savedService","catalog"]]){const select=$(id),previous=select.value;select.replaceChildren(new Option("Choose an entry",""));for(const entry of library.filter(x=>x.kind===kind&&(kind!=="catalog"||x.currency===$("currency").value))){select.append(new Option(kind==="catalog"?entry.description+" · "+entry.currency+" "+entry.price:entry.name,entry.key))}if([...select.options].some(x=>x.value===previous))select.value=previous}}
@@ -266,11 +365,11 @@ function updateNoteProposal(){
 function updateDocumentControls(){
  const issued=activeDocument?.status==="issued"||quoteLocked(activeDocument),dirty=docDirty(),locked=issued||(documentBusy&&!autoSaving);
  $("documentLogo").disabled=locked||example||!!activeDocument?.workOrderId;$("clearLogo").disabled=$("documentLogo").disabled||!logo;
- $("kind").disabled=!!activeDocument||documentBusy;
+ $("kind").disabled=!!activeDocument||documentBusy||freshStableChosen;
  for(const id of ids.filter(x=>x!=="kind"))$(id).disabled=locked||!!activeDocument?.workOrderId&&!["number","issueDate","dueDate","style"].includes(id);
  $("inclusive").disabled=locked||!!activeDocument?.workOrderId;$("add").disabled=locked||!!activeDocument?.workOrderId;
  for(const e of $("items").querySelectorAll("input,button,select"))e.disabled=locked||!!activeDocument?.workOrderId||e.hasAttribute("data-discount-value")&&e.parentElement.parentElement.querySelector("[data-discount-mode]").value==="none";
- $("sample").disabled=!!activeDocument||documentBusy;$("save").disabled=!!activeDocument||documentBusy;$("restore").disabled=!!activeDocument||documentBusy;
+ $("sample").disabled=!!activeDocument||documentBusy||freshStableChosen;$("save").disabled=!!activeDocument||documentBusy||freshStableChosen;$("restore").disabled=!!activeDocument||documentBusy||freshStableChosen;
  $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;
  $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;$("downloadPreImport").disabled=documentBusy;
  $("saveDocument").disabled=example||issued||documentBusy;
@@ -290,7 +389,7 @@ function updateDocumentControls(){
  $("autoSave").disabled=!activeDocument||issued||documentBusy;
  if(issued&&$("autoSave").checked){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off for issued documents."}
  updateNoteProposal();
- updateHistory(dirty);updateQuoteControls();updateWorkControls();
+ updateHistory(dirty);updateQuoteControls();updateWorkControls();refreshStableRail();
 }
 let documents=[];
 async function refreshDocuments(){
@@ -315,7 +414,7 @@ $("saveDocument").onclick=()=>documentAction(async()=>{
  docMessage("Document saved on this device.");
 });
 $("openDocument").onclick=()=>documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."+proposedNoteWarning()))return;const id=$("savedDocument").value;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});
-$("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."+proposedNoteWarning()))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"});docMessage("New unsaved document.")};
+$("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."+proposedNoteWarning()))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"},true);docMessage("New unsaved document.")};
 $("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");const copiesIssuedInvoice=activeDocument.kind==="invoice"&&(activeDocument.status==="issued"||Boolean(activeDocument.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance."+($("suggestedNote")&&proposalSource&&$("suggestedNote").value!==proposalSource.document.notes?" Any proposed note will be left out. Download it before switching.":""):"Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent copy created. Assign a new number.")});
 $("convertDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const source=activeDocument,kind=$("convertTarget").value,selection=quoteUseSelection(source,"direct-invoice","Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded.",confirm,today);if(!selection)return;const r=await deriveDocument(source,kind,selection.asOf,selection.review);await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")});
 $("deleteDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||!confirm(activeDocument.sourceDocumentId?"Permanently discard this linked invoice draft and any unsaved edits? The original source stays saved; no issued invoice or payment is removed.":"Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")});

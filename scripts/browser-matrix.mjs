@@ -1,5 +1,8 @@
 import {checkCreditFeedback} from "./check-credit-feedback.mjs";
 import {checkR51LinkSafeguards} from "./check-r51-link-safeguards.mjs";
+import {checkStableRecoveryBridge} from "./check-stable-recovery-bridge.mjs";
+import {checkStableRowsRealBrowser} from "./check-stable-rows-activation.mjs";
+import {checkStableLinkedQuoteWriter} from "./check-stable-linked-quote-writer.mjs";
 import {checkOperationTypeSwitch} from "./check-operation-type-switch.mjs";
 import {checkInvoiceCalculatorKeyboard} from "./check-invoice-calculator-keyboard.mjs";
 import assert from "node:assert/strict";
@@ -114,7 +117,13 @@ try{
    const creditFeedback=await checkCreditFeedback(b,assembled);
    phase="checkR51LinkSafeguards";
    await checkR51LinkSafeguards(b,assembled);
-   records.push({r51LinkedCleaningQuote:true,engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,hotelQuantityUX,movingHoursHelper,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,manualPaymentDuplicates,salesReceiptAddKeyboard,creditNoteOffline,proformaPrint,purchaseApproverFeedback,invoiceCalculatorKeyboard,operationTypeSwitch,creditFeedback,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
+   phase="checkStableRowsRealBrowser";
+   await checkStableRowsRealBrowser(b,assembled);
+   phase="checkStableRecoveryBridge";
+   const stableRecoveryBridge=await checkStableRecoveryBridge(b,assembled);
+   phase="checkStableLinkedQuoteWriter";
+   const stableLinkedQuoteWriter=await checkStableLinkedQuoteWriter(b,assembled);
+   records.push({r51LinkedCleaningQuote:true,stableRowActivation:true,stableRecoveryBridge,stableLinkedQuoteWriter,engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,hotelQuantityUX,movingHoursHelper,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,manualPaymentDuplicates,salesReceiptAddKeyboard,creditNoteOffline,proformaPrint,purchaseApproverFeedback,invoiceCalculatorKeyboard,operationTypeSwitch,creditFeedback,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
    phase="close context";await ctx.close();
   }finally{await b.close()}
   phase="engine completed";await recordProgress("in_progress");
