@@ -33,7 +33,7 @@ export async function checkStableLinkedQuoteWriter(browser,base){
   },{dbName,day,draft,r51,stable});
   await p.reload();await open(p,seeded.quote.id);
   assert.match(await p.locator("#indPaper .op-total").innerText(),/USD 2\.19/);
-  await p.evaluate(()=>{window.syntheticWriterPuts=[];const put=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(v,...args){window.syntheticWriterPuts.push({store:this.name,rev:v?.revision??null});return put.call(this,v,...args);}});
+  await p.evaluate(()=>{window.syntheticWriterPuts=[];for(const method of ["put","add","delete","clear"]){const original=IDBObjectStore.prototype[method];IDBObjectStore.prototype[method]=function(...args){window.syntheticWriterPuts.push({method,store:this.name,rev:args[0]?.revision??null});return Reflect.apply(original,this,args);};}});
   const baseline=await state(p);assert.deepEqual(baseline.ledger,[]);
   await p.locator("#indStableQuoteReview").click();await status(p,"indStableQuoteStatus","All line amounts match.");
   assert.match(await p.locator("#indStableQuoteStatus").innerText(),/USD 2\.19 → USD 2\.19/);
