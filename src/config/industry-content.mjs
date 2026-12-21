@@ -16,6 +16,19 @@ const samples={
 };
 
 const routeSamples={
+ // Stage research: Square Support, Create and send invoice estimates (US); example prices are fictional.
+ "/estimate/electrical/":{
+  fields:{site:"Fictional rehearsal-room renovation",circuits:"One proposed practice-room supply run",permit:"$40 entered as a proposed fee for this example; not verified",scope:"The proposed route assumes access through the open renovation area. No inspection, approval or completed work is recorded."},
+  scope:"Estimate only: 20 units of cable, two labor hours and a separately entered $40 permit allowance. If access is blocked or the route changes, revise the estimate before agreement. Wall repair and further work are excluded.",
+  lines:[line("materials","Proposed cable allowance","20","3"),line("labor","Proposed labor","2","75"),line("permit","User-entered permit allowance","1","40")],
+  exampleValidUntil:"2026-12-15",
+  guide:"Show what the customer can review before work: the proposed route, access assumptions, planned quantities, excluded wall repairs and the price-validity date.",
+  rule:"In this fictional estimate, 20 units at $3, two hours at $75 and a manually entered $40 allowance total $250 before tax.",
+  check:"Valid until is the day to recheck the proposed price, not a payment deadline. An allowance does not confirm a permit requirement or approval.",
+  question:"What if the planned route is not accessible when the job is reviewed?",
+  answer:"Revise the scope and price before agreement instead of treating a changed route or wall repair as already included. A downloadable estimate does not authorize work or make payment due.",
+  estimate:"Record the assumed access, proposed quantities and validity date before the customer decides."
+ },
  // Content research: FTC written-estimate guidance and Portland Water Bureau's leak-identification guide.
  "/invoice/plumbing/":{
   fields:{site:"Fictional library staff laundry room",fault:"Leaking exposed laundry shutoff connection",scope:"Scheduled service completed November 30: replaced two accessible supply fittings and checked both connections.",urgency:"Scheduled service; no emergency service billed."},
