@@ -16,6 +16,30 @@ const samples={
 };
 
 const routeSamples={
+ // Scope reference: Moroni City's public grounds-maintenance RFP differentiates service-period pricing from the work covered.
+ "/invoice/lawn-care/":{
+  fields:{site:"Fictional library courtyard lawn",area:"2500",cycle:"November service period; four completed visits",visits:"4"},
+  scope:"Bill four completed November mowing visits. An additional visit was moved into December and is not on this bill. One separately approved branch collection was completed in November.",
+  lines:[line("mow","Completed courtyard mowing visits","1","45","profile"),line("extra","Approved branch collection","1","35")],
+  guide:"Start with the completed visit log for the period. Bill the four November visits and the separately agreed collection; leave the postponed visit off this invoice.",
+  rule:"Use completed visits for a per-visit agreement. This invoice shows four visits at $45 and one approved collection at $35.",
+  check:"Do not include a visit that moved outside the billed period. No payment has been recorded.",
+  question:"Five mowings were planned but only four took place in November. What do I bill?",
+  answer:"This example is priced per completed visit, so bill four in November. A visit moved to another period is not billed here. If your agreement uses a flat period fee instead, check those terms before adjusting the invoice.",
+  invoice:"Match the bill to the completed visit log. Keep the postponed visit out of this period and show the approved collection on its own line."
+ },
+ "/estimate/lawn-care/":{
+  fields:{site:"Fictional reading-room garden entrance",area:"1800",cycle:"Proposed spring startup service period, April 1–30",visits:"3"},
+  scope:"Propose a fixed April package covering up to three mowing and edging visits on the front lawn, plus one opening cleanup of the entrance path. The rear lot and future months are not included. No work has been approved.",
+  lines:[line("extra","Fixed April front-lawn package (up to three visits)","1","185"),line("extra","One-time entrance-path cleanup","1","30")],
+  exampleValidUntil:"2027-01-15",
+  guide:"Help the customer compare the fixed period price with a per-visit offer: list the dates, the part of the property covered and how many visits are included before agreeing to extra work.",
+  rule:"Use one manually priced line for the $185 period package and another for the $30 startup cleanup. The planned visit count describes the scope; do not multiply the package fee by that count.",
+  check:"Keep the rear lot and later months out of this estimate. Valid until is the deadline to review the offered price, not a payment due date.",
+  question:"Should I multiply a fixed April package by the three planned visits?",
+  answer:"No. This example prices the whole April package once. Use the visit count as the quantity only for a per-visit row. If the customer wants the rear lot or more visits, revise the scope and price before agreement.",
+  estimate:"Specify what the fixed period covers, which cleanup is separate, and what would need a revised estimate."
+ },
  // Scope reference: Adobe's graphic design invoice guide separates the delivery date from invoice terms; all rates here are fictional.
  "/invoice/graphic-design/":{
   fields:{project:"Fictional community center wayfinding signs",deliverables:"Two approved sign layouts delivered as print PDFs on November 30.",concepts:"2",revisions:"1",rights:"Agreed use: signs at this center only. Editable files and printing were not part of the job."},
