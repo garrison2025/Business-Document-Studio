@@ -7,7 +7,7 @@ import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSett
 import {open} from "./tracker-store.mjs";
 import {cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
 import {requireCleaningQuoteGeneration} from "./core/r51-storage-compat.mjs";
-import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,assertLinkedQuoteIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
+import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,assertLinkedQuoteIssue,assertDiscardLinkedInvoiceDraft,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
 export async function tx(names,mode,work){
  const db=await open();try{return await new Promise((resolve,reject)=>{
@@ -61,11 +61,18 @@ function deriveDocument(active,target,date,review){return tx(["documents"],"read
   if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");add()});else add();
  });
 })}
-function deleteDocument(active){return tx(["documents"],"readwrite",(t,q,done)=>{
+function deleteDocument(active){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  if(old.status!=="draft"||quoteLocked(old)||old.sourceDocumentId||old.advancePayment)throw Error("Issued or linked documents cannot be deleted.");
-  q(s.index("sourceDocumentId").count(old.id),count=>{if(count)throw Error("Document is a conversion source and cannot be deleted.");q(s.delete(old.id),()=>done(true))});
+  if(old.status!=="draft"||quoteLocked(old)||old.advancePayment)throw Error("Issued or linked documents cannot be deleted.");
+  const remove=()=>q(s.delete(old.id),()=>done(true));
+  if(old.sourceDocumentId){
+   // Serialize with issuance and all document changes, so an issue racing a
+   // discard cannot create a dangling ledger entry or release a used workflow.
+   q(s.getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>{assertDiscardLinkedInvoiceDraft(old,documents,invoices);remove()}));
+   return;
+  }
+  q(s.index("sourceDocumentId").count(old.id),count=>{if(count)throw Error("Document is a conversion source and cannot be deleted.");remove()});
  });
 })}
 function issueDocument(active,input,asOf,industryInput=null){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
