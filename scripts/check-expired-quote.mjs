@@ -106,12 +106,12 @@ export async function checkQuoteBilling(browser,base){
     return [all.find(r=>r.document.number==="AB1").quoteParts.length,String(quoteBudget(all).get(all.find(r=>r.document.number==="C").id).rows[0].left)];
    },{raw:result.raw,day});
    assert.deepEqual(restored,[2,"25000"]);
-   const proof=await other.evaluate(async({raw,day})=>{
+   const restoredBudget=await other.evaluate(async({raw,day})=>{
     const {parseDocumentBackup}=await import("/core/document-backup.mjs"),{quoteBudget}=await import("/core/documents.mjs");
     const {documents}=parseDocumentBackup(raw,day),row=quoteBudget(documents).get(documents.find(r=>r.document.number==="C").id).rows[0];
     return [String(row.left),String(row.canceled),String(row.issued)];
    },{raw:proof.afterVoidRaw,day});
-   assert.deepEqual(proof,["80000","20000","0"]);
+   assert.deepEqual(restoredBudget,["80000","20000","0"]);
   }finally{await dest.close()}
  }finally{await ctx.close()}
 }
