@@ -28,6 +28,12 @@ async function start(dir,port){
  await new Promise((ok,fail)=>{server.once("error",fail);server.listen(port,ok)});return server;
 }
 const servers=[],records=[],out="artifacts/browser";await mkdir(out,{recursive:true});
+let engineName=null,engineVersion=null,phase="start preview servers";
+const progressPath=out+"/browser-matrix-progress.json";
+async function recordProgress(status,failure=null){
+ // This report is separate from the final, full-matrix success artifact.
+ await writeFile(progressPath,JSON.stringify({status,completedEngines:records.map(r=>r.engine),activeEngine:engineName,activeVersion:engineVersion,phase,records,...(failure?{failure}:{} )},null,2));
+}
 const representative=["/invoice-generator/","/invoice/auto-repair/","/rent-receipt/","/purchase-order/","/invoice-tracker/","/invoice-templates/","/invoice-calculator/"];
 const luminance=hex=>{const rgb=hex.match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722};
 const contrast=(a,b)=>{const [x,y]=[luminance(a),luminance(b)].sort((x,y)=>y-x);return (x+.05)/(y+.05)};
@@ -37,7 +43,10 @@ try{
  servers.push(await start("dist/public-preview",4173),await start("dist/private-preview",4174),await start("dist/site",0));
  const assembled="http://localhost:"+servers[2].address().port;
  for(const [name,engine] of [["chromium",chromium],["firefox",firefox],["webkit",webkit]]){
+  engineName=name;engineVersion=null;phase="launch";
+  console.log("Browser matrix starting: "+name);
   const b=await engine.launch({headless:true});try{
+   engineVersion=b.version();phase="representative routes, editor storage and downloads";
    const ctx=await b.newContext({viewport:{width:430,height:932},acceptDownloads:true,reducedMotion:"reduce"}),page=await ctx.newPage(),errors=[],outside=[];
    page.on("pageerror",e=>errors.push(String(e)));page.on("request",r=>{if(!/^http:\/\/localhost:417[34]\//.test(r.url())&&!r.url().startsWith("blob:"))outside.push(r.url())});page.on("dialog",d=>d.accept());
    const checks=[];
@@ -73,26 +82,51 @@ try{
     const [dl]=await Promise.all([page.waitForEvent("download"),page.locator("#"+id).click()]);assert.equal(await dl.failure(),null);const bytes=await readFile(await dl.path());assert.equal(bytes.subarray(0,magic.length).toString(),magic);
    }
    assert.deepEqual(errors,[],name+" page errors");assert.deepEqual(outside,[],name+" external requests");
+   phase="checkIndustrySelectWidth";
    const industrySelectWidth=await checkIndustrySelectWidth(b,assembled);
+   phase="checkRoofQuoteQuantity";
    const roofQuoteQuantity=await checkRoofQuoteQuantity(b,assembled);
+   phase="checkHotelQuantityUX";
    const hotelQuantityUX=await checkHotelQuantityUX(b,assembled);
+   phase="checkMovingHoursHelper";
    const movingHoursHelper=await checkMovingHoursHelper(b,assembled);
+   phase="checkDueDateA11y";
    const dueDateA11y=await checkDueDateA11y(b,assembled);
+   phase="checkTemplatePreviewKeyboard";
    const templatePreviewKeyboard=await checkTemplatePreviewKeyboard(b,assembled);
+   phase="checkTrackerLedgerKeyboard";
    const trackerLedgerKeyboard=await checkTrackerLedgerKeyboard(b,assembled);
+   phase="checkManualPaymentDuplicates";
    const manualPaymentDuplicates=await checkManualPaymentDuplicates(b,assembled);
+   phase="checkSalesReceiptAddKeyboard";
    const salesReceiptAddKeyboard=await checkSalesReceiptAddKeyboard(b,assembled);
+   phase="checkCreditNoteOffline";
    const creditNoteOffline=name==="chromium"?await checkCreditNoteOffline(b,assembled):null;
+   phase="checkProformaPrint";
    const proformaPrint=name==="chromium"?await checkProformaPrint(b,assembled,out):null;
+   phase="checkPurchaseApproverFeedback";
    const purchaseApproverFeedback=await checkPurchaseApproverFeedback(b,assembled);
+   phase="checkInvoiceCalculatorKeyboard";
    const invoiceCalculatorKeyboard=await checkInvoiceCalculatorKeyboard(b,assembled);
+   phase="checkOperationTypeSwitch";
    const operationTypeSwitch=await checkOperationTypeSwitch(b,assembled);
+   phase="checkCreditFeedback";
    const creditFeedback=await checkCreditFeedback(b,assembled);
+   phase="checkR51LinkSafeguards";
    await checkR51LinkSafeguards(b,assembled);
    records.push({r51LinkedCleaningQuote:true,engine:name,version:b.version(),checks,industrySelectWidth,roofQuoteQuantity,hotelQuantityUX,movingHoursHelper,dueDateA11y,templatePreviewKeyboard,trackerLedgerKeyboard,manualPaymentDuplicates,salesReceiptAddKeyboard,creditNoteOffline,proformaPrint,purchaseApproverFeedback,invoiceCalculatorKeyboard,operationTypeSwitch,creditFeedback,saveRestore:true,downloads:["docx","xlsx","pdf"],invalidInputRejected:true,keyboardMenu:true,skipLink:true,darkTheme:true});
-   await ctx.close();
+   phase="close context";await ctx.close();
   }finally{await b.close()}
+  phase="engine completed";await recordProgress("in_progress");
  }
  await writeFile(out+"/browser-matrix.json",JSON.stringify({records,palette,limitations:["Linux Playwright engines, not real Edge/Safari or mobile devices","720px viewport reflow is not actual 200% browser zoom","Representative paths only; no full WCAG certification"]},null,2));
+ phase="complete";await recordProgress("passed");
  console.log("Three-engine representative matrix: "+records.reduce((n,r)=>n+r.checks.length,0)+" viewport checks plus editor storage/export and keyboard smoke.");
+}catch(error){
+ // The original assertion still fails the job. Preserve earlier engines and
+ // the exact failing stage even when the final success artifact is not written.
+ const failure={name:error?.name??"Error",message:String(error?.message??error)};
+ console.error("Browser matrix failed:",JSON.stringify({engine:engineName,version:engineVersion,phase,...failure}));
+ try{await recordProgress("failed",failure)}catch(reportError){console.error("Could not write matrix failure evidence:",reportError)}
+ throw error;
 }finally{await Promise.all(servers.map(s=>new Promise(ok=>s.close(ok))))}
