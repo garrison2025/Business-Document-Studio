@@ -12,3 +12,18 @@ test("due date is not overdue",()=>assert.equal(projectLedger(inv,[],"2026-12-15
 test("immutable append rejects duplicate, excess refunds and mismatches",()=>{const e=[pay];for(const x of [pay,evt("r2","refund","301.00",{reversesId:"p1"}),evt("bad","payment","1.00",{currency:"EUR"}),evt("bad2","payment","1.00",{confirmed:false}),evt("bad3","credit","1000.01")])assert.throws(()=>appendEvent(inv,e,x,date));assert.equal(e.length,1);});
 test("no draft or void payment, no fictitious receipt",()=>{assert.throws(()=>projectLedger({...inv,status:"draft"},[pay],date));assert.throws(()=>projectLedger({...inv,status:"void"},[pay],date));assert.throws(()=>makeReceipt(inv,[],"missing","r1",date));});
 test("currency-specific precision",()=>{const j={...inv,currency:"JPY",total:"1000"};assert.equal(projectLedger(j,[evt("p3","payment","125",{currency:"JPY"})],date).due,"875");assert.throws(()=>projectLedger(j,[evt("p4","payment","1.5",{currency:"JPY"})],date));});
+
+test("linked receipt formats the original amount like refunds without changing the stored payment",()=>{
+ for(const [currency,total,raw,canonical,refundAmount,canonicalRefund] of [
+  ["USD","100.00","25","25.00","5","5.00"],
+  ["JPY","100","025","25","5","5"],
+  ["KWD","100.000","25.1","25.100","5.01","5.010"]
+ ]){
+  const source={...inv,currency,total};
+  const events=[evt("case-payment","payment",raw,{currency}),evt("case-refund","refund",refundAmount,{currency,reversesId:"case-payment"})];
+  const before=structuredClone(events);
+  const r=makeReceipt(source,events,"case-payment","fixed-reference",date);
+  assert.deepEqual([r.receivedAmount,r.refundedAmount,r.id,r.paymentId],[canonical,canonicalRefund,"fixed-reference","case-payment"]);
+  assert.deepEqual(events,before);
+ }
+});
