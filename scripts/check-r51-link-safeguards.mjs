@@ -128,15 +128,42 @@ async function ordinaryRestore(browser,base,raw){
    return {seed,backup:await m.exportDocumentBackup(day)};
   },{draft,day});
   await p.goto(base+"/workspace/invoice-generator/");
+  // Passive test-only evidence: a missing confirmation, a preflight error,
+  // and the cancellation status must remain distinguishable after a timeout.
+  const importEvents=[],append=e=>{if(importEvents.length<10)importEvents.push(e)};
+  const short=value=>String(value??"").replace(/\s+/g," ").slice(0,200);
+  p.on("pageerror",e=>append({event:"pageerror",name:e.name,message:short(e.message)}));
+  await p.evaluate(()=>{
+   const pane=document.querySelector("#documentPanel"),status=document.querySelector("#backupImportStatus"),file=document.querySelector("#documentBackupFile"),events=[];
+   const add=e=>{if(events.length<16)events.push(e)};
+   const current=()=>({open:pane?.open??null,importDisabled:document.querySelector("#importDocumentBackup")?.disabled??null,themeDisabled:document.querySelector("#theme")?.disabled??null,status:(status?.textContent??"").replace(/\s+/g," ").slice(0,200),hidden:status?.hidden??null});
+   window.r51RestoreFeedback=()=>({current:current(),events});
+   pane?.addEventListener("toggle",()=>add({event:"toggle",...current()}));
+   file?.addEventListener("change",()=>add({event:"file-change",selected:file.files?.length??0,bytes:file.files?.[0]?.size??null,...current()}),{capture:true});
+   if(status)new MutationObserver(()=>add({event:"status",...current()})).observe(status,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["hidden"]});
+  });
   await p.locator("#documentPanel > summary").click();
   await p.waitForFunction(()=>document.querySelector('#importDocumentBackup:enabled')&&document.querySelector('#theme:enabled'));
   const upload={name:"synthetic-r51-document-library.json",mimeType:"application/json",buffer:Buffer.from(raw)};
-  const feedback=text=>p.waitForFunction(value=>document.querySelector("#backupImportStatus")?.textContent.includes(value),text);
+  const feedback=async text=>{
+   try{await p.waitForFunction(value=>document.querySelector("#backupImportStatus")?.textContent.includes(value),text);}
+   catch(error){
+    try{
+     const view=await p.locator("#backupImportStatus").evaluate(()=>window.r51RestoreFeedback?.(),undefined,{timeout:1500});
+     console.error("R51 ordinary restore feedback failure: "+JSON.stringify({expected:text,events:importEvents,view}));
+    }catch(reportError){console.error("R51 ordinary restore trace unavailable:",short(reportError.message),JSON.stringify({expected:text,events:importEvents}));}
+    throw error;
+   }
+  };
+  const respond=action=>p.once("dialog",d=>{
+   append({event:"dialog",action,type:d.type(),message:short(d.message())});
+   return action==="dismiss"?d.dismiss():d.accept();
+  });
   const previous=()=>p.evaluate(()=>import("/workspace/document-store.mjs").then(m=>m.previousWorkspaceBackup()));
-  p.once("dialog",d=>d.dismiss());await p.locator("#documentBackupFile").setInputFiles(upload);
+  respond("dismiss");await p.locator("#documentBackupFile").setInputFiles(upload);
   await feedback("Import canceled. No saved data changed.");
   assert.deepEqual(await docs(p),[prior.seed]);assert.equal(await previous(),undefined);
-  p.once("dialog",d=>d.accept());await p.locator("#documentBackupFile").setInputFiles(upload);
+  respond("accept");await p.locator("#documentBackupFile").setInputFiles(upload);
   await feedback("Backup imported: 3 documents, 0 tracker invoices");
   assert.equal(await previous(),prior.backup);
   const actual=await docs(p);assert.equal(actual.length,4);
