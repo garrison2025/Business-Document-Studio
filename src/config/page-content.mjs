@@ -1,4 +1,18 @@
 export const corePages={
+  "/es/plantillas-de-facturas/": ["Plantillas de facturas en español","catalog-es.html",null,"Filtre ejemplos de taller, limpieza y diseño por sector y formato. Descargue facturas en blanco y ejemplos en Word, Excel o PDF.","Elija el formato que necesita."],
+  "/es/generador-de-recibos/": ["Generador de recibos de pago","receipt-es.html",null,"Prepare un recibo de pago en español, identifique un abono parcial y vuelva a imprimir un cobro confirmado sin duplicarlo.","Compruebe la fecha y el importe recibido."],
+  "/es/generador-de-facturas/": [
+    "Generador de facturas", "invoice-es.html", null,
+    "Cree una factura en español para su negocio en Estados Unidos. Calcule el impuesto y el total en dólares y descargue archivos PDF, Word o Excel.",
+    "Revise el vencimiento y el idioma del documento antes de descargarlo."
+  ],
+  "/bill-of-lading-generator/": [
+    "Bill of lading generator",
+    "bol.html",
+    null,
+    "Prepare a straight road freight bill of lading with shipping parties, cargo packaging, separate weight units and user-entered freight terms.",
+    "Record shipment parties and the actual cargo count and weight before pickup."
+  ],
   "/cash-receipt/": [
     "Cash receipt",
     "settlements.html",

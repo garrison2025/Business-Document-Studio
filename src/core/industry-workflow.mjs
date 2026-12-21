@@ -19,6 +19,13 @@ function canonicalIndustry(input){
   const line=Object.fromEntries(Object.entries({category:64,description:500,quantity:25,price:25,taxRate:25}).map(([k,n])=>[k,val(x?.[k],n)]));
   if(!p.charges.some(c=>c[0]===line.category))throw Error("Invalid industry category");
   if(x.lineDiscount!==undefined&&x.lineDiscount!=="0")line.lineDiscount=val(x.lineDiscount,25);
+  if(route.industry==="commercial-invoice"){
+   for(const key of ["goodsOrigin","goodsHS"]){
+    const item=val(x[key]??"",120).trim();
+    if(item&&line.category!=="goods")throw Error("Item details require a goods line.");
+    if(item)line[key]=item;
+   }
+  }
   line.source=val(x.source||"manual",20);
   if(!["manual","profile","roof-area"].includes(line.source))throw Error("Invalid quantity source");
   if(line.source==="profile"&&!p.sources||line.source==="roof-area"&&route.industry!=="roofing")throw Error("Quantity source unavailable");

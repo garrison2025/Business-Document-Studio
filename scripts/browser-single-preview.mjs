@@ -65,7 +65,7 @@ try{
   await p.locator("#stationery-directory-title").waitFor();
   await p.evaluate(()=>document.fonts.ready);
   await p.locator(".stationery-hero-image").evaluate(img=>img.decode());
-  assert.equal(await p.locator(".stationery-home main #tool-directory .tool").count(),70);
+  assert.equal(await p.locator(".stationery-home main #tool-directory .tool").count(),84);
   assert.equal(await p.locator(".stationery-home main #tool-directory .directory-nav a").count(),6);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"home overflow "+width);
   assert.ok(await p.locator("#tool-directory").evaluate(e=>e.getBoundingClientRect().left>=20),"directory gutter");
@@ -82,7 +82,7 @@ try{
   await query.fill("no-such-document-xyz");
   assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),0);
   await p.getByRole("button",{name:"Clear",exact:true}).click();
-  assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),70);
+  assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),84);
   assert.equal(await query.evaluate(e=>document.activeElement===e),true);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
@@ -279,7 +279,7 @@ try{
   assert.equal(await p.locator("body").evaluate(b=>getComputedStyle(b).backgroundColor),"rgb(249, 242, 233)",path);
   samplesChecked+=await checkScreenColors(path,".sample th","backgroundColor",warm.tint);
   await checkScreenColors(path,".sample th","color",warm.ink);
-  const link=p.getByRole("link",{name:"Open in workspace",exact:true});
+  const link=p.getByRole("link",{name:path.startsWith("/es/")?"Abrir el editor":"Open in workspace",exact:true});
   const expected="/workspace"+path;
   assert.equal(await link.getAttribute("href"),expected,path);
   const response=await gotoReady(p,base+expected);
@@ -291,7 +291,7 @@ try{
   if(["/invoice-generator/","/estimate-generator/","/quote-generator/"].includes(path))assert.equal(await p.locator("#kind").inputValue(),path.slice(1).split("-")[0],expected+" initial document kind");
   await p.locator("nav[aria-label='Workspace tools']").waitFor({state:"attached"});
   assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').first().getAttribute("href"),"/",expected);
-  assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').filter({hasText:/^Back to this tool$/}).getAttribute("href"),path,expected);
+  assert.equal(await p.locator('nav[aria-label="Workspace tools"] a').filter({hasText:path.startsWith("/es/")?/^Volver al generador$/:/^Back to this tool$/}).getAttribute("href"),path,expected);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,expected+" mobile overflow");
   for(const source of await p.locator("script[src]").evaluateAll(els=>els.map(x=>x.src)))assert.ok(source.startsWith(base+"/workspace/"),source);
   placeholdersChecked+=await checkScreenColors(expected,".preview-empty","backgroundColor",warm.tint);
@@ -390,6 +390,38 @@ try{
   }
   await p.keyboard.insertText("Additional QA text");
   assert.equal((await descriptions.first().inputValue()).includes("Additional QA text"),true,path+" keyboard can continue typing");
+ }
+ // Commercial invoice details stay on the goods line, including leading zeros.
+ {
+  const isolate=await browser.newContext({viewport:{width:360,height:844},acceptDownloads:true});
+  const page=await isolate.newPage();
+  await page.goto(base+"/workspace/invoice/commercial-invoice/");
+  const rows=page.locator("#indLines .industry-line"),first=rows.first();
+  for(const [id,value] of [["indBusiness","QA Workshop"],["indCustomer","QA Importer"],["indNumber","QA-R75"]])await page.locator("#"+id).fill(value);
+  for(const [key,value] of [["goodsOrigin","Origin A"],["goodsHS","0012.34"],["quantity","10"],["price","20"]])await first.locator('[data-key="'+key+'"]').fill(value);
+  page.once("dialog",dialog=>dialog.dismiss());
+  await first.locator('[data-key="category"]').selectOption("freight");
+  assert.equal(await first.locator('[data-key="category"]').inputValue(),"goods");
+  await page.locator("#indAdd").click();
+  await rows.last().locator('[data-key="category"]').selectOption("freight");
+  assert.equal(await rows.last().locator('[data-key="goodsHS"]').isVisible(),false);
+  await rows.last().locator('[data-key="price"]').fill("25");
+  assert.match(await page.locator("#indPaper").innerText(),/Item 1 HS code: 0012\.34/);
+  assert.equal(await page.locator("#indPaper .op-total").innerText(),"Total: USD 225.00");
+  await page.locator("#indLibrary > summary").click();
+  await page.locator("#indSave").click();
+  await page.locator("#indLibraryStatus").getByText("Industry document saved.",{exact:true}).waitFor();
+  const id=await page.locator("#indSaved").inputValue();assert.ok(id);
+  await page.reload();await page.locator("#indLibrary > summary").click();
+  await page.locator("#indSaved").selectOption(id);page.once("dialog",dialog=>dialog.accept());
+  await page.locator("#indOpen").click();
+  await page.waitForFunction(()=>document.querySelector('#indLines [data-key="goodsHS"]').value==="0012.34");
+  assert.equal(await first.locator('[data-key="goodsOrigin"]').inputValue(),"Origin A");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  const [file]=await Promise.all([page.waitForEvent("download"),page.locator("#indWord").click()]);
+  const word=await readFile(await file.path());
+  for(const text of ["0012.34","Origin A","225.00"])assert.ok(word.includes(text));
+  await isolate.close();
  }
  // Keyboard users start the newly appended charge at Charge type, not past the row.
  await p.setViewportSize({width:320,height:800});
@@ -809,5 +841,5 @@ try{
  await checkManualSaveProtection(browser,base);
  await checkIndustryManualSaveProtection(browser,base);
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
- console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
+ console.log("84 public + 84 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}

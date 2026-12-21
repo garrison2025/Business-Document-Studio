@@ -1,4 +1,14 @@
 export const profiles={
+  "staffing-agency": {"name": "Staffing agency", "fields": [["period", "Assignment / billing period"], ["assignment", "Assignment / site reference"], ["workers", "Worker codes (not personal identifiers)"], ["purchase", "Client purchase order"], ["terms", "Agreed fee and time approval"]], "charges": [["labor", "Approved worker hours", "hour"], ["service", "Agency service fee", "job"], ["expenses", "Approved expenses", "item"]]},
+  "property-management": {"name": "Property management", "fields": [["property", "Property reference"], ["period", "Billing period"], ["agreement", "Management agreement reference"], ["repair", "Maintenance authorization"], ["expense", "Reimbursement evidence"]], "charges": [["management", "Management fee", "period"], ["repair", "Authorized maintenance", "job"], ["advance", "Approved out-of-pocket cost", "item"], ["reimbursement", "Other reimbursement", "item"]]},
+  "bookkeeper": {"name": "Bookkeeping", "fields": [["period", "Service period"], ["package", "Monthly service package"], ["reference", "Engagement reference"], ["records", "Books / records covered"], ["approval", "Additional work authorization"]], "charges": [["package", "Monthly bookkeeping package", "period"], ["cleanup", "Additional records cleanup", "hour"], ["extra", "Approved additional hours", "hour"], ["expense", "Approved expense", "item"]]},
+  "law-firm": {"name": "Law firm", "fields": [["matter", "Matter reference (no case details required)"], ["period", "Billing period"], ["agreement", "Engagement reference"], ["approval", "Approved cost reference"]], "charges": [["labor", "Billable legal work", "hour"], ["fixed", "Agreed fixed fee", "job"], ["expense", "Documented out-of-pocket expense", "item"]]},
+  "commercial-invoice": {"name": "Commercial", "fields": [["reference", "Shipment / purchase reference"], ["origin", "Declared country of origin (item-specific if mixed)"], ["hs", "User-supplied HS classification (item-specific if mixed)"], ["incoterms", "Agreed Incoterms and named place"], ["packages", "Package count", "number"], ["netWeight", "Net weight (state unit separately)", "number"], ["grossWeight", "Gross weight (same unit)", "number"], ["weightUnit", "Weight unit (kg or lb)"]], "charges": [["goods", "Goods (one classification and origin per line)", "unit"], ["freight", "Agreed freight charge", "shipment"], ["packing", "Agreed packing charge", "shipment"], ["other", "Other agreed charge", "item"]]},
+  "veterinarian": {"name": "Veterinary services", "fields": [["pet", "Pet reference / code"], ["visitDate", "Service date", "date"], ["visit", "Visit reference"], ["services", "Services actually provided"], ["reference", "Client account reference"]], "charges": [["service", "Completed veterinary service", "visit"], ["product", "Supplied product", "unit"], ["procedure", "Completed procedure", "item"]]},
+  "computer-repair": {"name": "Computer repair", "fields": [["device", "Device reference (no passwords)"], ["ticket", "Repair ticket"], ["diagnosis", "Diagnostic findings"], ["repair", "Completed repair"], ["warranty", "Agreed warranty terms"]], "charges": [["diagnosis", "Diagnostic fee", "visit"], ["parts", "Replacement part", "unit"], ["labor", "Repair labor", "hour"]]},
+  "event-planner": {"name": "Event planning", "fields": [["event", "Event date", "date"], ["project", "Event reference"], ["phase", "Planning stage"], ["vendor", "Approved vendor expense reference"], ["scope", "Completed services / approved changes"]], "charges": [["planning", "Planning fee", "job"], ["vendor", "Approved supplier expense", "item"], ["onsite", "Completed onsite services", "hour"], ["change", "Approved change", "job"]]},
+  "interior-design": {"name": "Interior design", "fields": [["project", "Project reference"], ["space", "Room / space"], ["phase", "Design phase"], ["milestone", "Delivered milestone"], ["purchase", "Approved procurement reference"]], "charges": [["design", "Agreed design fee", "phase"], ["purchase", "Approved procurement cost", "item"], ["labor", "Additional design hours", "hour"], ["expense", "Other approved reimbursement", "item"]]},
+
   "auto-repair": {
     "name": "Auto repair",
     "fields": [
@@ -2054,6 +2064,17 @@ export const industryRoutes=[
     "kind": "quote",
     "industry": "roofing"
   }
+,
+  {"path": "/invoice/staffing-agency/", "kind": "invoice", "industry": "staffing-agency"},
+  {"path": "/invoice/property-management/", "kind": "invoice", "industry": "property-management"},
+  {"path": "/invoice/bookkeeper/", "kind": "invoice", "industry": "bookkeeper"},
+  {"path": "/invoice/law-firm/", "kind": "invoice", "industry": "law-firm"},
+  {"path": "/invoice/commercial-invoice/", "kind": "invoice", "industry": "commercial-invoice"},
+  {"path": "/invoice/veterinarian/", "kind": "invoice", "industry": "veterinarian"},
+  {"path": "/invoice/computer-repair/", "kind": "invoice", "industry": "computer-repair"},
+  {"path": "/invoice/event-planner/", "kind": "invoice", "industry": "event-planner"},
+  {"path": "/invoice/pressure-washing/", "kind": "invoice", "industry": "pressure-washing"},
+  {"path": "/invoice/interior-design/", "kind": "invoice", "industry": "interior-design"}
 ];
 
 // This descriptor is an internal document type, not a public or workspace URL.

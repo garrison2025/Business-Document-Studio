@@ -23,6 +23,12 @@ function compileIndustry(d){
  const dp=currencyDP[d.currency],date=dueDate({date:d.date,net_days:0}),target=dueDate({date:d.target,net_days:0});if(target<date)throw Error("Due date or validity cannot precede issue date.");
  const fields={};for(const [key,label,type] of profile.fields){const v=text(d.fields?.[key]??"",500);if(v&&type==="date")dueDate({date:v,net_days:0});if(v&&(type==="number"||type==="percent")){const n=units(v);if(type==="percent"&&n>100000000n)throw Error(label+" cannot exceed 100%.");}fields[key]=v}
  if(fields.start&&fields.end&&fields.end<fields.start)throw Error("End date cannot precede start date.");
+ if(route.industry==="commercial-invoice"){
+  if(fields.packages&&units(fields.packages)%1000000n!==0n)throw Error("Package count must be a whole number.");
+  if((fields.netWeight||fields.grossWeight)&&!["kg","lb"].includes(fields.weightUnit.toLowerCase()))throw Error("Enter kg or lb for shipment weights.");
+  if(fields.netWeight&&fields.grossWeight&&units(fields.netWeight)>units(fields.grossWeight))throw Error("Net weight cannot exceed gross weight.");
+ }
+
  const scope=text(d.scope??"",5000,kind!=="invoice");
  const base={path:d.path,kind,industry:route.industry,title:profile.name+" "+kind,number:text(d.number,64,true),business:text(d.business,160,true),customer:text(d.customer,160,true),date,target,currency:d.currency,fields,scope,status:kind==="quote"?"proposed":kind==="estimate"?"estimated":"draft",notes:text(d.notes??"",5000)};
  let lines=[],progressResult=null;
@@ -37,7 +43,15 @@ function compileIndustry(d){
    const spec=profile.charges.find(c=>c[0]===l.category);if(!spec)throw Error("Invalid industry charge.");
    let q=l.quantity;if(l.source==="roof-area"){if(route.industry!=="roofing"||l.category!=="material")throw Error("Invalid roof quantity source");q=roofArea(fields.area,fields.waste||"0");}else if(l.source==="profile")q=derivedQuantity(profile,l.category,fields);else if(l.source&&l.source!=="manual")throw Error("Invalid quantity source");
    if(units(q)<=0n)throw Error("Quantity must be positive.");
-   return {description:text(l.description,500,true),quantity:q,price:l.price,taxRate:l.taxRate,...(l.lineDiscount!==undefined?{lineDiscount:l.lineDiscount}:{}),category:l.category,unit:spec[2],source:l.source||"manual"};
+   const item={};
+   if(route.industry==="commercial-invoice"){
+    for(const key of ["goodsOrigin","goodsHS"]){
+     const value=text(l[key]??"",120);
+     if(value&&l.category!=="goods")throw Error("Only goods lines can have item origin or HS details.");
+     if(value)item[key]=value;
+    }
+   }
+   return {...item,description:text(l.description,500,true),quantity:q,price:l.price,taxRate:l.taxRate,...(l.lineDiscount!==undefined?{lineDiscount:l.lineDiscount}:{}),category:l.category,unit:spec[2],source:l.source||"manual"};
   });
  }
  const totals=invoice({lines,discount:d.mode==="progress"?"0":d.discount,shipping:"0",shipping_rate:"0",inclusive:d.inclusive,dp,details:true});
@@ -52,6 +66,12 @@ function industryRows(d){
  const p=profiles[d.industry];const rows=[["Document",d.title],["Number",d.number],["From",d.business],["To",d.customer],["Date",d.date],[d.kind==="invoice"?"Due date":"Valid until",d.target],["Currency",d.currency],["Status",d.status],...p.fields.filter(([k])=>d.fields[k]).map(([k,l])=>[l,d.fields[k]])];
  if(d.scope)rows.push([d.kind==="estimate"?"Assumptions / exclusions":"Scope / terms",d.scope]);
  if(d.progress)for(const [k,l] of [["prior_gross","Prior gross billing"],["cumulative_gross","Cumulative gross billing"],["gross","Current gross billing"],["prior_held","Prior held retention"],["new_retainage","New retainage"],["retention_released","Retention released"],["held","Remaining retainage"],["net","Current net billing"]])rows.push([l,d.progress[k]]);
- const hasDiscount=d.lines.some(l=>Number(l.discountAmount)>0);return {rows,items:[["Item / charge","Qty","Unit","Unit price","Tax %","Gross",...(hasDiscount?["Line discount"]:[])],...d.lines.map(l=>[consultingChargeLabel(d.path,l),l.quantity,l.unit,l.price,l.taxRate,l.gross,...(hasDiscount?[l.discountAmount]:[])])],totals:[["Subtotal",d.totals.subtotal],...(hasDiscount?[["Line discounts",d.totals.line_discount_total]]:[]),["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
+ if(d.industry==="commercial-invoice"){
+  d.lines.forEach((line,index)=>{
+   if(line.goodsOrigin)rows.push(["Item "+(index+1)+" origin",line.goodsOrigin]);
+   if(line.goodsHS)rows.push(["Item "+(index+1)+" HS code",line.goodsHS]);
+  });
+ }
+ const hasDiscount=d.lines.some(l=>Number(l.discountAmount)>0);return {rows,items:[["Item / charge","Qty","Unit","Unit price","Tax %","Gross",...(hasDiscount?["Line discount"]:[])],...d.lines.map((l,i)=>[(l.goodsOrigin||l.goodsHS)?(i+1)+". "+l.description:consultingChargeLabel(d.path,l),l.quantity,l.unit,l.price,l.taxRate,l.gross,...(hasDiscount?[l.discountAmount]:[])])],totals:[["Subtotal",d.totals.subtotal],...(hasDiscount?[["Line discounts",d.totals.line_discount_total]]:[]),["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
 }
 export {compileIndustry,industryRows,roofArea,derivedQuantity};

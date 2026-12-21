@@ -1,0 +1,3 @@
+# Roofing invoice · reconcile a completed annex
+The central question is why a material quantity can exceed the area worked and how to spot duplicated labor. Owens Corning’s https://www.owenscorning.com/en-us/roofing/blog/diy-roofing was consulted for material measurement context. The 10% allowance belongs to the fictional work order, not a general rule or recommendation. All costs and references are invented for arithmetic testing.
+The earlier estimate groups installation and removal. The invoice reconciles two distinct crew operations and one haul. The total stays unchanged, but applying the material quantity to both crew rows overstates the charge by 100 × ($0.40 + $1.35) = $175. No price is a market quote.

@@ -1,0 +1,3 @@
+# Painting estimate · measure the room
+Sherwin-Williams Pro Painters Institute, Paint Coverage Worksheet, https://images.sherwin-williams.com/content_images/sw-pdf-painter-skills-training-class-presentation.pdf (page 36), provided the measurement context for separating walls, openings and ceiling. The reading-room geometry, finish, exclusions and pricing are fictional. The editor receives net area; it does not measure a room or predict paint consumption.
+Independent check: perimeter 56 ft times 8 ft minus openings 21 + 27 = 400 sq ft. Floor area 192 is a separate potential ceiling quantity. Linked surface preparation should not increase simply because someone adds a ceiling.

@@ -1,3 +1,4 @@
+import {saveBolDraft,emptyBol} from "../src/core/bol-drafts.mjs";
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFileSync} from "node:fs";
@@ -33,8 +34,8 @@ function sparseSnapshot(docs,generation=4){
 test("R51 derives only a workspace-linked cleaning quote with real preserved items and no new published route",()=>{
  const {estimate,invoice,quote}=linked();
  const routeInventory=JSON.parse(readFileSync(new URL("../src/config/routes.json",import.meta.url)));
- assert.equal(routeInventory.length,70);
- assert.equal(industryRoutes.length,49);
+ assert.equal(routeInventory.length,84);
+ assert.equal(industryRoutes.length,59);
  assert.ok(!routeInventory.some(r=>r.path===cleaningLinkedQuotePath));
  assert.ok(!industryRoutes.some(r=>r.path===cleaningLinkedQuotePath));
  assert.deepEqual(industryTargets(cleaningEstimatePath).map(r=>r.path),["/invoice/cleaning/",cleaningLinkedQuotePath]);
@@ -64,6 +65,13 @@ test("R51 older archives emit unchanged schema versions and versioned quote arch
   const newer=makeDocumentBackup([estimate,invoice,quote],[],date,[],settings);
   const raw=JSON.parse(newer),parsed=parseDocumentBackup(newer,date);
   assert.equal(raw.schemaVersion,5);
+  const freight=saveBolDraft([],null,emptyBol(date),"mixed-freight").rows;
+  const mixed=makeDocumentBackup([estimate,invoice,quote],[],date,[],{...settings,bolLibrary:freight});
+  assert.equal(JSON.parse(mixed).schemaVersion,6);
+  const restored=parseDocumentBackup(mixed,date);
+  assert.deepEqual(restored.documents,parsed.documents);
+  assert.deepEqual(restored.bolLibrary,freight);
+  assert.equal(makeDocumentBackup(restored.documents,[],date,[],{...settings,bolLibrary:restored.bolLibrary}),mixed);
   assert.deepEqual(parsed.settings,settings.settings);
   assert.deepEqual(parsed.documents,[estimate,invoice,quote]);assert.equal(parsed.invoices.length,0);
   assert.throws(()=>parseDocumentBackup(JSON.stringify({...raw,schemaVersion:4}),date),/newer backup format/);

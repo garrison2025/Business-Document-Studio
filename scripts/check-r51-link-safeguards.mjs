@@ -154,10 +154,12 @@ async function checkNoCreateEdges(browser,base){
  const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
  try{
   await ctx.addInitScript(n=>{
-   const open=indexedDB.open.bind(indexedDB);
+   // Instrument the realm's prototype, not an expando on a temporary
+   // factory wrapper. Keep the receiver and native request unchanged.
+   const open=IDBFactory.prototype.open;
    window.r51NativeOpens=[];window.r51Provisional=[];
-   indexedDB.open=(...args)=>{
-    const r=open(...args);
+   IDBFactory.prototype.open=function(...args){
+    const r=Reflect.apply(open,this,args);
     if(args[0]===n){
      window.r51NativeOpens.push(args[1]??null);
      r.addEventListener("upgradeneeded",e=>window.r51Provisional.push(e.oldVersion));
@@ -180,10 +182,11 @@ async function checkNoCreateEdges(browser,base){
   await p.goto(base+"/estimate/cleaning/");
   const observations=await p.evaluate(async ({dbName,draft,day})=>{
    const g=await import('/workspace/r51-generation.mjs'),store=await import('/workspace/document-store.mjs');
-   const real=()=>IDBFactory.prototype.databases.call(indexedDB);
+   const factory=indexedDB;
+   const real=()=>IDBFactory.prototype.databases.call(factory);
    const stamp=async()=>(await real()).find(x=>x.name===dbName)?.version;
-   const set=fn=>Object.defineProperty(indexedDB,'databases',{configurable:true,value:fn});
-   const restore=()=>delete indexedDB.databases;
+   const set=fn=>Object.defineProperty(factory,'databases',{configurable:true,value:fn});
+   const restore=()=>delete factory.databases;
    const remove=()=>new Promise((ok,fail)=>{
     const req=indexedDB.deleteDatabase(dbName);req.onsuccess=ok;req.onerror=()=>fail(req.error);req.onblocked=()=>fail(Error('synthetic connection not closed'));
    });
@@ -211,9 +214,14 @@ async function checkNoCreateEdges(browser,base){
    let witness;
    set(async()=>{const observed=await real();witness=structuredClone(observed);return observed});
    const race=await prepare();restore();
+   if(!window.r51NativeOpens.includes(4))throw Error("Native V4 open was not observed during recovery preparation");
    if(witness?.find(x=>x.name===dbName)?.version!==4)throw Error("Expected the verified positive V4 catalog before the deletion race");
    window.r51NativeOpens.length=0;window.r51Provisional.length=0;
-   set(async()=>{await remove();return witness});
+   // Replay only the verified entry. WebKit can keep extra catalog rows
+   // after the earlier delete/recreate, which exercises the duplicate guard
+   // before the intended open. Deletion and the V5 open remain native.
+   const verifiedEntry=witness.find(x=>x.name===dbName&&x.version===4);
+   set(async()=>{await remove();return [{name:verifiedEntry.name,version:verifiedEntry.version}]});
    const raced=await attempt(g.activateCleaningQuoteWorkspace(race.ticket));restore();
    return {canceled,cancelOpens,unchanged,canceledVersion,missing,missingOpens,missingVersion,raced,raceOpens:window.r51NativeOpens.slice(),raceProvisional:window.r51Provisional.slice(),raceVersion:await stamp()};
   },{dbName,draft,day});

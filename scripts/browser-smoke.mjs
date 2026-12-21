@@ -1,3 +1,5 @@
+import {checkDepositRace,checkDepositAllocation} from "./check-deposit-race.mjs";
+import {checkExpiredQuote,checkQuoteBilling,checkInclusiveBilling,checkEstimateQuoteBilling} from "./check-expired-quote.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -19,6 +21,12 @@ async function chooseWorkspaceBackup(page,file){
 let browser;
 try{
  browser=await chromium.launch({headless:true});
+ await checkExpiredQuote(browser,base);
+ await checkQuoteBilling(browser,base);
+ await checkInclusiveBilling(browser,base);
+ await checkEstimateQuoteBilling(browser,base);
+ await checkDepositRace(browser,base);
+ await checkDepositAllocation(browser,base);
  const ctx=await browser.newContext({viewport:{width:1440,height:1000},acceptDownloads:true});
  const page=await ctx.newPage(), errors=[], outside=[];
  page.on("pageerror",e=>errors.push(String(e)));
@@ -180,7 +188,7 @@ try{
  await page.locator("#indPath").selectOption("/invoice/construction/");await page.locator("#indMode").selectOption("progress");for(const [key,value] of [["contract","10000"],["completion_percent","50"],["prior_gross","2000"],["retainage_percent","10"]])await page.locator('#indProgress [data-key="'+key+'"]').fill(value);assert.match(await page.locator("#indPaper").textContent(),/USD 2700.00/);
  await page.screenshot({path:"artifacts/browser/industry-desktop.png",fullPage:true});await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/industry-mobile.png",fullPage:true});
  await page.setViewportSize({width:1440,height:1000});
- assert.equal(await page.locator("#indPath option").count(),49);
+ assert.equal(await page.locator("#indPath option").count(),59);
  await page.locator("#indPath").selectOption("/invoice/hotel/");
  await page.locator('#indFields [data-key="start"]').fill("2026-12-10");await page.locator('#indFields [data-key="end"]').fill("2026-12-13");await page.locator('#indFields [data-key="rooms"]').fill("2");
  await page.locator('#indLines [data-key="source"]').selectOption("profile");await page.locator('#indLines [data-key="price"]').fill("120");assert.match(await page.locator("#indPaper").textContent(),/USD 720.00/);

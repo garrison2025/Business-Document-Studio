@@ -1,6 +1,6 @@
 import {profiles,industryRoutes} from "../src/core/industry-config.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {priorityContent,priorityDocument} from "../src/config/priority-content.mjs";import {structuredDocx} from "../src/preview/structured-export.mjs";
-test("priority pages have distinct guidance and blank templates",()=>{assert.equal(Object.keys(priorityContent).length,62);for(const [path,p] of Object.entries(priorityContent)){assert.ok(p.steps.length>=3);assert.ok(p.faq.length>=2);const b=priorityDocument(path),e=priorityDocument(path,true);assert.ok(e.notice.includes("FICTIONAL"));assert.ok(b.items.slice(1).every(row=>row.every(v=>v==="")));const bytes=Buffer.from(structuredDocx(b));assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(!bytes.includes(Buffer.from("EXAMPLE-00")));}});
+test("priority pages have distinct guidance and blank templates",()=>{assert.equal(Object.keys(priorityContent).length,72);for(const [path,p] of Object.entries(priorityContent)){assert.ok(p.steps.length>=3);assert.ok(p.faq.length>=2);const b=priorityDocument(path),e=priorityDocument(path,true);assert.ok(e.notice.includes("FICTIONAL"));assert.ok(b.items.slice(1).every(row=>row.every(v=>v==="")));const bytes=Buffer.from(structuredDocx(b));assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(!bytes.includes(Buffer.from("EXAMPLE-00")));}});
 test("fictional itemized examples use shared exact calculation",()=>{for(const [path,total] of [["/invoice/auto-repair/","355.00"],["/invoice/contractor/","895.00"],["/estimate-generator/","480.00"],["/quote-generator/","620.00"],["/invoice-generator/","220.00"],["/invoice/cleaning/","183.00"]])assert.deepEqual(priorityDocument(path,true).totals.at(-1),["Total","USD "+total]);});
 
 test("additional core pages have real task-specific fictional samples and blank fields",()=>{
@@ -22,7 +22,7 @@ test("22 enriched industry pages preserve profile-specific fields and exact deri
 });
 
 test("all 49 industry routes have independent content, blank files and valid sample totals",()=>{
- assert.equal(industryRoutes.length,49);
+ assert.equal(industryRoutes.length,59);
  for(const r of industryRoutes){
   const p=priorityContent[r.path];assert.ok(p,r.path);assert.ok(p.steps.every(s=>typeof s==="string"&&s.trim().length>20),r.path);
   const b=priorityDocument(r.path),d=priorityDocument(r.path,true);assert.ok(d.notice.includes("FICTIONAL"),r.path);
@@ -91,4 +91,17 @@ test("painting invoice and estimate distinguish completed charges from measured 
  assert.match(priorityContent[invoice].faq[0][0],/double the billable area/);
  assert.match(priorityContent[estimate].faq[0][0],/both proposed lines use 480 sq ft/);
  for(const p of [invoice,estimate])assert.ok(priorityDocument(p).items.slice(1).every(row=>row.every(v=>v==="")));
+});
+
+test("roofing final invoice measures labor independently of shingle allowance",()=>{
+ const path="/invoice/roofing/",bill=priorityDocument(path,true);
+ assert.deepEqual(bill.items.slice(1).map(row=>[row[1],row[5]]),[["1100","2750.00"],["1000","1750.00"],["1","180.00"]]);
+ assert.match(priorityContent[path].faq[0][1],/1,000 sq ft/);
+ assert.notDeepEqual(bill.items,priorityDocument("/estimate/roofing/",true).items);
+});
+test("lawn invoice leaves postponed work out of November and bills the separate approved collection",()=>{
+ const path="/invoice/lawn-care/",bill=priorityDocument(path,true);
+ assert.deepEqual(bill.items.slice(1).map(row=>[row[1],row[5]]),[["4","180.00"],["1","35.00"]]);
+ assert.match(bill.rows.find(([k])=>k==="Scope / terms")[1],/moved into December/);
+ assert.match(priorityContent[path].faq[0][1],/completed visit/);
 });

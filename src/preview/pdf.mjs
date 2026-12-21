@@ -1,3 +1,4 @@
+import {label, label as labelText,localDetails} from "../core/document-language.mjs";
 import {detailRows} from "../core/document-details.mjs";
 import {documentStyle} from "../core/invoice-styles.mjs";
 import {safePdfText,escapePdfText,installPdfFonts} from "./pdf-fonts.mjs";
@@ -20,40 +21,40 @@ function makePdf(doc,snapshot,{paper="letter",logoPixels=null}={}){
  const rule=()=>{const stroke=design?rgb(design.line)+" RG "+Math.max(0.4,design.border/8)+" w ":"0.82 0.86 0.89 RG 0.7 w ";lines.push(stroke+M+" "+y+" m "+(W-M)+" "+y+" l S");y-=12;};
  // Continuation headers must have bounded height, even when the document number is long.
  const header=(first=false)=>{
-  const title=doc.kind.toUpperCase()+(first?"":" - CONTINUED");
+  const title=label(doc,doc.kind.toUpperCase())+(first?"":" - "+label(doc,"CONTINUED"));
   if(design){
    const w=title.length*10.8,x=design.align==="right"?W-M-w:design.align==="center"?(W-w)/2:M;
    lines.push(rgb(design.ink)+" rg");line(title,18,true,x);lines.push("0 g");
   }else line(title,18,true);
   if(first){
    if(image){const scale=Math.min(1,108/image.width,54/image.height),w=(image.width*scale).toFixed(2),h=(image.height*scale).toFixed(2);lines.push("q "+w+" 0 0 "+h+" "+M+" "+(y-Number(h))+" cm /Logo Do Q");y-=Number(h)+10;}
-   const metadata=["Document: "+doc.number,"From: "+doc.business,"To: "+doc.customer,...detailRows(doc).map(([label,value])=>label+": "+value),
-    "Issue date: "+doc.issueDate+"   "+(doc.kind==="invoice"?"Due: ":"Valid until: ")+doc.dueDate,"Currency: "+doc.currency];
+   const metadata=[label(doc,"Document")+": "+doc.number,label(doc,"From")+": "+doc.business,label(doc,"To")+": "+doc.customer,...localDetails(doc,detailRows(doc)).map(([label,value])=>label+": "+value),
+    label(doc,"Issue date")+": "+doc.issueDate+"   "+label(doc,doc.kind==="invoice"?"Due":"Valid until")+": "+doc.dueDate,label(doc,"Currency")+": "+doc.currency];
    for(const value of metadata)for(const l of wrap(value,max)){ensure(16);line(l);}
    ensure(20);y-=8;
   }else{
-   const reference=safe("Document: "+doc.number);
+   const reference=safe(label(doc,"Document")+": "+doc.number);
    if(reference.length<=max&&!reference.includes("\n"))line(reference);
-   else line("Document number: see first page");
+   else line(label(doc,"Document number: see first page"));
   }
   rule();
  };
- const end=()=>{const footer="Page "+(pages.length+1);lines.push("BT /F1 9 Tf 1 0 0 1 "+(W-M-footer.length*5.4)+" 30 Tm ("+footer+") Tj ET");pages.push(lines.join("\n"));lines=[];y=start;};
+ const end=()=>{const footer=label(doc,"Page")+" "+(pages.length+1);lines.push("BT /F1 9 Tf 1 0 0 1 "+(W-M-footer.length*5.4)+" 30 Tm ("+footer+") Tj ET");pages.push(lines.join("\n"));lines=[];y=start;};
  const ensure=(height,table=false,continuedItem=0)=>{if(y-height<bottom){end();header();if(table)tableHead(continuedItem);}};
- const tableHead=(continuedItem=0)=>{if(design&&design.fill!=="FFFFFF")lines.push("q "+rgb(design.fill)+" rg "+M+" "+(y-21)+" "+(W-M*2)+" 33 re f Q");line("ITEM / DESCRIPTION"+(continuedItem?" | ITEM "+continuedItem+" CONTINUED":""),10,true);line("Qty / unit price / tax rate / line gross",10,true);rule();};
+ const tableHead=(continuedItem=0)=>{if(design&&design.fill!=="FFFFFF")lines.push("q "+rgb(design.fill)+" rg "+M+" "+(y-21)+" "+(W-M*2)+" 33 re f Q");line(label(doc,"ITEM / DESCRIPTION")+(continuedItem?" | "+label(doc,"ITEM")+" "+continuedItem+" "+label(doc,"CONTINUED"):""),10,true);line(label(doc,"Qty / unit price / tax rate / line gross"),10,true);rule();};
  header(true);ensure(56);tableHead();
  doc.lines.forEach((item,i)=>{
   const desc=wrap(String(i+1)+". "+item.description,max);
   const hasDiscount=item.lineDiscount!==undefined||item.discountPercent!==undefined;if(hasDiscount&&typeof snapshot.line_discounts?.[i]!=="string")throw Error("Missing line discount calculation snapshot");
-  const detail=wrap("Qty "+item.quantity+" | Rate "+item.price+" | Tax "+item.taxRate+"% | Gross "+snapshot.gross[i]+(hasDiscount?" | Line discount "+(item.discountPercent!==undefined?item.discountPercent+"%":doc.currency+" "+item.lineDiscount)+" = "+snapshot.line_discounts[i]:""),max);
+  const detail=wrap(label(doc,"Qty")+" "+item.quantity+" | "+label(doc,"Rate")+" "+item.price+" | "+label(doc,"Tax")+" "+item.taxRate+"% | "+label(doc,"Gross")+" "+snapshot.gross[i]+(hasDiscount?" | "+label(doc,"Line discount")+" "+(item.discountPercent!==undefined?item.discountPercent+"%":doc.currency+" "+item.lineDiscount)+" = "+snapshot.line_discounts[i]:""),max);
   for(const [j,v] of [...desc,...detail].entries()){ensure(16,true,doc.kind==="quote"&&j>0?i+1:0);line(v);}
   y-=5;
  });
  ensure(120);rule();
  for(const [label,v] of [["Subtotal",snapshot.subtotal],...(snapshot.line_discount_total!==undefined?[["Line discounts",snapshot.line_discount_total]]:[]),["Document discount",snapshot.document_discount??doc.discount],["Shipping",doc.shipping],["Shipping tax rate",doc.shippingRate+"%"],[doc.inclusive?"Tax included":"Tax",snapshot.tax],["TOTAL",doc.currency+" "+snapshot.total]]){
-  const text=label+": "+safe(v);for(const x of wrap(text,max)){ensure(16);if(design&&label==="TOTAL")lines.push(rgb(design.ink)+" rg");line(x,10,label==="TOTAL");if(design&&label==="TOTAL")lines.push("0 g");}
+  const text=labelText(doc,label)+": "+safe(v);for(const x of wrap(text,max)){ensure(16);if(design&&label==="TOTAL")lines.push(rgb(design.ink)+" rg");line(x,10,label==="TOTAL");if(design&&label==="TOTAL")lines.push("0 g");}
  }
- if(doc.notes){ensure(40);y-=10;line("Notes / terms",10,true);for(const v of wrap(doc.notes,max)){ensure(16);line(v);}}
+ if(doc.notes){ensure(40);y-=10;line(label(doc,"Notes / terms"),10,true);for(const v of wrap(doc.notes,max)){ensure(16);line(v);}}
  end();
  const objs=[null,"<< /Type /Catalog /Pages 2 0 R >>",null,"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>","<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>"];
  if(image){

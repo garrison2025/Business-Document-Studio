@@ -7,7 +7,7 @@ import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSett
 import {open} from "./tracker-store.mjs";
 import {cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
 import {requireCleaningQuoteGeneration} from "./core/r51-storage-compat.mjs";
-import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
+import {cancelQuoteAmounts,reserveQuoteParts,newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
 export async function tx(names,mode,work){
  const db=await open();try{return await new Promise((resolve,reject)=>{
@@ -54,11 +54,48 @@ function requireCurrentAcceptedQuoteDay(record,asOf){
  const d=new Date(),local=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
  if(local!==asOf)throw Error("The business date changed while confirming this quote. Review the saved quote and try again.");
 }
-function deriveDocument(active,target,date,review){return tx(["documents"],"readwrite",(t,q,done)=>{
+function guardQuoteUsage(store,q,source,proceed){
+ q(store.getAll(),rows=>{
+  const quotes=rows.filter(r=>r.rootId===source.rootId&&r.kind==="quote");
+  const quoteIds=new Set(quotes.map(r=>r.id));
+  if(quotes.some(r=>r.quoteCancellations)||rows.some(r=>r.quoteParts?.some(part=>quoteIds.has(part.sourceId))))throw Error("This quote has split invoices. Use Split or combine quotes to bill the remaining amount.");
+  proceed();
+ });
+}
+export function saveQuoteAllocation(parts,operationId,day,reviews=new Map()){
+ return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+  const s=t.objectStore("documents");
+  q(s.getAll(),rows=>{
+   const draft=reserveQuoteParts(rows,parts,operationId,day,reviews);
+   if(rows.includes(draft))return done(draft);
+   const ids=new Set(parts.map(p=>p.sourceId)),roots=new Set();
+   for(const r of rows)if(ids.has(r.id)){requireCurrentAcceptedQuoteDay(r,day);roots.add(r.rootId);}
+   q(t.objectStore("invoices").getAll(),invoices=>{
+    if(invoices.some(i=>roots.has(i.sourceRoot)))throw Error("A source already has a linked invoice.");
+    q(s.add(draft),()=>done(draft));
+   });
+  });
+ });
+}
+export function saveQuoteCancellation(parts,operationId,day,reason){
+ return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+  const s=t.objectStore("documents");
+  q(s.getAll(),rows=>{
+   const updates=cancelQuoteAmounts(rows,parts,operationId,day,reason);
+   for(const r of updates)requireCurrentAcceptedQuoteDay(r,day);
+   q(t.objectStore("invoices").getAll(),invoices=>{
+    if(invoices.some(i=>updates.some(r=>r.rootId===i.sourceRoot)))throw Error("A source already has a linked invoice.");
+    for(const r of updates)q(s.put(r),()=>{});
+    done(updates);
+   });
+  });
+ });
+}
+function deriveDocument(active,target,date,review){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
   if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date,review);q(s.add(r),()=>done(r))};
-  if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");add()});else add();
+  if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");q(t.objectStore("invoices").index("sourceRoot").get(old.rootId),issued=>{if(issued)throw Error("An issued invoice already exists.");guardQuoteUsage(s,q,old,add)})});else add();
  });
 })}
 function deleteDocument(active){return tx(["documents"],"readwrite",(t,q,done)=>{
@@ -84,7 +121,7 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
    if(records.some(d=>d.id!==old.id&&d.priorProgressId===old.priorProgressId&&d.status==="issued"))throw Error("A successor has already been issued for this progress invoice.");
    commit();
   })};
-  if(old.advancePayment){const e=depositEvent(old,asOf);q(invoices.getAll(),rows=>{if(rows.some(x=>x.events.some(p=>p.id===e.id||p.advanceDocumentId!==undefined&&depositKey({...p,business:x.business,currency:x.currency})===depositKey(old.advancePayment))))throw Error("Deposit already linked to an issued invoice.");r=addTrackedEvent(r,e,asOf,{allowAdvance:true});write()})}else write();
+  if(old.advancePayment){const e=depositEvent(old,asOf);q(invoices.getAll(),rows=>{if(rows.some(x=>x.events.some(p=>p.id===e.id||p.kind==="payment"&&p.reference&&depositKey({...p,business:x.business,currency:x.currency})===depositKey(old.advancePayment))))throw Error("Deposit already linked to an issued invoice.");r=addTrackedEvent(r,e,asOf,{allowAdvance:true});write()})}else write();
  });
 })}
 export {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument};
@@ -99,10 +136,10 @@ function saveWorkspaceTheme(theme){
 }
 function snapshotStores(t,q,done){
  const w=t.objectStore("workspace");
- q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>done({documents,invoices,operations,library,draft,theme})))))));
+ q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>q(w.get("bol-library:v1"),bolLibrary=>done({documents,invoices,operations,library,draft,theme,bolLibrary}))))))));
 }
-function backupWorkspace({library,draft,theme}){
- return {library,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})};
+function backupWorkspace({library,draft,theme,bolLibrary}){
+ return {library,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{}),...(bolLibrary!==undefined?{bolLibrary}:{})};
 }
 function exportDocumentBackup(asOf){return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,state=>done(makeDocumentBackup(state.documents,state.invoices,asOf,state.operations,backupWorkspace(state)))));}
 function snapshotForImport(t,q,done){
@@ -134,7 +171,7 @@ function previewDocumentImport(raw,asOf){
   const rows=mergeDocumentBackup(state.documents,state.invoices,incoming,state.operations,asOf,backupWorkspace(state));
   // The preview handle identifies both the parsed file and the reviewed state. Only
   // its counts are exposed to the confirmation UI; the full snapshot stays private.
-  const review=Object.freeze({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,...(rows.settings?{theme:rows.settings.theme}:{}),...(earlierIssuedQuoteLinks?{earlierIssuedQuoteLinks}:{})});
+  const review=Object.freeze({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,bolLibrary:incoming.bolLibrary?.length??0,...(rows.settings?{theme:rows.settings.theme}:{}),...(earlierIssuedQuoteLinks?{earlierIssuedQuoteLinks}:{})});
   importPreviews.set(review,{incoming,asOf,state,previous});
   done(review);
   });
@@ -158,6 +195,7 @@ function importDocumentBackup(review,asOf){
   for(const r of rows.library)q(t.objectStore("entries").add(r),()=>{});
   if(rows.quickDraft!==null)q(w.add(rows.quickDraft,"current"),()=>{});
   if(rows.settings&&workspace.settings===undefined)q(w.add(rows.settings.theme,themeKey),()=>{});
+  if(rows.bolLibrary!==undefined)q(w.put(rows.bolLibrary,"bol-library:v1"),()=>{});
   done(review);
   });
  });
@@ -224,8 +262,9 @@ function changeWork(active,action,input,asOf,review){
       q(s.add(n.invoice),()=>q(s.put(result),()=>done({quote:result,invoice:n.invoice})));
      }else{
       if(action==="start")requireCurrentAcceptedQuoteDay(old,asOf);
-      const w=action==="start"?startWorkOrder(old,input,crypto.randomUUID(),asOf,review):updateWork(old,expected,action,input,crypto.randomUUID(),asOf);
-      const result={...old,workOrder:w};q(s.put(result),()=>done({quote:result}));
+      const update=()=>{const w=action==="start"?startWorkOrder(old,input,crypto.randomUUID(),asOf,review):updateWork(old,expected,action,input,crypto.randomUUID(),asOf);
+      const result={...old,workOrder:w};q(s.put(result),()=>done({quote:result}))};
+      if(action==="start")guardQuoteUsage(s,q,old,update);else update();
      }
     });
    });

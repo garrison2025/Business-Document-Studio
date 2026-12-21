@@ -1,6 +1,7 @@
 // Shared Stationer mark and navigation. Inner tools retain their entire
 // working page, names, local inputs, outputs and old routes.
-export function stationerMasthead(home=false,links=""){
+export function stationerMasthead(home=false,links="",es=false){
+ if(es)return '<header class="stationery-header stationery-shell"><a class="stationery-brand" href="/" aria-label="Inicio de Business Document Studio"><span>BDS.</span><strong>Business<br>Document Studio</strong></a><nav aria-label="Navegación principal"><a href="/es/generador-de-recibos/">Recibos</a><a href="/es/plantillas-de-facturas/">Plantillas</a><a class="stationery-button" href="/es/generador-de-facturas/">Facturas</a></nav>'+(links?'<details class="stationer-tools-menu"><summary>Más</summary><nav aria-label="Más herramientas">'+links+'</nav></details>':'')+'</header>';
  return '<header class="stationery-header'+(home?'':' stationery-shell')+'">'+
  '<a class="stationery-brand" href="/" aria-label="Business Document Studio home"><span>BDS.</span><strong>Business<br>Document Studio</strong></a>'+
  '<nav aria-label="Main navigation"><a href="'+(home?'':'/')+'#tool-directory">Document makers</a><a href="/invoice-templates/">Templates</a><a href="/workspace/#savedDocument">My documents</a><a class="stationery-button" href="/workspace/">Create document</a></nav>'+
@@ -8,14 +9,15 @@ export function stationerMasthead(home=false,links=""){
  '</header>';
 }
 export function stationerInnerPage(html,mode){
+ const es=html.includes('lang="es-US"');
  const after=html.replace(/<html(?=[\s>])/,'<html data-stationer="'+mode+'"');
  if(mode==="tool"&&after.includes('class="container brandbar"')){
   const old=after.match(/<header><div class="container brandbar">[\s\S]*?<\/header>/)?.[0];
   const links=old?.match(/<nav[^>]*class="main-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
   if(!links)throw Error("Missing authoritative public navigation markup");
-  return after.replace(old,stationerMasthead(false,links));
+  return after.replace(old,stationerMasthead(false,links,es));
  }
  const skip=/<a class="skip-link" href="#main-content">Skip to main content<\/a>/;
  const inner=after.replace(skip,"");
- return inner.replace(/<body[^>]*>/,body=>body+(inner.includes('id="main-content"')?'<a class="skip-link" href="#main-content">Skip to main content</a>':'')+stationerMasthead());
+ return inner.replace(/<body[^>]*>/,body=>body+(inner.includes('id="main-content"')?'<a class="skip-link" href="#main-content">Skip to main content</a>':'')+stationerMasthead(false,"",es)).replace("Skip to main content",es?"Saltar al contenido":"Skip to main content");
 }

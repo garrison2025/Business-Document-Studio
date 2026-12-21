@@ -1,0 +1,8 @@
+.recibo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;max-width:1240px;margin:auto;padding:clamp(14px,3vw,36px);align-items:start;overflow-wrap:anywhere}
+.recibo>*{min-width:0}.recibo h1{line-height:1.14}.recibo label{display:block;margin:14px 0}.recibo fieldset{min-width:0;border:0;padding:0;margin:12px 0}
+.recibo input:not([type=checkbox]),.recibo select{width:100%;min-width:0;max-width:100%;font:inherit;min-height:44px}
+.recibo .confirm input{width:auto;min-width:18px}.recibo button{max-width:100%;white-space:normal;margin-bottom:8px}
+#receipt{background:white;padding:16px;color:#222}#receipt dt{margin-top:12px;font-size:.9rem}#receipt dd{font-weight:600;margin:0;border-bottom:1px solid #ddd;padding:4px 0}
+@media(max-width:760px){.recibo{grid-template-columns:minmax(0,1fr)}}
+@page reciboCarta{size:letter;margin:15mm}@page reciboA4{size:A4;margin:15mm}
+@media print{html:has(#receipt){page:reciboCarta}html:has(#receipt[data-size=a4]){page:reciboA4}body:has(#receipt) header,.controls,.skip-link,footer{display:none!important}.recibo,.recibo .panel,#receipt{display:block!important;border:0!important;padding:0!important;margin:0!important;box-shadow:none!important;overflow:visible!important}#receipt div{break-inside:avoid}#receipt:empty{display:none!important}}
