@@ -1,8 +1,17 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-const name='bds-private-tracker',route='/workspace/estimate/cleaning/';
+const name='bds-private-tracker',route='/workspace/estimate/cleaning/',quickQuote='/workspace/quote-generator/';
 const status=(p,s)=>p.waitForFunction(s=>document.querySelector('#stableRowsStatus')?.textContent.includes(s),s);
 const dbVersion=p=>p.evaluate(async name=>(await indexedDB.databases()).find(e=>e.name===name)?.version,name);
+const v4Counts=p=>p.evaluate(name=>new Promise((ok,fail)=>{
+ const r=indexedDB.open(name,4);
+ r.onupgradeneeded=()=>r.transaction.abort();r.onerror=()=>fail(r.error);
+ r.onsuccess=()=>{
+  const db=r.result,names=[...db.objectStoreNames],t=db.transaction(names,'readonly'),counts={};
+  for(const key of names){const q=t.objectStore(key).count();q.onsuccess=()=>counts[key]=q.result;}
+  t.oncomplete=()=>{db.close();ok(counts);};t.onabort=()=>{db.close();fail(t.error);};
+ };
+}),name);
 const fixture=(raw,name='fictional-v6-review.json')=>({name,mimeType:'application/json',buffer:Buffer.from(raw)});
 const file=async(p,selector)=>{const [d]=await Promise.all([p.waitForEvent('download'),p.locator(selector).click()]);return readFile(await d.path(),'utf8');};
 
@@ -11,7 +20,26 @@ export async function checkStableRowsRealBrowser(browser,base){
  const ctx=await browser.newContext({acceptDownloads:true,viewport:{width:390,height:844}});
  try{
   const p=await ctx.newPage();await p.goto(u.origin+'/');assert.equal(await dbVersion(p),undefined,'test profile must start empty');
-  await p.goto(u.origin+route);
+  await p.goto(u.origin+quickQuote);
+  const quick=(id)=>p.locator('#'+id);
+  const quickMessage=(s)=>p.waitForFunction(s=>document.querySelector('#stableQuoteReviewStatus')?.textContent.includes(s),s);
+  await p.waitForFunction(async name=>(await indexedDB.databases()).some(e=>e.name===name&&e.version===4),name);
+  assert.equal(await quick('stableQuoteSetupLink').isVisible(),false,'do not probe or promote on load');
+  const beforeQuick=await v4Counts(p);assert.equal(beforeQuick.documents,0);
+  await quick('number').fill('SYNTH-V4-CANCEL-SETUP');
+  await quick('stableQuoteReview').click();await quickMessage('Nothing was upgraded or saved.');
+  assert.equal(await quick('stableQuoteSetupLink').isVisible(),true);
+  assert.equal(await quick('stableQuoteConfirm').isVisible(),false);
+  assert.equal(await quick('stableQuoteSetupLink').getAttribute('href'),u.origin+route+'#indLibrary');
+  assert.equal(await p.locator('meta[name="robots"]').getAttribute('content'),'noindex,nofollow');
+  assert.equal(await p.evaluate(()=>document.activeElement?.id),'stableQuoteSetupLink');
+  p.once('dialog',d=>d.dismiss());await quick('stableQuoteSetupLink').press('Enter');
+  assert.equal(p.url(),u.origin+quickQuote);assert.equal(await quick('number').inputValue(),'SYNTH-V4-CANCEL-SETUP');
+  assert.equal(await dbVersion(p),4);assert.equal(await quick('status').innerText(),'No draft saved.');
+  assert.deepEqual(await v4Counts(p),beforeQuick,'guidance and canceled navigation do not write records');
+  p.once('dialog',d=>d.accept());await quick('stableQuoteSetupLink').click();
+  await p.waitForURL(u.origin+route+'#indLibrary');
+  assert.equal(await dbVersion(p),4,'visiting setup by itself is not authorization');
   await p.evaluate(async name=>{
    const m=await import('/workspace/document-store.mjs');
    await m.saveIndustry({path:'/estimate/cleaning/',number:'SYNTH-V6-001',business:'Fictional test service',customer:'Fictional customer',date:'2025-12-19',target:'2025-12-30',currency:'USD',fields:{site:'Fictional room',cycle:'One-time',rooms:'3',area:'',scope:'Synthetic only'},scope:'Synthetic scope only',notes:'Before activation',mode:'items',discount:'0',inclusive:false,progressTax:'0',lines:[{category:'rooms',description:'Rooms',quantity:'3',price:'30',source:'profile',taxRate:'0'}]});
@@ -23,7 +51,10 @@ export async function checkStableRowsRealBrowser(browser,base){
     r.onblocked=()=>reject(Error('Fictional fixture blocked'));r.onerror=()=>reject(r.error);r.onsuccess=()=>{r.result.close();resolve();};
    });
   },name);
-  await p.reload();await p.locator('#indLibrary > summary').click();
+  await p.goto(u.origin+quickQuote);
+  await quick('stableQuoteReview').click();await quickMessage('Nothing was upgraded or saved.');
+  assert.equal(await quick('stableQuoteSetupLink').isVisible(),true,'verified V5 can discover its existing setup');assert.equal(await dbVersion(p),5);
+  await p.goto(u.origin+route);await p.locator('#indLibrary > summary').click();
   await p.locator('#stableRowsPrepare').waitFor({state:'visible'});
   const raw=async()=>{
    await p.locator('#stableRowsPrepare').click();await status(p,'Download the complete');
@@ -58,5 +89,14 @@ export async function checkStableRowsRealBrowser(browser,base){
   const {stores}=recovery;
   assert.deepEqual(stores.workspace.filter(([k])=>k==='stableRowGeneration'),[['stableRowGeneration',{scope:'bds-stable-row-allocation',generation:6}]]);
   assert.deepEqual({...stores,workspace:stores.workspace.filter(([k])=>k!=='stableRowGeneration')},JSON.parse(before).stores);
+  await p.goto(u.origin+quickQuote);
+  assert.equal(await quick('stableQuoteSetupLink').isVisible(),false,'verified V6 does not show a setup detour');
+  await quick('business').fill('Fictional quote supplier');await quick('customer').fill('Fictional quote customer');
+  await quick('number').fill('SYNTH-V6-QUICK-GUIDANCE');await p.locator('#items [data-key="description"]').fill('Fictional quoted service');
+  await p.locator('#items [data-key="price"]').fill('12.34');
+  await quick('stableQuoteReview').click();await quickMessage('Line amounts match.');
+  assert.match(await quick('stableQuoteReviewStatus').innerText(),/USD 12\.34 → USD 12\.34/);
+  assert.equal(await quick('stableQuoteConfirm').isVisible(),true);assert.equal(await quick('stableQuoteSetupLink').isVisible(),false);
+  await quick('stableQuoteCancel').click();assert.equal(await dbVersion(p),6);
  }finally{await ctx.close();}
 }
