@@ -71,17 +71,31 @@ export async function checkQuoteBilling(browser,base){
    await s.issueDocument(combined,combined.document,day);
    const reserve=(value,id)=>s.saveQuoteAllocation([{sourceId:q.id,revision:q.revision,line:0,value}],id,day);
    const first=await reserve("400","first"),saved=await s.saveDocument({...first.document,number:"C1"},first);
-   await s.issueDocument(saved,saved.document,day);
+   const issued=await s.issueDocument(saved,saved.document,day);
    const second=await reserve("350","second");
    const left=async()=>String(quoteBudget(await s.listDocuments()).get(q.id).rows[0].left);
    const before=await left();
    const checks=await Promise.allSettled([reserve("251","third"),s.deriveDocument(q,"invoice",day)]);
    const raw=await s.exportDocumentBackup(day);
    await s.deleteDocument(second);
-   return {before,after:await left(),checks:checks.map(x=>x.status),raw};
+   return {before,after:await left(),checks:checks.map(x=>x.status),raw,issuedId:issued.trackerId};
   },day);
   assert.deepEqual([result.before,result.after],["25000","60000"]);
   assert.deepEqual(result.checks,["rejected","rejected"]);
+  await p.reload();await p.locator("#documentPanel > summary").click();
+  await p.locator("#quoteBilling > summary").click();
+  await input("C").fill("200");
+  await p.getByText("Cancellation reason (only for canceled work)").locator("input").fill("Client canceled optional scope");
+  await p.getByRole("button",{name:"Cancel selected unbilled amounts"}).click();
+  await p.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Canceled amounts saved"));
+  const proof=await p.evaluate(async({day,id})=>{
+   const s=await import("/document-store.mjs"),t=await import("/tracker-store.mjs"),{quoteBudget}=await import("/core/documents.mjs");
+   const left=async()=>{const rows=await s.listDocuments();return String(quoteBudget(rows).get(rows.find(r=>r.document.number==="C").id).rows[0].left)};
+   const afterCancel=await left(),bill=(await t.allInvoices()).find(r=>r.id===id);
+   await t.voidInvoice(bill.id,bill.revision,{date:day,by:"Manager",reason:"Correct invoice before payment"},day);
+   return {afterCancel,afterVoid:await left(),afterVoidRaw:await s.exportDocumentBackup(day)};
+  },{day,id:result.issuedId});
+  assert.deepEqual([proof.afterCancel,proof.afterVoid],["40000","80000"]);
   const dest=await browser.newContext();
   try{
    const other=await dest.newPage();await other.goto(base+"/");
@@ -92,6 +106,12 @@ export async function checkQuoteBilling(browser,base){
     return [all.find(r=>r.document.number==="AB1").quoteParts.length,String(quoteBudget(all).get(all.find(r=>r.document.number==="C").id).rows[0].left)];
    },{raw:result.raw,day});
    assert.deepEqual(restored,[2,"25000"]);
+   const proof=await other.evaluate(async({raw,day})=>{
+    const {parseDocumentBackup}=await import("/core/document-backup.mjs"),{quoteBudget}=await import("/core/documents.mjs");
+    const {documents}=parseDocumentBackup(raw,day),row=quoteBudget(documents).get(documents.find(r=>r.document.number==="C").id).rows[0];
+    return [String(row.left),String(row.canceled),String(row.issued)];
+   },{raw:proof.afterVoidRaw,day});
+   assert.deepEqual(proof,["80000","20000","0"]);
   }finally{await dest.close()}
  }finally{await ctx.close()}
 }

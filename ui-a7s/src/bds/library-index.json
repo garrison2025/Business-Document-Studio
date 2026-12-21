@@ -986,7 +986,7 @@
           "Example customer"
         ]
       ],
-      "total": "USD 365.00"
+      "total": "USD 250.00"
     }
   },
   {
@@ -1807,15 +1807,15 @@
       "rows": [
         [
           "Number",
-          "DEMO-LAWN-11"
+          "EXAMPLE-LAWN-CARE-INVOICE"
         ],
         [
           "From",
-          "Example Yard Crew"
+          "Example Lawn care business"
         ],
         [
           "To",
-          "Fictional Courtyard Association"
+          "Example customer"
         ]
       ],
       "total": "USD 215.00"
@@ -1953,15 +1953,15 @@
       "rows": [
         [
           "Number",
-          "DEMO-PAINT-07"
+          "EXAMPLE-PAINTING-ESTIMATE"
         ],
         [
           "From",
-          "Example Interior Finishes"
+          "Example Painting business"
         ],
         [
           "To",
-          "Fictional Reading Room"
+          "Example customer"
         ]
       ],
       "total": "USD 1200.00"
@@ -2482,15 +2482,15 @@
       "rows": [
         [
           "Number",
-          "DEMO-ROOF-18"
+          "EXAMPLE-ROOFING-INVOICE"
         ],
         [
           "From",
-          "Example Roof Works"
+          "Example Roofing business"
         ],
         [
           "To",
-          "Fictional Garden Club"
+          "Example customer"
         ]
       ],
       "total": "USD 4680.00"

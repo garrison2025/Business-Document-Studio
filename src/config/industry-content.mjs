@@ -18,67 +18,126 @@ const samples={
 
 const routeSamples={
  ...v14IndustrySamples,
- "/invoice/lawn-care/":{
-  exampleNumber:"DEMO-LAWN-11",exampleSeller:"Example Yard Crew",exampleBuyer:"Fictional Courtyard Association",
-  fields:{site:"Shared courtyard (fictional)",area:"2500",cycle:"November 2026 · completed Nov 2, 9, 18 and 23",visits:"4"},
-  scope:"The November 16 visit was moved to November 18. One leaf pickup was approved for November 23. Edging is included in each maintenance visit.",
-  lines:[line("mow","Courtyard maintenance, including edging","1","45","profile"),line("extra","November 23 leaf pickup","1","35")],
-  title:"Lawn care invoice for recurring visits and extras",
-  pageDescription:"Turn a crew log into a lawn care invoice. Show the completed dates, explain a rain delay and bill one approved leaf pickup separately.",
-  guide:"The November calendar shows five dates, but the crew made four visits. Rain moved the November 16 appointment to November 18. The customer needs to see which date replaced it.",
-  steps:[
-   "Nov 2 and 9 · Both crew tickets show routine mowing and edging. Count two visits. Edging is included in this customer’s $45 rate.",
-   "Nov 16 → 18 · Keep the postponement in the notes and put only Nov 18 on the list of completed visits. The running count is three.",
-   "Nov 23 · Count the fourth visit and add one $35 leaf pickup. Four visits cost $180. With the pickup, the invoice comes to $215."
-  ],
-  faq:[
-   ["Why does the invoice show 2,500 sq ft without a charge for it?","The area identifies which lawn the crew serviced. The agreement in this example sets a price per visit. Adding a second mowing charge by area would bill the same work twice."],
-   ["A customer disputes the $35 pickup. What should I send?","Pair the dated approval with the crew note for November 23. If the pickup was included in the original service, remove the extra charge before sending the invoice."],
-   ["What changes for a flat monthly agreement?","Use the agreed monthly charge once and list the service dates in the notes. A visit count can explain the work without multiplying the monthly price."]
-  ]
- },
-
- "/estimate/painting/":{
-  exampleNumber:"DEMO-PAINT-07",exampleSeller:"Example Interior Finishes",exampleBuyer:"Fictional Reading Room",
-  fields:{site:"Reading room, east wing (fictional)",area:"400",coats:"2",surface:"Four walls, 8 ft high. Fill small nail holes only.",paint:"Two coats of washable eggshell. Customer to approve color."},
-  scope:"Room measures 16 ft by 12 ft. Deduct 48 sq ft for openings. Walls only. Ceiling, trim, water damage and repairs behind shelving excluded.",
-  lines:[line("painting","Two-coat wall finish","1","2.25","profile"),line("prep","Nail-hole filling and light sanding","1","0.50","profile"),line("materials","Paint and sundries allowance","1","100")],
-  title:"Painting estimate template for interior walls",
-  pageDescription:"Price a room from measured wall area. Deduct openings, define what two coats include and separate preparation from the paint allowance.",
-  guide:"A 16 × 12 ft room has 192 sq ft of floor space. That figure will understate this wall job. Measure the perimeter and the height, then deduct the openings excluded from your quote.",
-  steps:[
-   "Sketch the four walls. Two 16 ft walls and two 12 ft walls give a perimeter of 56 ft. At 8 ft high, that makes 448 sq ft before deductions.",
-   "Subtract the 21 sq ft doorway and two windows totaling 27 sq ft. Enter 400 in Paintable area. Keep the 192 sq ft ceiling out unless the customer asks for it.",
-   "The $2.25 rate here covers both coats. The finish comes to $900. Add $200 for the specified preparation and $100 for supplies to reach $1,200."
-  ],
-  faq:[
-   ["The customer wants the ceiling added. Can I change 400 to 592?","That would also change every preparation line linked to the wall area. If the ceiling has its own finish or prep rate, add a manual painting line for 192 sq ft and name the ceiling in the description."],
-   ["How can I compare a bid that already includes paint?","Mark the $100 supplies allowance on this estimate. Ask which product and how many coats the other bid includes. Compare the two totals only after matching those choices and the surfaces covered."],
-   ["What if the shelving hides damaged plaster?","Leave that repair out of the initial estimate. Record which wall could not be inspected and arrange a separate price once the shelving is moved."]
-  ]
- },
-
+ // GAF sample estimates distinguish measured area, material allowance, and excluded deck work.
  "/invoice/roofing/":{
-  exampleNumber:"DEMO-ROOF-18",exampleSeller:"Example Roof Works",exampleBuyer:"Fictional Garden Club",
-  fields:{site:"Clubhouse annex (fictional)",area:"1000",waste:"10",material:"Architectural asphalt shingles",scope:"One existing layer removed. Hauling and disposal included in one load."},
-  scope:"Annex reroof completed November 30. Work order A-18 includes a 10% material allowance. The crew left the main clubhouse roof untouched.",
-  lines:[line("material","Annex shingles including agreed cut allowance","1","2.50","roof-area"),line("tearoff","Remove one layer from the annex","1000","0.40"),line("labor","Install new shingles on the measured area","1000","1.35"),line("disposal","Haul and disposal, ticket D-18","1","180")],
-  guide:"The customer sees 1,100 sq ft of shingles on a 1,000 sq ft roof. Show the agreed allowance on the material line and the area actually worked on each crew line.",
-  title:"Roofing invoice template for completed work",
-  pageDescription:"Build a roofing invoice from the completed job. Separate shingle quantities from tear-off, installation and disposal, then check the total against the work order.",
-  steps:[
-   "Start with the signed work order and completion notes. In this example, only the annex was reroofed. The main building stays off the bill.",
-   "Match the material line to the agreed pricing basis. Here, 1,000 sq ft plus 10% gives 1,100 sq ft at $2.50, or $2,750. Use manual quantity when billing from a different agreed measure.",
-   "Check the crew sheet twice. Removing one layer costs $400 and installing shingles costs $1,350. Each uses the same 1,000 sq ft because the crew did two different jobs on one roof.",
-   "Match disposal ticket D-18 to one $180 charge. The four lines total $4,680 before payments. Check any deposit already recorded before requesting the balance."
-  ],
-  faq:[
-   ["Why is my invoice $175 higher than the agreed total?","If both crew lines use 1,100 instead of 1,000 sq ft, the extra 100 sq ft adds $40 for removal and $135 for installation. Correct those quantities and leave the agreed material line alone."],
-   ["The supplier took back unused bundles. What should I change?","Check the work order and return slip. If the customer pays for actual materials used, reconcile the returned quantity and its unit with the supplier credit. Do not apply a second waste allowance to a quantity that already includes it."],
-   ["Where do I put a second haul?","Check whether the first disposal charge already covered all hauling. For a separately approved trip, enter another disposal line with its own ticket and price. Keep the first ticket visible so the customer can distinguish the trips."]
-  ]
+  fields:{site:"Fictional bookshop annex",area:"1000",waste:"10",material:"Installed architectural shingles",scope:"Completed replacement and agreed haul-away"},
+  scope:"Replaced 1,000 sq ft of roof over the bookshop annex. The agreement billed material with a 10% allowance and installation on measured area. The agreed haul-away was completed; no deck repair was performed.",
+  lines:[line("material","Agreed shingle supply with cutting allowance","1","2.50","roof-area"),line("labor","Completed roof installation","1000","1.75"),line("disposal","Completed haul-away","1","180")],
+  guide:"Reconcile the invoice against the agreed material quantity, the area actually installed and the completed haul-away.",
+  rule:"Bill 1,100 sq ft of supply but only 1,000 sq ft of installation.",
+  check:"Do not add unperformed deck repair. This draft records no payment.",
+  question:"Which quantity goes on the installed labor line?",
+  answer:"Use the 1,000 sq ft installed under this agreement. The separate material line uses 1,100 sq ft after the cutting allowance.",
+  invoice:"Reconcile all billed lines with the completed work and approved scope."
+ },
+ "/estimate/roofing/":{
+  fields:{site:"Fictional detached reading room",area:"900",waste:"10",material:"Proposed composition shingles",scope:"Budget estimate pending tear-off inspection"},
+  scope:"Budget for 900 measured sq ft of replacement and one debris load. The estimate excludes uncovered deck deterioration; inspect after removal and price any repair separately for approval.",
+  lines:[line("material","Budgeted shingles including cutting allowance","1","3","roof-area"),line("labor","Budgeted installation","900","1.70"),line("disposal","Estimated one-load disposal","1","180")],
+  guide:"State what could change after inspection. Separate the material takeoff from estimated installation and disposal.",
+  rule:"Apply the 10% allowance to 900 sq ft of material only: 990 sq ft. The labor estimate covers 900 sq ft.",
+  check:"Hidden deterioration is excluded and no amount is due.",
+  question:"Is concealed damage part of this budget?",
+  answer:"No. Note the exclusion before sharing the estimate. If damaged decking is found after removal, document it and obtain approval for separately priced repair.",
+  estimate:"Disclose what was measured, what is assumed, and what would require a revised estimate."
+ },
+ "/quote/roofing/":{
+  fields:{site:"Fictional workshop roof",area:"1200",waste:"5",material:"Quoted shingle assembly",scope:"Fixed proposed scope; gutter work excluded"},
+  scope:"Offer one specified roof assembly for 1,200 measured sq ft, including installation and a contained haul-away. Gutter work is excluded; the customer has not accepted this quote.",
+  lines:[line("material","Specified shingle assembly","1","2","roof-area"),line("labor","Proposed installation as specified","1200","1.65"),line("disposal","Specified contained haul-away","1","180")],
+  guide:"Describe the proposed assembly and the exclusions before the customer compares or accepts the quote.",
+  rule:"Quote 1,260 sq ft of supply after 5% allowance and 1,200 sq ft of installation; include one haul-away charge.",
+  check:"Do not count excluded gutters as included work. No approval or payment is recorded.",
+  question:"Does the quoted price cover gutter work?",
+  answer:"No. This quote includes the specified roof assembly, installation and contained haul-away. Price gutter work separately if requested.",
+  quote:"State the included assembly and excluded services before requesting acceptance."
+ },
+ // Scope references: Sherwin-Williams Bid Guide and Paint Calculator distinguish paintable area, coats and preparation.
+ "/invoice/painting/":{
+  fields:{site:"Fictional rehearsal studio",area:"320",coats:"2",surface:"Completed wall repaint; approved patch repair",paint:"Customer-approved interior eggshell"},
+  scope:"Repainted 320 sq ft of rehearsal-room walls with two coats. The agreed wall rate includes both coats. The customer separately approved patching damaged anchor holes; ceiling and trim were not painted.",
+  lines:[line("painting","Completed wall repaint, two coats included","1","3.50","profile"),line("labor","Approved repair of anchor holes","1","80")],
+  guide:"Use the completed wall area and the approved repair record. Show the patching separately so the customer can reconcile the extra charge with the agreed wall rate.",
+  rule:"Bill 320 sq ft at $3.50 once because that rate includes both coats. The separately approved one-hour repair adds $80.",
+  check:"Do not bill the ceiling or trim. This sample records no payment.",
+  question:"The wall rate covers two coats. Do I double the billable area?",
+  answer:"No. Apply the agreed rate once to the 320 sq ft of completed wall area. Record two coats under the finish specification and list the approved repair separately.",
+  invoice:"Reconcile the completed wall area and the approved repair against the job record."
+ },
+ "/estimate/painting/":{
+  fields:{site:"Fictional gallery lobby",area:"480",coats:"2",surface:"Proposed wall prep; ceiling, trim and door frames excluded",paint:"Proposed washable matte wall finish"},
+  scope:"Propose repainting gallery lobby walls: 540 sq ft gross wall area minus 60 sq ft of unpainted openings. Two finish coats and light preparation are included; significant substrate repairs are excluded pending inspection.",
+  lines:[line("painting","Proposed two-coat wall finish","1","2.10","profile"),line("prep","Light preparation of paintable walls","1","0.40","profile")],
+  guide:"Show how the wall measurement was taken so another bidder can compare like with like. Specify what light preparation includes before the customer chooses a bid.",
+  rule:"Use 480 sq ft for both lines: $1,008 for the finish and $192 for light preparation. The paintable area is a takeoff, not a gallon estimate.",
+  check:"If inspection reveals significant repairs, revise this proposal before approval. No work is approved and no payment is due.",
+  question:"Why do both proposed lines use 480 sq ft?",
+  answer:"This estimate excludes 60 sq ft of unpainted openings from the gross 540 sq ft. The remaining 480 sq ft is the area both prepared and painted. Paint purchases are a separate coverage calculation using the actual product and surface condition.",
+  estimate:"Document the opening deduction, finish specification and excluded repairs before sharing."
  },
 
+ // Scope reference: Moroni City's public grounds-maintenance RFP differentiates service-period pricing from the work covered.
+ "/invoice/lawn-care/":{
+  fields:{site:"Fictional library courtyard lawn",area:"2500",cycle:"November service period; four completed visits",visits:"4"},
+  scope:"Bill four completed November mowing visits. An additional visit was moved into December and is not on this bill. One separately approved branch collection was completed in November.",
+  lines:[line("mow","Completed courtyard mowing visits","1","45","profile"),line("extra","Approved branch collection","1","35")],
+  guide:"Start with the completed visit log for the period. Bill the four November visits and the separately agreed collection; leave the postponed visit off this invoice.",
+  rule:"Use completed visits for a per-visit agreement. This invoice shows four visits at $45 and one approved collection at $35.",
+  check:"Do not include a visit that moved outside the billed period. No payment has been recorded.",
+  question:"Five mowings were planned but only four took place in November. What do I bill?",
+  answer:"This example is priced per completed visit, so bill four in November. A visit moved to another period is not billed here. If your agreement uses a flat period fee instead, check those terms before adjusting the invoice.",
+  invoice:"Match the bill to the completed visit log. Keep the postponed visit out of this period and show the approved collection on its own line."
+ },
+ "/estimate/lawn-care/":{
+  fields:{site:"Fictional reading-room garden entrance",area:"1800",cycle:"Proposed spring startup service period, April 1–30",visits:"3"},
+  scope:"Propose a fixed April package covering up to three mowing and edging visits on the front lawn, plus one opening cleanup of the entrance path. The rear lot and future months are not included. No work has been approved.",
+  lines:[line("extra","Fixed April front-lawn package (up to three visits)","1","185"),line("extra","One-time entrance-path cleanup","1","30")],
+  exampleValidUntil:"2027-01-15",
+  guide:"Help the customer compare the fixed period price with a per-visit offer: list the dates, the part of the property covered and how many visits are included before agreeing to extra work.",
+  rule:"Use one manually priced line for the $185 period package and another for the $30 startup cleanup. The planned visit count describes the scope; do not multiply the package fee by that count.",
+  check:"Keep the rear lot and later months out of this estimate. Valid until is the deadline to review the offered price, not a payment due date.",
+  question:"Should I multiply a fixed April package by the three planned visits?",
+  answer:"No. This example prices the whole April package once. Use the visit count as the quantity only for a per-visit row. If the customer wants the rear lot or more visits, revise the scope and price before agreement.",
+  estimate:"Specify what the fixed period covers, which cleanup is separate, and what would need a revised estimate."
+ },
+ // Scope reference: Adobe's graphic design invoice guide separates the delivery date from invoice terms; all rates here are fictional.
+ "/invoice/graphic-design/":{
+  fields:{project:"Fictional community center wayfinding signs",deliverables:"Two approved sign layouts delivered as print PDFs on November 30.",concepts:"2",revisions:"1",rights:"Agreed use: signs at this center only. Editable files and printing were not part of the job."},
+  scope:"Bill the two delivered layouts and the separate, approved round to update the directory after the center supplied new room names. The first review was included in the layout price.",
+  lines:[line("concept","Delivered directory sign layouts","1","150","profile"),line("revision","Approved directory update after the first review","1","60","profile")],
+  guide:"Match the invoice to the delivered print files and the approved directory update. Use the delivery date in the description and the invoice date and due date for billing.",
+  rule:"List the $60 revision only because it was separately approved and completed outside the included first review.",
+  check:"The revised print PDFs were delivered; physical printing and editable source files are not on this bill. No payment has been recorded.",
+  question:"Should I bill the first round of feedback as an extra revision?",
+  answer:"Not for this job. The first review was part of the layout price. Only the later directory update was separately approved, completed and listed on the invoice.",
+  invoice:"Record the final sign layouts and delivery date, then reconcile the extra directory update against the customer's approval."
+ },
+ // Scope reference: Adobe Illustrator's design brief guide recommends setting scope, deliverables and review rounds before work starts.
+ "/quote/graphic-design/":{
+  fields:{project:"Fictional museum evening exhibition poster",deliverables:"Two directions to review, then one selected design as a print PDF and a web PNG.",concepts:"2",revisions:"0",rights:"Proposed use: promotion of this exhibition. Editable artwork, printing and adapting the unselected design are excluded."},
+  scope:"Offer two poster concepts at $115 each. The $130 final-file package covers one selected concept and one consolidated review round. No design has been chosen, and the quote has not been accepted.",
+  lines:[line("concept","Proposed exhibition poster directions","1","115","profile"),line("project","Final-file package for one selected design","1","130")],
+  exampleValidUntil:"2026-12-18",
+  guide:"Show what the museum can agree to now: two directions to compare, one to develop, and the final print PDF and web PNG. The validity date is for reviewing the offer, not paying a bill.",
+  rule:"The price includes one round of feedback on the selected design. No additional review or editable artwork is priced in this offer.",
+  check:"Do not imply that the second concept will be delivered as finished artwork. Show any additional design, format or use in a revised quote before acceptance.",
+  question:"What if the museum wants both poster directions finished?",
+  answer:"This offer includes final files for one chosen direction. If both need to be prepared for use, list the additional deliverables and price in a revised quote before acceptance.",
+  quote:"Define which designs are for review, which files will be delivered, and what happens if the customer asks to finish both."
+ },
+ // Stage research: Square Support, Create and send invoice estimates (US); example prices are fictional.
+ "/estimate/electrical/":{
+  fields:{site:"Fictional rehearsal-room renovation",circuits:"One proposed practice-room supply run",permit:"$40 entered as a proposed fee for this example; not verified",scope:"The proposed route assumes access through the open renovation area. No inspection, approval or completed work is recorded."},
+  scope:"Estimate only: 20 units of cable, two labor hours and a separately entered $40 permit allowance. If access is blocked or the route changes, revise the estimate before agreement. Wall repair and further work are excluded.",
+  lines:[line("materials","Proposed cable allowance","20","3"),line("labor","Proposed labor","2","75"),line("permit","User-entered permit allowance","1","40")],
+  exampleValidUntil:"2026-12-15",
+  guide:"Show what the customer can review before work: the proposed route, access assumptions, planned quantities, excluded wall repairs and the price-validity date.",
+  rule:"In this fictional estimate, 20 units at $3, two hours at $75 and a manually entered $40 allowance total $250 before tax.",
+  check:"Valid until is the day to recheck the proposed price, not a payment deadline. An allowance does not confirm a permit requirement or approval.",
+  question:"What if the planned route is not accessible when the job is reviewed?",
+  answer:"Revise the scope and price before agreement instead of treating a changed route or wall repair as already included. A downloadable estimate does not authorize work or make payment due.",
+  estimate:"Record the assumed access, proposed quantities and validity date before the customer decides."
+ },
  // Content research: FTC written-estimate guidance and Portland Water Bureau's leak-identification guide.
  "/invoice/plumbing/":{
   fields:{site:"Fictional library staff laundry room",fault:"Leaking exposed laundry shutoff connection",scope:"Scheduled service completed November 30: replaced two accessible supply fittings and checked both connections.",urgency:"Scheduled service; no emergency service billed."},

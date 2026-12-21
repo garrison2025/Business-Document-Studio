@@ -14,8 +14,8 @@ import {changeWork} from "./document-store.mjs";
 import {quoteLocked,quoteState,quoteTargets,quoteUseSelection} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
 import {assertDocumentBackupSize,parseDocumentBackup} from "./core/document-backup.mjs";
-import {saveQuoteAllocation,createManualSaveGuard,tx as workspaceTx,listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,readWorkspaceTheme,saveWorkspaceTheme,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
-import {quoteBudget,reserveQuoteParts,calculate as quoteTotals,cleanDocument,conversionTargets} from "./core/documents.mjs";
+import {saveQuoteCancellation,saveQuoteAllocation,createManualSaveGuard,tx as workspaceTx,listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,readWorkspaceTheme,saveWorkspaceTheme,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
+import {cancelQuoteAmounts,quoteBudget,reserveQuoteParts,calculate as quoteTotals,cleanDocument,conversionTargets} from "./core/documents.mjs";
 import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
 import {invoice,dueDate} from "./core/calculations.mjs";
@@ -576,7 +576,7 @@ function renderQuoteBilling(){
   rows.forEach((r,line)=>{
    if(!Number(r.net))return;
    const label=make("label",(line+1)+". "+r.name+" · "+r.rate+"% tax");
-   label.append(make("small","Issued "+quoteMoney(r.issued,dp)+" · Reserved "+quoteMoney(r.reserved,dp)+" · Available "+quoteMoney(r.left,dp)));
+   label.append(make("small","Issued "+quoteMoney(r.issued,dp)+" · Reserved "+quoteMoney(r.reserved,dp)+" · Canceled "+quoteMoney(r.canceled,dp)+" · Available "+quoteMoney(r.left,dp)));
    if(r.left>0n){
     const input=document.createElement("input");input.inputMode="decimal";input.placeholder="Amount before tax";input.maxLength=20;
     label.append(input);entries.push({input,sourceId,line,revision:source.revision});
@@ -588,11 +588,29 @@ function renderQuoteBilling(){
    button.type="button";button.onclick=()=>{$("savedDocument").value=r.id;$("openDocument").click()};
    group.append(button);
   }
+  for(const c of source.quoteCancellations||[]){
+   const line=c.parts.map(p=>rows[p.line].name+" "+d.currency+" "+p.value).join(", ");
+   group.append(make("p",c.date+" · Canceled "+line+" · "+c.reason));
+  }
   panel.append(group);
  }
  const submit=make("button","Review and reserve"),feedback=make("p","");
  submit.type="button";submit.disabled=!entries.length;feedback.setAttribute("role","status");
- panel.append(submit,feedback);
+ const reason=make("label","Cancellation reason (only for canceled work)"),reasonInput=document.createElement("input");
+ reasonInput.maxLength=500;reason.append(reasonInput);
+ const cancel=make("button","Cancel selected unbilled amounts");
+ cancel.type="button";cancel.disabled=!entries.length;
+ panel.append(submit,reason,cancel,feedback);
+ cancel.onclick=()=>documentAction(async()=>{
+  const parts=entries.filter(e=>e.input.value.trim()).map(({input,...part})=>({...part,value:input.value.trim()}));
+  const op=crypto.randomUUID(),day=today(),why=reasonInput.value.trim();
+  cancelQuoteAmounts(documents,parts,op,day,why);
+  const detail=parts.map(p=>budgets.get(p.sourceId).source.document.number+" · "+budgets.get(p.sourceId).rows[p.line].name+" · "+p.value).join("\n");
+  if(!confirm("Record canceled unbilled work?\n"+detail+"\n"+why+"\nThis removes the selected amounts from future billing. Existing invoices and payments stay unchanged."))return;
+  await saveQuoteCancellation(parts,op,day,why);
+  await refreshDocuments();
+  docMessage("Canceled amounts saved. Existing invoices and payments are unchanged.");
+ },message=>{feedback.textContent=message;docMessage(message)});
  submit.onclick=()=>documentAction(async()=>{
   const parts=entries.filter(e=>e.input.value.trim()).map(({input,...part})=>({...part,value:input.value.trim()}));
   const op=crypto.randomUUID(),day=today(),reviews=new Map();

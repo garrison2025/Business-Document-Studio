@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {quoteBudget,reserveQuoteParts,newDocument,reviseDocument,calculate,prepareIssue} from "../src/core/documents.mjs";
+import {cancelQuoteAmounts,quoteBudget,reserveQuoteParts,newDocument,reviseDocument,calculate,prepareIssue} from "../src/core/documents.mjs";
 import {transitionQuote} from "../src/core/quote-lifecycle.mjs";
 import {makeDocumentBackup,parseDocumentBackup} from "../src/core/document-backup.mjs";
-import {createTrackedInvoice} from "../src/core/tracker.mjs";
+import {createTrackedInvoice,voidTrackedInvoice} from "../src/core/tracker.mjs";
 const day="2025-04-01";
 function quote(id,price,extra={}){
  let q=newDocument({kind:"quote",number:id,business:"Trade",customer:"Client",style:"classic",currency:"USD",issueDate:day,dueDate:day,discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,lines:[{description:"Labor",quantity:"1",price,taxRate:"0"}],...extra},id);
@@ -46,4 +46,25 @@ test("discounted line net and separate shipping preserve tax rates",()=>{
  const d=reserve([q],[part("Q","80"),part("Q","5",1)],"all");
  assert.equal(calculate(d.document).total,"89.50");
  assert.throws(()=>reserve([q],[part("Q","81")],"bad"),/exceeds/);
+});
+test("V15-10 cancellation remains deducted when a separate issued invoice is voided",()=>{
+ const q=quote("Q","1000"),first=reserve([q],[part("Q","400")],"first");
+ const numbered=reviseDocument(first,0,{...first.document,number:"I1"});
+ const bill={...createTrackedInvoice(prepareIssue(numbered,1,numbered.document),"bill",day),sourceRoot:"first",sourceDocumentId:"first"};
+ const issued={...numbered,revision:2,status:"issued",trackerId:"bill"};
+ const canceledParts=[part("Q","200")];
+ const [updated]=cancelQuoteAmounts([q,issued],canceledParts,"cancel",day,"Client removed optional work");
+ assert.equal(cancelQuoteAmounts([updated,issued],canceledParts,"cancel",day,"Client removed optional work")[0],updated);
+ assert.equal(quoteBudget([updated,issued]).get("Q").rows[0].left,40000n);
+ assert.throws(()=>cancelQuoteAmounts([updated,issued],[part("Q","401")],"extra",day,"too much"),/exceeds/);
+ const v=voidTrackedInvoice(bill,0,{date:day,by:"Manager",reason:"Invoice corrected before payment"},day);
+ const docs=[updated,{...issued,voidInfo:v.voidInfo}];
+ const raw=makeDocumentBackup(docs,[v],day);
+ const restored=parseDocumentBackup(raw,day).documents;
+ assert.equal(quoteBudget(restored).get("Q").rows[0].left,80000n);
+ assert.equal(quoteBudget(restored).get("Q").rows[0].canceled,20000n);
+ assert.equal(calculate(reserve(restored,[part("Q","800")],"replacement").document).total,"800.00");
+ assert.throws(()=>reserve(restored,[part("Q","800.01")],"bad"),/exceeds/);
+ const changed=JSON.parse(raw);changed.documents[0].quoteCancellations[0].date="2099-01-01";
+ assert.throws(()=>parseDocumentBackup(JSON.stringify(changed),day),/cancellation evidence/);
 });

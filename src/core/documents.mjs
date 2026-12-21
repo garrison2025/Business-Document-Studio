@@ -87,7 +87,7 @@ export function quoteBudget(records){
   const t=invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,dp,details:true});
   const rows=d.lines.map((l,i)=>({name:l.description,net:t.line_net[i],rate:l.taxRate}));
   rows.push({name:"Shipping",net:t.shipping,rate:d.shippingRate});
-  budgets.set(r.id,{source:r,dp,rows:rows.map(l=>({...l,issued:0n,reserved:0n,left:amount(l.net,dp)}))});
+  budgets.set(r.id,{source:r,dp,rows:rows.map(l=>({...l,issued:0n,reserved:0n,canceled:0n,left:amount(l.net,dp)}))});
  }
  for(const record of records)if(record.quoteParts){
   const plan=buildParts(budgets,record.quoteParts,record.voidInfo?"void":record.status);
@@ -96,6 +96,22 @@ export function quoteBudget(records){
    d.business!==plan.base.business||d.customer!==plan.base.customer||d.currency!==plan.base.currency||
    JSON.stringify(cleanDetails(d))!==JSON.stringify(cleanDetails(plan.base))||
    JSON.stringify(d.lines)!==JSON.stringify(plan.lines))throw Error("Invoice differs from its reserved quote lines.");
+ }
+ const cancellationIds=new Set();
+ for(const r of records)if(r.quoteCancellations!==undefined){
+  if(!budgets.has(r.id)||!Array.isArray(r.quoteCancellations)||!r.quoteCancellations.length||r.quoteCancellations.length>1000)
+   throw Error("Invalid canceled quote amounts.");
+  for(const cancellation of r.quoteCancellations){
+   id(cancellation.id);
+   const key=r.id+"/"+cancellation.id;
+   if(cancellationIds.has(key))throw Error("Duplicate quote cancellation.");
+   cancellationIds.add(key);
+   dueDate({date:cancellation.date,net_days:0});
+   if(cancellation.date<r.quoteLifecycle.events.at(-1).date||!cancellation.reason?.trim()||cancellation.reason.length>500||
+      !Array.isArray(cancellation.parts)||cancellation.parts.some(part=>part.sourceId!==r.id))
+    throw Error("Invalid quote cancellation evidence.");
+   buildParts(budgets,cancellation.parts,"canceled");
+  }
  }
  return budgets;
 }
@@ -114,7 +130,7 @@ function buildParts(budgets,parts,status){
   if(used.has(key))throw Error("Duplicate quote line.");used.add(key);
   const n=amount(part.value,b.dp);
   if(!n||n>amount(row.net,b.dp)||status!=="void"&&n>row.left)throw Error("Requested amount exceeds the available quote line. Refresh and retry.");
-  if(status!=="void"){row.left-=n;row[status==="issued"?"issued":"reserved"]+=n}
+  if(status!=="void"){row.left-=n;row[status==="issued"?"issued":status==="canceled"?"canceled":"reserved"]+=n}
   const label=d.number+" · "+(part.line+1)+" · "+row.name;
   if(label.length>500)throw Error("The quote number and line description exceed 500 characters together.");
   lines.push({description:label,quantity:"1",price:format(n,b.dp),taxRate:row.rate});
@@ -133,4 +149,27 @@ export function reserveQuoteParts(records,parts,operationId,day,reviews){
  if(reviews)for(const sourceId of new Set(parts.map(p=>p.sourceId)))assertQuoteConversion(budgets.get(sourceId).source,day,reviews.get(sourceId));
  const draft=newDocument({...base,style:"classic",kind:"invoice",number:"",notes:"",issueDate:day,dueDate:dueDate({date:day,net_days:30}),lines,shipping:"0",shippingRate:"0",discount:"0"},operationId);
  return {...draft,quoteParts:parts};
+}
+
+
+export function cancelQuoteAmounts(records,parts,operationId,day,reason){
+ id(operationId);dueDate({date:day,net_days:0});
+ if(typeof reason!=="string"||!reason.trim()||reason.length>500)throw Error("Record why these unbilled amounts are canceled.");
+ reason=reason.trim();
+ parts=parts.map(({sourceId,revision,line,value})=>({sourceId,revision,line,value}));
+ const prior=records.filter(r=>r.quoteCancellations?.some(c=>c.id===operationId));
+ if(prior.length){
+  const saved=prior.flatMap(r=>r.quoteCancellations.filter(c=>c.id===operationId));
+  const sorted=x=>JSON.stringify([...x].sort((a,b)=>a.sourceId.localeCompare(b.sourceId)||a.line-b.line));
+  if(saved.every(c=>c.date===day&&c.reason===reason)&&sorted(saved.flatMap(c=>c.parts))===sorted(parts))return prior;
+  throw Error("Cancellation operation ID already used.");
+ }
+ const budgets=quoteBudget(records);
+ buildParts(budgets,parts,"canceled");
+ const updates=[...new Set(parts.map(p=>p.sourceId))].map(sourceId=>{
+  const source=budgets.get(sourceId).source;
+  return {...source,quoteCancellations:[...(source.quoteCancellations||[]),{id:operationId,date:day,reason,parts:parts.filter(p=>p.sourceId===sourceId)}]};
+ });
+ quoteBudget(records.map(r=>updates.find(u=>u.id===r.id)||r));
+ return updates;
 }

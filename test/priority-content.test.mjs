@@ -32,7 +32,7 @@ test("all 49 industry routes have independent content, blank files and valid sam
 });
 test("remaining industry examples calculate independent exact amounts and quantities",()=>{
  const cases=[
- ["/invoice/appliance-repair/","300.00","1"],["/invoice/car-rental/","195.00","3"],["/invoice/daycare/","249.00","5"],["/invoice/dj/","505.00","4"],["/invoice/freelance/","345.00","5"],["/invoice/graphic-design/","360.00","2"],["/invoice/handyman/","220.00","3"],["/invoice/hotel/","645.00","6"],["/invoice/moving-company/","625.00","6"],["/invoice/musician/","550.00","2"],["/invoice/painting/","1200.00","400"],["/invoice/pest-control/","275.00","3"],["/invoice/rental/","325.00","6"],["/invoice/towing/","207.00","1"],["/invoice/tree-service/","600.00","3"],["/invoice/trucking/","675.00","250"],["/invoice/videography/","970.00","4"],["/invoice/web-development/","785.00","8"],["/estimate/auto-repair/","355.00","1"],["/estimate/cleaning/","183.00","3"],["/estimate/fence/","3000.00","120"],["/estimate/painting/","1200.00","400"],["/estimate/pressure-washing/","325.00","800"],["/quote/graphic-design/","360.00","2"]];
+ ["/invoice/appliance-repair/","300.00","1"],["/invoice/car-rental/","195.00","3"],["/invoice/daycare/","249.00","5"],["/invoice/dj/","505.00","4"],["/invoice/freelance/","345.00","5"],["/invoice/graphic-design/","360.00","2"],["/invoice/handyman/","220.00","3"],["/invoice/hotel/","645.00","6"],["/invoice/moving-company/","625.00","6"],["/invoice/musician/","550.00","2"],["/invoice/painting/","1200.00","320"],["/invoice/pest-control/","275.00","3"],["/invoice/rental/","325.00","6"],["/invoice/towing/","207.00","1"],["/invoice/tree-service/","600.00","3"],["/invoice/trucking/","675.00","250"],["/invoice/videography/","970.00","4"],["/invoice/web-development/","785.00","8"],["/estimate/auto-repair/","355.00","1"],["/estimate/cleaning/","183.00","3"],["/estimate/fence/","3000.00","120"],["/estimate/painting/","1200.00","480"],["/estimate/pressure-washing/","325.00","800"],["/quote/graphic-design/","360.00","2"]];
  for(const [path,total,q] of cases){const d=priorityDocument(path,true);assert.deepEqual(d.totals.at(-1),["Total","USD "+total],path);assert.equal(d.items[1][1],q,path)}
  assert.equal(priorityDocument("/invoice/hotel/",true).items[2][1],"3");
 });
@@ -80,24 +80,28 @@ test("plumbing invoice bills completed work, while the separate estimate prices 
  }
 });
 
-test("Roofing final invoice reconciles the crew sheet and a single haul separately from the estimate",()=>{
- const path="/invoice/roofing/",invoice=priorityDocument(path,true);
- assert.deepEqual(invoice.items.slice(1).map(row=>[row[1],row[5]]),[["1100","2750.00"],["1000","400.00"],["1000","1350.00"],["1","180.00"]]);
- assert.ok(invoice.items.at(-1)[0].includes("D-18"));
- assert.ok(priorityContent[path].faq[0][0].includes("$175"));
- assert.ok(priorityContent[path].steps.every(step=>!priorityContent["/estimate/roofing/"].steps.includes(step)));
- assert.ok(!JSON.stringify(priorityDocument(path,false)).includes("D-18"));
+test("painting invoice and estimate distinguish completed charges from measured proposed work",()=>{
+ const invoice="/invoice/painting/",estimate="/estimate/painting/";
+ const bill=priorityDocument(invoice,true),proposal=priorityDocument(estimate,true);
+ const charges=d=>d.items.slice(1).map(([,qty,unit,price,,gross])=>[qty,unit,price,gross]);
+ assert.deepEqual(charges(bill),[["320","sq ft","3.50","1120.00"],["1","hour","80","80.00"]]);
+ assert.deepEqual(charges(proposal),[["480","sq ft","2.10","1008.00"],["480","sq ft","0.40","192.00"]]);
+ assert.ok(bill.rows.some(([label])=>label==="Due date"));
+ assert.ok(proposal.rows.some(([label])=>label==="Valid until"));
+ assert.match(priorityContent[invoice].faq[0][0],/double the billable area/);
+ assert.match(priorityContent[estimate].faq[0][0],/both proposed lines use 480 sq ft/);
+ for(const p of [invoice,estimate])assert.ok(priorityDocument(p).items.slice(1).every(row=>row.every(v=>v==="")));
 });
 
-test("Painting estimate uses wall area after openings without multiplying by coat count",()=>{
- const doc=priorityDocument("/estimate/painting/",true);
- assert.equal(doc.items[1][1],String(2*(16+12)*8-21-27));
- assert.deepEqual(doc.items.slice(1).map(r=>r[5]),["900.00","200.00","100.00"]);
- assert.match(doc.rows.find(r=>r[0]==="Assumptions / exclusions")[1],/Ceiling/);
+test("roofing final invoice measures labor independently of shingle allowance",()=>{
+ const path="/invoice/roofing/",bill=priorityDocument(path,true);
+ assert.deepEqual(bill.items.slice(1).map(row=>[row[1],row[5]]),[["1100","2750.00"],["1000","1750.00"],["1","180.00"]]);
+ assert.match(priorityContent[path].faq[0][1],/1,000 sq ft/);
+ assert.notDeepEqual(bill.items,priorityDocument("/estimate/roofing/",true).items);
 });
-test("Lawn care invoice counts the postponed appointment once, with one approved pickup",()=>{
- const doc=priorityDocument("/invoice/lawn-care/",true);
- assert.deepEqual(doc.items.slice(1).map(r=>[r[1],r[5]]),[["4","180.00"],["1","35.00"]]);
- assert.match(doc.rows.find(r=>r[0]==="Service period / frequency")[1],/2, 9, 18 and 23/);
- assert.doesNotMatch(JSON.stringify(priorityDocument("/invoice/lawn-care/",false)),/pickup|November 16/);
+test("lawn invoice leaves postponed work out of November and bills the separate approved collection",()=>{
+ const path="/invoice/lawn-care/",bill=priorityDocument(path,true);
+ assert.deepEqual(bill.items.slice(1).map(row=>[row[1],row[5]]),[["4","180.00"],["1","35.00"]]);
+ assert.match(bill.rows.find(([k])=>k==="Scope / terms")[1],/moved into December/);
+ assert.match(priorityContent[path].faq[0][1],/completed visit/);
 });

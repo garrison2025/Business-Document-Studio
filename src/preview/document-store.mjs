@@ -7,7 +7,7 @@ import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSett
 import {open} from "./tracker-store.mjs";
 import {cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
 import {requireCleaningQuoteGeneration} from "./core/r51-storage-compat.mjs";
-import {reserveQuoteParts,newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
+import {cancelQuoteAmounts,reserveQuoteParts,newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
 export async function tx(names,mode,work){
  const db=await open();try{return await new Promise((resolve,reject)=>{
@@ -57,7 +57,7 @@ function requireCurrentAcceptedQuoteDay(record,asOf){
 function guardQuoteUsage(store,q,source,proceed){
  if(source.kind!=="quote")return proceed();
  q(store.getAll(),rows=>{
-  if(rows.some(r=>r.quoteParts?.some(part=>part.sourceId===source.id)))throw Error("This quote has split invoices. Use Split or combine quotes to bill the remaining amount.");
+  if(source.quoteCancellations||rows.some(r=>r.quoteParts?.some(part=>part.sourceId===source.id)))throw Error("This quote has split invoices. Use Split or combine quotes to bill the remaining amount.");
   proceed();
  });
 }
@@ -72,6 +72,20 @@ export function saveQuoteAllocation(parts,operationId,day,reviews=new Map()){
    q(t.objectStore("invoices").getAll(),invoices=>{
     if(invoices.some(i=>ids.has(i.sourceRoot)))throw Error("A source already has a linked invoice.");
     q(s.add(draft),()=>done(draft));
+   });
+  });
+ });
+}
+export function saveQuoteCancellation(parts,operationId,day,reason){
+ return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+  const s=t.objectStore("documents");
+  q(s.getAll(),rows=>{
+   const updates=cancelQuoteAmounts(rows,parts,operationId,day,reason);
+   for(const r of updates)requireCurrentAcceptedQuoteDay(r,day);
+   q(t.objectStore("invoices").getAll(),invoices=>{
+    if(invoices.some(i=>updates.some(r=>r.id===i.sourceRoot)))throw Error("A source already has a linked invoice.");
+    for(const r of updates)q(s.put(r),()=>{});
+    done(updates);
    });
   });
  });
