@@ -77,10 +77,11 @@ function duplicateDocument(source,newId,date){const d=cleanDocument(source.docum
 function quoteBillingBasis(d){
  const totals=invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp:prec[d.currency],details:true});
  const minor=v=>BigInt(v.replace(".",""));
- const net=totals.line_net.reduce((sum,v,i)=>sum+minor(v)-(d.inclusive?minor(totals.line_tax[i]):0n),0n);
+ const lineNet=totals.line_net.map((v,i)=>minor(v)-(d.inclusive?minor(totals.line_tax[i]):0n));
+ const net=lineNet.reduce((sum,v)=>sum+v,0n);
  const lineTax=totals.line_tax.reduce((sum,v)=>sum+minor(v),0n);
  const shipping=minor(totals.shipping)-(d.inclusive?minor(totals.tax)-lineTax:0n);
- return {net,shipping};
+ return {net,shipping,lineNet};
 }
 function assertLinkedQuoteIssue(record,source){
  if(record.sourceDocumentId===null)return;
@@ -97,6 +98,18 @@ function assertLinkedQuoteIssue(record,source){
  if(q.currency!==d.currency||q.business.trim()!==d.business.trim()||q.customer.trim()!==d.customer.trim())throw Error("Linked invoice must retain the accepted quote business, customer and currency.");
  const allowed=quoteBillingBasis(q),requested=quoteBillingBasis(d);
  if(requested.net>allowed.net||requested.shipping>allowed.shipping)throw Error("Linked invoice exceeds the accepted quote's net charges or shipping. Review the authorized amount before issuing.");
+ // Stable rows give us explicit origin evidence. Never infer a row mapping from
+ // descriptions or position on legacy quotes, and never use another row's unused
+ // allowance to fund a changed line. Tax and shipping remain independent.
+ if(q.allocationMode==="stable-line-id-v1"){
+  if(d.allocationMode!==q.allocationMode)throw Error("Linked invoice must preserve the accepted quote's stable line IDs.");
+  const origin=new Map(q.lines.map((line,i)=>[line.id,allowed.lineNet[i]]));
+  for(let i=0;i<d.lines.length;i++){
+   const line=d.lines[i];
+   if(!origin.has(line.id))throw Error("Invoice line "+(i+1)+" has no matching accepted quote line. Remove the new line or review separately authorized charges.");
+   if(requested.lineNet[i]>origin.get(line.id))throw Error("Invoice line "+(i+1)+" exceeds its accepted quote net amount. Reduce that line; unused amounts from other lines are not transferable.");
+  }
+ }
 }
 // Eligibility is deliberately narrow: a never-issued direct invoice draft,
  // no deposit, work order or progress chain. The store rechecks its graph and ledger.

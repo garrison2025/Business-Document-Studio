@@ -58,3 +58,38 @@ test("discard rejects missing sources, dependent records and related ledger hist
  for(const dependent of [{sourceDocumentId:invoice.id},{priorProgressId:invoice.id},{workOrder:{invoiceId:invoice.id}}])assert.throws(()=>assertDiscardLinkedInvoiceDraft(invoice,[accepted,invoice,dependent],[]),/dependent/);
  for(const ledger of [{sourceRoot:invoice.rootId},{sourceDocumentId:invoice.id},{events:[{advanceDocumentId:invoice.id}]}])assert.throws(()=>assertDiscardLinkedInvoiceDraft(invoice,[accepted,invoice],[ledger]),/ledger/);
 });
+
+function stableAccepted(lines,changes={}){
+ const raw=newDocument({...d,allocationMode:"stable-line-id-v1",lines,...changes},"stable-quote");
+ return transitionQuote(transitionQuote(raw,0,"issued",details,day),1,"accepted",details,day);
+}
+test("stable direct invoice uses original line IDs rather than row position or overall total",()=>{
+ const lines=[{...d.lines[0],id:"labor",price:"60"},{...d.lines[0],id:"parts",description:"Parts",price:"40"}];
+ const source=stableAccepted(lines);
+ const target=convertDocument(source,"invoice","stable-invoice",day);
+ const checked=next=>assertLinkedQuoteIssue({...target,document:{...target.document,...next}},source);
+ assert.doesNotThrow(()=>checked({lines:[lines[1],{...lines[0],price:"50",taxRate:"10"}]}));
+ assert.doesNotThrow(()=>checked({lines:[lines[0]]}));
+ assert.throws(()=>checked({lines:[{...lines[0],price:"70"},{...lines[1],price:"30"}]}),/line 1 exceeds its accepted quote/);
+ assert.throws(()=>checked({lines:[{...lines[1],price:"50"},{...lines[0],price:"50"}]}),/line 1 exceeds its accepted quote/);
+ assert.throws(()=>checked({lines:[{...lines[0],id:"new",price:"1"}]}),/no matching accepted quote line/);
+ assert.throws(()=>checked({allocationMode:undefined,lines:[{...d.lines[0],price:"1"}]}),/stable line IDs/);
+ assert.throws(()=>checked({lines:[{...lines[0],price:"10"},{...lines[0],price:"10"}]}),/Duplicate line id/);
+});
+test("stable row cap uses discounted tax-exclusive amounts and exact currency precision",()=>{
+ const lines=[{...d.lines[0],id:"A",price:"6.60",taxRate:"10"},{...d.lines[0],id:"B",price:"4.40",taxRate:"10"}];
+ const source=stableAccepted(lines,{inclusive:true,currency:"KWD",discount:"1.10",shipping:"1.10",shippingRate:"10"});
+ const target=convertDocument(source,"invoice","stable-precise",day);
+ const checked=next=>assertLinkedQuoteIssue({...target,document:{...target.document,...next}},source);
+ // Discount is 0.660 / 0.440 in gross terms, then inclusive tax is removed.
+ // Allowed net amounts 5.400 and 3.600, independent shipping 1.000.
+ assert.doesNotThrow(()=>checked({inclusive:false,discount:"0",shipping:"1",lines:[{...lines[1],price:"3.600"},{...lines[0],price:"5.400"}]}));
+ assert.throws(()=>checked({inclusive:false,discount:"0",shipping:"1",lines:[{...lines[0],price:"5.401"},{...lines[1],price:"3.599"}]}),/line 1 exceeds its accepted quote/);
+ assert.throws(()=>checked({inclusive:false,discount:"0",shipping:"1.001",lines:[{...lines[0],price:"4"}]}),/shipping/);
+});
+test("stable work-linked invoices retain approved change path",()=>{
+ const source=stableAccepted([{...d.lines[0],id:"base"}]);
+ const target=convertDocument(source,"invoice","stable-work",day);
+ const work={...target,workOrderId:"work-stable",document:{...target.document,lines:[...target.document.lines,{...d.lines[0],id:"approved-extra",price:"20"}]}};
+ assert.doesNotThrow(()=>assertLinkedQuoteIssue(work,{...source,workOrder:{id:"work-stable",invoiceId:"stable-work",status:"invoiced"}}));
+});
