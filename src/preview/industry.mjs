@@ -30,6 +30,21 @@ function updateIndustryHistoryRestore(){
  industryHistoryHint.hidden=!incompatible;
 }
 $("indHistory").addEventListener("change",updateIndustryHistoryRestore);
+let saved=[],libraryReadRevision=0;
+const linkedEstimateHint=el("p");linkedEstimateHint.id="indLinkedEstimateHint";linkedEstimateHint.hidden=true;linkedEstimateHint.setAttribute("role","status");$("indRecord").after(linkedEstimateHint);
+function linkedEstimateDrift(quote,records){
+ if(!isCleaningLinkedQuote(quote?.industryInput)||!quote.sourceDocumentId||!Number.isSafeInteger(quote.sourceRevision)||quote.sourceRevision<0)return "";
+ const source=records.find(r=>r.id===quote.sourceDocumentId&&r.rootId===quote.rootId&&r.kind==="estimate"&&r.industryInput?.path===cleaningEstimatePath);
+ if(!Number.isSafeInteger(source?.revision)||source.revision<=quote.sourceRevision)return "";
+ const retained=source.industryHistory?.some(r=>r.revision===quote.sourceRevision)===true;
+ return "This quote is linked to cleaning estimate revision "+quote.sourceRevision+". The saved estimate is now revision "+source.revision+". This quote was not updated. "+(retained?"The linked estimate revision is still in local history.":"The linked estimate revision is no longer in local history.");
+}
+function updateLinkedEstimateHint(){
+ const hint=linkedEstimateDrift(active,saved);
+ if(hint)linkedEstimateHint.hidden=false;
+ if(linkedEstimateHint.textContent!==hint)linkedEstimateHint.textContent=hint;
+ if(!hint)linkedEstimateHint.hidden=true;
+}
 function field(label,key,value="",type="text"){const l=el("label",label),i=el("input");i.dataset.key=key;i.value=value;i.maxLength=type==="text"?500:25;if(type==="date")i.type="date";else if(type!=="text")i.inputMode="decimal";l.append(i);return l}
 const route=()=>industryDocumentRoute(v("indPath")),profile=()=>profiles[route().industry];
 for(const r of industryRoutes){const o=el("option",profiles[r.industry].name+" · "+r.kind);o.value=r.path;$("indPath").append(o)}
@@ -450,9 +465,8 @@ function controls(){
  if($("indConvertTarget").dataset.path!==key){$("indConvertTarget").dataset.path=key;$("indConvertTarget").replaceChildren(...targets.map(r=>new Option(r.path===cleaningLinkedQuotePath?"Cleaning quote":r.kind,r.path)))}
  $("indConvertTarget").disabled=busy||changed||!targets.length||legacyFraction;
  $("indConvert").disabled=busy||changed||!targets.length||legacyFraction||!active?.document.number.trim();
- $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();updateLinkedAllocationControls(changed);
+ $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();updateLinkedAllocationControls(changed);updateLinkedEstimateHint();
 }
-let saved=[],libraryReadRevision=0;
 async function refresh({background=false}={}){
  const request=++libraryReadRevision;
  try{
@@ -464,7 +478,7 @@ async function refresh({background=false}={}){
   options.append(new Option("Choose a saved industry document",""));
   for(const r of rows)options.append(new Option(profiles[industryDocumentRoute(r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));
   select.replaceChildren(options);
-  saved=rows;
+  saved=rows;updateLinkedEstimateHint();
   if(saved.some(r=>r.id===id))select.value=id;
  }catch(e){
   if(!background)throw e;

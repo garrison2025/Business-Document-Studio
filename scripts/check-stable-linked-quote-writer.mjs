@@ -33,6 +33,7 @@ export async function checkStableLinkedQuoteWriter(browser,base){
   },{dbName,day,draft,r51,stable});
   await p.reload();await open(p,seeded.quote.id);
   assert.match(await p.locator("#indPaper .op-total").innerText(),/USD 2\.19/);
+  assert.equal(await p.locator("#indLinkedEstimateHint").isVisible(),false,"the pinned source is still current");
   await p.evaluate(()=>{window.syntheticWriterPuts=[];for(const method of ["put","add","delete","clear"]){const original=IDBObjectStore.prototype[method];IDBObjectStore.prototype[method]=function(...args){window.syntheticWriterPuts.push({method,store:this.name,rev:args[0]?.revision??null});return Reflect.apply(original,this,args);};}});
   const baseline=await state(p);assert.deepEqual(baseline.ledger,[]);
   await p.locator("#indStableQuoteReview").click();await status(p,"indStableQuoteStatus","All line amounts match.");
@@ -89,6 +90,35 @@ export async function checkStableLinkedQuoteWriter(browser,base){
   assert.equal(restored.status,"draft");assert.equal(restored.quoteLifecycle,undefined);assert.equal(restored.sourceDocumentId,seeded.estimate.id);
   assert.match(await p.locator("#indPaper .op-total").innerText(),/USD 2\.19/);
   assert.deepEqual(replayed.ledger,[]);assert.deepEqual(replayed.docs.find(r=>r.id===seeded.estimate.id),seeded.estimate);
+  await open(p,seeded.estimate.id);
+  assert.equal(await p.locator("#indLinkedEstimateHint").isVisible(),false,"this notice belongs only to a linked quote");
+  await p.locator('#indLines [data-key="price"]').first().fill("4.05");
+  assert.match(await p.locator("#indPaper .op-total").innerText(),/USD 5\.49/);
+  await p.locator("#indSave").click();await status(p,"indLibraryStatus","Industry document saved.");
+  await open(p,qu.id);
+  const hint=p.locator("#indLinkedEstimateHint");
+  assert.equal(await hint.isVisible(),true);
+  assert.match(await hint.innerText(),/linked to cleaning estimate revision 0.*now revision 1.*quote was not updated.*still in local history/);
+  assert.match(await p.locator("#indPaper .op-total").innerText(),/USD 2\.19/);
+  const changed=await state(p);
+  assert.deepEqual(changed.docs.find(d=>d.id===qu.id),restored);assert.deepEqual(changed.ledger,[]);
+  await p.evaluate(async id=>{
+   const {listDocuments,saveIndustry}=await import("/workspace/document-store.mjs");
+   let source=(await listDocuments()).find(r=>r.id===id);
+   for(let n=0;n<10;n++)source=await saveIndustry({...source.industryInput,notes:"Fictional independent estimate edit "+n},source);
+  },seeded.estimate.id);
+  await open(p,qu.id);
+  assert.match(await hint.innerText(),/linked to cleaning estimate revision 0.*now revision 11.*quote was not updated.*no longer in local history/);
+  assert.match(await p.locator("#indPaper .op-total").innerText(),/USD 2\.19/);
+  const pruned=await state(p),prunedSource=pruned.docs.find(d=>d.id===seeded.estimate.id);
+  assert.equal(prunedSource.revision,11);assert.equal(prunedSource.industryHistory.some(d=>d.revision===0),false);
+  assert.deepEqual(pruned.docs.find(d=>d.id===qu.id),restored);
+  await p.goto(origin.origin+"/workspace/stable-recovery-bridge/");
+  const afterDrift=JSON.parse((await dl(p,"stableRecoveryLibrary")).toString("utf8"));
+  assert.equal(afterDrift.schemaVersion,6);assert.deepEqual(afterDrift.invoices,[]);
+  assert.deepEqual(afterDrift.documents.find(d=>d.id===seeded.estimate.id),prunedSource);
+  assert.deepEqual(afterDrift.documents.find(d=>d.id===qu.id),restored);
+  assert.equal(afterDrift.documents.find(d=>d.id===qu.id).sourceRevision,0);
   return {stableLinkedWriter:true,totalBefore:"2.19",totalAfter:"2.19",noWriteBeforeSave:true,readOnlyFiles:4,officeDownloads:2,printSnapshot:true,ledgerEntries:0};
  }finally{await c.close();}
 }
