@@ -45,6 +45,21 @@ function updateLinkedEstimateHint(){
  if(linkedEstimateHint.textContent!==hint)linkedEstimateHint.textContent=hint;
  if(!hint)linkedEstimateHint.hidden=true;
 }
+const industryDeleteHint=el("p");industryDeleteHint.id="indDeleteSourceHint";industryDeleteHint.hidden=true;industryDeleteHint.setAttribute("role","status");
+$("indDelete").setAttribute("aria-describedby",industryDeleteHint.id);$("indDelete").after(industryDeleteHint);
+const industryDeleteSourceMessage="This draft is the source of a linked document and cannot be deleted.";
+function hasKnownDependentIndustryDocument(record){
+ return !!record&&!record.sourceDocumentId&&record.status==="draft"&&!quoteLocked(record)&&!record.advancePayment&&saved.some(d=>d.sourceDocumentId===record.id);
+}
+function updateIndustryDeleteControl(){
+ const blocked=hasKnownDependentIndustryDocument(active),button=$("indDelete");
+ button.disabled=busy||!active||active.status==="issued"||quoteLocked(active)||!!active.advancePayment||blocked||!!active.sourceDocumentId&&!canDiscardLinkedInvoiceDraft(active);
+ button.textContent=blocked?"Delete source draft":active?.sourceDocumentId?"Discard linked invoice draft":"Delete unlinked draft";
+ if(blocked)industryDeleteHint.hidden=false;
+ const hint=blocked?industryDeleteSourceMessage:"";
+ if(industryDeleteHint.textContent!==hint)industryDeleteHint.textContent=hint;
+ if(!blocked)industryDeleteHint.hidden=true;
+}
 function field(label,key,value="",type="text"){const l=el("label",label),i=el("input");i.dataset.key=key;i.value=value;i.maxLength=type==="text"?500:25;if(type==="date")i.type="date";else if(type!=="text")i.inputMode="decimal";l.append(i);return l}
 const route=()=>industryDocumentRoute(v("indPath")),profile=()=>profiles[route().industry];
 for(const r of industryRoutes){const o=el("option",profiles[r.industry].name+" · "+r.kind);o.value=r.path;$("indPath").append(o)}
@@ -456,8 +471,7 @@ function controls(){
  $("indSave").disabled=locked;
  $("indNew").disabled=busy;$("indOpen").disabled=busy;$("indSaved").disabled=busy;
  $("indCopy").disabled=busy||!active||changed||legacyFraction||isCleaningLinkedQuote(active?.industryInput);
- $("indDelete").disabled=locked||!active||!!active.sourceDocumentId&&!canDiscardLinkedInvoiceDraft(active)||!!active.advancePayment;
- $("indDelete").textContent=active?.sourceDocumentId?"Discard linked invoice draft":"Delete unlinked draft";
+ updateIndustryDeleteControl();
  $("indIssue").disabled=locked||!active||changed||active.kind!=="invoice"||!current;
  const targets=active&&(!quoteLocked(active)||quoteState(active)==="accepted")?industryTargets(active.industryInput.path).filter(r=>r.path!==cleaningLinkedQuotePath||r51.enabled):[],key=targets.map(r=>r.path).join(",");
  r51.sync(route()?.path===cleaningEstimatePath);
@@ -478,7 +492,7 @@ async function refresh({background=false}={}){
   options.append(new Option("Choose a saved industry document",""));
   for(const r of rows)options.append(new Option(profiles[industryDocumentRoute(r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));
   select.replaceChildren(options);
-  saved=rows;updateLinkedEstimateHint();
+  saved=rows;updateLinkedEstimateHint();updateIndustryDeleteControl();
   if(saved.some(r=>r.id===id))select.value=id;
  }catch(e){
   if(!background)throw e;
@@ -575,7 +589,7 @@ $("indOpen").onclick=()=>action(async()=>{const id=$("indSaved").value;if(!confi
 $("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;clearLinkedAllocationReview();manualSave.clear();if(isCleaningLinkedQuote(active?.industryInput)){setIndustryPath(cleaningEstimatePath);previous=cleaningEstimatePath;}active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};
 $("indCopy").onclick=()=>action(async()=>{if(dirty()||!active)throw Error("Save changes first.");if(fractionalCateringGuests(active.industryInput))throw Error(guestCountError);const copiesIssuedInvoice=active.kind==="invoice"&&(active.status==="issued"||Boolean(active.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance.":"Create independent copy with a blank number?"))return;applyRecord(await deriveIndustryDocument(active,"copy",today()));await refresh();message(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent industry copy created.")});
 $("indConvert").onclick=()=>action(async()=>{if(dirty()||!active)throw Error("Save changes first.");if(fractionalCateringGuests(active.industryInput))throw Error(guestCountError);const source=active,target=$("indConvertTarget").value,selection=quoteUseSelection(source,"direct-invoice","Create a linked draft with a blank number? No acceptance or payment is recorded.",confirm,today);if(!selection)return;applyRecord(await deriveIndustryDocument(source,target,selection.asOf,selection.review));await refresh();message("Linked industry draft created.")});
-$("indDelete").onclick=()=>action(async()=>{if(!active||!confirm(active.sourceDocumentId?"Permanently discard this linked invoice draft and any unsaved edits? The original source stays saved; no issued invoice or payment is removed.":"Delete this unlinked draft?"))return;await deleteDocument(active);manualSave.clear();active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDiscount").value="0";$("indInclusive").checked=false;setup();await refresh();message("Industry draft deleted.")});
+$("indDelete").onclick=()=>{if($("indDelete").disabled||hasKnownDependentIndustryDocument(active))return;return action(async()=>{if(!active||!confirm(active.sourceDocumentId?"Permanently discard this linked invoice draft and any unsaved edits? The original source stays saved; no issued invoice or payment is removed.":"Delete this unlinked draft?"))return;await deleteDocument(active);manualSave.clear();active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDiscount").value="0";$("indInclusive").checked=false;setup();await refresh();message("Industry draft deleted.")})};
 $("indIssue").onclick=()=>action(async()=>{if(!active||dirty()||!current)throw Error("Save complete invoice before issuing.");if(!confirm("Confirm this invoice has actually been issued. It will be locked and added to the tracker; nothing is sent."))return;applyRecord(await issueIndustry(active,read(),today()));await refresh();message("Industry invoice issued and added to tracker.")});
 
 function updateQuoteControls(){
