@@ -68,9 +68,36 @@ function restoreDocumentRevision(record,revision,oldRevision){
 function conversionTargets(kind){return kind==="estimate"?["quote","invoice"]:kind==="quote"?["invoice"]:[]}
 function convertDocument(source,target,newId,date,review){if(!source||!conversionTargets(source.kind).includes(target))throw Error("Unsupported document conversion");assertQuoteConversion(source,date,review);if(source.workOrder)throw Error("Convert the completed work order instead.");const d=complete(cleanDocument(source.document));const next=newDocument({...d,kind:target,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId);return {...next,rootId:id(source.rootId),workflowKey:key(source.rootId,target),sourceDocumentId:id(source.id),sourceRevision:source.revision}}
 function duplicateDocument(source,newId,date){const d=cleanDocument(source.document);return newDocument({...d,number:"",issueDate:date,dueDate:dueDate({date,net_days:30})},newId)}
+// The current single-invoice workflow still needs the accepted quote ceiling at
+// the final write boundary. Compare exact net line amounts and net shipping
+// independently; tax is not part of the allocation allowance.
+function quoteBillingBasis(d){
+ const totals=invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp:prec[d.currency],details:true});
+ const minor=v=>BigInt(v.replace(".",""));
+ const net=totals.line_net.reduce((sum,v,i)=>sum+minor(v)-(d.inclusive?minor(totals.line_tax[i]):0n),0n);
+ const lineTax=totals.line_tax.reduce((sum,v)=>sum+minor(v),0n);
+ const shipping=minor(totals.shipping)-(d.inclusive?minor(totals.tax)-lineTax:0n);
+ return {net,shipping};
+}
+function assertLinkedQuoteIssue(record,source){
+ if(record.sourceDocumentId===null)return;
+ if(!source||source.id!==record.sourceDocumentId||source.rootId!==record.rootId||source.revision<record.sourceRevision||!conversionTargets(source.kind).includes("invoice"))throw Error("Linked invoice source is missing or changed. Reopen the source document before issuing.");
+ if(source.kind!=="quote"||!source.quoteLifecycle)return; // Existing estimate/draft-quote conversions are unchanged.
+ if(source.quoteLifecycle.state!=="accepted")throw Error("The linked quote has not been accepted. Review the source before issuing.");
+ // Work-linked invoices have their own locked scope and approved change order
+ // validation; they may legitimately exceed the original quote.
+ if(record.workOrderId){
+  if(source.workOrder?.id!==record.workOrderId||source.workOrder?.invoiceId!==record.id||source.workOrder?.status!=="invoiced")throw Error("Linked work order does not match this invoice.");
+  return;
+ }
+ const q=source.document,d=record.document;
+ if(q.currency!==d.currency||q.business.trim()!==d.business.trim()||q.customer.trim()!==d.customer.trim())throw Error("Linked invoice must retain the accepted quote business, customer and currency.");
+ const allowed=quoteBillingBasis(q),requested=quoteBillingBasis(d);
+ if(requested.net>allowed.net||requested.shipping>allowed.shipping)throw Error("Linked invoice exceeds the accepted quote's net charges or shipping. Review the authorized amount before issuing.");
+}
 function prepareIssue(record,revision,input){
  if(!record||record.revision!==revision||record.status!=="draft"||record.kind!=="invoice")throw Error("Reopen the current invoice draft before issuing.");
  const d=complete(cleanDocument(input));if(JSON.stringify(d)!==JSON.stringify(record.document))throw Error("Save changes to the invoice in the document library before issuing.");
  return {...d,total:calculate(d).total,confirmed:true,sourceDocumentId:record.id,sourceRoot:record.rootId};
 }
-export {cleanDocument,calculate,newDocument,reviseDocument,convertDocument,duplicateDocument,conversionTargets,prepareIssue,restoreDocumentRevision,archiveRevision,cleanHistory,HISTORY_LIMIT,HISTORY_BYTES};
+export {cleanDocument,calculate,newDocument,reviseDocument,convertDocument,duplicateDocument,conversionTargets,assertLinkedQuoteIssue,prepareIssue,restoreDocumentRevision,archiveRevision,cleanHistory,HISTORY_LIMIT,HISTORY_BYTES};

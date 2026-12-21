@@ -261,6 +261,43 @@ try{
  await qp.locator("#number").fill("I-WORK");await qp.locator("#saveDocument").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
  const [wb]=await Promise.all([qp.waitForEvent("download"),qp.locator("#exportDocumentBackup").click()]);const workBackup=JSON.parse((await readFile(await wb.path())).toString());assert.equal(workBackup.documents.find(x=>x.id===workQuoteId).workOrder.status,"invoiced");assert.equal(workBackup.invoices.length,0);
  await qp.goto(base+"/tracker.html");assert.equal(await qp.getByRole("button",{name:"View ledger"}).count(),0);assert.deepEqual(qe,[]);await qc.close();
+ // Use a separate synthetic origin context to exercise the real IndexedDB
+ // transaction, including an unsuccessful issue followed by a corrected retry.
+ const capContext=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const capPage=await capContext.newPage();await capPage.goto(base+"/");
+  const result=await capPage.evaluate(async()=>{
+   const m=await import("/document-store.mjs"),tracker=await import("/tracker-store.mjs");
+   const now=new Date(),day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+   const details={date:day,by:"Synthetic customer",reference:"Synthetic approval"};
+   const raw={kind:"quote",currency:"USD",style:"classic",business:"Synthetic QA",customer:"Synthetic customer",number:"Q-CAP",issueDate:day,dueDate:day,discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"Service",quantity:"1",price:"100",taxRate:"0"}]};
+   const fail=async fn=>{try{await fn();return "unexpected success"}catch(e){return e.message}};
+   const accept=async record=>m.changeQuoteState(await m.changeQuoteState(record,"issued",details,day),"accepted",details,day);
+   const quote=await accept(await m.saveDocument(raw));
+   let linked=await m.deriveDocument(quote,"invoice",day);
+   linked=await m.saveDocument({...linked.document,number:"I-CAP",lines:[{...linked.document.lines[0],price:"100.01"}]},linked);
+   const before=JSON.stringify(await m.listDocuments());
+   const refusal=await fail(()=>m.issueDocument(linked,linked.document,day));
+   const unchanged=before===JSON.stringify(await m.listDocuments()),noTracker=(await tracker.allInvoices()).length===0;
+   linked=await m.saveDocument({...linked.document,lines:[{...linked.document.lines[0],price:"100",taxRate:"10"}]},linked);
+   const issued=await m.issueDocument(linked,linked.document,day);
+   const industryRaw={path:"/quote/construction/",number:"Q-CAP-IND",business:raw.business,customer:raw.customer,date:day,target:day,currency:"USD",scope:"Synthetic project",notes:"",mode:"items",discount:"0",inclusive:false,progressTax:"0",progress:{},fields:{site:"Synthetic address"},lines:[{category:"labor",description:"Service",quantity:"1",price:"100",taxRate:"0",source:"manual"}]};
+   const iq=await accept(await m.saveIndustry(industryRaw));
+   let il=await m.deriveIndustryDocument(iq,"/invoice/construction/",day);
+   il=await m.saveIndustry({...il.industryInput,number:"I-CAP-IND",lines:[{...il.industryInput.lines[0],price:"100.01"}]},il);
+   const industryBefore=JSON.stringify(await m.listDocuments());
+   const industryRefusal=await fail(()=>m.issueIndustry(il,il.industryInput,day));
+   const industryUnchanged=industryBefore===JSON.stringify(await m.listDocuments()),trackerStillOne=(await tracker.allInvoices()).length===1;
+   il=await m.saveIndustry({...il.industryInput,lines:[{...il.industryInput.lines[0],price:"100"}]},il);
+   const industryIssued=await m.issueIndustry(il,il.industryInput,day);
+   const invoices=await tracker.allInvoices();
+   const saved=await m.listDocuments();
+   return {refusal,unchanged,noTracker,issued:issued.status,industryRefusal,industryUnchanged,trackerStillOne,industryIssued:industryIssued.status,totals:invoices.map(i=>i.total).sort(),quotesUnchanged:[quote,iq].every(q=>JSON.stringify(q)===JSON.stringify(saved.find(r=>r.id===q.id)))};
+  });
+  assert.match(result.refusal,/exceeds the accepted quote/);assert.equal(result.unchanged,true);assert.equal(result.noTracker,true);assert.equal(result.issued,"issued");
+  assert.match(result.industryRefusal,/exceeds the accepted quote/);assert.equal(result.industryUnchanged,true);assert.equal(result.trackerStillOne,true);assert.equal(result.industryIssued,"issued");assert.deepEqual(result.totals,["100.00","110.00"]);assert.equal(result.quotesUnchanged,true);
+  console.log("Accepted quote ceiling: Quick Create and industry over-cap issue aborted without writes; corrected retry preserved independent tax.");
+ }finally{await capContext.close()}
  const ops=await browser.newContext({viewport:{width:390,height:844}}),o=await ops.newPage(),oe=[];o.on("dialog",d=>d.accept());o.on("pageerror",e=>oe.push(String(e)));
  await o.goto(base+"/operations.html");await o.locator("#opLibrary summary").click();
  for(const [id,v] of [["opNumber","PO-LINK"],["opFrom","Buyer"],["opTo","Supplier"],["opAddress","Warehouse"],["opApprover","Manager"],["opTerms","Freight prepaid"]])await o.locator("#"+id).fill(v);
