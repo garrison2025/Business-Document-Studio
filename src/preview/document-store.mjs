@@ -7,7 +7,7 @@ import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSett
 import {open} from "./tracker-store.mjs";
 import {cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
 import {requireCleaningQuoteGeneration} from "./core/r51-storage-compat.mjs";
-import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
+import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,assertLinkedQuoteIssue,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
 export async function tx(names,mode,work){
  const db=await open();try{return await new Promise((resolve,reject)=>{
@@ -78,7 +78,11 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
   const d=prepareIssue(old,active.revision,input);let r=createTrackedInvoice(d,crypto.randomUUID(),asOf);
   Object.assign(r,{businessKey:r.business.normalize("NFKC").toLowerCase(),numberKey:r.number.normalize("NFKC").toLowerCase(),sourceDocumentId:d.sourceDocumentId,sourceRoot:d.sourceRoot});
   const issued={...old,status:"issued",revision:old.revision+1,trackerId:r.id,history:old.industryInput?[]:archiveRevision(old)};
-  const commit=()=>q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
+  const persist=()=>q(invoices.add(r),()=>q(s.put(issued),()=>done(issued)));
+  const commit=()=>{
+   if(old.sourceDocumentId===null)return persist();
+   q(s.get(old.sourceDocumentId),source=>{assertLinkedQuoteIssue(old,source);persist()});
+  };
   const write=()=>{if(!old.priorProgressId)return commit();q(s.getAll(),records=>{
    checkProgressContinuation(records.find(d=>d.id===old.priorProgressId),old);
    if(records.some(d=>d.id!==old.id&&d.priorProgressId===old.priorProgressId&&d.status==="issued"))throw Error("A successor has already been issued for this progress invoice.");
