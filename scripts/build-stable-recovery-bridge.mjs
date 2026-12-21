@@ -26,7 +26,7 @@ export async function stageStableRecoveryBridge(stage,assets){
 }
 
 const sourceOrder=["index.html","start.mjs","workspace-reader.mjs","core/r51-recovery.mjs","core/r51-storage-compat.mjs","core/document-backup.mjs","core/company-brand-profiles.mjs","core/sealed-note-archive.mjs","core/calculations.mjs","core/library.mjs","core/advance-payment.mjs","core/tracker.mjs","core/work-workflow.mjs","core/quote-lifecycle.mjs","core/operation-workflow.mjs","core/industry-workflow.mjs","core/documents.mjs","core/industry-config.mjs","core/backup.mjs","core/document-logo.mjs","core/correction-draft.mjs","core/ledger.mjs","core/document-details.mjs","core/operations.mjs","core/industry.mjs","core/invoice-styles.mjs","core/templates.mjs"];
-export const stableRecoveryManifest="e5ff67f88875d82332035f15a7f3d77617ebb0623ab89f79c427418e718f0583";
+export const stableRecoveryManifest="9fc81b39d6f820773789870841785264cc33ac72d01928a58d65c5d723b40b9b";
 const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
 export async function readStableRecoveryAssets(root=fileURLToPath(new URL("../src/stable-recovery-bridge/",import.meta.url))){
  const assets=Object.fromEntries(await Promise.all(sourceOrder.map(async p=>[p,await readFile(join(root,p),"utf8")])));

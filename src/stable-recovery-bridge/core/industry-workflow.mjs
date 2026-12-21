@@ -1,7 +1,7 @@
 import {logoData} from "./document-logo.mjs";
 import {checkDepositEdit} from "./advance-payment.mjs";
 import {quoteLocked,assertQuoteConversion} from "./quote-lifecycle.mjs";
-import {compileIndustry} from "./industry.mjs";
+import {compileIndustry,stableCleaningMode,stableIndustryLineId} from "./industry.mjs";
 import {profiles,industryRoutes,industryDocumentRoute,cleaningEstimatePath,cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./industry-config.mjs";
 import {newDocument,cleanDocument,calculate,conversionTargets} from "./documents.mjs";
 import {dueDate} from "./calculations.mjs";
@@ -10,13 +10,15 @@ const progressKeys=["contract","approved_change","completion_percent","prior_gro
 function canonicalIndustry(input){
  if(!input||!["items","progress"].includes(input.mode)||typeof input.inclusive!=="boolean")throw Error("Invalid industry draft");
  const route=industryDocumentRoute(input.path);if(!route)throw Error("Invalid industry route");
- const p=profiles[route.industry],d={path:route.path,mode:input.mode,inclusive:input.inclusive};
+ const p=profiles[route.industry],d={path:route.path,mode:input.mode,inclusive:input.inclusive},stable=stableCleaningMode(input,route);
+ if(stable)d.allocationMode=stable;
  for(const [k,n] of Object.entries({number:64,business:160,customer:160,date:10,target:10,currency:3,scope:5000,notes:5000,discount:25,progressTax:25}))d[k]=val(input[k],n);
  d.fields=Object.fromEntries(p.fields.map(([k])=>[k,val(input.fields?.[k]??"",500)]));
  d.progress=Object.fromEntries(progressKeys.map(k=>[k,val(input.progress?.[k]??"0",25)]));
  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.length>500)throw Error("Invalid industry lines");
  d.lines=input.lines.map(x=>{
   const line=Object.fromEntries(Object.entries({category:64,description:500,quantity:25,price:25,taxRate:25}).map(([k,n])=>[k,val(x?.[k],n)]));
+  if(stable)line.id=stableIndustryLineId(x.id);
   if(!p.charges.some(c=>c[0]===line.category))throw Error("Invalid industry category");
   if(x.lineDiscount!==undefined&&x.lineDiscount!=="0")line.lineDiscount=val(x.lineDiscount,25);
   line.source=val(x.source||"manual",20);
@@ -28,7 +30,7 @@ function canonicalIndustry(input){
  if(input.logo!==undefined){logoData(input.logo);d.logo=input.logo}
  const compiled=compileIndustry({...d,number:d.number.trim()?d.number:"UNNUMBERED DRAFT"});
  // Canonical projection retains exact computed amounts, not arbitrary metadata.
- const projection=cleanDocument({kind:compiled.kind,currency:compiled.currency,style:"classic",business:compiled.business,customer:compiled.customer,number:d.number.trim(),issueDate:compiled.date,dueDate:compiled.target,discount:compiled.discount,shipping:"0",shippingRate:"0",notes:compiled.notes,inclusive:compiled.inclusive,example:false,...(d.logo?{logo:d.logo}:{}),lines:compiled.lines.map(({description,quantity,price,taxRate,lineDiscount})=>({description,quantity,price,taxRate,...(lineDiscount!==undefined?{lineDiscount}:{})}))});
+ const projection=cleanDocument({kind:compiled.kind,currency:compiled.currency,style:"classic",business:compiled.business,customer:compiled.customer,number:d.number.trim(),issueDate:compiled.date,dueDate:compiled.target,discount:compiled.discount,shipping:"0",shippingRate:"0",notes:compiled.notes,inclusive:compiled.inclusive,example:false,...(d.logo?{logo:d.logo}:{}),...(stable?{allocationMode:stable}:{}),lines:compiled.lines.map(({id,description,quantity,price,taxRate,lineDiscount})=>({description,quantity,price,taxRate,...(stable?{id}:{}),...(lineDiscount!==undefined?{lineDiscount}:{})}))});
  if(calculate(projection).total!==compiled.totals.total)throw Error("Industry total differs from tracker projection");
  return {input:d,projection,compiled};
 }
@@ -53,6 +55,7 @@ function reviseIndustry(old,revision,input){
  if(!old?.industryInput||old.revision!==revision)throw Error("Document changed in another tab. Reopen it first.");
  if(old.status!=="draft"||quoteLocked(old))throw Error("Issued documents are read-only.");
  const x=canonicalIndustry(input);if(x.input.path!==old.industryInput.path)throw Error("Start a new draft or use linked conversion to change type.");
+ if(x.input.allocationMode!==old.industryInput.allocationMode)throw Error("Allocation mode requires a separately reviewed quote revision.");
  checkDepositEdit(old,{document:x.projection});if(JSON.stringify(x.input)===JSON.stringify(old.industryInput))return old;
  const industryHistory=[...(old.industryHistory||[]),{revision:old.revision,input:old.industryInput}].slice(-historyLimit);
  while(new TextEncoder().encode(JSON.stringify(industryHistory)).length>historyBytes)industryHistory.shift();

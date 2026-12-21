@@ -1,5 +1,5 @@
 import {invoice,progress,dueDate} from "./calculations.mjs";
-import {profiles,industryDocumentRoute} from "./industry-config.mjs";
+import {profiles,industryDocumentRoute,cleaningLinkedQuotePath} from "./industry-config.mjs";
 const currencyDP={USD:2,EUR:2,GBP:2,CAD:2,AUD:2,JPY:0,KWD:3};
 function text(v,max,required=false){if(typeof v!=="string"||v.length>max||(required&&!v.trim()))throw Error("Complete required document details.");return v.trim()}
 function units(v){if(typeof v!=="string"||!/^\d{1,9}(?:\.\d{1,6})?$/.test(v))throw Error("Enter a nonnegative decimal (up to six decimal places).");const [a,b=""]=v.split(".");return BigInt(a)*1000000n+BigInt(b.padEnd(6,"0"))}
@@ -16,9 +16,15 @@ function derivedQuantity(profile,category,fields){
  if(source==="asset-days"){const n=units(fields.days)*units(fields.count);if(n%1000000n)throw Error("Asset-day quantity exceeds six decimal places.");return unitString(n/1000000n)}
  return unitString(units(fields[source]));
 }
+function stableCleaningMode(d,route){
+ if(d.allocationMode===undefined)return undefined;
+ if(d.allocationMode!=="stable-line-id-v1"||route?.path!==cleaningLinkedQuotePath||d.mode!=="items")throw Error("Invalid stable allocation for this industry document.");
+ return d.allocationMode;
+}
+function stableIndustryLineId(id){if(typeof id!=="string"||!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw Error("Invalid stable industry line ID.");return id;}
 function compileIndustry(d){
  const route=industryDocumentRoute(d.path);if(!route)throw Error("Unsupported industry tool");
- const profile=profiles[route.industry],kind=route.kind;
+ const profile=profiles[route.industry],kind=route.kind,stable=stableCleaningMode(d,route);
  if(!Object.hasOwn(currencyDP,d.currency))throw Error("Unsupported currency");
  const dp=currencyDP[d.currency],date=dueDate({date:d.date,net_days:0}),target=dueDate({date:d.target,net_days:0});if(target<date)throw Error("Due date or validity cannot precede issue date.");
  const fields={};for(const [key,label,type] of profile.fields){const v=text(d.fields?.[key]??"",500);if(v&&type==="date")dueDate({date:v,net_days:0});if(v&&(type==="number"||type==="percent")){const n=units(v);if(type==="percent"&&n>100000000n)throw Error(label+" cannot exceed 100%.");}fields[key]=v}
@@ -37,12 +43,12 @@ function compileIndustry(d){
    const spec=profile.charges.find(c=>c[0]===l.category);if(!spec)throw Error("Invalid industry charge.");
    let q=l.quantity;if(l.source==="roof-area"){if(route.industry!=="roofing"||l.category!=="material")throw Error("Invalid roof quantity source");q=roofArea(fields.area,fields.waste||"0");}else if(l.source==="profile")q=derivedQuantity(profile,l.category,fields);else if(l.source&&l.source!=="manual")throw Error("Invalid quantity source");
    if(units(q)<=0n)throw Error("Quantity must be positive.");
-   return {description:text(l.description,500,true),quantity:q,price:l.price,taxRate:l.taxRate,...(l.lineDiscount!==undefined?{lineDiscount:l.lineDiscount}:{}),category:l.category,unit:spec[2],source:l.source||"manual"};
+   return {description:text(l.description,500,true),quantity:q,price:l.price,taxRate:l.taxRate,...(stable?{id:stableIndustryLineId(l.id)}:{}),...(l.lineDiscount!==undefined?{lineDiscount:l.lineDiscount}:{}),category:l.category,unit:spec[2],source:l.source||"manual"};
   });
  }
  const totals=invoice({lines,discount:d.mode==="progress"?"0":d.discount,shipping:"0",shipping_rate:"0",inclusive:d.inclusive,dp,details:true});
  const gross=totals.gross;
- return {...base,lines:lines.map((l,i)=>({...l,gross:gross[i],discountAmount:totals.line_discounts[i]})),totals,progress:progressResult,discount:d.mode==="progress"?"0":d.discount,inclusive:d.inclusive,notice:kind==="invoice"?"Draft billing document. No payment recorded.":kind==="estimate"?"Estimate only; amounts may change. Not an invoice.":"Proposed quotation; no acceptance or payment is implied."};
+ return {...base,...(stable?{allocationMode:stable}:{}),lines:lines.map((l,i)=>({...l,gross:gross[i],discountAmount:totals.line_discounts[i]})),totals,progress:progressResult,discount:d.mode==="progress"?"0":d.discount,inclusive:d.inclusive,notice:kind==="invoice"?"Draft billing document. No payment recorded.":kind==="estimate"?"Estimate only; amounts may change. Not an invoice.":"Proposed quotation; no acceptance or payment is implied."};
 }
 function consultingChargeLabel(path,line){
  if(path!=="/invoice/consulting/"||line.category!=="expense")return line.description;
@@ -56,4 +62,4 @@ function industryRows(d){
  if(d.progress)for(const [k,l] of [["prior_gross","Prior gross billing"],["cumulative_gross","Cumulative gross billing"],["gross","Current gross billing"],["prior_held","Prior held retention"],["new_retainage","New retainage"],["retention_released","Retention released"],["held","Remaining retainage"],["net","Current net billing"]])rows.push([l,d.progress[k]]);
  const hasDiscount=d.lines.some(l=>Number(l.discountAmount)>0);return {rows,items:[["Item / charge","Qty","Unit","Unit price","Tax %","Gross",...(hasDiscount?["Line discount"]:[])],...d.lines.map(l=>[consultingChargeLabel(d.path,l),l.quantity,l.unit,l.price,l.taxRate,l.gross,...(hasDiscount?[l.discountAmount]:[])])],totals:[["Subtotal",d.totals.subtotal],...(hasDiscount?[["Line discounts",d.totals.line_discount_total]]:[]),["Discount",d.discount],[d.inclusive?"Tax included":"Tax",d.totals.tax],["Total",d.currency+" "+d.totals.total]],notes:d.notes,notice:d.notice};
 }
-export {compileIndustry,industryRows,roofArea,derivedQuantity};
+export {compileIndustry,industryRows,roofArea,derivedQuantity,stableCleaningMode,stableIndustryLineId};
