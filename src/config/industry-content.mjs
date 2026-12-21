@@ -16,6 +16,18 @@ const samples={
 };
 
 const routeSamples={
+ // FTC home-improvement consumer guidance distinguishes work description, materials, schedule and price.
+ "/quote/construction/":{
+  fields:{site:"Fictional community workshop",contract:"EXAMPLE-THRESHOLD-QUOTE",phase:"Proposed entry threshold replacement",scope:"One entry threshold and debris removal",alternates:"Decorative coating may be priced separately; excluded from base quote"},
+  scope:"Propose removing one worn entry threshold and installing a replacement at the community workshop before the agreed reopening date. The base quote includes the replacement assembly and removal debris. Decorative coating is not included. Hidden substrate repairs require a revised scope and price before approval.",
+  lines:[line("labor","Proposed threshold removal and installation","12","90"),line("materials","Replacement threshold assembly","1","460"),line("equipment","Proposed one-day equipment hire","1","150")],
+  guide:"Put the included installation, selected material, access window and exclusions next to the price. The proposal is not an approved change or a progress invoice.",
+  rule:"The base price is 12 labor hours at $90, one $460 assembly and $150 equipment hire. No optional coating is included.",
+  check:"If damage is revealed during removal, describe and price that work separately before it is approved.",
+  question:"Does the base quote include the optional decorative coating?",
+  answer:"No. Show the optional coating separately as an unaccepted alternate. Update the proposed scope and total only if the customer decides to include it.",
+  quote:"Before acceptance, check the proposed work, material, access window and exclusions against what the customer expects."
+ },
  // Washington L&I separates permit purchase and inspection from a contractor's proposed scope.
  "/quote/electrical/":{
   fields:{site:"Fictional record shop stockroom",circuits:"Existing stockroom lighting circuit only",permit:"Confirm requirements and responsibility before scheduling",scope:"Proposed replacement of two fixtures; no new circuit"},
