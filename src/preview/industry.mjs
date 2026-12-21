@@ -133,7 +133,7 @@ function moveLinkedLine(delta,button){
  if(!row||!other)return;
  if(delta<0)items.insertBefore(row,other);else items.insertBefore(other,row);
  render();if(button.disabled)linkedRowChoice.focus({preventScroll:true});
- linkedAllocationStatus.textContent="Quote item moved. Review and save this draft.";
+ linkedAllocationStatus.textContent="Quote item moved to position "+(i+delta+1)+" of "+items.children.length+". Review and save this draft.";
 }
 linkedMoveUp.onclick=()=>moveLinkedLine(-1,linkedMoveUp);linkedMoveDown.onclick=()=>moveLinkedLine(1,linkedMoveDown);
 linkedReviewButton.onclick=()=>action(async()=>{
