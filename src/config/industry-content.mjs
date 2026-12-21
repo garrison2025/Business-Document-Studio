@@ -18,6 +18,18 @@ const samples={
 
 const routeSamples={
  ...v14IndustrySamples,
+ // Washington L&I separates permit purchase and inspection from a contractor's proposed scope.
+ "/quote/electrical/":{
+  fields:{site:"Fictional record shop stockroom",circuits:"Existing stockroom lighting circuit only",permit:"Confirm requirements and responsibility before scheduling",scope:"Proposed replacement of two fixtures; no new circuit"},
+  scope:"Offer replacement of two stockroom light fixtures on the existing lighting circuit during an agreed after-hours window. Include the two fixtures and a function check. Exclude relocating switches, new wiring, or repair of faults discovered beyond the stated scope.",
+  lines:[line("labor","Proposed after-hours fixture replacement","2","95"),line("materials","Specified stockroom fixtures","2","87.50")],
+  guide:"Use this quote to agree what the contractor will replace, what is excluded, and who will confirm local permit requirements before work is scheduled.",
+  rule:"Price two labor hours at $95 and two fixtures at $87.50. Keep optional rewiring out of the proposed total.",
+  check:"The quote does not record completed work, acceptance, payment or official approval.",
+  question:"Does this quote include a new circuit if the existing wiring has a fault?",
+  answer:"No. It covers replacement on the existing lighting circuit only. If inspection reveals another fault or a new circuit is needed, describe and price that work in an updated quote before acceptance.",
+  quote:"Confirm the fixture specification, access window and scope exclusions before the customer accepts."
+ },
  // GAF sample estimates distinguish measured area, material allowance, and excluded deck work.
  "/invoice/roofing/":{
   fields:{site:"Fictional bookshop annex",area:"1000",waste:"10",material:"Installed architectural shingles",scope:"Completed replacement and agreed haul-away"},
