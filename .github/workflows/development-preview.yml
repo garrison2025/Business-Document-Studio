@@ -21,6 +21,7 @@ jobs:
       - run: npm run build
       - run: node scripts/release-readiness.mjs
       - run: npm run build:site-preview
+      - run: node scripts/stage-stable-recovery-bridge.mjs
       - run: node scripts/audit-page-routing.mjs
       - run: node scripts/capture-keyword-evidence.mjs
       - run: node scripts/seo-preflight.mjs

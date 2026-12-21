@@ -1,3 +1,7 @@
+import {requireStableRowGeneration} from "./core/r51-storage-compat.mjs";
+const stableLineMode=d=>d?.allocationMode==="stable-line-id-v1";
+const differs=(a,b)=>a!==undefined&&b!==undefined&&a.allocationMode!==b.allocationMode&&(stableLineMode(a)||stableLineMode(b));
+const switchMode=()=>Error("The shared quick draft uses a different line order rule. Restore it or save this draft separately. Nothing was replaced.");
 import {detailFields,cleanDetails} from "./core/document-details.mjs";
 import {stylesForDocument,isDocumentStyle,isAdvancedStyle} from "./core/invoice-styles.mjs";
 import {mountCompanyBrands} from "./company-brand-ui.mjs";
@@ -35,7 +39,7 @@ for(const [anchor,id] of [["pvBusiness","pvBusinessDetails"],["pvCustomer","pvCu
 ids.push(...detailFields.map(([key])=>key));
 const clearPartyDetails=kind=>{for(const [key] of detailFields)if(key.startsWith(kind))$(key).value="";};
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
-let logo,logoRevision=0;
+let logo,logoRevision=0,stableAllocationMode;
 let proposalSource = null;
 let example=false,current=null,snapshot=null,activeDocument=null,documentBusy=false,autoSaving=false,autoTimer=null,autoSaveInterruptedId=null,quickBusy=false;
 const manualSave=createManualSaveGuard();
@@ -43,6 +47,7 @@ const status=s=>$("status").textContent=s, precision=c=>c==="JPY"?0:c==="KWD"?3:
 function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
 function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
  if($("items").children.length>=1000)return;const r=document.createElement("div");r.className="item";
+ if(stableAllocationMode)r.dataset.allocationLineId=d.id??("row-"+crypto.randomUUID());
  for(const [label,k] of [["Description","description"],["Qty","quantity"],["Rate","price"],["Tax %","taxRate"]])r.append(field(label,k,d[k]));
  const label=document.createElement("label");label.textContent="Line discount type";const mode=document.createElement("select");mode.dataset.discountMode="1";for(const [v,t] of [["none","None"],["amount","Amount"],["percent","Percent"]])mode.append(new Option(t,v));mode.value=d.discountPercent!==undefined?"percent":d.lineDiscount!==undefined?"amount":"none";label.append(mode);r.append(label);
  const dl=document.createElement("label");dl.textContent="Line discount value";const value=document.createElement("input");value.dataset.discountValue="1";value.inputMode="decimal";value.maxLength=25;value.value=d.discountPercent??d.lineDiscount??"0";dl.append(value);r.append(dl);
@@ -61,7 +66,7 @@ function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
   }
  };r.append(b);$("items").append(r)
 }
-function read(){return {...(logo?{logo}:{}),...Object.fromEntries(ids.map(id=>[id,$(id).value])),inclusive:$("inclusive").checked,example,lines:Array.from($("items").children,r=>{const l=Object.fromEntries(Array.from(r.querySelectorAll("input[data-key]"),i=>[i.dataset.key,i.value]));const mode=r.querySelector("[data-discount-mode]").value,value=r.querySelector("[data-discount-value]").value;if(mode==="amount")l.lineDiscount=value;else if(mode==="percent")l.discountPercent=value;return l})}}
+function read(){return {...(stableAllocationMode?{allocationMode:stableAllocationMode}:{}),...(logo?{logo}:{}),...Object.fromEntries(ids.map(id=>[id,$(id).value])),inclusive:$("inclusive").checked,example,lines:Array.from($("items").children,r=>{const l=Object.fromEntries(Array.from(r.querySelectorAll("input[data-key]"),i=>[i.dataset.key,i.value]));const mode=r.querySelector("[data-discount-mode]").value,value=r.querySelector("[data-discount-value]").value;if(stableAllocationMode)l.id=r.dataset.allocationLineId;if(mode==="amount")l.lineDiscount=value;else if(mode==="percent")l.discountPercent=value;return l})}}
 function monetaryInputMessage(d,error){
  const decimal=/^(?:\d+\.?\d{0,6}|\.\d{1,6})$/;
  const fields=[];
@@ -104,7 +109,7 @@ function syncStyleOptions(kind, requested=$("style").value){
 function render(){syncStyleOptions($("kind").value);const d=current=read(),img=$("pvLogo");syncDeskKind(d.kind);img.hidden=!logo;if(logo){const url="data:image/png;base64,"+logo;if(img.getAttribute("src")!==url)img.src=url}else img.removeAttribute("src");const paper=$("paper");paper.className="paper "+d.style;
  if(d.kind==="invoice"&&isAdvancedStyle(d.style))paper.dataset.invoiceDesign=d.style;else delete paper.dataset.invoiceDesign;for(const [id,v] of [["pvKind",d.kind.toUpperCase()],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;for(const [id,v] of [["pvBusinessDetails",[d.businessAddress,d.businessContact].filter(Boolean).join("\n")],["pvCustomerDetails",[d.customerAddress,d.customerContact].filter(Boolean).join("\n")],["pvPurchaseOrder",d.purchaseOrderNumber?"PO / ref: "+d.purchaseOrderNumber:""]]){$(id).textContent=v;$(id).hidden=!v;}$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [(l.description||"Item")+(l.discountPercent!==undefined||l.lineDiscount!==undefined?" · discount "+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+" ("+snapshot.line_discounts[i]+")":""),l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Line discounts",snapshot.line_discount_total],["Document discount",snapshot.document_discount],["Shipping",snapshot.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=monetaryInputMessage(d,e)}for(const id of ["print","pdf","docx","xlsx","documentZip"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo;$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||!formulaCompatible(d);$("xlsxFormula").title=d.lines.some(l=>l.lineDiscount!==undefined||l.discountPercent!==undefined)?"Line discounts: use Excel snapshot. Editable formulas do not support this mode.":"Editable formulas with allocated document discount; numeric range limits apply.";$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;updateDocumentControls();scheduleAutosave()}
 function blank(){return {kind:"invoice",currency:"USD",style:"classic",business:"",customer:"",number:"",issueDate:today(),dueDate:dueDate({date:today(),net_days:30}),discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"",quantity:"1",price:"0",taxRate:"0"}]}}
-function apply(d){manualSave.clear();logoRevision++;logo=d.logo;$("documentLogo").value="";$("logoStatus").textContent="";for(const id of ids)if(id!=="style")$(id).value=d[id]??"";detailPanel.open=detailFields.some(([key])=>d[key]);syncStyleOptions(d.kind,d.style);$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
+function apply(d){stableAllocationMode=d.allocationMode;manualSave.clear();logoRevision++;logo=d.logo;$("documentLogo").value="";$("logoStatus").textContent="";for(const id of ids)if(id!=="style")$(id).value=d[id]??"";detailPanel.open=detailFields.some(([key])=>d[key]);syncStyleOptions(d.kind,d.style);$("inclusive").checked=d.inclusive;example=d.example===true;$("sample").textContent=example?"Clear example":"Load example";$("items").replaceChildren();d.lines.forEach(addLine);render()}
 function validate(d){return cleanDocument(d)}
 async function store(mode,fn){const conn=await openWorkspace();try{return await new Promise((resolve,reject)=>{const tx=conn.transaction("workspace",mode),req=fn(tx.objectStore("workspace"));tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error||Error("Transaction aborted"));tx.onerror=()=>reject(tx.error||Error("Storage failed"))})}finally{conn.close()}}
 const quickRaceMessage="The saved quick draft changed in another tab or was restored from backup. Your current form was not changed. To keep your edits separately, use Save in the document library. To reload the shared draft, use Restore.";
@@ -121,6 +126,8 @@ function mutateQuickDraft(expected,value){
   const s=t.objectStore("workspace");
   q(s.get("current"),actual=>{
    if(!sameQuickDraft(actual,expected))throw Error(quickRaceMessage);
+   if(differs(actual,value))throw switchMode();
+   if(stableLineMode(actual)||stableLineMode(value))requireStableRowGeneration(t);
    q(value===undefined?s.delete("current"):s.put(value,"current"),()=>done(value));
   });
  });
@@ -149,6 +156,7 @@ $("save").onclick=()=>withQuickAction("Save",async()=>{
  const d=validate(read());if(d.example)throw Error("Clear the example before saving.");
  await manualSave.run(async()=>{
   const expected=await currentQuickBaseline();
+  if(differs(expected,d))throw switchMode();
   if(expected!==undefined&&expected?.kind!==d.kind){
    // Ensure the warning names the current shared draft, not a stale tab's observation.
    if(!sameQuickDraft(await store("readonly",s=>s.get("current")),expected))throw Error(quickRaceMessage);

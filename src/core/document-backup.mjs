@@ -10,7 +10,9 @@ import {isCleaningLinkedQuote} from "./industry-config.mjs";
 import {parseBackup,mergeBackup} from "./backup.mjs";
 // Keep browser-local parsing bounded; tracker-only and paired-memo limits are separate.
 const DOCUMENT_BACKUP_MAX_BYTES=12*1024*1024,MAX_RECORDS=5000;
-const CLEANING_QUOTE_BACKUP_VERSION=5;
+const CLEANING_QUOTE_BACKUP_VERSION=5, STABLE_ROWS_VERSION=6;
+const stable=d=>d?.allocationMode!==undefined;
+const hasStable=(docs,quick)=>stable(quick)||docs.some(r=>stable(r?.document)||(Array.isArray(r?.history)&&r.history.some(v=>stable(v?.document))));
 function assertDocumentBackupSize(bytes){
  if(!Number.isSafeInteger(bytes)||bytes<0||bytes>DOCUMENT_BACKUP_MAX_BYTES)throw Error("Document backup exceeds 12 MiB. Keep the original backup. No saved data changed.");
 }
@@ -102,8 +104,9 @@ function parseDocumentBackup(raw,asOf){
  assertDocumentBackupSize(raw.length);
  assertDocumentBackupSize(new TextEncoder().encode(raw).byteLength);
  const data=obj(JSON.parse(raw));
- if(![1,2,3,4,CLEANING_QUOTE_BACKUP_VERSION].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
+ if(![1,2,3,4,CLEANING_QUOTE_BACKUP_VERSION,STABLE_ROWS_VERSION].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
  rejectBackupAttachments(data);
+ if((data.schemaVersion===STABLE_ROWS_VERSION)!==hasStable(data.documents,data.quickDraft))throw Error("Stable line allocations require version 6.");
  const hasCleaningQuote=data.documents.some(requiresCleaningQuoteBackup);
  if(data.schemaVersion===CLEANING_QUOTE_BACKUP_VERSION&&!hasCleaningQuote)throw Error("Unsupported document backup format or record count");
  if(data.schemaVersion<CLEANING_QUOTE_BACKUP_VERSION&&hasCleaningQuote)throw Error("Linked cleaning quotes require the newer backup format. No saved data changed.");
@@ -121,7 +124,7 @@ function makeDocumentBackup(documents,invoices,asOf,operations=[],workspace=null
  if(workspace?.settings!==undefined)extra.settings=workspaceSettings(workspace.settings);
  const hasCleaningQuote=documents.some(requiresCleaningQuoteBackup);
  if(hasCleaningQuote&&workspace===null)throw Error("Export the full workspace to back up a linked cleaning quote.");
- const raw=JSON.stringify({type:"bds-document-library",schemaVersion:hasCleaningQuote?CLEANING_QUOTE_BACKUP_VERSION:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra});
+ const raw=JSON.stringify({type:"bds-document-library",schemaVersion:hasStable(documents,extra.quickDraft)?STABLE_ROWS_VERSION:hasCleaningQuote?CLEANING_QUOTE_BACKUP_VERSION:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra});
  parseDocumentBackup(raw,asOf);return raw;
 }
 function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existingOperations=[],asOf,existingWorkspace=null){
