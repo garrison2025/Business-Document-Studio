@@ -32,9 +32,11 @@ test("consulting invoice labels reimbursable expenses only in the delivered docu
  assert.deepEqual(d.lines.map(x=>x.description),[description,description]);
  assert.ok(rows.rows.some(r=>r[0]==="Billing period"&&r[1]===fields.period));
  assert.deepEqual(rows.items.slice(1),[[description,"2.5","hour","100","0","250.00"],["Approved expense: Project support","1","unit","40","0","40.00"]]);
- for(const explicit of ["Approved expenses — materials","Expense reimbursement: supplies","Reimbursement","Reimbursable expense: travel","Approved expenses for supplies"]){
+ for(const explicit of ["Approved expenses — materials","Expense reimbursement: supplies","Reimbursement","Reimbursable expense: travel","Approved expenses for supplies","Approved interview transcription reimbursement","Pending approval: travel","Unapproved materials","Not approved: travel","Travel — approval pending","Travel reimbursement (rejected)","Denied expense: supplies","Unauthorized expense: tools","Not authorised: parking","Client-approved transcription"]){
   const stated=compileIndustry({...base,path,fields,lines:[lines[0],{...lines[1],description:explicit}]});
-  assert.equal(industryRows(stated).items[2][0],explicit);
+  assert.deepEqual(industryRows(stated).items[2],[explicit,"1","unit","40","0","40.00"]);
+  assert.equal(stated.lines[1].description,explicit);
+  assert.equal(stated.totals.total,"290.00");
  }
  const other=compileIndustry({...base,path:"/invoice/appliance-repair/",lines:[{category:profiles["appliance-repair"].charges[0][0],description,quantity:"1",price:"40",taxRate:"0"}]});
  assert.equal(industryRows(other).items[1][0],description);

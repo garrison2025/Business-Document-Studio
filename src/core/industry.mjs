@@ -45,7 +45,9 @@ function compileIndustry(d){
  return {...base,lines:lines.map((l,i)=>({...l,gross:gross[i],discountAmount:totals.line_discounts[i]})),totals,progress:progressResult,discount:d.mode==="progress"?"0":d.discount,inclusive:d.inclusive,notice:kind==="invoice"?"Draft billing document. No payment recorded.":kind==="estimate"?"Estimate only; amounts may change. Not an invoice.":"Proposed quotation; no acceptance or payment is implied."};
 }
 function consultingChargeLabel(path,line){
- if(path!=="/invoice/consulting/"||line.category!=="expense"||/^(?:approved expenses?|expense reimbursements?|reimbursable expenses?|reimbursements?)\b/i.test(line.description))return line.description;
+ if(path!=="/invoice/consulting/"||line.category!=="expense")return line.description;
+ // Preserve user-written status wording; a presentation label must never contradict it.
+ if(/\b(?:approv(?:ed|al)|unapproved|pending|rejected|denied|declined|unauthori[sz]ed|not authori[sz]ed)\b/i.test(line.description)||/^(?:expense reimbursements?|reimbursable expenses?|reimbursements?)\b/i.test(line.description))return line.description;
  return "Approved expense: "+line.description;
 }
 function industryRows(d){
