@@ -101,21 +101,24 @@ function roundRatio(n,d){return n/d+(2n*(n%d)>=d?1n:0n)}
 function formulaPlan(d){
  if(!["USD","EUR","GBP","CAD","AUD","JPY","KWD"].includes(d.currency)||typeof d.inclusive!=="boolean"||!Array.isArray(d.lines)||!d.lines.length||d.lines.length>1000)throw Error("Unsupported formula document");
  const dp=d.currency==="JPY"?0:d.currency==="KWD"?3:2,unit=10n**BigInt(dp),money=v=>roundRatio(scaledInput(v,6,9000000000000n),1000000n/unit),rate=v=>scaledInput(v,6,100000000n);
- const lines=d.lines.map(l=>{
-  if(l.id!==undefined||l.discountPercent!==undefined||l.lineDiscount!==undefined&&l.lineDiscount!=="0")throw Error("Custom line IDs and line discounts are not supported by this editable workbook");
+ const stable=d.allocationMode==="stable-line-id-v1";
+ const ids=d.lines.map(l=>l.id);if(stable&&(ids.some(id=>typeof id!=="string"||!/^[-_0-9A-Za-z]{1,100}$/.test(id))||new Set(ids).size!==ids.length))throw Error("Invalid stable line ids.");
+ const priorities=new Map(stable?[...ids].sort().map((id,i)=>[id,i+1]):[]);
+ const lines=d.lines.map((l,i)=>{
+  if((!stable&&l.id!==undefined)||l.discountPercent!==undefined||l.lineDiscount!==undefined&&l.lineDiscount!=="0")throw Error("Custom line IDs and line discounts are not supported by this editable workbook");
   const product=scaledInput(l.quantity,4,100000000000n)*scaledInput(l.price,4,100000000000n);
   if(product>FORMULA_PRODUCT_LIMIT)throw Error("Quantity / price product exceeds formula range");
-  return {product,gross:roundRatio(product,100000000n/unit),rate:rate(l.taxRate)};
+  return {product,gross:roundRatio(product,100000000n/unit),rate:rate(l.taxRate),priority:stable?priorities.get(l.id):i+1};
  });
  const subtotal=lines.reduce((a,l)=>a+l.gross,0n),discount=money(d.discount),shipping=money(d.shipping),shippingRate=rate(d.shippingRate);
  if(subtotal+shipping>FORMULA_MINOR_LIMIT||discount>subtotal)throw Error("Editable workbook amount exceeds safe range or discount exceeds subtotal");
  const taxFor=(base,r)=>roundRatio(base*r,100000000n+(d.inclusive?r:0n));
  for(const l of lines){l.floor=subtotal?discount*l.gross/subtotal:0n;l.remainder=subtotal?discount*l.gross%subtotal:0n}
  const left=discount-lines.reduce((a,l)=>a+l.floor,0n);
- const rank=lines.map((l,i)=>({i,r:l.remainder})).sort((a,b)=>a.r===b.r?a.i-b.i:a.r>b.r?-1:1);
+ const rank=lines.map((l,i)=>({i,r:l.remainder})).sort((a,b)=>a.r===b.r?lines[a.i].priority-lines[b.i].priority:a.r>b.r?-1:1);
  rank.forEach(({i},j)=>{const l=lines[i];l.rank=BigInt(j+1);l.allocation=l.floor+(l.rank<=left?1n:0n);l.net=l.gross-l.allocation;l.tax=taxFor(l.net,l.rate)});
  const shipTax=taxFor(shipping,shippingRate),tax=lines.reduce((a,l)=>a+l.tax,shipTax),net=subtotal-discount,total=net+shipping+(d.inclusive?0n:tax);
- return {dp,unit,lines,subtotal,discount,shipping,shipTax,tax,net,total};
+ return {dp,unit,lines,subtotal,discount,shipping,shipTax,tax,net,total,stable};
 }
 function formulaCompatible(d){try{formulaPlan(d);return true}catch{return false}}
 
@@ -146,10 +149,11 @@ function makeFormulaXlsx(d,s,{landscaping=null}={}){
  const scaled=(cell,n)=>"ROUND("+cell+"*"+n+",0)";
  const money=cell=>rounded(scaled(cell,1000000),String(1000000n/unit));
  const taxFormula=(base,cell)=>{const rt=scaled(cell,1000000),den=d.inclusive?"(100000000+"+rt+")":"100000000";return "IF("+valid(cell,6,100)+",("+rounded(base+"*"+rt,den)+")/"+U+",NA())"};
- const range="$I$"+sub,discount="$I$"+disc;
+ const range="$I$"+sub,discount="$I$"+disc,priorities="$N$8:$N$"+last;
+ const tieRank=n=>{const k="K"+n,p="N"+n;const rs="$K$8:$K$"+last;return plan.stable?'IF(AND(ISNUMBER('+p+'),INT('+p+')='+p+','+p+'>=1,'+p+'<='+lines.length+',COUNTIF('+priorities+','+p+')=1),COUNTIF('+rs+',">"&'+k+')+COUNTIFS('+rs+','+k+','+priorities+',"<"&'+p+')+1,NA())':'COUNTIF($K$8:$K$'+last+',">"&K'+n+')+COUNTIF($K$8:K'+n+',K'+n+')';};
  const rows=[
  [str(landscaping?landscaping.title:d.kind.toUpperCase()),str(d.number)],[str("From"),str(d.business)],[str("To"),str(d.customer)],[str(landscaping?"Issue date":"Issued"),dateCell(d.issueDate)],[str(d.kind==="invoice"?(landscaping?"Due date":"Due"):"Valid until"),dateCell(d.dueDate)],[str("Currency"),str(d.currency)],
- [str("Description"),str("Quantity"),str("Unit price"),str("Tax %"),str("Gross"),str("Allocated discount"),str("Net"),str(d.inclusive?"Tax included":"Tax"),str("Gross minor"),str("Floor"),str("Remainder"),str("Rank"),str("Scaled product")],
+ [str("Description"),str("Quantity"),str("Unit price"),str("Tax %"),str("Gross"),str("Allocated discount"),str("Net"),str(d.inclusive?"Tax included":"Tax"),str("Gross minor"),str("Floor"),str("Remainder"),str("Rank"),str("Scaled product"),...(plan.stable?[str("Stable line priority")]:[])],
  ...d.lines.map((l,i)=>{const n=8+i,v=lines[i],prod=scaled("B"+n,10000)+"*"+scaled("C"+n,10000);
  return [str(l.description),num(l.quantity),num(l.price),num(l.taxRate),f("I"+n+"/"+U,cash(v.gross)),
  f("(J"+n+"+IF(L"+n+"<="+discount+"-SUM($J$8:$J$"+last+"),1,0))/"+U,cash(v.allocation)),
@@ -158,8 +162,8 @@ function makeFormulaXlsx(d,s,{landscaping=null}={}){
  f("IF(M"+n+"<=900000000000000,"+rounded("M"+n,String(100000000n/unit))+",NA())",String(v.gross)),
  f("IF("+range+"=0,0,QUOTIENT("+discount+"*I"+n+","+range+"))",String(v.floor)),
  f("IF("+range+"=0,0,MOD("+discount+"*I"+n+","+range+"))",String(v.remainder)),
- f('COUNTIF($K$8:$K$'+last+',">"&K'+n+')+COUNTIF($K$8:K'+n+',K'+n+')',String(v.rank)),
- f("IF(AND("+valid("B"+n,4,10000000)+","+valid("C"+n,4,10000000)+(landscaping?",B"+n+">0":"")+"),"+prod+",NA())",String(v.product))];}),
+ f(tieRank(n),String(v.rank)),
+ f("IF(AND("+valid("B"+n,4,10000000)+","+valid("C"+n,4,10000000)+(landscaping?",B"+n+">0":"")+"),"+prod+",NA())",String(v.product)),...(plan.stable?[num(v.priority)]:[])];}),
  [str("Subtotal"),null,null,null,f(range+"/"+U,cash(plan.subtotal)),null,null,null,f("IF("+sum("I")+"+I"+ship+"<=9000000,"+sum("I")+",NA())",String(plan.subtotal))],
  [str("Document discount input"),num(d.discount),null,null,null,f(discount+"/"+U,cash(plan.discount)),null,null,f("IF("+valid("B"+disc,6,9000000)+",IF("+money("B"+disc)+"<="+range+","+money("B"+disc)+",NA()),NA())",String(plan.discount))],
  [str(landscaping?"Shipping not used":"Shipping input"),...(landscaping?[f("0","0"),null,f("0","0"),null,null,null,null,f("0","0")]:[num(d.shipping),null,num(d.shippingRate),null,null,null,null,f("IF("+valid("B"+ship,6,9000000)+","+money("B"+ship)+",NA())",String(plan.shipping))])],
@@ -168,7 +172,7 @@ function makeFormulaXlsx(d,s,{landscaping=null}={}){
  [str("Total"),null,null,null,null,null,f("ROUND("+sum("G")+"+E"+shipTax+(d.inclusive?"":"+H"+tax)+","+dp+")",cash(plan.total))],
  ...details.map(r=>r.map(str)),
  [str("Notes"),str(d.notes)],
- [str(landscaping?"Edit quantity, unit price, tax or document discount for existing rows. Do not edit shipping or insert rows. Keep Excel snapshot for the original record.":"Edit quantity, price, tax, document discount and shipping. Allocation uses largest remainder; ties go to the first row.")],
+ [str(landscaping?"Edit quantity, unit price, tax or document discount for existing rows. Do not edit shipping or insert rows. Keep Excel snapshot for the original record.":plan.stable?"Edit quantity, price, tax, document discount and shipping. Ties follow the original line identity. Do not sort, reorder, or insert spreadsheet rows.":"Edit quantity, price, tax, document discount and shipping. Allocation uses largest remainder; ties go to the first row.")],
  [str("Workbook limits: 4 decimal places for quantity and price; 6 for tax and adjustments. Subtotal plus shipping <= "+cash(FORMULA_MINOR_LIMIT)+". Some quantity/price combinations have a lower product limit. Use snapshot for larger or more precise inputs. A #N/A error means an input is outside the supported range.")],
  [str("Excel and Sheets use spreadsheet arithmetic. Verify recalculated totals before issuing. Do not edit formula cells or insert/delete rows.")]];
  const data=rows.map((r,i)=>{
@@ -183,7 +187,7 @@ function makeFormulaXlsx(d,s,{landscaping=null}={}){
    return cell+' t="inlineStr"><is><t xml:space="preserve">'+xml(v.v)+'</t></is></c>';
   }).join("")+'</row>';
  }).join("");
- p["xl/worksheets/sheet1.xml"]='<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="38" customWidth="1"/><col min="2" max="8" width="18" customWidth="1"/><col min="9" max="13" width="18" hidden="1" customWidth="1"/></cols><sheetData>'+data+'</sheetData>'+'<mergeCells count="'+(details.length+4)+'">'+details.map((_,i)=>'<mergeCell ref="B'+(total+1+i)+':H'+(total+1+i)+'"/>').join("")+'<mergeCell ref="B'+(total+details.length+1)+':H'+(total+details.length+1)+'"/>'+[2,3,4].map(offset=>'<mergeCell ref="A'+(total+details.length+offset)+':H'+(total+details.length+offset)+'"/>').join("")+'</mergeCells>'+'<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>';
+ p["xl/worksheets/sheet1.xml"]='<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="38" customWidth="1"/><col min="2" max="8" width="18" customWidth="1"/><col min="9" max="'+(plan.stable?14:13)+'" width="18" hidden="1" customWidth="1"/></cols><sheetData>'+data+'</sheetData>'+'<mergeCells count="'+(details.length+4)+'">'+details.map((_,i)=>'<mergeCell ref="B'+(total+1+i)+':H'+(total+1+i)+'"/>').join("")+'<mergeCell ref="B'+(total+details.length+1)+':H'+(total+details.length+1)+'"/>'+[2,3,4].map(offset=>'<mergeCell ref="A'+(total+details.length+offset)+':H'+(total+details.length+offset)+'"/>').join("")+'</mergeCells>'+'<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.2" footer="0.2"/></worksheet>';
  workbookStyles(p,d.currency,!!landscaping);
  workbookPrintFit(p);workbookLogo(p,d.logo);return zip(p);
 }

@@ -6,16 +6,19 @@ import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndu
 import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings} from "./core/document-backup.mjs";
 import {open} from "./tracker-store.mjs";
 import {cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
-import {requireCleaningQuoteGeneration} from "./core/r51-storage-compat.mjs";
+import {requireCleaningQuoteGeneration,gateR51CompatibleTransaction,requireStableRowGeneration} from "./core/r51-storage-compat.mjs";
+const stableDocument=d=>d?.allocationMode==="stable-line-id-v1";
+const requireSavedRows=(t,r)=>{if(stableDocument(r.document))requireStableRowGeneration(t)};
+const requireImportedRows=(t,incoming)=>{if(stableDocument(incoming.quickDraft)||incoming.documents.some(r=>stableDocument(r.document)||r.history?.some(v=>stableDocument(v.document))))requireStableRowGeneration(t)};
 import {newDocument,reviseDocument,convertDocument,duplicateDocument,prepareIssue,assertLinkedQuoteIssue,assertDiscardLinkedInvoiceDraft,restoreDocumentRevision,archiveRevision} from "./core/documents.mjs";
 import {createTrackedInvoice} from "./core/tracker.mjs";
 export async function tx(names,mode,work){
  const db=await open();try{return await new Promise((resolve,reject)=>{
-  const t=db.transaction(names,mode);let result,error;
+  const scoped=db.version===6?[...new Set([...(Array.isArray(names)?names:[names]),"workspace"])]:names;const t=db.transaction(scoped,mode);let result,error;
   const fail=e=>{if(error)return;error=e||Error("Document transaction failed");try{t.abort()}catch{reject(error)}};
   const req=(r,fn)=>{r.onsuccess=()=>{try{fn(r.result)}catch(e){fail(e)}};r.onerror=()=>fail(r.error?.name==="ConstraintError"?Error("A document of this type already exists for this workflow, or the invoice number is already used."):r.error)};
   t.oncomplete=()=>resolve(result);t.onabort=()=>reject(error||t.error||Error("Document transaction aborted"));t.onerror=()=>{};
-  try{work(t,req,v=>result=v)}catch(e){fail(e)}
+  try{gateR51CompatibleTransaction(t,req,()=>work(t,req,v=>result=v))}catch(e){fail(e)}
  })}finally{db.close()}
 }
 // A failed manual write leaves the editor intact. Ask the browser to warn on normal
@@ -44,8 +47,8 @@ export function createManualSaveGuard(){
 const listDocuments=()=>tx(["documents"],"readonly",(t,q,done)=>q(t.objectStore("documents").getAll(),done));
 function saveDocument(input,active=null){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");
- if(!active){const r=newDocument(input,crypto.randomUUID());q(s.add(r),()=>done(r));return}
- q(s.get(active.id),old=>{if(old?.industryInput)throw Error("Use industry workspace.");const r=reviseDocument(old,active.revision,input);q(s.put(r),()=>done(r))});
+ if(!active){const r=newDocument(input,crypto.randomUUID());requireSavedRows(t,r);q(s.add(r),()=>done(r));return}
+ q(s.get(active.id),old=>{if(old?.industryInput)throw Error("Use industry workspace.");const r=reviseDocument(old,active.revision,input);requireSavedRows(t,r);q(s.put(r),()=>done(r))});
 })}
 // Recheck the live business date after the persisted quote is read, not just when
 // the modal was displayed: a paused or delayed tab cannot backdate a new use.
@@ -57,7 +60,7 @@ function requireCurrentAcceptedQuoteDay(record,asOf){
 function deriveDocument(active,target,date,review){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
-  if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date,review);q(s.add(r),()=>done(r))};
+  if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date,review);requireSavedRows(t,r);q(s.add(r),()=>done(r))};
   if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");add()});else add();
  });
 })}
@@ -140,6 +143,7 @@ function previewDocumentImport(raw,asOf){
  const earlierQuoteRevisions=new Map(incoming.documents.filter(d=>d.kind==="quote"&&d.quoteLifecycle?.state==="accepted").map(d=>[d.id,d.quoteLifecycle.issuedRevision]));
  const earlierIssuedQuoteLinks=incoming.documents.filter(d=>d.kind==="invoice"&&d.sourceDocumentId!==null&&earlierQuoteRevisions.get(d.sourceDocumentId)===d.sourceRevision).length;
  return tx(workspaceStores,"readonly",(t,q,done)=>{
+  requireImportedRows(t,incoming);
   if(incoming.documents.some(r=>isCleaningLinkedQuote(r.industryInput)))requireCleaningQuoteGeneration(t);
   snapshotForImport(t,q,(state,previous)=>{
   const rows=mergeDocumentBackup(state.documents,state.invoices,incoming,state.operations,asOf,backupWorkspace(state));
@@ -156,6 +160,7 @@ function importDocumentBackup(review,asOf){
  importPreviews.delete(review);
  if(!approved||asOf!==approved.asOf)throw Error("The import preview is no longer current. Choose the same file again to review and confirm. No backup data was imported.");
  return tx(workspaceStores,"readwrite",(t,q,done)=>{
+  requireImportedRows(t,approved.incoming);
   if(approved.incoming.documents.some(r=>isCleaningLinkedQuote(r.industryInput)))requireCleaningQuoteGeneration(t);
   snapshotForImport(t,q,(state,previous)=>{
   if(previous!==approved.previous||!sameBackupState(state,approved.state))throw recheckImport();

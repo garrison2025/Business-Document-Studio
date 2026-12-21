@@ -12,8 +12,9 @@ function cleanDocument(input){
  const d=Object.fromEntries(Object.entries(fields).map(([k,max])=>[k,value(input[k],max)]));
  if(!kinds.includes(d.kind)||!Object.hasOwn(prec,d.currency)||!isDocumentStyle(d.kind,d.style))throw Error("Invalid document type, style or currency");
  dueDate({date:d.issueDate,net_days:0});dueDate({date:d.dueDate,net_days:0});if(d.dueDate<d.issueDate)throw Error("Due date precedes issue date");
- d.inclusive=input.inclusive;d.example=false;d.lines=input.lines.map(l=>{
+ if(input.allocationMode!==undefined){if(input.allocationMode!=="stable-line-id-v1")throw Error("Unsupported allocation mode");d.allocationMode=input.allocationMode} d.inclusive=input.inclusive;d.example=false;d.lines=input.lines.map(l=>{
   const row={description:value(l?.description,500),quantity:value(l?.quantity,25),price:value(l?.price,25),taxRate:value(l?.taxRate,25)};
+  if(d.allocationMode)row.id=id(l.id);
   if(l.lineDiscount!==undefined&&l.discountPercent!==undefined)throw Error("Choose one line discount type");
   if(l.lineDiscount!==undefined)row.lineDiscount=value(l.lineDiscount,25);
   if(l.discountPercent!==undefined)row.discountPercent=value(l.discountPercent,25);
@@ -36,6 +37,7 @@ function cleanHistory(record){
   if(!v||!Number.isSafeInteger(v.revision)||v.revision<=previous||v.revision>=record.revision)throw Error("Invalid historical revision");
   const document=cleanDocument(v.document);
   if(document.kind!==record.kind)throw Error("History document type differs");
+  if(document.allocationMode!==record.document?.allocationMode)throw Error("History allocation mode differs from the current document. No saved data changed.");
   previous=v.revision;return {revision:v.revision,document};
  });
 }
@@ -54,6 +56,7 @@ function newDocument(input,newId){const d=cleanDocument(input);id(newId);return 
 function reviseDocument(record,revision,input){
  checkRevision(record,revision);const d=cleanDocument(input);
  if(d.kind!==record.kind)throw Error("Use conversion or a new document to change type.");
+ if(d.allocationMode!==record.document.allocationMode)throw Error("Allocation mode cannot change after creation.");
  if(record.workOrderId){const fixed=x=>{const {number,issueDate,dueDate,style,...rest}=x;return JSON.stringify(rest)};if(fixed(d)!==fixed(record.document))throw Error("Work-linked invoice scope and financial details are locked.")}
  if(JSON.stringify(d)===JSON.stringify(record.document))return record;
  return nextRevision(record,d);

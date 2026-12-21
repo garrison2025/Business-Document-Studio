@@ -1,0 +1,12 @@
+import {readFile} from "node:fs/promises";
+import {createHash} from "node:crypto";
+import {resolve,join} from "node:path";
+import {stageStableRecoveryBridge} from "./build-stable-recovery-bridge.mjs";
+const names=["index.html","start.mjs","workspace-reader.mjs","core/r51-recovery.mjs","core/r51-storage-compat.mjs","core/document-backup.mjs","core/company-brand-profiles.mjs","core/sealed-note-archive.mjs","core/calculations.mjs","core/library.mjs","core/advance-payment.mjs","core/tracker.mjs","core/work-workflow.mjs","core/quote-lifecycle.mjs","core/operation-workflow.mjs","core/industry-workflow.mjs","core/documents.mjs","core/industry-config.mjs","core/backup.mjs","core/document-logo.mjs","core/correction-draft.mjs","core/ledger.mjs","core/document-details.mjs","core/operations.mjs","core/industry.mjs","core/invoice-styles.mjs","core/templates.mjs"];
+const sha=x=>createHash("sha256").update(x).digest("hex");
+const root=resolve("src/stable-recovery-bridge");
+const assets=Object.fromEntries(await Promise.all(names.map(async n=>[n,await readFile(join(root,n),"utf8")])));
+const manifest=Object.fromEntries(names.map(n=>[n,{bytes:Buffer.byteLength(assets[n]),sha256:sha(assets[n])}]));
+if(sha(JSON.stringify(manifest))!=="e5ff67f88875d82332035f15a7f3d77617ebb0623ab89f79c427418e718f0583")throw Error("Recovery bridge asset manifest changed; review required.");
+const out=await stageStableRecoveryBridge(resolve("dist/site"),assets);
+console.log("Pre-release build only: staged "+out.length+" verified assets.");

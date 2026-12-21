@@ -11,7 +11,7 @@ import {profiles,industryRoutes,industryDocumentRoute,cleaningEstimatePath,clean
 import {compileIndustry,industryRows,roofArea,derivedQuantity} from "./core/industry.mjs";
 import {offersLandscapingFormula,landscapingWorkbook} from "./landscaping-formula.mjs";
 import {downloadStructured} from "./structured-export.mjs";
-import {mountCleaningQuoteActivation,mountCleaningQuoteRecoveryLane} from "./r51-workspace-ui.mjs";
+import {mountCleaningQuoteActivation,mountCleaningQuoteRecoveryLane,mountStableRowsActivation} from "./r51-workspace-ui.mjs";
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")};
 if(document.body.dataset.preset===cleaningEstimatePath&&new URLSearchParams(location.search).get("r51")==="recover"){
  mountCleaningQuoteRecoveryLane(document.querySelector("main"),today);
@@ -48,10 +48,11 @@ const logo=logoEditor($("indLogo"),$("indLogoClear"),$("indLogoStatus"),()=>{ren
 function read(){return {...(logo.get()?{logo:logo.get()}:{}),path:v("indPath"),number:v("indNumber"),business:v("indBusiness"),customer:v("indCustomer"),date:v("indDate"),target:v("indTarget"),currency:v("indCurrency"),fields:fieldsOf($("indFields")),scope:v("indScope"),notes:v("indNotes"),mode:v("indMode"),progress:fieldsOf($("indProgress")),progressTax:$("indProgress").querySelector('[data-key="taxRate"]')?.value||"0",lines:[...$("indLines").children].map(fieldsOf),discount:v("indDiscount"),inclusive:$("indInclusive").checked}}
 let current=null,active=null,busy=false,autoTimer,autoSaveInterruptedId=null;
 const manualSave=createManualSaveGuard();
+const stableRows=mountStableRowsActivation($("indLibrary"),{date:today,usable:()=>!busy&&!dirty(),change:()=>controls()});
 const r51=mountCleaningQuoteActivation($("indLibrary"),{
  date:today,usable:()=>!!active&&active.industryInput?.path===cleaningEstimatePath&&!busy&&!dirty()&&active.document.number.trim()!=="",
  change:()=>{
-  controls();
+  controls();stableRows.refresh();
   if(active?.industryInput?.path===cleaningEstimatePath&&!dirty()){
    $("indConvertTarget").value=cleaningLinkedQuotePath;
    $("indConvertTarget").focus({preventScroll:true});
@@ -367,6 +368,7 @@ function controls(){
  $("indIssue").disabled=locked||!active||changed||active.kind!=="invoice"||!current;
  const targets=active&&(!quoteLocked(active)||quoteState(active)==="accepted")?industryTargets(active.industryInput.path).filter(r=>r.path!==cleaningLinkedQuotePath||r51.enabled):[],key=targets.map(r=>r.path).join(",");
  r51.sync(route()?.path===cleaningEstimatePath);
+ stableRows.sync(route()?.path===cleaningEstimatePath);
  if($("indConvertTarget").dataset.path!==key){$("indConvertTarget").dataset.path=key;$("indConvertTarget").replaceChildren(...targets.map(r=>new Option(r.path===cleaningLinkedQuotePath?"Cleaning quote":r.kind,r.path)))}
  $("indConvertTarget").disabled=busy||changed||!targets.length||legacyFraction;
  $("indConvert").disabled=busy||changed||!targets.length||legacyFraction||!active?.document.number.trim();
