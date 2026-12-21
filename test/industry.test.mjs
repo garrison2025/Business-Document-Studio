@@ -32,7 +32,7 @@ test("consulting invoice labels reimbursable expenses only in the delivered docu
  assert.deepEqual(d.lines.map(x=>x.description),[description,description]);
  assert.ok(rows.rows.some(r=>r[0]==="Billing period"&&r[1]===fields.period));
  assert.deepEqual(rows.items.slice(1),[[description,"2.5","hour","100","0","250.00"],["Approved expense: Project support","1","unit","40","0","40.00"]]);
- for(const explicit of ["Approved expenses — materials","Expense reimbursement: supplies","Reimbursement","Reimbursable expense: travel","Approved expenses for supplies"]){
+ for(const explicit of ["Approved expenses — materials","Expense reimbursement: supplies","Reimbursement","Reimbursable expense: travel","Approved expenses for supplies","Approved interview transcription reimbursement","Travel not approved","Materials – approval pending","Pending approval: accommodation","Unapproved mileage","Awaiting approval for parking"]){
   const stated=compileIndustry({...base,path,fields,lines:[lines[0],{...lines[1],description:explicit}]});
   assert.equal(industryRows(stated).items[2][0],explicit);
  }
