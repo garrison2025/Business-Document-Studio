@@ -87,6 +87,18 @@ try{
   await p.reload();await p.locator("#main-content:not([inert])").waitFor();
   await p.waitForFunction(()=>document.body.classList.contains("dark"));
   assert.deepEqual(await uiPalette(),["rgb(251, 248, 242)","light"]);
+  // Public controls must work without the hidden legacy button or any automatic import.
+  await p.locator("#documentPanel > summary").click();
+  await p.locator("#backupThemePreferences > summary").click();
+  assert.equal(await p.getByLabel("Theme saved in backups").inputValue(),"dark");
+  await p.getByLabel("Theme saved in backups").selectOption("light");
+  assert.equal(await p.locator("body").evaluate(el=>el.classList.contains("dark")),true,"changing the selector alone must not apply the preference");
+  await p.getByRole("button",{name:"Save backup theme",exact:true}).click();
+  await p.getByText("Saved backup theme: light.",{exact:false}).waitFor();
+  assert.deepEqual(await uiPalette(),["rgb(251, 248, 242)","light"]);
+  await p.reload();await p.locator("#main-content:not([inert])").waitFor();
+  await p.waitForFunction(()=>!document.querySelector("#saveBackupTheme").disabled);
+  assert.equal(await p.locator("body").evaluate(el=>el.classList.contains("dark")),false,"saved light preference survives reload");
   for(const [id,v] of [["business","Synthetic D1 Workshop"],["customer","Synthetic D1 Customer"],["number","SYNTH-D1"]])await p.locator("#"+id).fill(v);
   await p.locator('[data-key="description"]').fill("Synthetic design services");
   await p.locator('[data-key="quantity"]').fill("2");
