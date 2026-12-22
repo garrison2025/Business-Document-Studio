@@ -218,3 +218,23 @@ implementation or proof that every historical client is safe. Unversioned old
 clients or a separate old database copy require explicit consideration. Full
 workspace migration, backup reconciliation and activation are still blocked.
 Native execution of these new cases remains pending; no real data or deployment.
+
+## Candidate update: legacy-preservation baseline and reconciliation
+
+New pure `auditLegacyRecoveryForMigration` uses the unchanged complete R51
+legacy recovery validator and existing ledger/receipt/credit projections.
+It records all five store counts, currency-separated issued financial summary,
+void/payment/refund/credit/reversal counts, per-invoice projection, exact
+receipt/credit identities and draft versus issued deposit evidence (no second
+count of a deposit represented in the issued ledger). The comparator validates
+both complete legacy-format snapshots at the same business date and compares
+every original key and value, including workspace settings and event metadata;
+only record order, object property order and capture date may differ. This is
+an exact preservation check, not a V7 parser, migration, or approval decision.
+Future V7 readback must produce a verified complete legacy-preservation view;
+no reference, payment, or allocation may be invented or silently discarded.
+Five focused tests cover multi-currency precision, refunds, credit reversals,
+voids, original receipt IDs, draft versus issued deposits and equal-total but
+changed record rejection. 31 focused local tests in the staged candidate passed.
+Full exact-head CI and complete V7 migration/restore remain pending. No real
+workspace data read, no production schema, opener, route or deployment changes.
