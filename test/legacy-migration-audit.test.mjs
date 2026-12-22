@@ -263,3 +263,53 @@ test("stale backup, schema drift, blocked-late request and missing predecessor a
  await assert.rejects(rehearseInactiveV7Upgrade(rehearsalName,{beforeRaw,asOf,confirmed:false,idb:no.idb}),/confirmed/);
  assert.equal(no.stats().opens,0);
 });
+
+import {reviewLegacySplitEligibility} from "../src/core/legacy-migration-audit.mjs";
+import {transitionQuote} from "../src/core/quote-lifecycle.mjs";
+import {convertDocument} from "../src/core/documents.mjs";
+function allowedQuote(id,{stable=true,accepted=true,expiry="2026-12-30"}={}){
+ const input={...logoDocument(goodLogo),kind:"quote",number:"Q-"+id,dueDate:expiry,shipping:"5",lines:[{description:"Fixture",quantity:"2",price:"10",taxRate:"0",...(stable?{id:"labor"}:{})}],...(stable?{allocationMode:"stable-line-id-v1"}:{})};
+ const d=newDocument(input,id),e={date,by:"Fixture",reference:"Confirmed"};
+ return accepted?transitionQuote(transitionQuote(d,0,"issued",e,date),1,"accepted",e,date):d;
+}
+test("only an isolated accepted stable quote produces a reviewed source allowance, never an allocation",async()=>{
+ const a=fixture(),q=allowedQuote("eligible"),old=allowedQuote("legacy",{stable:false}),draft=allowedQuote("unaccepted",{accepted:false}),expired=allowedQuote("expired",{expiry:"2026-12-20"});
+ a.stores.documents=[q,old,draft,expired].map(r=>[r.id,r]);
+ const proof=await reviewLegacySplitEligibility(raw(a),asOf),by=id=>proof.workflows.find(x=>x.rootId===id);
+ assert.equal(proof.activationApproved,false);assert.equal(proof.allocationRecordsCreated,0);
+ assert.deepEqual(by("eligible").verifiedLimit,{currency:"USD",quoteId:q.id,quoteRevision:q.revision,lines:[{lineId:"labor",authorizedMinor:"2000"}],shippingMinor:"500"});
+ assert.equal(by("eligible").status,"capacity-review-only");
+ assert.ok(by("legacy").reasons.includes("missing-stable-row-evidence"));
+ assert.ok(by("unaccepted").reasons.includes("quote-not-accepted"));
+ assert.ok(by("expired").reasons.includes("quote-reconfirmation-required"));
+ assert.deepEqual(proof.standaloneInvoiceIds,["jpy","kwd","usd","void1"]);
+ for(const id of ["legacy","unaccepted","expired"])assert.equal(by(id).verifiedLimit,null);
+});
+test("linked draft, issued legacy invoice and detached tracker root are never assigned guessed allowances",async()=>{
+ const a=fixture(),q1=allowedQuote("draft-root"),q2=allowedQuote("issued-root");
+ const d1=convertDocument(q1,"invoice","draft-child",date);
+ const temp=convertDocument(q2,"invoice","issued-child",date),d2=reviseDocument(temp,temp.revision,{...temp.document,number:"LEG-2"});
+ const row={...createTrackedInvoice(prepareIssue(d2,d2.revision,d2.document),"linked-ledger",date),sourceRoot:q2.rootId,sourceDocumentId:d2.id,businessKey:"synthetic business",numberKey:"leg-2"};
+ const issued={...d2,status:"issued",revision:d2.revision+1,trackerId:row.id};
+ const detached={...invoice("detached","USD","100.00"),sourceRoot:"missing-root",sourceDocumentId:"missing-doc"};
+ a.stores.documents=[q1,d1,q2,issued].map(r=>[r.id,r]);a.stores.invoices.push([row.id,row],[detached.id,detached]);
+ const proof=await reviewLegacySplitEligibility(raw(a),asOf),by=id=>proof.workflows.find(x=>x.rootId===id);
+ assert.ok(by(q1.id).reasons.includes("legacy-invoice-draft"));
+ assert.ok(by(q2.id).reasons.includes("legacy-issued-invoice"));assert.ok(by(q2.id).reasons.includes("legacy-ledger"));
+ assert.deepEqual(by(q2.id).ledgerIds,[row.id]);assert.deepEqual(by("missing-root").ledgerIds,[detached.id]);
+ assert.ok(by("missing-root").reasons.includes("detached-ledger"));
+ assert.ok(proof.workflows.every(x=>x.status==="legacy-preservation-only"&&x.verifiedLimit===null));
+ assert.equal(proof.allocationRecordsCreated,0);
+});
+import {startWorkOrder} from "../src/core/work-workflow.mjs";
+test("a work order or confirmed contractor deposit stays in the legacy workflow even without issued cash",async()=>{
+ const a=fixture(),q=allowedQuote("work-root");
+ const w=startWorkOrder(q,{number:"WO-1",scope:"Fixture",assignee:"Fixture Worker",confirmation:{date,by:"Fixture",reference:"Confirmed"}},"work-order",date);
+ const input={path:"/invoice/contractor/",number:"CON-P",business:"Synthetic Business",customer:"Synthetic Customer",date,target:"2026-12-30",currency:"USD",scope:"Work",notes:"",mode:"items",discount:"0",inclusive:false,progressTax:"0",progress:{},fields:{site:"Project"},lines:[{category:"labor",description:"Labor",quantity:"1",price:"60",taxRate:"0"}]};
+ const dep=recordDeposit(newIndustry(input,"deposit-root"),0,{date:"2026-12-10",amount:"20",method:"Bank transfer",reference:"DEP-3",confirmed:true},"deposit-only",date);
+ a.stores.documents=[[q.id,{...q,workOrder:w}],[dep.id,dep]];
+ const proof=await reviewLegacySplitEligibility(raw(a),asOf),by=id=>proof.workflows.find(x=>x.rootId===id);
+ assert.ok(by(q.id).reasons.includes("work-order"));assert.ok(by(dep.id).reasons.includes("deposit"));
+ assert.ok(by(dep.id).reasons.includes("alternate-workflow"));
+ assert.ok(proof.workflows.every(x=>x.verifiedLimit===null));
+});

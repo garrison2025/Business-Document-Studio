@@ -4,6 +4,7 @@
 import {validateR51RecoverySnapshot,formatR51RecoverySnapshot,R51_STORE_NAMES} from "./r51-recovery.mjs";
 import {trackerSummary,receiptFor,creditFor} from "./tracker.mjs";
 import {projectLedger} from "./ledger.mjs";
+import {cancellationCapacity} from "./quote-allocation-cancellation.mjs";
 import {parseBrands,checkBrandPixels} from "./company-brand-profiles.mjs";
 import {parseDocumentBackup,assertDocumentBackupSize} from "./document-backup.mjs";
 const compare=(a,b)=>a<b?-1:a>b?1:0;
@@ -227,4 +228,49 @@ export async function rehearseInactiveV7Upgrade(name,{beforeRaw,asOf,confirmed,i
    finally{db.close()}
   };
  });
+}
+
+// Classify existing workflow roots without inferring an allocation or granting
+// activation. Only an isolated accepted stable-row quote with no other business
+// evidence can be considered for future capacity review. Everything else is
+// preserved intact and excluded from split workflow writes until reviewed.
+export async function reviewLegacySplitEligibility(raw,asOf){
+ const {envelope}=await verified(raw,asOf);
+ const roots=new Map(),standaloneInvoiceIds=[];
+ const group=id=>{if(!roots.has(id))roots.set(id,{rootId:id,documents:[],invoices:[]});return roots.get(id)};
+ for(const [,r] of envelope.stores.documents)group(r.rootId).documents.push(r);
+ for(const [,r] of envelope.stores.invoices){
+  if(r.sourceRoot)group(r.sourceRoot).invoices.push(r);else standaloneInvoiceIds.push(r.id);
+ }
+ const workflows=[...roots.values()].sort((a,b)=>compare(a.rootId,b.rootId)).map(({rootId,documents,invoices})=>{
+  const reasons=[],mark=x=>{if(!reasons.includes(x))reasons.push(x)};
+  const quotes=documents.filter(r=>r.kind==="quote"),q=quotes.length===1?quotes[0]:undefined;
+  if(!documents.length)mark("detached-ledger");
+  if(!q)mark("no-single-quote");
+  if(q&&(q.id!==rootId||q.sourceDocumentId!==null||documents.length!==1))mark("non-isolated-quote-root");
+  if(documents.some(r=>r.kind==="invoice"&&r.status==="draft"))mark("legacy-invoice-draft");
+  if(documents.some(r=>r.kind==="invoice"&&r.status==="issued"))mark("legacy-issued-invoice");
+  if(invoices.length)mark("legacy-ledger");
+  if(documents.some(r=>r.workOrder!==undefined||r.workOrderId!==undefined))mark("work-order");
+  if(documents.some(r=>r.advancePayment!==undefined)||invoices.some(r=>r.events.some(e=>e.advanceDocumentId!==undefined)))mark("deposit");
+  if(documents.some(r=>r.industryInput!==undefined||r.priorProgressId!==undefined))mark("alternate-workflow");
+  if(q){
+   if(q.document.allocationMode!=="stable-line-id-v1")mark("missing-stable-row-evidence");
+   if(q.quoteLifecycle?.state!=="accepted")mark("quote-not-accepted");
+   if(q.quoteLifecycle?.state==="accepted"&&q.document.dueDate<asOf)mark("quote-reconfirmation-required");
+  }
+  let verifiedLimit=null;
+  if(q&&reasons.length===0){
+   try{
+    const cap=cancellationCapacity(q,[],asOf);
+    // Exact source quote allowance, not an allocation or permission to bill.
+    verifiedLimit={currency:q.document.currency,quoteId:q.id,quoteRevision:q.revision,
+      lines:cap.lines.map(x=>({lineId:x.lineId,authorizedMinor:x.authorized.toString()})),shippingMinor:cap.shipping.authorized.toString()};
+   }catch{mark("unsupported-authorized-basis")}
+  }
+  return {rootId,documentIds:documents.map(r=>r.id).sort(compare),ledgerIds:invoices.map(r=>r.id).sort(compare),
+   status:verifiedLimit?"capacity-review-only":"legacy-preservation-only",reasons,verifiedLimit};
+ });
+ return {generation:envelope.generation,asOf,activationApproved:false,allocationRecordsCreated:0,
+  workflows,standaloneInvoiceIds:standaloneInvoiceIds.sort(compare)};
 }
