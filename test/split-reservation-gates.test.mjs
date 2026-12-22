@@ -47,3 +47,11 @@ test("void requires explicit confirmation and both saved revisions before enteri
  }
  assert.equal(calls,0);
 });
+test("cancel requires explicit confirmation and a valid unique operation ID before entering a transaction",async()=>{
+ const {cancelSplitAllowance}=await import("../src/core/split-reservation-transaction.mjs");
+ let calls=0;const db={version:7,transaction(){calls++;throw Error("unexpected")}};
+ for(const c of [{confirmed:false,operationId:"cancel1"},{confirmed:true,operationId:"bad id"},{confirmed:true,operationId:undefined}]){
+  await assert.rejects(cancelSplitAllowance(db,{...valid,...c}),/Explicit cancellation/);
+ }
+ assert.equal(calls,0);
+});

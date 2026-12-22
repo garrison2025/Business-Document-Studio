@@ -42,7 +42,7 @@ try{
     });db.close();
    });
    const install=async page=>page.evaluate(async()=>{
-    const {reserveSplitDraft,discardSplitDraft,issueSplitDraft,voidSplitInvoice}=await import("/src/core/split-reservation-transaction.mjs");
+    const {reserveSplitDraft,discardSplitDraft,issueSplitDraft,voidSplitInvoice,cancelSplitAllowance}=await import("/src/core/split-reservation-transaction.mjs");
     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("synthetic-split-fixture",7);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
     window.fixtureDB=db;
     const day="2026-12-15";
@@ -54,6 +54,24 @@ try{
     window.issue=async(id,revision,price,number,confirmed=true)=>{
      const input=inputFor(id,price,number);
      try{const r=await issueSplitDraft(db,{sourceId:"quote1",expectedQuoteRevision:2,draftId:id,expectedDraftRevision:revision,input,asOf:day,confirmed});return {ok:true,id:r.id,revision:r.revision,trackerId:r.trackerId}}catch(e){return {ok:false,error:String(e.message)}}
+    };
+    window.cancel=async(id,amountMinor,reason="Synthetic scope cancellation",confirmed=true)=>{
+     try{const receipt=await cancelSplitAllowance(db,{sourceId:"quote1",expectedQuoteRevision:2,operationId:id,confirmed,asOf:day,
+      details:{date:day,by:"Synthetic operator",reason},requests:[{kind:"line",lineId:"labor",amountMinor}]});
+      return {ok:true,receipt}}catch(e){return {ok:false,error:String(e.message)}}
+    };
+    window.cancelReceipt=id=>new Promise((resolve,reject)=>{
+     const t=db.transaction("workspace","readonly"),r=t.objectStore("workspace").get("splitCancellation:"+id);
+     r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);
+    });
+    window.abortCancel=async(id,amountMinor)=>{
+     const previous=IDBObjectStore.prototype.add;
+     IDBObjectStore.prototype.add=function(value,...args){
+      const request=previous.call(this,value,...args);
+      if(this.name==="workspace"&&args[0]==="splitCancellation:"+id)request.addEventListener("success",()=>this.transaction.abort(),{once:true});
+      return request;
+     };
+     try{return await window.cancel(id,amountMinor)}finally{IDBObjectStore.prototype.add=previous}
     };
     window.voidSplit=async(id,revision,ledgerRevision,reason="Fixture cancellation",confirmed=true)=>{
      try{const r=await voidSplitInvoice(db,{sourceId:"quote1",expectedQuoteRevision:2,draftId:id,expectedDraftRevision:revision,expectedLedgerRevision:ledgerRevision,details:{date:day,by:"Synthetic operator",reason},asOf:day,confirmed});return {ok:true,id:r.id,voidInfo:r.voidInfo}}catch(e){return {ok:false,error:String(e.message)}}
@@ -291,7 +309,51 @@ try{
    assert.equal(afterReuse.quoteAllocations.filter(x=>x.state==="issued").reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),100000n);
    assert.equal((await run(a,"overAfterVoid","0.01")).ok,false);
    assert.deepEqual(await read(fresh),afterReuse);
-   console.log(name+": native reservation, discard, issue and void races, exact cap, duplicate-number and forced rollback passed");
+   // Reproduce V15-10 on this same source using actual void and cancellation.
+   // Void the other 600; the new400 invoice remains active.
+   const six=afterReuse.documents.find(x=>x.id===rest.id);
+   assert.equal((await voidInvoice(a,six.id,six.revision,0)).ok,true);
+   const current400=afterReuse.documents.find(x=>x.id==="new400");
+   const hold=await run(b,"held100","100");assert.equal(hold.ok,true);
+   const cancel=(page,...args)=>page.evaluate(args=>window.cancel(...args),args);
+   const readCancel=(page,id)=>page.evaluate(id=>window.cancelReceipt(id),id);
+   const beforeCancel=await read(fresh);
+   assert.equal((await cancel(a,"notConfirmed","20000","Fixture",false)).ok,false);
+   assert.match((await cancel(a,"overCancel","50001")).error,/exceeds available/);
+   assert.deepEqual(await read(fresh),beforeCancel);
+   const abortedCancel=await a.evaluate(args=>window.abortCancel(...args),["abortCancel","1000"]);
+   assert.equal(abortedCancel.ok,false);
+   assert.equal(await readCancel(fresh,"abortCancel"),null);
+   assert.deepEqual(await read(fresh),beforeCancel);
+   const cancels=await Promise.all([cancel(a,"cancel200","20000"),cancel(b,"cancel200","20000")]);
+   assert.equal(cancels.every(x=>x.ok),true,JSON.stringify(cancels));
+   assert.deepEqual(cancels[0].receipt,cancels[1].receipt);
+   const afterCancel=await read(fresh);
+   assert.equal(afterCancel.quoteAllocations.filter(x=>x.state==="canceled").length,1);
+   assert.equal(afterCancel.quoteAllocations.find(x=>x.state==="canceled").amountMinor,"20000");
+   const cancelReceipt=await readCancel(fresh,"cancel200");
+   assert.deepEqual(cancelReceipt,cancels[0].receipt);
+   assert.equal((await cancel(b,"cancel200","19999")).ok,false);
+   assert.match((await run(a,"cancel200","1")).error,/cancellation operation/);
+   assert.deepEqual(await read(fresh),afterCancel);
+   // Orphaned cancellation evidence blocks writes; restore only fixture.
+   await write(a,"workspace",null,"splitCancellation:cancel200");
+   assert.match((await run(a,"orphanCheck","1")).error,/Orphaned canceled/);
+   assert.deepEqual(await read(fresh),afterCancel);
+   await write(a,"workspace",cancelReceipt,"splitCancellation:cancel200");
+   assert.equal((await discard(b,hold.id,hold.revision)).ok,true);
+   const available400=await run(a,"check400","400");assert.equal(available400.ok,true,JSON.stringify(available400));
+   assert.equal((await run(b,"excess400","0.01")).ok,false);
+   assert.equal((await discard(a,available400.id,available400.revision)).ok,true);
+   assert.equal((await voidInvoice(b,current400.id,current400.revision,0)).ok,true);
+   const available800=await run(a,"check800","800");assert.equal(available800.ok,true,JSON.stringify(available800));
+   const finalCancel=await read(fresh);
+   assert.equal((await run(b,"excess800","0.01")).ok,false);
+   assert.deepEqual(await read(fresh),finalCancel);
+   assert.equal(finalCancel.quoteAllocations.filter(x=>x.state==="canceled").reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),20000n);
+   assert.equal(finalCancel.quoteAllocations.filter(x=>x.state==="reserved").reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),80000n);
+   assert.equal(finalCancel.invoices.every(x=>x.status==="void"),true);
+   console.log(name+": native reserve/discard/issue/void/cancel races, exact V15-10 cap, unique number and forced rollback passed");
    await context.close();
   }finally{await browser.close()}
  }

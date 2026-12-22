@@ -107,3 +107,25 @@ reuse of US$400 released capacity under a US$1,000 quote, and unchanged
 fresh readback. Full V15-10 also requires explicit cancellation of unopened
 authorized capacity; that cancellation operation and backup/restore remain
 unimplemented. No existing app database schema or workflow is changed.
+
+## Candidate update: cancellation of unallocated capacity
+
+This is stacked on the still-unverified issue and void candidates; it is not
+a deployed feature. A confirmed operation with a stable unique ID, exact
+accepted quote revision, currency, line/shipping amounts in canonical minor
+units, date, operator and reason may only cancel available (not issued,
+reserved, or already canceled) capacity. It changes no invoice or monetary
+ledger. The quote source remains immutable. Canceled allocation rows and a
+separate workspace receipt are written atomically; an exact repeat is a
+no-op, changed repeat and draft ID collisions fail closed. All later
+transactions verify cancellation receipts and rows match (missing receipt,
+missing row or different source/revision/currency blocks writes), and include
+canceled amounts even with no active invoice. Shipping remains independent.
+The future versioned backup must include both receipt and row evidence.
+
+Synthetic unit tests cover V15-10 (issued 400 + canceled 200 = available 400;
+void then available 800). The native fixture additionally races exact
+cancellation, aborts after receipt add, rejects orphan evidence and reservation
+overlap, and verifies exact 400 and 800 ceilings with real records. Native CI
+on this exact candidate is pending, as are migration, restored operation
+identity, canceled quantity, payable/credit history, multi-source and UI.

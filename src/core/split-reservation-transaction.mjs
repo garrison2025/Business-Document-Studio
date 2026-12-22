@@ -4,6 +4,7 @@
 import {convertDocument,reviseDocument,assertDiscardLinkedInvoiceDraft,prepareIssue,archiveRevision} from "./documents.mjs";
 import {createTrackedInvoice,voidTrackedInvoice,validateVoidInfo} from "./tracker.mjs";
 import {reviewStableQuoteAllocation} from "./stable-quote-allocation-review.mjs";
+import {cancellationReceipt,cancellationCapacity,assertCancellationAvailable,verifyCancellationReceipt} from "./quote-allocation-cancellation.mjs";
 
 const STORE="quoteAllocations";
 const markerKey="splitAllocationGeneration";
@@ -11,6 +12,7 @@ const validId=v=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,100}$/.test(v);
 const validRevision=v=>Number.isSafeInteger(v)&&v>=0;
 const splitKey=(root,id)=>JSON.stringify([root,"invoice","split",id]);
 const discardedKey=id=>"splitDiscardedDraft:"+id;
+const cancellationKey=id=>"splitCancellation:"+id;
 const ledgerMode="split-v1";
 const normalized=v=>v.normalize("NFKC").toLowerCase();
 function requireLedgerSchema(ledger,marker){
@@ -89,6 +91,26 @@ function reservationRows(review){
  }
  return result;
 }
+// Receipts and rows are independently persisted and checked as a graph.
+// Missing rows, foreign operations or duplicate/colliding identities fail closed.
+function readCancellations(keys,values,source,stored,documents,asOf){
+ if(keys.length!==values.length)throw Error("Cancellation receipt snapshot differs.");
+ const receipts=new Map();
+ for(let i=0;i<keys.length;i++){
+  const k=keys[i],r=values[i];
+  if(typeof k!=="string"||!k.startsWith("splitCancellation:"))continue;
+  if(!r||!validId(r.operationId)||k!==cancellationKey(r.operationId)||r.scope!=="bds-split-cancel"
+     ||!validId(r.quoteId)||receipts.has(r.operationId)||documents.some(d=>d.id===r.operationId))
+   throw Error("Invalid cancellation receipt identity.");
+  receipts.set(r.operationId,r);
+  if(r.quoteId===source.id)verifyCancellationReceipt(source,r,stored.filter(a=>a.cancellationId===r.operationId),asOf);
+ }
+ for(const a of stored.filter(a=>a.quoteId===source.id&&a.state==="canceled")){
+  if(!receipts.has(a.cancellationId)||receipts.get(a.cancellationId).quoteId!==source.id||a.documentId!==a.cancellationId)
+   throw Error("Orphaned canceled allocation evidence.");
+ }
+ return receipts;
+}
 // Every write below uses this exact gate and snapshot under the same native
 // readwrite transaction. No asynchronous external work happens in the callback.
 function withSplitSnapshot(db,{sourceId,expectedQuoteRevision,draftId,expectedDraftRevision,asOf},apply){
@@ -106,9 +128,11 @@ function withSplitSnapshot(db,{sourceId,expectedQuoteRevision,draftId,expectedDr
    if(marker?.generation!==7||marker?.scope!=="bds-split-allocation")throw Error("Split allocation activation is not verified.");
    requireLedgerSchema(ledger,marker);
    req(workspace.get(discardedKey(draftId)),tombstone=>
+    req(workspace.getAllKeys(),workspaceKeys=>req(workspace.getAll(),workspaceValues=>
     req(docs.getAll(),documents=>req(ledger.getAll(),invoices=>req(reservations.getAll(),stored=>{
      const source=documents.find(r=>r.id===sourceId),old=documents.find(r=>r.id===draftId);
      if(!source||source.revision!==expectedQuoteRevision)throw Error("Quote changed; reopen the current quote.");
+     const receipts=readCancellations(workspaceKeys,workspaceValues,source,stored,documents,asOf);
      const siblings=documents.filter(r=>r.rootId===source.rootId&&r.kind==="invoice");
      const siblingIds=new Set(siblings.map(r=>r.id));
      const related=invoices.filter(r=>r.sourceRoot===source.rootId||siblingIds.has(r.sourceDocumentId));
@@ -118,10 +142,16 @@ function withSplitSnapshot(db,{sourceId,expectedQuoteRevision,draftId,expectedDr
      if(stored.some(a=>siblingIds.has(a.documentId)&&a.quoteId!==source.id))
       throw Error("Reservation references a different quote.");
      const allocations=stored.filter(a=>a.quoteId===source.id).map(a=>{
-      const owner=siblings.find(r=>r.id===a.documentId);
-      if(!owner||a.state!==(owner.status==="issued"?(owner.voidInfo!==undefined?"released":"issued"):"reserved"))throw Error("Unsupported or orphaned reservation evidence.");
+      if(a.state==="canceled"){
+       if(!receipts.has(a.cancellationId)||a.documentId!==a.cancellationId)throw Error("Orphaned canceled allocation evidence.");
+      }else{
+       const owner=siblings.find(r=>r.id===a.documentId);
+       if(!owner||a.cancellationId!==undefined||a.state!==(owner.status==="issued"?(owner.voidInfo!==undefined?"released":"issued"):"reserved"))throw Error("Unsupported or orphaned reservation evidence.");
+      }
       return {...a,amountMinor:readAmount(a.amountMinor)};
      });
+     // Includes canceled rows even if there are no open or issued invoices.
+     cancellationCapacity(source,allocations,asOf);
      const verifiedLedgerIds=new Set();
      for(const sibling of siblings){
       if(sibling.status==="issued")verifiedLedgerIds.add(verifyIssuedSplit(source,sibling,allocations,related,asOf));
@@ -132,8 +162,8 @@ function withSplitSnapshot(db,{sourceId,expectedQuoteRevision,draftId,expectedDr
      }
      if(related.some(r=>!verifiedLedgerIds.has(r.id)))throw Error("Unverified ledger evidence for split allocation.");
      if(tombstone!==undefined&&old)throw Error("Conflicting discarded draft evidence.");
-     apply({source,old,tombstone,siblingIds,allocations,documents,invoices,verifiedLedgerIds,docs,ledger,reservations,workspace,req,done:v=>{result=v}});
-    }))));
+     apply({source,old,tombstone,cancelReceipt:receipts.get(draftId),siblingIds,allocations,documents,invoices,verifiedLedgerIds,docs,ledger,reservations,workspace,req,done:v=>{result=v}});
+    }))))));
   });
  });
 }
@@ -142,7 +172,8 @@ function withSplitSnapshot(db,{sourceId,expectedQuoteRevision,draftId,expectedDr
 // refunds, paid voids and alternate paths remain blocked pending migration and backup.
 export function reserveSplitDraft(db,args){
  const {draftId,expectedDraftRevision,input,asOf,quoteReview}=args;
- return withSplitSnapshot(db,args,({source,old,tombstone,siblingIds,allocations,docs,reservations,req,done})=>{
+ return withSplitSnapshot(db,args,({source,old,tombstone,cancelReceipt,siblingIds,allocations,docs,reservations,req,done})=>{
+  if(cancelReceipt!==undefined)throw Error("This identifier belongs to a cancellation operation.");
   if(tombstone!==undefined)throw Error("This draft was discarded; create a new draft identifier.");
   let draft;
   if(expectedDraftRevision===null){
@@ -251,5 +282,28 @@ export function voidSplitInvoice(db,args){
    req(reservations.put({...a,state:"released",amountMinor:writeAmount(a.amountMinor)}),()=>{});
   req(docs.put(voided),()=>{});
   req(ledger.put(next),()=>done(voided));
+ });
+}
+
+
+// Cancel only still-unallocated amounts. Explicit source-bound receipt and
+// cancellation allocations commit atomically, not as invoice or cash records.
+export function cancelSplitAllowance(db,args){
+ const {operationId,confirmed,asOf}=args;
+ if(confirmed!==true||!validId(operationId))
+  return Promise.reject(Error("Explicit cancellation confirmation and operation ID are required."));
+ return withSplitSnapshot(db,{...args,draftId:operationId,expectedDraftRevision:null},({source,old,tombstone,cancelReceipt,allocations,reservations,workspace,req,done})=>{
+  if(old||tombstone!==undefined)throw Error("Cancellation identifier belongs to a current or discarded draft.");
+  const receipt=cancellationReceipt(source,args);
+  if(cancelReceipt!==undefined){
+   if(JSON.stringify(cancelReceipt)!==JSON.stringify(receipt))throw Error("Cancellation already exists; the request differs.");
+   done(cancelReceipt);return;
+  }
+  assertCancellationAvailable(source,allocations,receipt,asOf);
+  for(const row of receipt.requests){
+   req(reservations.add({id:crypto.randomUUID(),quoteId:source.id,quoteRevision:source.revision,
+    documentId:operationId,cancellationId:operationId,currency:receipt.currency,state:"canceled",...row}),()=>{});
+  }
+  req(workspace.add(receipt,cancellationKey(operationId)),()=>done(receipt));
  });
 }
