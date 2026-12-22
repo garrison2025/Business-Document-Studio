@@ -179,3 +179,22 @@ This is corruption detection relative to the original manifest, not authenticati
 encryption or proof of completeness against a maliciously recomputed manifest.
 Still isolated only: no full workspace archive, restore, migration, application
 opener, production export or deployment changes. Native CI remains required.
+
+## Candidate update: confirmed atomic restore into an isolated empty graph
+
+`restoreSplitEvidenceBundle` requires explicit confirmation of the reviewed
+SHA-256, verifies manifest and graph before opening a transaction, requires
+an already existing compatible four-store V7 database containing only the
+activation marker, checks exact store key paths and indexes, then adds all
+records and receipts in one native readwrite transaction. All emptiness checks
+share the write lock. It never opens/upgrades databases or clears/replaces data;
+completion is reported only after transaction completion. Any error aborts the
+whole operation. Repeated or competing restore into the same target must fail
+without overwriting existing data. Five additional controlled transaction tests
+plus eighteen previous focused tests passed locally. Native fixture adds a
+marker-only target in an isolated test origin, real two-tab restore race, forced
+abort after allocation add success, fresh readback of marker-only state, retry,
+and exact manifest/graph roundtrip. Actual native proof remains pending. This
+is neither a full workspace restore nor production activation, migration or
+proof of old-client exclusion. No production opener, data, routes or deployment
+changes; no real user records used.

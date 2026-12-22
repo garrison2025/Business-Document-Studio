@@ -411,6 +411,68 @@ try{
    assert.equal(bundleProof.verified.manifest.counts.cancellations,1);
    assert.equal(bundleProof.refused,true);
    assert.deepEqual(await read(fresh),afterExport);
+   const restoreRaw=await fresh.evaluate(async()=>{
+    const {readSplitEvidenceBundle}=await import("/src/core/split-evidence-bundle.mjs");
+    return readSplitEvidenceBundle(window.fixtureDB,{asOf:"2026-12-15"});
+   });
+   const createEmptyRestoreTarget=(page,dbName)=>page.evaluate(async dbName=>{
+    const db=await new Promise((resolve,reject)=>{
+     const r=indexedDB.open(dbName,7);
+     r.onupgradeneeded=()=>{
+      const x=r.result,docs=x.createObjectStore("documents",{keyPath:"id"});
+      docs.createIndex("workflowKey","workflowKey",{unique:true});
+      const ledger=x.createObjectStore("invoices",{keyPath:"id"});
+      ledger.createIndex("sourceRoot","sourceRoot");
+      ledger.createIndex("sourceDocumentId","sourceDocumentId",{unique:true});
+      ledger.createIndex("businessNumber",["businessKey","numberKey"],{unique:true});
+      x.createObjectStore("quoteAllocations",{keyPath:"id"});
+      x.createObjectStore("workspace").add({generation:7,scope:"bds-split-allocation",ledgerMode:"split-v1"},"splitAllocationGeneration");
+     };
+     r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+    });
+    db.close();
+   },dbName);
+   const attemptRestore=(page,dbName,raw,forceAbort=false)=>page.evaluate(async({dbName,raw,forceAbort})=>{
+    const {restoreSplitEvidenceBundle}=await import("/src/core/split-evidence-bundle.mjs");
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName,7);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    const original=IDBObjectStore.prototype.add;
+    if(forceAbort)IDBObjectStore.prototype.add=function(...args){
+     const request=original.apply(this,args);
+     if(this.name==="quoteAllocations")request.addEventListener("success",()=>this.transaction.abort(),{once:true});
+     return request;
+    };
+    try{
+     const receipt=await restoreSplitEvidenceBundle(db,raw,{confirmed:true,expectedSha256:JSON.parse(raw).manifest.sha256});
+     return {ok:true,receipt};
+    }catch(e){return {ok:false,error:String(e.message)}}
+    finally{IDBObjectStore.prototype.add=original;db.close()}
+   },{dbName,raw,forceAbort});
+   const readRestored=(page,dbName)=>page.evaluate(async dbName=>{
+    const {readSplitEvidenceBundle}=await import("/src/core/split-evidence-bundle.mjs");
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName,7);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    try{return await readSplitEvidenceBundle(db,{asOf:"2026-12-15"})}finally{db.close()}
+   },dbName);
+   const countRestoreTarget=(page,dbName)=>page.evaluate(async dbName=>{
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName,7);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    try{return await new Promise((resolve,reject)=>{
+     const names=["documents","invoices","quoteAllocations","workspace"],t=db.transaction(names,"readonly"),out={};
+     for(const n of names){const r=t.objectStore(n).count();r.onsuccess=()=>out[n]=r.result}
+     t.oncomplete=()=>resolve(out);t.onabort=()=>reject(t.error);
+    })}finally{db.close()}
+   },dbName);
+   await createEmptyRestoreTarget(a,"synthetic-split-restore-race");
+   const restores=await Promise.all([attemptRestore(a,"synthetic-split-restore-race",restoreRaw),attemptRestore(b,"synthetic-split-restore-race",restoreRaw)]);
+   assert.equal(restores.filter(x=>x.ok).length,1,JSON.stringify(restores));
+   assert.match(restores.find(x=>!x.ok).error,/not empty/);
+   assert.deepEqual(JSON.parse(await readRestored(fresh,"synthetic-split-restore-race")),JSON.parse(restoreRaw));
+   await createEmptyRestoreTarget(a,"synthetic-split-restore-abort");
+   const failedRestore=await attemptRestore(a,"synthetic-split-restore-abort",restoreRaw,true);
+   assert.equal(failedRestore.ok,false);
+   assert.deepEqual(await countRestoreTarget(fresh,"synthetic-split-restore-abort"),{documents:0,invoices:0,quoteAllocations:0,workspace:1});
+   assert.equal((await attemptRestore(b,"synthetic-split-restore-abort",restoreRaw)).ok,true);
+   assert.deepEqual(JSON.parse(await readRestored(fresh,"synthetic-split-restore-abort")),JSON.parse(restoreRaw));
+   assert.deepEqual(await read(fresh),afterExport);
+   console.log(name+": native marker-only restore race, forced write abort, exact roundtrip and retry passed");
    console.log(name+": native SHA-256 evidence bundle and omitted cancellation refusal passed");
    console.log(name+": native split-only evidence snapshot, concurrent discard, corrupt receipt refusal and forced readonly abort passed");
    console.log(name+": native reserve/discard/issue/void/cancel races, exact V15-10 cap, unique number and forced rollback passed");
