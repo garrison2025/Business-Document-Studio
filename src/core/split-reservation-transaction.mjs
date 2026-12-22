@@ -2,7 +2,7 @@
 // No upgrade or database creation here. A future reviewed migration must install
 // the new store/marker and prove backup + old-client exclusion before activation.
 import {convertDocument,reviseDocument,assertDiscardLinkedInvoiceDraft,prepareIssue,archiveRevision} from "./documents.mjs";
-import {createTrackedInvoice} from "./tracker.mjs";
+import {createTrackedInvoice,voidTrackedInvoice,validateVoidInfo} from "./tracker.mjs";
 import {reviewStableQuoteAllocation} from "./stable-quote-allocation-review.mjs";
 
 const STORE="quoteAllocations";
@@ -45,24 +45,36 @@ function verifySavedReservation(source,record,allocations,asOf){
 function issuedDraftView(record){
  if(!validRevision(record.revision)||record.revision<1||!validId(record.trackerId)||!record.splitIssuedAsOf)
   throw Error("Invalid split issued document evidence.");
- const {trackerId,splitIssuedAsOf,...rest}=record;
+ const {trackerId,splitIssuedAsOf,voidInfo,splitVoidAsOf,...rest}=record;
  return {...rest,status:"draft",revision:record.revision-1};
 }
 function verifyIssuedSplit(source,record,allocations,related,asOf){
  const matches=related.filter(r=>r.sourceDocumentId===record.id);
  if(matches.length!==1)throw Error("Split invoice must have exactly one linked ledger entry.");
  const r=matches[0],draft=issuedDraftView(record);
+ if(Array.isArray(r.events)&&r.events.length)throw Error("Split invoice has transaction history; payment and credit workflows require verified support.");
  const prepared=prepareIssue(draft,draft.revision,draft.document);
- const canonical=createTrackedInvoice(prepared,r.id,record.splitIssuedAsOf);
+ let canonical=createTrackedInvoice(prepared,r.id,record.splitIssuedAsOf);
+ const isVoid=record.voidInfo!==undefined;
+ if(isVoid){
+  if(!record.splitVoidAsOf||record.splitVoidAsOf<record.splitIssuedAsOf||record.splitVoidAsOf>asOf)
+   throw Error("Invalid split void confirmation date.");
+  canonical=voidTrackedInvoice(canonical,0,record.voidInfo,record.splitVoidAsOf);
+  if(canonical.voidInfo.date<record.splitIssuedAsOf||JSON.stringify(record.voidInfo)!==JSON.stringify(canonical.voidInfo))
+   throw Error("Invalid split void evidence.");
+ }else if(record.splitVoidAsOf!==undefined)throw Error("Unexpected split void confirmation.");
  const fields=["id","number","business","customer","currency","total","issueDate","dueDate","status","revision"];
  if(r.id!==record.trackerId||r.billingMode!==ledgerMode||r.sourceRoot!==source.rootId
     ||r.quoteId!==source.id||r.quoteRevision!==source.revision||r.businessKey!==normalized(canonical.business)
     ||r.numberKey!==normalized(canonical.number)||fields.some(k=>r[k]!==canonical[k])
-    ||!Array.isArray(r.events)||r.events.length||record.splitIssuedAsOf>asOf)
+    ||!Array.isArray(r.events)||r.events.length||record.splitIssuedAsOf>asOf
+    ||JSON.stringify(r.voidInfo)!==JSON.stringify(canonical.voidInfo))
   throw Error("Issued split invoice and ledger evidence differ.");
- // Treat only this record's own issued rows as its previous reservations in
- // the pure checker. Every other issued or reserved amount stays occupied.
- const ownView=allocations.map(a=>a.documentId===record.id?{...a,state:"reserved"}:a);
+ // Active issued rows retain capacity. A voided record is checked against
+ // its original source allowance in isolation: released capacity may already
+ // have been reused by other valid invoices. Never count it twice.
+ const evidence=isVoid?allocations.filter(a=>a.documentId===record.id):allocations;
+ const ownView=evidence.map(a=>a.documentId===record.id?{...a,state:"reserved"}:a);
  verifySavedReservation(source,draft,ownView,asOf);
  return r.id;
 }
@@ -107,7 +119,7 @@ function withSplitSnapshot(db,{sourceId,expectedQuoteRevision,draftId,expectedDr
       throw Error("Reservation references a different quote.");
      const allocations=stored.filter(a=>a.quoteId===source.id).map(a=>{
       const owner=siblings.find(r=>r.id===a.documentId);
-      if(!owner||a.state!==(owner.status==="issued"?"issued":"reserved"))throw Error("Unsupported or orphaned reservation evidence.");
+      if(!owner||a.state!==(owner.status==="issued"?(owner.voidInfo!==undefined?"released":"issued"):"reserved"))throw Error("Unsupported or orphaned reservation evidence.");
       return {...a,amountMinor:readAmount(a.amountMinor)};
      });
      const verifiedLedgerIds=new Set();
@@ -127,7 +139,7 @@ function withSplitSnapshot(db,{sourceId,expectedQuoteRevision,draftId,expectedDr
 }
 // New direct drafts and edits to candidate drafts are supported. Existing
 // verified split-issued invoices continue to occupy allowance; legacy links, payments,
-// voids and alternate paths remain blocked pending migration and backup.
+// refunds, paid voids and alternate paths remain blocked pending migration and backup.
 export function reserveSplitDraft(db,args){
  const {draftId,expectedDraftRevision,input,asOf,quoteReview}=args;
  return withSplitSnapshot(db,args,({source,old,tombstone,siblingIds,allocations,docs,reservations,req,done})=>{
@@ -189,6 +201,7 @@ export function issueSplitDraft(db,args){
  return withSplitSnapshot(db,args,({source,old,tombstone,siblingIds,allocations,docs,ledger,reservations,req,done})=>{
   if(tombstone!==undefined||!old||!siblingIds.has(old.id))throw Error("Reopen the current split draft before issuing.");
   if(old.status==="issued"){
+   if(old.voidInfo!==undefined)throw Error("This split invoice was voided and cannot be reissued.");
    const previous=issuedDraftView(old);
    if(previous.revision!==expectedDraftRevision||old.splitIssuedAsOf!==asOf)
     throw Error("This split invoice is already issued; the request differs.");
@@ -206,5 +219,37 @@ export function issueSplitDraft(db,args){
    req(reservations.put({...a,state:"issued",amountMinor:writeAmount(a.amountMinor)}),()=>{});
   req(docs.put(issued),()=>{});
   req(ledger.add(row),()=>done(issued));
+ });
+}
+
+// Void an unpaid issued split invoice; preserve its number, original record,
+// exact allocation rows, and ledger audit evidence. Only allocation state
+// changes, so released minor units become available to other direct drafts.
+export function voidSplitInvoice(db,args){
+ const {draftId,expectedDraftRevision,expectedLedgerRevision,details,asOf,confirmed}=args;
+ if(confirmed!==true||!validRevision(expectedDraftRevision)||!validRevision(expectedLedgerRevision))
+  return Promise.reject(Error("Explicit confirmation and current invoice and ledger revisions are required."));
+ return withSplitSnapshot(db,args,({old,tombstone,siblingIds,allocations,documents,invoices,verifiedLedgerIds,docs,ledger,reservations,req,done})=>{
+  if(tombstone!==undefined||!old||!siblingIds.has(old.id)||old.status!=="issued"||old.revision!==expectedDraftRevision)
+   throw Error("Reopen the current issued split invoice before voiding.");
+  const row=invoices.find(r=>r.id===old.trackerId&&verifiedLedgerIds.has(r.id));
+  if(!row||row.events.length)throw Error("Only a verified invoice without transaction history can be voided.");
+  const evidence=validateVoidInfo(row,details,asOf);
+  if(asOf<old.splitIssuedAsOf||evidence.date<old.splitIssuedAsOf)throw Error("Void date precedes split issue confirmation.");
+  if(old.voidInfo!==undefined){
+   if(row.revision!==expectedLedgerRevision+1||old.splitVoidAsOf!==asOf||JSON.stringify(old.voidInfo)!==JSON.stringify(evidence))
+    throw Error("This invoice is already voided; the request differs.");
+   done(old);return;
+  }
+  if(documents.some(r=>r.id!==old.id&&(r.sourceDocumentId===old.id||r.priorProgressId===old.id||r.workOrder?.invoiceId===old.id)))
+   throw Error("A dependent document exists; resolve it before voiding.");
+  if(invoices.some(r=>r.id!==row.id&&r.events?.some(e=>e.advanceDocumentId===old.id)))
+   throw Error("A linked payment exists; resolve it before voiding.");
+  const next=voidTrackedInvoice(row,expectedLedgerRevision,details,asOf);
+  const voided={...old,voidInfo:next.voidInfo,splitVoidAsOf:asOf};
+  for(const a of allocations)if(a.documentId===draftId)
+   req(reservations.put({...a,state:"released",amountMinor:writeAmount(a.amountMinor)}),()=>{});
+  req(docs.put(voided),()=>{});
+  req(ledger.put(next),()=>done(voided));
  });
 }

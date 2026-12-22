@@ -39,3 +39,11 @@ test("issue requires explicit confirmation and current saved revision before ope
  }
  assert.equal(calls,0);
 });
+test("void requires explicit confirmation and both saved revisions before entering a transaction",async()=>{
+ const {voidSplitInvoice}=await import("../src/core/split-reservation-transaction.mjs");
+ let calls=0;const db={version:7,transaction(){calls++;throw Error("unexpected")}};
+ for(const c of [{confirmed:false,expectedDraftRevision:2,expectedLedgerRevision:0},{confirmed:true,expectedDraftRevision:null,expectedLedgerRevision:0},{confirmed:true,expectedDraftRevision:2,expectedLedgerRevision:-1},{confirmed:true,expectedDraftRevision:2,expectedLedgerRevision:undefined}]){
+  await assert.rejects(voidSplitInvoice(db,{...valid,...c}),/Explicit confirmation/);
+ }
+ assert.equal(calls,0);
+});

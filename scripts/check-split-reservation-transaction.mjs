@@ -42,7 +42,7 @@ try{
     });db.close();
    });
    const install=async page=>page.evaluate(async()=>{
-    const {reserveSplitDraft,discardSplitDraft,issueSplitDraft}=await import("/src/core/split-reservation-transaction.mjs");
+    const {reserveSplitDraft,discardSplitDraft,issueSplitDraft,voidSplitInvoice}=await import("/src/core/split-reservation-transaction.mjs");
     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("synthetic-split-fixture",7);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
     window.fixtureDB=db;
     const day="2026-12-15";
@@ -54,6 +54,22 @@ try{
     window.issue=async(id,revision,price,number,confirmed=true)=>{
      const input=inputFor(id,price,number);
      try{const r=await issueSplitDraft(db,{sourceId:"quote1",expectedQuoteRevision:2,draftId:id,expectedDraftRevision:revision,input,asOf:day,confirmed});return {ok:true,id:r.id,revision:r.revision,trackerId:r.trackerId}}catch(e){return {ok:false,error:String(e.message)}}
+    };
+    window.voidSplit=async(id,revision,ledgerRevision,reason="Fixture cancellation",confirmed=true)=>{
+     try{const r=await voidSplitInvoice(db,{sourceId:"quote1",expectedQuoteRevision:2,draftId:id,expectedDraftRevision:revision,expectedLedgerRevision:ledgerRevision,details:{date:day,by:"Synthetic operator",reason},asOf:day,confirmed});return {ok:true,id:r.id,voidInfo:r.voidInfo}}catch(e){return {ok:false,error:String(e.message)}}
+    };
+    window.replaceLedger=record=>new Promise((resolve,reject)=>{
+     const t=db.transaction("invoices","readwrite");t.objectStore("invoices").put(record);
+     t.oncomplete=resolve;t.onabort=()=>reject(t.error);
+    });
+    window.abortVoid=async(id,revision,ledgerRevision,trackerId)=>{
+     const previous=IDBObjectStore.prototype.put;
+     IDBObjectStore.prototype.put=function(value,...args){
+      const request=previous.call(this,value,...args);
+      if(this.name==="invoices"&&value.id===trackerId)request.addEventListener("success",()=>this.transaction.abort(),{once:true});
+      return request;
+     };
+     try{return await window.voidSplit(id,revision,ledgerRevision)}finally{IDBObjectStore.prototype.put=previous}
     };
     window.discard=async(id,revision)=>{
      try{await discardSplitDraft(db,{sourceId:"quote1",expectedQuoteRevision:2,draftId:id,expectedDraftRevision:revision,asOf:day});return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}
@@ -215,7 +231,67 @@ try{
    assert.equal(final.quoteAllocations.reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),100000n);
    assert.equal((await run(a,"overFinal","0.01")).ok,false);
    assert.deepEqual(await read(fresh),final);
-   console.log(name+": native reservation, discard and issue races, exact cap, duplicate-number rollback and activation gate passed");
+   const voidInvoice=(page,...args)=>page.evaluate(args=>window.voidSplit(...args),args);
+   const original=final.documents.find(r=>r.id===winner.id);
+   const originalLedger=final.invoices.find(r=>r.id===original.trackerId);
+   assert.equal((await voidInvoice(a,original.id,original.revision,0,"Fixture cancellation",false)).ok,false);
+   assert.equal((await voidInvoice(a,original.id,original.revision-1,0)).ok,false);
+   assert.equal((await voidInvoice(a,original.id,original.revision,1)).ok,false);
+   assert.deepEqual(await read(fresh),final);
+   // Paid invoice is never voidable. Use the actual existing tracker event
+   // engine to construct the fictional payment; restore fixture only.
+   const paid=await a.evaluate(async row=>{
+    const {addTrackedEvent}=await import("/src/core/tracker.mjs");
+    return addTrackedEvent(row,{id:"fixture-payment",kind:"payment",date:"2026-12-15",amount:"1.00",confirmed:true},"2026-12-15");
+   },originalLedger);
+   await a.evaluate(row=>window.replaceLedger(row),paid);
+   const paidState=await read(fresh);
+   assert.match((await voidInvoice(b,original.id,original.revision,paid.revision)).error,/transaction history/);
+   assert.deepEqual(await read(fresh),paidState);
+   await a.evaluate(row=>window.replaceLedger(row),originalLedger);
+   // A later linked document blocks void even if outside the source root.
+   await write(a,"documents",{id:"later-dependent",rootId:"unrelated",kind:"estimate",sourceDocumentId:original.id,workflowKey:"later-dependent-key"});
+   const dependentState=await read(fresh);
+   assert.match((await voidInvoice(b,original.id,original.revision,0)).error,/dependent document/);
+   assert.deepEqual(await read(fresh),dependentState);
+   await write(a,"documents",null,"later-dependent");
+   // Real abort after ledger put succeeds rolls back allocation, doc and ledger.
+   const abortedVoid=await a.evaluate(args=>window.abortVoid(...args),[original.id,original.revision,0,original.trackerId]);
+   assert.equal(abortedVoid.ok,false);
+   assert.deepEqual(await read(fresh),final);
+   const voidedBoth=await Promise.all([voidInvoice(a,original.id,original.revision,0),voidInvoice(b,original.id,original.revision,0)]);
+   assert.equal(voidedBoth.every(x=>x.ok),true,JSON.stringify(voidedBoth));
+   const afterVoid=await read(fresh);
+   assert.equal(afterVoid.invoices.length,2);
+   const voidedLedger=afterVoid.invoices.find(x=>x.id===original.trackerId);
+   assert.equal(voidedLedger.status,"void");
+   assert.equal(voidedLedger.revision,1);
+   assert.equal(voidedLedger.number,originalLedger.number);
+   assert.deepEqual(voidedLedger.voidInfo,afterVoid.documents.find(x=>x.id===original.id).voidInfo);
+   assert.equal(afterVoid.quoteAllocations.find(x=>x.id===ownId).state,"released");
+   assert.equal(afterVoid.quoteAllocations.filter(x=>x.state==="issued").reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),60000n);
+   assert.equal((await voidInvoice(a,original.id,original.revision,0,"Different reason")).ok,false);
+   assert.match((await issue(a,original.id,active.revision,"400")).error,/voided/);
+   assert.deepEqual(await read(fresh),afterVoid);
+   // Void retains permanent invoice number; released capacity is reusable
+   // without erasing original allocation or ledger history.
+   const sameNumber=await run(a,"voidDuplicate","400",null,originalLedger.number);
+   assert.equal(sameNumber.ok,true,JSON.stringify(sameNumber));
+   const beforeVoidDuplicate=await read(fresh);
+   assert.equal((await issue(b,sameNumber.id,sameNumber.revision,"400",originalLedger.number)).ok,false);
+   assert.deepEqual(await read(fresh),beforeVoidDuplicate);
+   assert.equal((await discard(a,sameNumber.id,sameNumber.revision)).ok,true);
+   const reissue=await run(b,"new400","400");
+   assert.equal(reissue.ok,true,JSON.stringify(reissue));
+   assert.equal((await issue(b,reissue.id,reissue.revision,"400")).ok,true);
+   const afterReuse=await read(fresh);
+   assert.equal(afterReuse.invoices.length,3);
+   assert.deepEqual(afterReuse.invoices.filter(x=>x.status==="issued").map(x=>x.total).sort(),["400.00","600.00"]);
+   assert.equal(afterReuse.quoteAllocations.find(x=>x.id===ownId).state,"released");
+   assert.equal(afterReuse.quoteAllocations.filter(x=>x.state==="issued").reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),100000n);
+   assert.equal((await run(a,"overAfterVoid","0.01")).ok,false);
+   assert.deepEqual(await read(fresh),afterReuse);
+   console.log(name+": native reservation, discard, issue and void races, exact cap, duplicate-number and forced rollback passed");
    await context.close();
   }finally{await browser.close()}
  }

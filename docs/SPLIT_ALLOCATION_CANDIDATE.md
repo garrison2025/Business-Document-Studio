@@ -58,7 +58,7 @@ The native fixture additionally forces a real transaction abort after a delete
 request succeeds, races a same-revision edit and discard from two tabs, verifies
 dependent protection and fresh readback, reuses the released 100 USD and checks
 the stale creation refusal. The following candidate update adds direct split
-issue and ledger linkage; void and cancellation remain unimplemented.
+issue and ledger linkage; a subsequent section adds unpaid void. Cancellation remains unimplemented.
 
 ## Candidate update: direct split issue and ledger indexes
 
@@ -75,11 +75,35 @@ saved document, and inserts a real tracker ledger row in one transaction.
 Exact confirmed retries return the verified already-issued record. All
 subsequent operations revalidate each issued document and its matching tracker
 row, canonical total and parties, root, quote revision and exact allocation.
-Legacy, orphaned or inconsistent evidence, payments, refunds, void and
-alternative workflows fail closed. Verified sibling issued ledgers do not
+Legacy, orphaned or inconsistent evidence, payments, refunds and
+alternative workflows fail closed. Unpaid void is covered in the next section. Verified sibling issued ledgers do not
 block discarding a separate never-issued draft. A real native uniqueness
 conflict at ledger insertion must revert both document and allocation writes.
 Native fixture adds two simultaneous issue calls, actual US$400 issued +
 US$350 reserved + US$250 remaining, release, second US$600 issue, and
 duplicate-number rollback. This is not final V15-06 production acceptance:
 the archive, migration, old-client exclusion and actual UI are still blockers.
+
+## Candidate update: unpaid split void
+
+This remains a separate synthetic candidate following the unverified issue
+candidate. The existing tracker void rule is reused: no transaction history
+(payment, credit, refund) and valid date, operator and reason. Both exact
+document revision and ledger revision plus explicit confirmation are required.
+Dependent documents and cross-ledger deposit references block void. The
+document stays an immutable issued snapshot with voidInfo (as in the existing
+application), while the ledger becomes void and its original number remains
+reserved by the unique index. The original allocation IDs and minor amounts
+survive with state released; only that capacity becomes available. The void
+confirmation business date and exact normalized evidence support idempotent
+retry; differing requests and reissue of the voided document fail closed.
+
+Subsequent reads verify each voided row against its original source snapshot
+in isolation, not against current allocations that may have reused its freed
+capacity; active drafts and issued rows still enforce the combined ceiling.
+The fixture includes transaction history and dependent rejection, actual
+abort following ledger put, two-tab repeat void, permanent number protection,
+reuse of US$400 released capacity under a US$1,000 quote, and unchanged
+fresh readback. Full V15-10 also requires explicit cancellation of unopened
+authorized capacity; that cancellation operation and backup/restore remain
+unimplemented. No existing app database schema or workflow is changed.
