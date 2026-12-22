@@ -472,6 +472,85 @@ try{
    assert.equal((await attemptRestore(b,"synthetic-split-restore-abort",restoreRaw)).ok,true);
    assert.deepEqual(JSON.parse(await readRestored(fresh,"synthetic-split-restore-abort")),JSON.parse(restoreRaw));
    assert.deepEqual(await read(fresh),afterExport);
+   // New isolated opener: missing database may not be created, and a
+   // stale-positive catalog must not commit an unexpected recreation.
+   const fence=await fresh.evaluate(async()=>{
+    const {openExistingSplitEvidenceWorkspace:open}=await import("/src/core/split-workspace-fence.mjs");
+    let refused=false;
+    try{await open("synthetic-split-missing-fence")}catch{refused=true}
+    const missing=(await indexedDB.databases()).some(x=>x.name==="synthetic-split-missing-fence");
+    const db=await open("synthetic-split-restore-race");
+    const v=db.version;db.close();
+    return {refused,missing,v};
+   });
+   assert.deepEqual(fence,{refused:true,missing:false,v:7});
+   await createEmptyRestoreTarget(a,"synthetic-split-fence-race");
+   await fresh.evaluate(()=>{
+    const original=indexedDB.databases.bind(indexedDB);
+    indexedDB.databases=async()=>{
+     const list=await original();
+     await new Promise(resolve=>{window.releaseFenceCatalog=resolve});
+     return list;
+    };
+    window.fenceResult=import("/src/core/split-workspace-fence.mjs").then(({openExistingSplitEvidenceWorkspace:open})=>open("synthetic-split-fence-race")).then(db=>{db.close();return false},()=>true).finally(()=>{indexedDB.databases=original});
+   });
+   await fresh.waitForFunction(()=>typeof window.releaseFenceCatalog==="function");
+   await a.evaluate(()=>new Promise((resolve,reject)=>{
+    const r=indexedDB.deleteDatabase("synthetic-split-fence-race");r.onsuccess=resolve;r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Synthetic deletion blocked"));
+   }));
+   await fresh.evaluate(()=>window.releaseFenceCatalog());
+   assert.equal(await fresh.evaluate(()=>window.fenceResult),true);
+   assert.equal(await a.evaluate(async()=>(await indexedDB.databases()).some(x=>x.name==="synthetic-split-fence-race")),false);
+   // The real immutable predecessor's compatible opener uses its original
+   // fixed database name, but here it exists only on a fresh loopback origin.
+   await a.evaluate(async()=>{
+    const {workspaceDatabase}=await import("/src/core/r51-storage-compat.mjs");
+    const db=await new Promise((resolve,reject)=>{
+     const r=indexedDB.open(workspaceDatabase,6);
+     r.onupgradeneeded=()=>{
+      const d=r.result;d.createObjectStore("documents",{keyPath:"id"});d.createObjectStore("invoices",{keyPath:"id"});
+      d.createObjectStore("operations",{keyPath:"id"});d.createObjectStore("entries",{keyPath:"key"});
+      const w=d.createObjectStore("workspace");
+      w.add({scope:"r51-cleaning-linked-quote",generation:5},"r51Generation");
+      w.add({scope:"bds-stable-row-allocation",generation:6},"stableRowGeneration");
+      w.add("untouched","fixture-sentinel");
+     };
+     r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+    });db.close();
+   });
+   await a.evaluate(async()=>{
+    const {openExistingCompatibleWorkspace}=await import("/src/core/r51-storage-compat.mjs");
+    window.oldHandle=await openExistingCompatibleWorkspace();
+   });
+   // No migration logic here: only a native synthetic version change.
+   // Upgrade must wait for the predecessor handle to close.
+   const predecessor=await b.evaluate(async()=>{
+    const {workspaceDatabase,openExistingCompatibleWorkspace}=await import("/src/core/r51-storage-compat.mjs");
+    const db=await new Promise((resolve,reject)=>{
+     const r=indexedDB.open(workspaceDatabase,7);
+     r.onupgradeneeded=()=>{};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+     r.onblocked=()=>reject(Error("Predecessor did not close on versionchange"));
+    });
+    let sentinel;
+    try{sentinel=await new Promise((resolve,reject)=>{
+     const t=db.transaction("workspace","readonly"),r=t.objectStore("workspace").get("fixture-sentinel");
+     t.oncomplete=()=>resolve(r.result);t.onabort=()=>reject(t.error);
+    })}finally{db.close()}
+    let refused=false;
+    try{const old=await openExistingCompatibleWorkspace();old.close()}catch{refused=true}
+    const pinned=await new Promise(resolve=>{
+     const r=indexedDB.open(workspaceDatabase,4);
+     r.onerror=()=>resolve(r.error.name);r.onsuccess=()=>{r.result.close();resolve("unexpected success")};
+    });
+    return {sentinel,refused,pinned};
+   });
+   assert.deepEqual(predecessor,{sentinel:"untouched",refused:true,pinned:"VersionError"});
+   const closed=await a.evaluate(()=>{
+    try{window.oldHandle.transaction("workspace","readwrite");return false}catch(e){return e.name==="InvalidStateError"}
+   });
+   assert.equal(closed,true);
+   assert.deepEqual(await read(fresh),afterExport);
+   console.log(name+": native V7 no-create opener, stale catalog abort and actual predecessor handle exclusion passed");
    console.log(name+": native marker-only restore race, forced write abort, exact roundtrip and retry passed");
    console.log(name+": native SHA-256 evidence bundle and omitted cancellation refusal passed");
    console.log(name+": native split-only evidence snapshot, concurrent discard, corrupt receipt refusal and forced readonly abort passed");

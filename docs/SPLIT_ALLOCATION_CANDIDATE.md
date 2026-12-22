@@ -198,3 +198,23 @@ and exact manifest/graph roundtrip. Actual native proof remains pending. This
 is neither a full workspace restore nor production activation, migration or
 proof of old-client exclusion. No production opener, data, routes or deployment
 changes; no real user records used.
+
+## Candidate update: no-create V7 opener and predecessor generation fence
+
+The new `openExistingSplitEvidenceWorkspace` is limited to explicit synthetic
+names, catalog-confirmed existing V7 databases, pinned version opens, exact
+four-store schemas/indexes and activation marker checked readonly. It aborts any
+unexpected upgrade or recreation after a stale catalog, refuses missing/older/
+newer databases, and closes on version change. No production opener is changed.
+Three new controlled opener tests plus 23 previous focused tests passed locally.
+The native fixture uses only a fresh loopback browser context: valid and missing
+V7 candidate opens, real cross-tab delete between catalog and open (no durable
+recreation), and the unchanged actual V6 recovery-compatible opener on its fixed
+workspace name within that synthetic origin. A synthetic V6-to-V7 version
+change must close the V6 connection, refuse its later writes and reopening, and
+leave an original sentinel unchanged; pinned V4 open must fail VersionError.
+This extends prior immutable predecessor readback evidence, not a migration
+implementation or proof that every historical client is safe. Unversioned old
+clients or a separate old database copy require explicit consideration. Full
+workspace migration, backup reconciliation and activation are still blocked.
+Native execution of these new cases remains pending; no real data or deployment.
