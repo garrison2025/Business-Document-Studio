@@ -17,7 +17,7 @@ transaction; a failure in any request must abort both. Stored amounts are
 canonical decimal minor-unit strings, not JSON-incompatible BigInts. Shipping
 uses a separate allocation namespace.
 
-The candidate rejects any issued/legacy-linked invoice for the root, alternate
+The candidate rejects legacy or unverified issued invoices for the root, alternate
 workflow, inconsistent/orphaned reservation or missing V7 marker. No existing
 application code invokes it. No existing storage opener can activate it.
 The test script uses a fresh fictional loopback database and two independent
@@ -34,9 +34,9 @@ boundary, stale revision and legacy/marker rejection.
   invented allocations.
 - Migrate only evidenced links and preserve old balances, receipts and issued
   snapshots. Any ambiguous legacy root stays read-only or blocked.
-- Add native atomic issue/void/discard, cancellation ledger, number uniqueness,
-  operation idempotency, and draft creation date reconfirmation. The experimental
-  reserve-only adapter deliberately cannot handle a previously issued invoice.
+- Validate native reserve/issue/discard and number uniqueness on the exact head;
+  add void/cancellation, payment and refund handling, operation idempotency
+  across restore, and draft creation date reconfirmation.
 - Wire the real UI only once these storage and backup invariants pass. Complete
   V15-06/07/08/09/10/11/12/13/14 incl. multi-source, work-order shared origin,
   quantity, deposit and shipping rules; none may be declared complete on the
@@ -57,5 +57,29 @@ versioned archive and restore validation; ordinary V6 backup is not extended.
 The native fixture additionally forces a real transaction abort after a delete
 request succeeds, races a same-revision edit and discard from two tabs, verifies
 dependent protection and fresh readback, reuses the released 100 USD and checks
-the stale creation refusal. Issue, void, cancellation and ledger linkage are
-still not implemented; an issued invoice continues to block this candidate.
+the stale creation refusal. The following candidate update adds direct split
+issue and ledger linkage; void and cancellation remain unimplemented.
+
+## Candidate update: direct split issue and ledger indexes
+
+This expands only the synthetic V7 experiment, not the existing app opener.
+A candidate marker must identify split-v1 ledger mode, and native schema
+verification requires a nonunique sourceRoot index, unique sourceDocumentId
+index, and unique businessNumber compound index. Root lineage is preserved,
+not replaced with a fabricated unique root. This is a proposal to validate
+before any migration; V4/V5/V6 uniqueness and rollback logic remain unchanged.
+
+The issue operation requires explicit confirmation and exact saved draft
+revision/content. It changes reserved rows to issued in place, archives the
+saved document, and inserts a real tracker ledger row in one transaction.
+Exact confirmed retries return the verified already-issued record. All
+subsequent operations revalidate each issued document and its matching tracker
+row, canonical total and parties, root, quote revision and exact allocation.
+Legacy, orphaned or inconsistent evidence, payments, refunds, void and
+alternative workflows fail closed. Verified sibling issued ledgers do not
+block discarding a separate never-issued draft. A real native uniqueness
+conflict at ledger insertion must revert both document and allocation writes.
+Native fixture adds two simultaneous issue calls, actual US$400 issued +
+US$350 reserved + US$250 remaining, release, second US$600 issue, and
+duplicate-number rollback. This is not final V15-06 production acceptance:
+the archive, migration, old-client exclusion and actual UI are still blockers.

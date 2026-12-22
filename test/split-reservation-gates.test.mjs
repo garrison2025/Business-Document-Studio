@@ -31,3 +31,11 @@ test("discard cannot enter an old database or accept a missing/stale revision",a
  await assert.rejects(discardSplitDraft({...db,version:6},{...valid,expectedDraftRevision:1}),/compatible split-allocation workspace/);
  assert.equal(calls,0);
 });
+test("issue requires explicit confirmation and current saved revision before opening a transaction",async()=>{
+ const {issueSplitDraft}=await import("../src/core/split-reservation-transaction.mjs");
+ let calls=0;const db={version:7,transaction(){calls++;throw Error("unexpected")}};
+ for(const c of [{confirmed:false,expectedDraftRevision:1},{confirmed:true,expectedDraftRevision:null},{confirmed:true,expectedDraftRevision:-1}]){
+  await assert.rejects(issueSplitDraft(db,{...valid,...c}),/Explicit confirmation/);
+ }
+ assert.equal(calls,0);
+});

@@ -31,22 +31,29 @@ try{
       const x=r.result,docs=x.createObjectStore("documents",{keyPath:"id"});
       docs.createIndex("workflowKey","workflowKey",{unique:true});
       const ledger=x.createObjectStore("invoices",{keyPath:"id"});
-      ledger.createIndex("sourceRoot","sourceRoot",{unique:true});
+      ledger.createIndex("sourceRoot","sourceRoot");
+      ledger.createIndex("sourceDocumentId","sourceDocumentId",{unique:true});
+      ledger.createIndex("businessNumber",["businessKey","numberKey"],{unique:true});
       x.createObjectStore("quoteAllocations",{keyPath:"id"});
-      x.createObjectStore("workspace").add({generation:7,scope:"bds-split-allocation"},"splitAllocationGeneration");
+      x.createObjectStore("workspace").add({generation:7,scope:"bds-split-allocation",ledgerMode:"split-v1"},"splitAllocationGeneration");
       docs.add(q);
      };
      r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
     });db.close();
    });
    const install=async page=>page.evaluate(async()=>{
-    const {reserveSplitDraft,discardSplitDraft}=await import("/src/core/split-reservation-transaction.mjs");
+    const {reserveSplitDraft,discardSplitDraft,issueSplitDraft}=await import("/src/core/split-reservation-transaction.mjs");
     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("synthetic-split-fixture",7);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
     window.fixtureDB=db;
     const day="2026-12-15";
-    window.reserve=async(id,price,revision=null)=>{
-     const input={kind:"invoice",currency:"USD",style:"classic",business:"Fictional Co",customer:"Test Client",number:"I-"+id,issueDate:day,dueDate:"2027-01-14",discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,allocationMode:"stable-line-id-v1",lines:[{id:"labor",description:"Labor",quantity:"1",price,taxRate:"0"}]};
+    const inputFor=(id,price,number="I-"+id)=>({kind:"invoice",currency:"USD",style:"classic",business:"Fictional Co",customer:"Test Client",number,issueDate:day,dueDate:"2027-01-14",discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,allocationMode:"stable-line-id-v1",lines:[{id:"labor",description:"Labor",quantity:"1",price,taxRate:"0"}]});
+    window.reserve=async(id,price,revision=null,number)=>{
+     const input=inputFor(id,price,number);
      try{const r=await reserveSplitDraft(db,{sourceId:"quote1",expectedQuoteRevision:2,draftId:id,expectedDraftRevision:revision,input,asOf:day});return {ok:true,id:r.id,revision:r.revision}}catch(e){return {ok:false,error:String(e.message)}}
+    };
+    window.issue=async(id,revision,price,number,confirmed=true)=>{
+     const input=inputFor(id,price,number);
+     try{const r=await issueSplitDraft(db,{sourceId:"quote1",expectedQuoteRevision:2,draftId:id,expectedDraftRevision:revision,input,asOf:day,confirmed});return {ok:true,id:r.id,revision:r.revision,trackerId:r.trackerId}}catch(e){return {ok:false,error:String(e.message)}}
     };
     window.discard=async(id,revision)=>{
      try{await discardSplitDraft(db,{sourceId:"quote1",expectedQuoteRevision:2,draftId:id,expectedDraftRevision:revision,asOf:day});return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}
@@ -149,13 +156,66 @@ try{
    // Fail closed for legacy/unverified paths and a missing activation marker.
    await write(a,"invoices",{id:"legacy-ledger",sourceRoot:"quote1"});
    const legacyBefore=await read(fresh);
-   assert.match((await run(b,winner.id,"399",edited.revision)).error,/legacy or issued/);
+   assert.match((await run(b,winner.id,"399",edited.revision)).error,/legacy or unsupported/);
    assert.deepEqual(await read(fresh),legacyBefore);
    await write(a,"invoices",null,"legacy-ledger");
    await write(a,"workspace",null,"splitAllocationGeneration");
    assert.match((await run(b,winner.id,"399",edited.revision)).error,/activation is not verified/);
    assert.deepEqual(await read(fresh),refilled);
-   console.log(name+": native reservation and discard race, stale revision, no-op, exact cap, rollback, tombstone and activation gate passed");
+   await write(a,"workspace",{generation:7,scope:"bds-split-allocation"},"splitAllocationGeneration");
+   assert.match((await run(b,winner.id,"399",edited.revision)).error,/Split ledger activation is not verified/);
+   assert.deepEqual(await read(fresh),refilled);
+   await write(a,"workspace",{generation:7,scope:"bds-split-allocation",ledgerMode:"split-v1"},"splitAllocationGeneration");
+   const issue=(page,...args)=>page.evaluate(args=>window.issue(...args),args);
+   // Same saved draft issued by two independent tabs is an exact idempotent
+   // retry, not two invoices. Amount, allocation ID and quote root stay intact.
+   const active=refilled.documents.find(x=>x.id===winner.id);
+   const ownId=refilled.quoteAllocations.find(x=>x.documentId===winner.id).id;
+   assert.equal((await issue(a,winner.id,active.revision,"400",undefined,false)).ok,false);
+   assert.equal((await issue(a,winner.id,active.revision,"401")).ok,false);
+   assert.deepEqual(await read(fresh),refilled);
+   const issuedBoth=await Promise.all([issue(a,winner.id,active.revision,"400"),issue(b,winner.id,active.revision,"400")]);
+   assert.equal(issuedBoth.every(x=>x.ok),true,JSON.stringify(issuedBoth));
+   assert.equal(issuedBoth[0].trackerId,issuedBoth[1].trackerId);
+   const issuedState=await read(fresh);
+   assert.equal(issuedState.invoices.length,1);
+   assert.equal(issuedState.invoices[0].total,"400.00");
+   assert.equal(issuedState.invoices[0].sourceRoot,"quote1");
+   assert.equal(issuedState.quoteAllocations.find(x=>x.id===ownId).state,"issued");
+   assert.equal((await discard(a,winner.id,issuedBoth[0].revision)).ok,false);
+   assert.equal((await issue(a,winner.id,active.revision,"399")).ok,false);
+   assert.deepEqual(await read(fresh),issuedState);
+   // Free existing other reservations, then reproduce V15-06 with actual
+   // issued 400, reserve 350, independent reserve 250 and release 350.
+   for(const id of [loser,"replacement"]){
+    const sibling=issuedState.documents.find(x=>x.id===id);
+    assert.equal((await discard(b,id,sibling.revision)).ok,true);
+   }
+   const part=await run(a,"part350","350");assert.equal(part.ok,true,JSON.stringify(part));
+   const extra=await run(b,"part250","250");assert.equal(extra.ok,true,JSON.stringify(extra));
+   assert.equal((await run(a,"overIssue","0.01")).ok,false);
+   assert.equal((await discard(b,part.id,part.revision)).ok,true);
+   assert.equal((await discard(a,extra.id,extra.revision)).ok,true);
+   // Duplicate business+number rejected by a real unique index; the draft and
+   // its existing reserved rows must remain byte-for-byte unchanged.
+   const duplicate=await run(a,"duplicate","100",null,("I-"+winner.id).toLowerCase());
+   assert.equal(duplicate.ok,true,JSON.stringify(duplicate));
+   const beforeDuplicate=await read(fresh);
+   const duplicateIssue=await issue(b,duplicate.id,duplicate.revision,"100",("I-"+winner.id).toLowerCase());
+   assert.equal(duplicateIssue.ok,false);assert.match(duplicateIssue.error,/constraint|key|index|unique/i);
+   assert.deepEqual(await read(fresh),beforeDuplicate);
+   assert.equal((await discard(a,duplicate.id,duplicate.revision)).ok,true);
+   const rest=await run(b,"part600","600");assert.equal(rest.ok,true,JSON.stringify(rest));
+   const complete=await issue(b,rest.id,rest.revision,"600");assert.equal(complete.ok,true,JSON.stringify(complete));
+   const final=await read(fresh);
+   assert.equal(final.invoices.length,2);
+   assert.deepEqual(final.invoices.map(x=>x.total).sort(),["400.00","600.00"]);
+   assert.equal(final.invoices.every(x=>x.sourceRoot==="quote1"&&x.billingMode==="split-v1"),true);
+   assert.equal(final.quoteAllocations.every(x=>x.state==="issued"),true);
+   assert.equal(final.quoteAllocations.reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),100000n);
+   assert.equal((await run(a,"overFinal","0.01")).ok,false);
+   assert.deepEqual(await read(fresh),final);
+   console.log(name+": native reservation, discard and issue races, exact cap, duplicate-number rollback and activation gate passed");
    await context.close();
   }finally{await browser.close()}
  }
