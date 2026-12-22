@@ -395,3 +395,75 @@ export function parseSplitEvidenceArchive(raw){
  if(matched.size!==a.invoices.length)throw Error("Unverified ledger evidence in split archive.");
  return a;
 }
+
+// A split-only evidence export must observe all four stores in one readonly
+// transaction. Do not export a partial view of a real/mixed workspace. The
+// returned JSON is structural evidence, not a full workspace backup.
+export function readSplitEvidenceArchive(db,{asOf}={}){
+ const names=["documents","invoices",STORE,"workspace"];
+ if(db?.version!==7||!db.objectStoreNames||db.objectStoreNames.length!==names.length||
+    names.some(name=>!db.objectStoreNames.contains(name)))
+  return Promise.reject(Error("A compatible isolated split evidence workspace is required."));
+ return new Promise((resolve,reject)=>{
+  let t,error;
+  try{t=db.transaction(names,"readonly")}catch(e){reject(e);return}
+  const snapshot={type:"bds-split-evidence",version:7,asOf,documents:[],
+   invoices:[],allocations:[],cancellations:[],discards:[]};
+  let keys,values;
+  const fail=e=>{if(error)return;error=e||Error("Split evidence read failed.");try{t.abort()}catch{reject(error)}};
+  const req=(r,fn)=>{r.onsuccess=()=>{try{fn(r.result)}catch(e){fail(e)}};r.onerror=()=>fail(r.error)};
+  t.onabort=()=>reject(error||t.error||Error("Split evidence read aborted."));
+  t.oncomplete=()=>{
+   try{
+    if(error)throw error;
+    if(!Array.isArray(keys)||!Array.isArray(values)||keys.length!==values.length||keys.length>2001||
+      snapshot.documents.length>1000||snapshot.invoices.length>1000||snapshot.allocations.length>50000)
+     throw Error("Incomplete or oversized workspace evidence read.");
+    for(let i=0;i<keys.length;i++){
+     const k=keys[i],v=values[i];
+     if(k===markerKey)continue;
+     if(typeof k==="string"&&k.startsWith("splitCancellation:")&&v?.scope==="bds-split-cancel"&&validId(v.operationId)&&k===cancellationKey(v.operationId))
+      snapshot.cancellations.push(v);
+     else if(typeof k==="string"&&k.startsWith("splitDiscardedDraft:")&&v?.scope==="bds-split-discard"&&validId(v.draftId)&&k===discardedKey(v.draftId))
+      snapshot.discards.push(v);
+     else throw Error("Unsupported workspace evidence; a full workspace backup is required.");
+    }
+    // JSON must not silently coerce nonfinite numbers, binary data, dates,
+    // undefined or other storage values. Check before serialization.
+    const seen=new Set();
+    function assertJson(v,depth=0){
+     if(depth>100)throw Error("Split evidence nesting is too deep.");
+     if(v===null||typeof v==="string"||typeof v==="boolean")return;
+     if(typeof v==="number"&&Number.isFinite(v)&&!Object.is(v,-0))return;
+     if(typeof v!=="object"||seen.has(v)||
+       !(Array.isArray(v)||Object.getPrototypeOf(v)===Object.prototype))
+      throw Error("Split evidence contains unsupported JSON data.");
+     seen.add(v);
+     if(Array.isArray(v)&&Object.keys(v).length!==v.length)throw Error("Split evidence contains sparse or extended arrays.");
+     for(const key of Object.keys(v))assertJson(v[key],depth+1);
+     seen.delete(v);
+    }
+    assertJson(snapshot);
+    const raw=JSON.stringify(snapshot);
+    parseSplitEvidenceArchive(raw);
+    resolve(raw);
+   }catch(e){reject(e)}
+  };
+  try{
+   const docs=t.objectStore("documents"),ledger=t.objectStore("invoices"),reservations=t.objectStore(STORE),workspace=t.objectStore("workspace");
+   req(workspace.get(markerKey),marker=>{
+    if(marker?.generation!==7||marker?.scope!=="bds-split-allocation"||Object.keys(marker).length!==3)
+     throw Error("Split allocation activation is not verified.");
+    requireLedgerSchema(ledger,marker);
+   });
+   // Queue all reads synchronously: no await or second transaction can
+   // allow a writer to interleave document, ledger and receipt snapshots.
+   // Fetch one above each bound; refuse rather than silently truncate.
+   req(docs.getAll(undefined,1001),r=>snapshot.documents=r);
+   req(ledger.getAll(undefined,1001),r=>snapshot.invoices=r);
+   req(reservations.getAll(undefined,50001),r=>snapshot.allocations=r);
+   req(workspace.getAllKeys(undefined,2002),r=>keys=r);
+   req(workspace.getAll(undefined,2002),r=>values=r);
+  }catch(e){fail(e)}
+ });
+}

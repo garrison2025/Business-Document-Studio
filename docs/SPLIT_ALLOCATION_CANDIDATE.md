@@ -145,3 +145,21 @@ omitted discard) cannot be detected by structural checks alone. A consistent
 read transaction and versioned full archive manifest, verification before any
 write, confirmed atomic restore and old-client exclusion remain mandatory.
 No application opener, production schema or existing export is changed.
+
+## Candidate update: consistent readonly split evidence snapshot
+
+`readSplitEvidenceArchive` reads documents, invoices, allocation rows and
+workspace receipt keys/values in one native readonly transaction, validates
+marker/indexes and exact receipt keys, waits for successful transaction
+completion, rejects unsupported JSON data and oversized collections rather
+than truncating, then preflights the exact serialized result. It deliberately
+refuses mixed workspaces, unknown workspace records and additional stores;
+this is only an isolated split-graph evidence export, not a full backup.
+Three new controlled transaction tests plus ten previous focused tests passed
+locally. Native fixture adds concurrent discard/export (both possible complete
+snapshots), exact receipt and row readback, unknown workspace record and missing
+receipt refusal, and forced readonly abort. Native execution of this new fixture
+is pending: local browser binaries are not available. Existing production
+opener, schema, export and restore remain untouched. A full versioned workspace
+manifest, compatible migration, confirmed atomic restore and old-client
+exclusion are still required; structural checks cannot authenticate edited files.

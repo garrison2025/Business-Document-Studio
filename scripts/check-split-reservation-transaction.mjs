@@ -353,6 +353,51 @@ try{
    assert.equal(finalCancel.quoteAllocations.filter(x=>x.state==="canceled").reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),20000n);
    assert.equal(finalCancel.quoteAllocations.filter(x=>x.state==="reserved").reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),80000n);
    assert.equal(finalCancel.invoices.every(x=>x.status==="void"),true);
+   // Export reads all four stores in one readonly transaction, without
+   // activating or restoring anything. A concurrent discard may win before
+   // or after the snapshot, never between its document and allocation reads.
+   const exportEvidence=page=>page.evaluate(async()=>{
+    const {readSplitEvidenceArchive}=await import("/src/core/split-reservation-transaction.mjs");
+    return JSON.parse(await readSplitEvidenceArchive(window.fixtureDB,{asOf:"2026-12-15"}));
+   });
+   const exported=await exportEvidence(fresh);
+   assert.deepEqual(exported.documents,finalCancel.documents);
+   assert.deepEqual(exported.invoices,finalCancel.invoices);
+   assert.deepEqual(exported.allocations,finalCancel.quoteAllocations);
+   assert.deepEqual(exported.cancellations,[cancelReceipt]);
+   assert.equal(exported.discards.some(x=>x.draftId==="held100"),true);
+   assert.deepEqual(await read(fresh),finalCancel);
+   const [racing,discarded800]=await Promise.all([exportEvidence(fresh),discard(b,available800.id,available800.revision)]);
+   assert.equal(discarded800.ok,true);
+   const present=racing.documents.some(d=>d.id===available800.id);
+   assert.equal(racing.allocations.some(x=>x.documentId===available800.id),present);
+   assert.equal(racing.discards.some(x=>x.draftId===available800.id),!present);
+   const postRace=await exportEvidence(fresh);
+   assert.equal(postRace.documents.some(d=>d.id===available800.id),false);
+   assert.equal(postRace.discards.some(x=>x.draftId===available800.id),true);
+   assert.equal(postRace.allocations.some(x=>x.documentId===available800.id),false);
+   const afterExport=await read(fresh);
+   await write(a,"workspace",{fixture:true},"unknownWorkspaceData");
+   await assert.rejects(()=>exportEvidence(fresh),/Unsupported workspace evidence/);
+   await write(a,"workspace",null,"unknownWorkspaceData");
+   await write(a,"workspace",null,"splitCancellation:cancel200");
+   await assert.rejects(()=>exportEvidence(fresh),/Orphaned canceled/);
+   await write(a,"workspace",cancelReceipt,"splitCancellation:cancel200");
+   const forcedReadAbort=await fresh.evaluate(async()=>{
+    const {readSplitEvidenceArchive}=await import("/src/core/split-reservation-transaction.mjs");
+    const original=IDBObjectStore.prototype.getAll;
+    IDBObjectStore.prototype.getAll=function(...args){
+     const request=original.apply(this,args);
+     if(this.name==="documents")request.addEventListener("success",()=>this.transaction.abort(),{once:true});
+     return request;
+    };
+    try{await readSplitEvidenceArchive(window.fixtureDB,{asOf:"2026-12-15"});return false}catch{return true}
+    finally{IDBObjectStore.prototype.getAll=original}
+   });
+   assert.equal(forcedReadAbort,true);
+   assert.deepEqual(await read(fresh),afterExport);
+   assert.deepEqual(await exportEvidence(fresh),postRace);
+   console.log(name+": native split-only evidence snapshot, concurrent discard, corrupt receipt refusal and forced readonly abort passed");
    console.log(name+": native reserve/discard/issue/void/cancel races, exact V15-10 cap, unique number and forced rollback passed");
    await context.close();
   }finally{await browser.close()}

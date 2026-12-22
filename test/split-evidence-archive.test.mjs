@@ -60,3 +60,63 @@ test("orphan ledgers, unsupported documents and cross-source allocation fail clo
   const a=make();mutate(a);assert.throws(()=>read(a));
  }
 });
+
+import {readSplitEvidenceArchive} from "../src/core/split-reservation-transaction.mjs";
+// Controlled transaction double: checks call scope, sequencing and failure
+// handling. The real concurrent IndexedDB proof lives in the native fixture.
+function readDouble(a,options={}){
+ const names=["documents","invoices","quoteAllocations","workspace"],calls=[];
+ const entries=[["splitAllocationGeneration",{generation:7,scope:"bds-split-allocation",ledgerMode:"split-v1"}],
+  ...a.cancellations.map(x=>["splitCancellation:"+x.operationId,x]),
+  ...a.discards.map(x=>["splitDiscardedDraft:"+x.draftId,x]),...(options.extra||[])];
+ if(options.marker)entries[0][1]=options.marker;
+ const rows={documents:a.documents,invoices:a.invoices,quoteAllocations:a.allocations};
+ const db={version:7,objectStoreNames:{length:names.length,contains:n=>names.includes(n)},
+  transaction(scope,mode){
+   calls.push([scope,mode]);
+   const queue=[],t={
+    abort(){t.aborted=true;queueMicrotask(()=>t.onabort())},
+    objectStore(name){
+     const queueResult=(label,value)=>{
+      calls.push(label);const request={result:value};
+      queue.push(request);return request;
+     };
+     return {
+      index(name){return {unique:name!=="sourceRoot",multiEntry:false,keyPath:name==="businessNumber"?["businessKey","numberKey"]:name}},
+      get:key=>queueResult(name+".get",entries.find(x=>x[0]===key)?.[1]),
+      getAllKeys:()=>queueResult(name+".getAllKeys",entries.map(x=>x[0])),
+      getAll:()=>queueResult(name+".getAll",name==="workspace"?entries.map(x=>x[1]):rows[name])
+     };
+    }
+   };
+   queueMicrotask(()=>{
+    if(options.abort){t.abort();return}
+    for(const r of queue){r.onsuccess();if(t.aborted)return}
+    t.oncomplete();
+   });
+   return t;
+  }};
+ return {db,calls};
+}
+test("readonly export queues one four-store transaction and preserves complete evidence",async()=>{
+ const a=make(),{db,calls}=readDouble(a);
+ const result=await readSplitEvidenceArchive(db,{asOf:day});
+ assert.deepEqual(JSON.parse(result),JSON.parse(JSON.stringify(a)));
+ assert.deepEqual(calls,[[["documents","invoices","quoteAllocations","workspace"],"readonly"],
+  "workspace.get","documents.getAll","invoices.getAll","quoteAllocations.getAll","workspace.getAllKeys","workspace.getAll"]);
+});
+test("readonly export refuses abort, unexpected data, mismatched marker, lost receipt or non-JSON data",async()=>{
+ for(const options of [{abort:true},{extra:[["unknown",{x:1}]]},{marker:{generation:6,scope:"bds-split-allocation",ledgerMode:"split-v1"}}]){
+  await assert.rejects(readSplitEvidenceArchive(readDouble(make(),options).db,{asOf:day}));
+ }
+ const absent=make();absent.cancellations=[];
+ await assert.rejects(readSplitEvidenceArchive(readDouble(absent).db,{asOf:day}),/Orphaned canceled/);
+ const unsupported=make();unsupported.documents[1].nonJson=undefined;
+ await assert.rejects(readSplitEvidenceArchive(readDouble(unsupported).db,{asOf:day}),/unsupported JSON/);
+ const mixed=readDouble(make()).db;mixed.objectStoreNames.length++;
+ await assert.rejects(readSplitEvidenceArchive(mixed,{asOf:day}),/isolated/);
+});
+test("readonly export fails closed at a collection bound instead of truncating",async()=>{
+ const a=make();a.documents=Array(1001).fill(a.documents[0]);
+ await assert.rejects(readSplitEvidenceArchive(readDouble(a).db,{asOf:day}),/oversized workspace/);
+});
