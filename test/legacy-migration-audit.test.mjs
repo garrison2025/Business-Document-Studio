@@ -72,3 +72,45 @@ test("draft deposits remain separate from issued receipt totals, with original p
  const after=structuredClone(a);after.stores.documents[0][1].advancePayment.amount="101.00";
  await assert.rejects(compareLegacyRecoveryReadback(raw(a),raw(after),asOf));
 });
+
+
+import {saveOperationRecord,confirmOperation,newLinkedDelivery} from "../src/core/operation-workflow.mjs";
+import {party,catalog} from "../src/core/library.mjs";
+function fixtureWithOperationsAndLibrary(){
+ const a=fixture();
+ const purchase={kind:"purchase",number:"PO-1",from:"Synthetic Business",to:"Synthetic Supplier",date,target:"2026-12-30",reference:"Order R1",address:"Synthetic warehouse",notes:"Original purchase notes",approver:"Synthetic approver",deliveryTerms:"Ground",currency:"USD",discount:"0",shipping:"0",shippingRate:"0",inclusive:false,lines:[{description:"Synthetic widget",quantity:"10",price:"25",taxRate:"0"}]};
+ const draft=saveOperationRecord([],null,purchase,asOf,"purchase1");
+ const approved=confirmOperation([draft],draft,asOf);
+ const delivery=newLinkedDelivery([approved],approved,"delivery1",asOf);
+ const saved=saveOperationRecord([approved,delivery],delivery,{...delivery.input,number:"DN-1",lines:[{...delivery.input.lines[0],delivered:"4"}]},asOf);
+ const dispatched=confirmOperation([approved,saved],saved,asOf);
+ a.stores.operations=[approved,dispatched].map(x=>[x.id,x]);
+ a.stores.entries=[party("business","Synthetic Business"),party("customer","Synthetic Customer"),catalog({description:"Synthetic widget",price:"25",taxRate:"0"},"USD")].map(x=>[x.key,x]);
+ return a;
+}
+test("legacy reconciliation preserves approved purchase, partial dispatch and reusable library entries",async()=>{
+ const original=fixtureWithOperationsAndLibrary(),next=structuredClone(original);
+ next.stores.operations.reverse();next.stores.entries.reverse();next.date=asOf;
+ const result=await compareLegacyRecoveryReadback(raw(original),raw(next),asOf);
+ assert.equal(result.legacyEvidencePreserved,true);
+ assert.equal(result.baseline.storeCounts.operations,2);
+ assert.equal(result.baseline.storeCounts.entries,3);
+ assert.deepEqual(result.baseline.financialSummary,result.readback.financialSummary);
+});
+test("valid but changed purchase or shipment metadata and library records cannot pass reconciliation",async()=>{
+ const original=fixtureWithOperationsAndLibrary(),before=await auditLegacyRecoveryForMigration(raw(original),asOf);
+ const cases=[
+  ["operations",x=>{x.stores.operations[0][1].input.notes="Changed purchase notes"}],
+  ["operations",x=>{x.stores.operations[1][1].input.lines[0].delivered="5"}],
+  ["entries",x=>{x.stores.entries[2][1].price="26"}],
+  ["entries",x=>{x.stores.entries.splice(1,1)}]
+ ];
+ for(const [store,mutate] of cases){
+  const next=structuredClone(original);mutate(next);
+  // Both snapshots must independently validate and retain exact issued balances.
+  // Only the preservation check should refuse the change.
+  const after=await auditLegacyRecoveryForMigration(raw(next),asOf);
+  assert.deepEqual(after.financialSummary,before.financialSummary);
+  await assert.rejects(compareLegacyRecoveryReadback(raw(original),raw(next),asOf),new RegExp("Legacy readback record (count differs|differs) in "+store));
+ }
+});
