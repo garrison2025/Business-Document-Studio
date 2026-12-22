@@ -128,4 +128,4 @@ function prepareIssue(record,revision,input){
  const d=complete(cleanDocument(input));if(JSON.stringify(d)!==JSON.stringify(record.document))throw Error("Save changes to the invoice in the document library before issuing.");
  return {...d,total:calculate(d).total,confirmed:true,sourceDocumentId:record.id,sourceRoot:record.rootId};
 }
-export {cleanDocument,calculate,newDocument,reviseDocument,convertDocument,duplicateDocument,conversionTargets,assertLinkedQuoteIssue,canDiscardLinkedInvoiceDraft,assertDiscardLinkedInvoiceDraft,prepareIssue,restoreDocumentRevision,archiveRevision,cleanHistory,HISTORY_LIMIT,HISTORY_BYTES};
+export {cleanDocument,calculate,newDocument,reviseDocument,convertDocument,duplicateDocument,conversionTargets,quoteBillingBasis,assertLinkedQuoteIssue,canDiscardLinkedInvoiceDraft,assertDiscardLinkedInvoiceDraft,prepareIssue,restoreDocumentRevision,archiveRevision,cleanHistory,HISTORY_LIMIT,HISTORY_BYTES};
