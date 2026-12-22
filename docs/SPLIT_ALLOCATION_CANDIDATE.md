@@ -44,3 +44,18 @@ boundary, stale revision and legacy/marker rejection.
 - Repeat native tests on the exact candidate and hosted isolated preview before
   any production promotion. Do not remove the current single-invoice constraints
   in the existing database to make this fixture pass.
+
+## Candidate update: atomic draft discard
+
+Discard shares the reserve transaction's source/revision, marker, legacy and
+reservation-graph validation. Existing downstream-document and ledger checks
+are retained. Reservation removals, an exact durable discard receipt in the
+workspace store, and document deletion are one transaction. Exact repeated
+discard is a no-op; a delayed create using that draft ID is rejected. A new ID
+can reserve the released amount. The receipt must be included in the future
+versioned archive and restore validation; ordinary V6 backup is not extended.
+The native fixture additionally forces a real transaction abort after a delete
+request succeeds, races a same-revision edit and discard from two tabs, verifies
+dependent protection and fresh readback, reuses the released 100 USD and checks
+the stale creation refusal. Issue, void, cancellation and ledger linkage are
+still not implemented; an issued invoice continues to block this candidate.

@@ -23,3 +23,11 @@ test("a missing candidate store rejects without attempting schema repair",async(
  await assert.rejects(reserveSplitDraft(db,valid),/Missing store/);
  assert.equal(calls,1);
 });
+test("discard cannot enter an old database or accept a missing/stale revision",async()=>{
+ const {discardSplitDraft}=await import("../src/core/split-reservation-transaction.mjs");
+ let calls=0;const db={version:7,transaction(){calls++;throw Error("unexpected")}};
+ for(const revision of [null,undefined,-1,0.5])
+  await assert.rejects(discardSplitDraft(db,{...valid,expectedDraftRevision:revision}),/current saved draft revision/);
+ await assert.rejects(discardSplitDraft({...db,version:6},{...valid,expectedDraftRevision:1}),/compatible split-allocation workspace/);
+ assert.equal(calls,0);
+});

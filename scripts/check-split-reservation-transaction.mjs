@@ -40,13 +40,29 @@ try{
     });db.close();
    });
    const install=async page=>page.evaluate(async()=>{
-    const {reserveSplitDraft}=await import("/src/core/split-reservation-transaction.mjs");
+    const {reserveSplitDraft,discardSplitDraft}=await import("/src/core/split-reservation-transaction.mjs");
     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open("synthetic-split-fixture",7);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
     window.fixtureDB=db;
     const day="2026-12-15";
     window.reserve=async(id,price,revision=null)=>{
      const input={kind:"invoice",currency:"USD",style:"classic",business:"Fictional Co",customer:"Test Client",number:"I-"+id,issueDate:day,dueDate:"2027-01-14",discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,allocationMode:"stable-line-id-v1",lines:[{id:"labor",description:"Labor",quantity:"1",price,taxRate:"0"}]};
      try{const r=await reserveSplitDraft(db,{sourceId:"quote1",expectedQuoteRevision:2,draftId:id,expectedDraftRevision:revision,input,asOf:day});return {ok:true,id:r.id,revision:r.revision}}catch(e){return {ok:false,error:String(e.message)}}
+    };
+    window.discard=async(id,revision)=>{
+     try{await discardSplitDraft(db,{sourceId:"quote1",expectedQuoteRevision:2,draftId:id,expectedDraftRevision:revision,asOf:day});return {ok:true}}catch(e){return {ok:false,error:String(e.message)}}
+    };
+    window.discardReceipt=id=>new Promise((resolve,reject)=>{
+     const t=db.transaction("workspace","readonly"),r=t.objectStore("workspace").get("splitDiscardedDraft:"+id);
+     r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);
+    });
+    window.abortDiscard=async(id,revision)=>{
+     const previous=IDBObjectStore.prototype.delete;
+     IDBObjectStore.prototype.delete=function(key){
+      const request=previous.call(this,key);
+      if(this.name==="documents"&&key===id)request.addEventListener("success",()=>this.transaction.abort(),{once:true});
+      return request;
+     };
+     try{return await window.discard(id,revision)}finally{IDBObjectStore.prototype.delete=previous}
     };
     window.snapshot=()=>new Promise((resolve,reject)=>{
      const t=db.transaction(["documents","quoteAllocations","invoices"],"readonly"),out={};
@@ -92,6 +108,44 @@ try{
    assert.equal(full.quoteAllocations.reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),100000n);
    assert.equal((await run(a,"over","0.01")).ok,false);
    assert.deepEqual(await read(fresh),full);
+   const discard=(page,...args)=>page.evaluate(args=>window.discard(...args),args);
+   const receipt=(page,id)=>page.evaluate(id=>window.discardReceipt(id),id);
+   const exact=full.documents.find(x=>x.id==="exact");
+   assert.equal((await discard(a,"exact",exact.revision-1)).ok,false);
+   assert.deepEqual(await read(fresh),full);
+   // Downstream document blocks deletion even when its own root differs.
+   await write(a,"documents",{id:"dependent",rootId:"another-root",kind:"estimate",sourceDocumentId:"exact",workflowKey:"dependent-key"});
+   const protectedState=await read(fresh);
+   assert.match((await discard(b,"exact",exact.revision)).error,/dependent document/);
+   assert.deepEqual(await read(fresh),protectedState);
+   assert.equal(await receipt(fresh,"exact"),null);
+   await write(a,"documents",null,"dependent");
+   // Force the real native transaction to abort after document deletion request
+   // succeeds; reservation removal and receipt must both roll back.
+   const aborted=await a.evaluate(args=>window.abortDiscard(...args),["exact",exact.revision]);
+   assert.equal(aborted.ok,false);
+   assert.deepEqual(await read(fresh),full);
+   assert.equal(await receipt(fresh,"exact"),null);
+   // Independent connections race to edit or discard the same saved revision.
+   const race=await Promise.all([discard(a,"exact",exact.revision),run(b,"exact","99",exact.revision)]);
+   assert.equal(race.filter(x=>x.ok).length,1,JSON.stringify(race));
+   const finalRevision=race[0].ok?exact.revision:race[1].revision;
+   if(!race[0].ok)assert.equal((await discard(a,"exact",finalRevision)).ok,true);
+   const afterDiscard=await read(fresh);
+   assert.equal(afterDiscard.documents.some(x=>x.id==="exact"),false);
+   assert.equal(afterDiscard.quoteAllocations.some(x=>x.documentId==="exact"),false);
+   assert.equal(afterDiscard.quoteAllocations.reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),90000n);
+   const savedReceipt=await receipt(fresh,"exact");
+   assert.deepEqual(savedReceipt,{scope:"bds-split-discard",quoteId:"quote1",quoteRevision:2,draftId:"exact",draftRevision:finalRevision});
+   assert.equal((await discard(b,"exact",finalRevision)).ok,true);
+   assert.deepEqual(await read(fresh),afterDiscard);
+   assert.deepEqual(await receipt(fresh,"exact"),savedReceipt);
+   assert.match((await run(b,"exact","100")).error,/discarded/); // delayed create cannot resurrect ID
+   assert.equal((await run(b,"replacement","100")).ok,true); // released amount usable
+   const refilled=await read(fresh);
+   assert.equal(refilled.quoteAllocations.reduce((sum,x)=>sum+BigInt(x.amountMinor),0n),100000n);
+   assert.equal((await run(a,"over2","0.01")).ok,false);
+   assert.deepEqual(await read(fresh),refilled);
    // Fail closed for legacy/unverified paths and a missing activation marker.
    await write(a,"invoices",{id:"legacy-ledger",sourceRoot:"quote1"});
    const legacyBefore=await read(fresh);
@@ -100,8 +154,8 @@ try{
    await write(a,"invoices",null,"legacy-ledger");
    await write(a,"workspace",null,"splitAllocationGeneration");
    assert.match((await run(b,winner.id,"399",edited.revision)).error,/activation is not verified/);
-   assert.deepEqual(await read(fresh),full);
-   console.log(name+": native reservation race, stale revision, no-op, exact cap, rollback and activation gate passed");
+   assert.deepEqual(await read(fresh),refilled);
+   console.log(name+": native reservation and discard race, stale revision, no-op, exact cap, rollback, tombstone and activation gate passed");
    await context.close();
   }finally{await browser.close()}
  }
