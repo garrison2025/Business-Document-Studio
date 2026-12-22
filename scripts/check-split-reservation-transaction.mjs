@@ -7,7 +7,7 @@ import {chromium,firefox,webkit} from "playwright";
 const server=createServer(async(req,res)=>{
  try{
   if(req.url==="/"){res.setHeader("Content-Type","text/html");res.end("<!doctype html><title>Isolated reservation fixture</title>");return}
-  if(!/^\/src\/core\/[a-z0-9-]+\.mjs$/.test(req.url))throw Error("Not found");
+  if(req.url!=="/src/r51-bridge/core/r51-storage-compat.mjs"&&!/^\/src\/core\/[a-z0-9-]+\.mjs$/.test(req.url))throw Error("Not found");
   res.setHeader("Content-Type","text/javascript");res.end(await readFile(new URL(".."+req.url,import.meta.url)));
  }catch{res.writeHead(404);res.end()}
 });
@@ -599,6 +599,79 @@ try{
    });
    assert.equal(closed,true);
    assert.deepEqual(await read(fresh),afterExport);
+   // Real V5 recovery bridge uses an unversioned open after a catalog check.
+   // Reproduce the race in a completely separate synthetic browser context.
+   const legacyContext=await browser.newContext();
+   try{
+    const v5=await legacyContext.newPage(),stale=await legacyContext.newPage(),upgrader=await legacyContext.newPage();
+    await Promise.all([v5.goto(url),stale.goto(url),upgrader.goto(url)]);
+    await v5.evaluate(async()=>{
+     const {workspaceDatabase,openEnabledCleaningQuoteWorkspace}=await import("/src/r51-bridge/core/r51-storage-compat.mjs");
+     const db=await new Promise((resolve,reject)=>{
+      const r=indexedDB.open(workspaceDatabase,5);
+      r.onupgradeneeded=()=>{
+       const d=r.result;d.createObjectStore("documents",{keyPath:"id"});d.createObjectStore("invoices",{keyPath:"id"});
+       d.createObjectStore("operations",{keyPath:"id"});d.createObjectStore("entries",{keyPath:"key"});
+       const w=d.createObjectStore("workspace");
+       w.add({scope:"r51-cleaning-linked-quote",generation:5},"r51Generation");
+       w.add("original V5 sentinel","fixture-sentinel");
+      };
+      r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+     });db.close();
+     window.v5Handle=await openEnabledCleaningQuoteWorkspace();
+    });
+    await stale.evaluate(async()=>{
+     const {workspaceDatabase,openEnabledCleaningQuoteWorkspace}=await import("/src/r51-bridge/core/r51-storage-compat.mjs");
+     const originalCatalog=indexedDB.databases,originalOpen=indexedDB.open;
+     const observed={calls:0,unversioned:false,openedVersion:null};
+     indexedDB.databases=async function(){
+      const list=await originalCatalog.call(this);
+      await new Promise(resolve=>{window.releaseV5Catalog=resolve});
+      return list;
+     };
+     indexedDB.open=function(...args){
+      const r=originalOpen.apply(this,args);
+      if(args[0]===workspaceDatabase){
+       observed.calls++;observed.unversioned=args.length===1;
+       r.addEventListener("success",()=>{observed.openedVersion=r.result.version});
+      }
+      return r;
+     };
+     window.staleV5Result=openEnabledCleaningQuoteWorkspace().then(db=>{db.close();return {refused:false,...observed}},()=>({refused:true,...observed})).finally(()=>{
+      indexedDB.databases=originalCatalog;indexedDB.open=originalOpen;
+     });
+    });
+    await stale.waitForFunction(()=>typeof window.releaseV5Catalog==="function");
+    await upgrader.evaluate(async()=>{
+     const {workspaceDatabase}=await import("/src/r51-bridge/core/r51-storage-compat.mjs");
+     const db=await new Promise((resolve,reject)=>{
+      const r=indexedDB.open(workspaceDatabase,7);
+      r.onupgradeneeded=()=>{};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+      r.onblocked=()=>reject(Error("V5 recovery handle did not close on versionchange"));
+     });db.close();
+    });
+    await stale.evaluate(()=>window.releaseV5Catalog());
+    assert.deepEqual(await stale.evaluate(()=>window.staleV5Result),{refused:true,calls:1,unversioned:true,openedVersion:7});
+    assert.equal(await v5.evaluate(()=>{
+     try{window.v5Handle.transaction("workspace","readwrite");return false}catch(e){return e.name==="InvalidStateError"}
+    }),true);
+    const v5Readback=await upgrader.evaluate(async()=>{
+     const {workspaceDatabase,openEnabledCleaningQuoteWorkspace}=await import("/src/r51-bridge/core/r51-storage-compat.mjs");
+     let refused=false;
+     try{const old=await openEnabledCleaningQuoteWorkspace();old.close()}catch{refused=true}
+     const db=await new Promise((resolve,reject)=>{
+      const r=indexedDB.open(workspaceDatabase,7);
+      r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+     });
+     try{return await new Promise((resolve,reject)=>{
+      const t=db.transaction(Array.from(db.objectStoreNames),"readonly"),w=t.objectStore("workspace"),sentinel=w.get("fixture-sentinel"),marker=w.get("r51Generation");
+      const counts={};for(const n of db.objectStoreNames){const r=t.objectStore(n).count();r.onsuccess=()=>{counts[n]=r.result}}
+      t.oncomplete=()=>resolve({refused,version:db.version,sentinel:sentinel.result,marker:marker.result,counts});t.onabort=()=>reject(t.error);
+     })}finally{db.close()}
+    });
+    assert.deepEqual(v5Readback,{refused:true,version:7,sentinel:"original V5 sentinel",marker:{scope:"r51-cleaning-linked-quote",generation:5},counts:{documents:0,invoices:0,operations:0,entries:0,workspace:2}});
+    console.log(name+": native historical V5 recovery unversioned stale catalog refusal, closed old handle and original records preserved");
+   }finally{await legacyContext.close()}
    console.log(name+": native V7 no-create opener, stale catalog abort and actual predecessor handle exclusion passed");
    console.log(name+": native marker-only restore race, forced write abort, exact roundtrip and retry passed");
    console.log(name+": native SHA-256 evidence bundle and omitted cancellation refusal passed");
