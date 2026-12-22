@@ -459,8 +459,20 @@ async function refreshDocuments(){
 function openDocument(r){if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;autoSaveInterruptedId=null;apply(r.document);$("savedDocument").value=r.id}
 const docMessage=v=>$("documentStatus").textContent=v;
 let themeBusy=true;
-function syncThemeButton(){$("theme").disabled=themeBusy||documentBusy}
-function applyTheme(theme){const dark=theme==="dark";document.body.classList.toggle("dark",dark);$("theme").setAttribute("aria-pressed",String(dark))}
+function syncThemeButton(){
+ const busy=themeBusy||documentBusy;
+ $("theme").disabled=busy;
+ if($("saveBackupTheme")){$("saveBackupTheme").disabled=busy;$("backupThemeChoice").disabled=busy}
+}
+if($("saveBackupTheme"))$("saveBackupTheme").onclick=async()=>{
+ if(themeBusy||documentBusy)return;
+ const value=$("backupThemeChoice").value;if(!["light","dark"].includes(value))return;
+ const feedback=$("backupThemeStatus");feedback.textContent="";themeBusy=true;syncThemeButton();
+ try{await saveWorkspaceTheme(value);applyTheme(value);feedback.textContent="Saved backup theme: "+value+". You can now choose the backup file again."}
+ catch{feedback.textContent="Could not save the backup theme. No import was attempted. Check local storage access before trying again."}
+ finally{themeBusy=false;syncThemeButton()}
+};
+function applyTheme(theme){const dark=theme==="dark";document.body.classList.toggle("dark",dark);$("theme").setAttribute("aria-pressed",String(dark));if($("backupThemeChoice"))$("backupThemeChoice").value=dark?"dark":"light"}
 syncThemeButton();
 readWorkspaceTheme().then(applyTheme,e=>status("Theme preference was unavailable: "+e.message)).finally(()=>{themeBusy=false;syncThemeButton()});
 async function documentAction(fn,feedback=docMessage){if(documentBusy)return;documentBusy=true;syncThemeButton();feedback("");render();try{await fn()}catch(e){feedback(e.message)}finally{documentBusy=false;syncThemeButton();render()}}
@@ -535,6 +547,7 @@ function backupImportMessage(text){
  }
 }
 function describeReadOrPreviewError(error){
+ if(error?.message?.startsWith("The saved theme differs from this backup.")&&$("saveBackupTheme"))return Error(error.message+" Open Backup theme preference, choose the other theme and save it, then choose the file again.");
  if(error instanceof SyntaxError)return Error("This backup could not be read as JSON. No saved data changed. Choose an intact library backup exported by Business Document Studio.");
  if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Business Document Studio library JSON within the record limit (versions 1 through 4, or version 5 after enabling linked cleaning quotes). No saved data changed.");
  return restoreStorageError(error);
