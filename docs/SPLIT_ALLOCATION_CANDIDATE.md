@@ -129,3 +129,19 @@ cancellation, aborts after receipt add, rejects orphan evidence and reservation
 overlap, and verifies exact 400 and 800 ceilings with real records. Native CI
 on this exact candidate is pending, as are migration, restored operation
 identity, canceled quantity, payable/credit history, multi-source and UI.
+
+## Candidate update: restricted V7 archive preflight
+
+`parseSplitEvidenceArchive` accepts only a bounded explicit version 7 direct split
+quote evidence fragment, with separate documents, invoices, allocations,
+cancellations and discards collections. It reuses the existing source, amount,
+reservation, issued/void ledger and cancellation checks, rejects unknown links,
+ID collisions and missing rows, and preserves parsed evidence without writes.
+Five focused tests exercise round trips, malformed/cross-source evidence,
+legacy refusal and issued/void capacity reuse; five existing cancellation tests
+also passed locally. No full workspace, migration, export/restore, authenticity
+or completeness proof: a whole omitted cancellation receipt and its rows (or an
+omitted discard) cannot be detected by structural checks alone. A consistent
+read transaction and versioned full archive manifest, verification before any
+write, confirmed atomic restore and old-client exclusion remain mandatory.
+No application opener, production schema or existing export is changed.

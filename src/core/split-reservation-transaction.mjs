@@ -307,3 +307,91 @@ export function cancelSplitAllowance(db,args){
   req(workspace.add(receipt,cancellationKey(operationId)),()=>done(receipt));
  });
 }
+
+// V7 split evidence archive preflight only. No storage, export UI, migration,
+// import or activation. Reject legacy archives rather than infer allocations.
+// This is a deliberately restricted direct-quote graph, not a full workspace.
+export function parseSplitEvidenceArchive(raw){
+ if(typeof raw!=="string"||raw.length>8*1024*1024)throw Error("Invalid or oversized split evidence archive.");
+ const a=JSON.parse(raw);
+ const fields=["type","version","asOf","documents","invoices","allocations","cancellations","discards"];
+ if(!a||typeof a!=="object"||Array.isArray(a)||Object.keys(a).length!==fields.length||
+    fields.some(k=>!Object.hasOwn(a,k))||a.type!=="bds-split-evidence"||a.version!==7)
+  throw Error("A version 7 split evidence archive is required.");
+ for(const k of fields.slice(3)){
+  const max=k==="allocations"?50000:1000;
+  if(!Array.isArray(a[k])||a[k].length>max)throw Error("Invalid or oversized split archive collection.");
+ }
+ const unique=(rows,key,label)=>{
+  const seen=new Set();
+  for(const row of rows){
+   const v=row&&row[key];
+   if(!validId(v)||seen.has(v))throw Error("Invalid or duplicate "+label+".");
+   seen.add(v);
+  }
+  return seen;
+ };
+ const ids=unique(a.documents,"id","document ID");
+ unique(a.invoices,"id","ledger ID");unique(a.allocations,"id","allocation ID");
+ const cancellationIds=unique(a.cancellations,"operationId","cancellation ID");
+ unique(a.discards,"draftId","discard ID");
+ const sources=a.documents.filter(d=>d.kind==="quote");
+ const sourceIds=new Set(sources.map(d=>d.id)),roots=new Set();
+ // A source is an exact accepted quote, never a reconstructed allowance.
+ for(const q of sources){
+  if(!validId(q.rootId)||roots.has(q.rootId))throw Error("Ambiguous split source root.");
+  roots.add(q.rootId);cancellationCapacity(q,[],a.asOf);
+ }
+ // Validate the date even for an empty archive (no source to validate it).
+ if(!sources.length)throw Error("Split evidence archive must contain an accepted quote.");
+ for(const d of a.documents.filter(d=>d.kind!=="quote")){
+  const s=sources.find(q=>q.id===d.sourceDocumentId);
+  if(!s||d.kind!=="invoice"||!["draft","issued"].includes(d.status)||d.rootId!==s.rootId||
+     d.workflowKey!==splitKey(s.rootId,d.id))throw Error("Unsupported or unlinked split document.");
+ }
+ for(const x of a.allocations)if(!sourceIds.has(x.quoteId))throw Error("Allocation has no archived source.");
+ for(const x of a.cancellations){
+  if(!sourceIds.has(x.quoteId)||ids.has(x.operationId))throw Error("Invalid cancellation identity in archive.");
+ }
+ for(const x of a.discards){
+  const s=sources.find(q=>q.id===x.quoteId);
+  if(!s||x.scope!=="bds-split-discard"||x.quoteRevision!==s.revision||!validRevision(x.draftRevision)||
+     ids.has(x.draftId)||cancellationIds.has(x.draftId)||
+     a.allocations.some(y=>y.documentId===x.draftId)||a.invoices.some(y=>y.sourceDocumentId===x.draftId))
+   throw Error("Invalid discarded draft evidence in archive.");
+ }
+ const matched=new Set(),numbers=new Set();
+ for(const source of sources){
+  const siblings=a.documents.filter(d=>d.kind==="invoice"&&d.sourceDocumentId===source.id);
+  const siblingIds=new Set(siblings.map(d=>d.id));
+  const related=a.invoices.filter(r=>r.sourceRoot===source.rootId||siblingIds.has(r.sourceDocumentId));
+  const receiptKeys=a.cancellations.map(r=>cancellationKey(r.operationId));
+  const receipts=readCancellations(receiptKeys,a.cancellations,source,a.allocations,a.documents,a.asOf);
+  const allocations=a.allocations.filter(r=>r.quoteId===source.id).map(r=>{
+   if(r.state==="canceled"){
+    if(!receipts.has(r.cancellationId)||r.documentId!==r.cancellationId)throw Error("Orphaned canceled allocation evidence.");
+   }else{
+    const owner=siblings.find(d=>d.id===r.documentId);
+    if(!owner||r.cancellationId!==undefined||r.state!==(owner.status==="issued"?(owner.voidInfo!==undefined?"released":"issued"):"reserved"))
+     throw Error("Unsupported or orphaned reservation evidence.");
+   }
+   return {...r,amountMinor:readAmount(r.amountMinor)};
+  });
+  cancellationCapacity(source,allocations,a.asOf);
+  for(const d of siblings){
+   if(d.status==="issued"){
+    const id=verifyIssuedSplit(source,d,allocations,related,a.asOf);
+    if(matched.has(id))throw Error("Duplicate split ledger link.");
+    matched.add(id);
+    const row=related.find(r=>r.id===id),number=JSON.stringify([row.businessKey,row.numberKey]);
+    if(numbers.has(number))throw Error("Duplicate split invoice number.");
+    numbers.add(number);
+   }else{
+    if(related.some(r=>r.sourceDocumentId===d.id))throw Error("Draft already has ledger evidence.");
+    verifySavedReservation(source,d,allocations,a.asOf);
+   }
+  }
+ }
+ if(matched.size!==a.invoices.length)throw Error("Unverified ledger evidence in split archive.");
+ return a;
+}
