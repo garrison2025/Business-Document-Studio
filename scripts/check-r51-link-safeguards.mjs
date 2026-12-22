@@ -143,6 +143,9 @@ async function ordinaryRestore(browser,base,raw){
    if(status)new MutationObserver(()=>add({event:"status",...current()})).observe(status,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["hidden"]});
   });
   await p.locator("#documentPanel > summary").click();
+  // Details can be open before its queued toggle starts the library refresh.
+  // Wait for that refresh's actual result before opening the normal file picker.
+  await p.waitForFunction(id=>[...document.querySelector("#savedDocument").options].some(option=>option.value===id),prior.seed.id);
   await p.waitForFunction(()=>document.querySelector('#importDocumentBackup:enabled')&&document.querySelector('#theme:enabled'));
   const upload={name:"synthetic-r51-document-library.json",mimeType:"application/json",buffer:Buffer.from(raw)};
   const feedback=async text=>{
@@ -160,10 +163,15 @@ async function ordinaryRestore(browser,base,raw){
    return action==="dismiss"?d.dismiss():d.accept();
   });
   const previous=()=>p.evaluate(()=>import("/workspace/document-store.mjs").then(m=>m.previousWorkspaceBackup()));
-  respond("dismiss");await p.locator("#documentBackupFile").setInputFiles(upload);
+  const selectBackup=async action=>{
+   respond(action);
+   const [chooser]=await Promise.all([p.waitForEvent("filechooser"),p.locator("#importDocumentBackup").click()]);
+   await chooser.setFiles(upload);
+  };
+  await selectBackup("dismiss");
   await feedback("Import canceled. No saved data changed.");
   assert.deepEqual(await docs(p),[prior.seed]);assert.equal(await previous(),undefined);
-  respond("accept");await p.locator("#documentBackupFile").setInputFiles(upload);
+  await selectBackup("accept");
   await feedback("Backup imported: 3 documents, 0 tracker invoices");
   assert.equal(await previous(),prior.backup);
   const actual=await docs(p);assert.equal(actual.length,4);
