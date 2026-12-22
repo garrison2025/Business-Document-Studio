@@ -1,11 +1,11 @@
 // Read-only legacy recovery evidence audit. No IndexedDB opening, writes,
 // schema upgrade, allocation inference or permission to migrate. A future
 // migration must retain the full original graph and compare its readback.
-import {validateR51RecoverySnapshot,R51_STORE_NAMES} from "./r51-recovery.mjs";
+import {validateR51RecoverySnapshot,formatR51RecoverySnapshot,R51_STORE_NAMES} from "./r51-recovery.mjs";
 import {trackerSummary,receiptFor,creditFor} from "./tracker.mjs";
 import {projectLedger} from "./ledger.mjs";
 import {parseBrands,checkBrandPixels} from "./company-brand-profiles.mjs";
-import {parseDocumentBackup} from "./document-backup.mjs";
+import {parseDocumentBackup,assertDocumentBackupSize} from "./document-backup.mjs";
 const compare=(a,b)=>a<b?-1:a>b?1:0;
 const eventKinds=["payment","refund","credit","credit-reversal"];
 // Input has already passed the original recovery validator (bounded JSON,
@@ -94,3 +94,56 @@ export async function compareLegacyRecoveryReadback(beforeRaw,readbackRaw,asOf){
  return {legacyEvidencePreserved:true,baseline:a,readback:b};
 }
 
+
+// Readback proof for a PRE-activation synthetic V7 database only. No database
+// creation, migration, allocation inference or authorization to activate.
+// The original five stores must be unchanged, the new allocation store empty.
+// Read every record under one readonly transaction, then validate the complete
+// legacy-format view after native commit. Never filter unknown workspace keys.
+const preservationStores=[...R51_STORE_NAMES,"quoteAllocations"];
+const preservationPrefix=/^bds-split-preservation-fixture-[a-zA-Z0-9_-]{1,100}$/;
+const primaryKeys={documents:"id",invoices:"id",operations:"id",entries:"key",workspace:null,quoteAllocations:"id"};
+function readInactivePreservationStores(db){
+ if(db?.version!==7||!preservationPrefix.test(db.name)||db.objectStoreNames?.length!==preservationStores.length||
+    !preservationStores.every(n=>db.objectStoreNames.contains(n)))
+  return Promise.reject(Error("An isolated pre-activation V7 preservation fixture is required."));
+ return new Promise((resolve,reject)=>{
+  let tx,error,bytes=0;
+  const stores=Object.fromEntries(R51_STORE_NAMES.map(n=>[n,[]]));
+  const complete=new Set(),encoder=new TextEncoder();
+  try{tx=db.transaction(preservationStores,"readonly")}catch(e){reject(e);return}
+  const fail=e=>{if(error)return;error=e;try{tx.abort()}catch{reject(error)}};
+  tx.onabort=()=>reject(error||tx.error||Error("Preservation snapshot aborted."));
+  tx.oncomplete=()=>complete.size===preservationStores.length&&!error?resolve(stores):reject(error||Error("Incomplete preservation snapshot."));
+  try{
+   for(const name of preservationStores){
+    const s=tx.objectStore(name);
+    if(s.keyPath!==primaryKeys[name]||s.autoIncrement!==false)throw Error("Unexpected preservation store identity.");
+    const req=s.openCursor();
+    req.onerror=()=>fail(req.error||Error("Preservation cursor failed."));
+    req.onsuccess=()=>{
+     if(error)return;
+     try{
+      const cursor=req.result;
+      if(!cursor){complete.add(name);return}
+      if(name==="quoteAllocations")throw Error("Pre-activation allocations must be empty.");
+      const rows=stores[name];
+      if(rows.length>=10000)throw Error("Preservation snapshot collection limit exceeded.");
+      // This is a size estimate only. The strict serializer below must
+      // reject non-JSON structured clone values before reconciliation.
+      const pair=[cursor.primaryKey,cursor.value];
+      const size=encoder.encode(JSON.stringify(pair)).byteLength;
+      bytes+=size;assertDocumentBackupSize(bytes);
+      rows.push(pair);cursor.continue();
+     }catch(e){fail(e)}
+    };
+   }
+  }catch(e){fail(e)}
+ });
+}
+export async function verifyInactiveV7LegacyReadback(db,beforeRaw,asOf){
+ const {envelope}=await verified(beforeRaw,asOf);
+ const stores=await readInactivePreservationStores(db);
+ const readbackRaw=formatR51RecoverySnapshot({generation:envelope.generation,date:asOf,stores});
+ return compareLegacyRecoveryReadback(beforeRaw,readbackRaw,asOf);
+}

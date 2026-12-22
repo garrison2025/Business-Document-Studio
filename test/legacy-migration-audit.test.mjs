@@ -156,3 +156,58 @@ test("migration verifies decoded PNGs in current and historical documents, quick
   await assert.rejects(compareLegacyRecoveryReadback(bad,bad,asOf),/PNG scanline filter/,location);
  }
 });
+
+import {verifyInactiveV7LegacyReadback} from "../src/core/legacy-migration-audit.mjs";
+// Controlled request scheduler, not a browser substitute. Actual native IDB
+// three-engine evidence is required before migration activation.
+function preservationDB(a,{allocation=false,abort=false,omit=null,early=false}={}){
+ const data=structuredClone({...a.stores,quoteAllocations:allocation?[["bad",{id:"bad"}]]:[]});
+ if(omit)delete data[omit];
+ const names=Object.keys(data);let txCount=0,mode,committed=false;
+ const db={version:7,name:"bds-split-preservation-fixture-test",objectStoreNames:{length:names.length,contains:n=>names.includes(n)},
+  transaction(requested,m){
+   txCount++;mode=m;assert.deepEqual(requested,["documents","invoices","operations","entries","workspace","quoteAllocations"]);
+   let ended=false,done=0;
+   // Freeze request snapshot at transaction creation to model a single read lock.
+   const snapshot=structuredClone(data);
+   const tx={error:null,abort(){if(!ended){ended=true;queueMicrotask(()=>tx.onabort())}},
+    objectStore(name){
+     return {keyPath:name==="workspace"?null:name==="entries"?"key":"id",autoIncrement:false,openCursor(){
+      let i=0;const req={};
+      const next=()=>queueMicrotask(()=>{
+       if(ended)return;
+       const row=snapshot[name][i++];
+       if(row){req.result={primaryKey:row[0],value:row[1],continue:next};req.onsuccess();return}
+       req.result=null;req.onsuccess();done++;
+       if(done===names.length&&!ended){ended=true;if(abort)tx.onabort();else{committed=true;tx.oncomplete()}}
+      });
+      if(!early)next();return req;
+     }};
+    }};
+   if(early)queueMicrotask(()=>{ended=true;tx.oncomplete()});
+   return tx;
+  }};
+ return {db,stats:()=>({txCount,mode,committed})};
+}
+test("pre-activation V7 readback checks all five legacy stores in one completed readonly transaction",async()=>{
+ const a=fixtureWithOperationsAndLibrary(),f=preservationDB(a);
+ const proof=await verifyInactiveV7LegacyReadback(f.db,raw(a),asOf);
+ assert.equal(proof.legacyEvidencePreserved,true);
+ assert.deepEqual(f.stats(),{txCount:1,mode:"readonly",committed:true});
+});
+test("pre-activation readback refuses omitted stores, existing allocations, tampered records and aborted or incomplete read",async()=>{
+ const a=fixtureWithOperationsAndLibrary(),before=raw(a);
+ for(const opts of [{omit:"entries"},{allocation:true},{abort:true},{early:true}]){
+  const f=preservationDB(a,opts);
+  await assert.rejects(verifyInactiveV7LegacyReadback(f.db,before,asOf));
+ }
+ const altered=structuredClone(a);altered.stores.entries.pop();
+ await assert.rejects(verifyInactiveV7LegacyReadback(preservationDB(altered).db,before,asOf),/record count differs in entries/);
+ const active=structuredClone(a);active.stores.workspace.push(["splitAllocationGeneration",{generation:7,scope:"bds-split-allocation"}]);
+ await assert.rejects(verifyInactiveV7LegacyReadback(preservationDB(active).db,before,asOf),/unrecognized workspace entry/);
+ const unsafelyCloned=structuredClone(a);unsafelyCloned.stores.entries[0][1].extra=new Date();
+ await assert.rejects(verifyInactiveV7LegacyReadback(preservationDB(unsafelyCloned).db,before,asOf),/without loss/);
+ const f=preservationDB(a);f.db.name="bds-private-tracker";
+ await assert.rejects(verifyInactiveV7LegacyReadback(f.db,before,asOf),/isolated/);
+ assert.equal(f.stats().txCount,0);
+});

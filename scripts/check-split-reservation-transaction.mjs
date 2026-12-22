@@ -672,6 +672,64 @@ try{
     assert.deepEqual(v5Readback,{refused:true,version:7,sentinel:"original V5 sentinel",marker:{scope:"r51-cleaning-linked-quote",generation:5},counts:{documents:0,invoices:0,operations:0,entries:0,workspace:2}});
     console.log(name+": native historical V5 recovery unversioned stale catalog refusal, closed old handle and original records preserved");
    }finally{await legacyContext.close()}
+
+   // Independent fictional full legacy workspace: seed V6, then add ONLY an
+   // empty allocation store in a native upgrade. No app migration is invoked.
+   const legacyView=await a.evaluate(async()=>{
+    const {newDocument}=await import("/src/core/documents.mjs");
+    const {createTrackedInvoice}=await import("/src/core/tracker.mjs");
+    const {party}=await import("/src/core/library.mjs");
+    const {saveOperationRecord}=await import("/src/core/operation-workflow.mjs");
+    const {formatR51RecoverySnapshot}=await import("/src/core/r51-recovery.mjs");
+    const day="2026-12-15",dbName="bds-split-preservation-fixture-native";
+    const doc=newDocument({kind:"quote",currency:"USD",style:"classic",business:"Fictional Co",customer:"Test Client",number:"Q-preserve",issueDate:day,dueDate:day,discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,lines:[{description:"Labor",quantity:"1",price:"100",taxRate:"0"}]},"quote-preserve");
+    const inv=createTrackedInvoice({kind:"invoice",confirmed:true,number:"INV-preserve",business:"Fictional Co",customer:"Test Client",currency:"USD",total:"100.00",issueDate:day,dueDate:day},"ledger-preserve",day);
+    const ledger={...inv,businessKey:inv.business.toLowerCase(),numberKey:inv.number.toLowerCase()};
+    const po=saveOperationRecord([],null,{kind:"purchase",number:"PO-preserve",from:"Fictional Co",to:"Test Supplier",date:day,target:day,reference:"Fixture",address:"Warehouse",notes:"",approver:"Test",deliveryTerms:"Ground",currency:"USD",discount:"0",shipping:"0",shippingRate:"0",inclusive:false,lines:[{description:"Widget",quantity:"1",price:"25",taxRate:"0"}]},day,"purchase-preserve");
+    const customer=party("customer","Test Client");
+    const stores={documents:[[doc.id,doc]],invoices:[[ledger.id,ledger]],operations:[[po.id,po]],entries:[[customer.key,customer]],workspace:[["legacyMigration",1],["r51Generation",{scope:"r51-cleaning-linked-quote",generation:5}],["stableRowGeneration",{scope:"bds-stable-row-allocation",generation:6}],["settings:theme:v1","light"]]};
+    const raw=formatR51RecoverySnapshot({generation:6,date:day,stores});
+    const db=await new Promise((resolve,reject)=>{
+     const r=indexedDB.open(dbName,6);
+     r.onupgradeneeded=()=>{
+      for(const [n,rows] of Object.entries(stores)){
+       const s=n==="workspace"?r.result.createObjectStore(n):r.result.createObjectStore(n,{keyPath:n==="entries"?"key":"id"});
+       for(const [k,v] of rows)n==="workspace"?s.add(v,k):s.add(v);
+      }
+     };
+     r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+    });db.close();
+    const upgraded=await new Promise((resolve,reject)=>{
+     const r=indexedDB.open(dbName,7);
+     r.onupgradeneeded=()=>r.result.createObjectStore("quoteAllocations",{keyPath:"id"});
+     r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+    });upgraded.close();return {raw,dbName,day};
+   });
+   const preserved=await b.evaluate(async({raw,dbName,day})=>{
+    const {verifyInactiveV7LegacyReadback}=await import("/src/core/legacy-migration-audit.mjs");
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName,7);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    const write=(store,apply)=>new Promise((resolve,reject)=>{const t=db.transaction(store,"readwrite");apply(t.objectStore(store));t.oncomplete=resolve;t.onabort=()=>reject(t.error)});
+    const refused=async()=>{try{await verifyInactiveV7LegacyReadback(db,raw,day);return false}catch{return true}};
+    try{
+     const proof=await verifyInactiveV7LegacyReadback(db,raw,day);
+     await write("workspace",s=>s.put("dark","settings:theme:v1"));
+     const changed=await refused();await write("workspace",s=>s.put("light","settings:theme:v1"));
+     await write("quoteAllocations",s=>s.add({id:"unexpected"}));const allocated=await refused();await write("quoteAllocations",s=>s.delete("unexpected"));
+     const original=IDBObjectStore.prototype.openCursor;
+     let didAbort=false;
+     IDBObjectStore.prototype.openCursor=function(...args){
+      const request=original.apply(this,args);
+      if(this.name==="documents")request.addEventListener("success",()=>{if(request.result&&!didAbort){didAbort=true;this.transaction.abort()}});
+      return request;
+     };
+     let aborted;
+     try{aborted=await refused()}finally{IDBObjectStore.prototype.openCursor=original}
+     const restored=await verifyInactiveV7LegacyReadback(db,raw,day);
+     return {preserved:proof.legacyEvidencePreserved,counts:proof.baseline.storeCounts,changed,allocated,aborted,didAbort,retry:restored.legacyEvidencePreserved};
+    }finally{db.close()}
+   },legacyView);
+   assert.deepEqual(preserved,{preserved:true,counts:{documents:1,invoices:1,operations:1,entries:1,workspace:4},changed:true,allocated:true,aborted:true,didAbort:true,retry:true});
+   console.log(name+": native inactive V7 preservation readback, changed settings and unexpected allocation refusal, forced readonly abort and retry passed");
    console.log(name+": native V7 no-create opener, stale catalog abort and actual predecessor handle exclusion passed");
    console.log(name+": native marker-only restore race, forced write abort, exact roundtrip and retry passed");
    console.log(name+": native SHA-256 evidence bundle and omitted cancellation refusal passed");
