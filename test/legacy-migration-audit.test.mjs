@@ -114,3 +114,45 @@ test("valid but changed purchase or shipment metadata and library records cannot
   await assert.rejects(compareLegacyRecoveryReadback(raw(original),raw(next),asOf),new RegExp("Legacy readback record (count differs|differs) in "+store));
  }
 });
+
+
+import {deflateSync} from "node:zlib";
+function pngCRC(bytes){let c=0xffffffff;for(const x of bytes){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0}
+import {newDocument,reviseDocument} from "../src/core/documents.mjs";
+import {makeDocumentBackup} from "../src/core/document-backup.mjs";
+import {companyBrand,serializeBrands} from "../src/core/company-brand-profiles.mjs";
+import {validateR51RecoverySnapshot} from "../src/core/r51-recovery.mjs";
+function png(scanline){
+ const chunk=(type,bytes)=>{
+  const payload=Buffer.concat([Buffer.from(type),bytes]),length=Buffer.alloc(4),crc=Buffer.alloc(4);
+  length.writeUInt32BE(bytes.length);crc.writeUInt32BE(pngCRC(payload));
+  return Buffer.concat([length,payload,crc]);
+ };
+ const h=Buffer.alloc(13);h.writeUInt32BE(1,0);h.writeUInt32BE(1,4);h[8]=8;h[9]=6;
+ return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",h),chunk("IDAT",deflateSync(Buffer.from(scanline))),chunk("IEND",Buffer.alloc(0))]).toString("base64");
+}
+const goodLogo=png([0,255,0,0,255]),badLogo=png([5,255,0,0,255]);
+function logoDocument(logo){
+ return {kind:"invoice",currency:"USD",style:"classic",business:"Synthetic Business",customer:"Synthetic Customer",number:"PNG-1",issueDate:date,dueDate:date,discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,lines:[{description:"Fixture",quantity:"1",price:"10",taxRate:"0"}],logo};
+}
+function logoFixture(location,logo){
+ const a=fixture(),d=newDocument(logoDocument(logo),"logo-doc");
+ switch(location){
+  case "document":a.stores.documents.push([d.id,d]);break;
+  case "history":a.stores.documents.push([d.id,reviseDocument(d,0,{...logoDocument(goodLogo),notes:"Revised"})]);break;
+  case "current":a.stores.workspace.push(["current",d.document]);break;
+  case "preImport":a.stores.workspace.push(["preImport",makeDocumentBackup([d],[],asOf)]);break;
+  default:a.stores.workspace.push([location,serializeBrands([companyBrand("Synthetic Business",logo)])]);
+ }
+ return a;
+}
+test("migration verifies decoded PNGs in current and historical documents, quick draft, recovery point and both brand collections",async()=>{
+ for(const location of ["document","history","current","preImport","companyBrandProfiles","companyBrandProfilesBeforeImport"]){
+  const good=raw(logoFixture(location,goodLogo)),bad=raw(logoFixture(location,badLogo));
+  // Both are structurally accepted by the predecessor; only the new migration gate rejects damaged pixels.
+  await validateR51RecoverySnapshot(bad,asOf);
+  await auditLegacyRecoveryForMigration(good,asOf);
+  await assert.rejects(auditLegacyRecoveryForMigration(bad,asOf),/PNG scanline filter/,location);
+  await assert.rejects(compareLegacyRecoveryReadback(bad,bad,asOf),/PNG scanline filter/,location);
+ }
+});

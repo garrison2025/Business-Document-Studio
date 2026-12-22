@@ -4,6 +4,8 @@
 import {validateR51RecoverySnapshot,R51_STORE_NAMES} from "./r51-recovery.mjs";
 import {trackerSummary,receiptFor,creditFor} from "./tracker.mjs";
 import {projectLedger} from "./ledger.mjs";
+import {parseBrands,checkBrandPixels} from "./company-brand-profiles.mjs";
+import {parseDocumentBackup} from "./document-backup.mjs";
 const compare=(a,b)=>a<b?-1:a>b?1:0;
 const eventKinds=["payment","refund","credit","credit-reversal"];
 // Input has already passed the original recovery validator (bounded JSON,
@@ -19,6 +21,21 @@ const ordered=pairs=>[...pairs].sort((a,b)=>compare(a[0],b[0]));
 async function verified(raw,asOf){
  const proof=await validateR51RecoverySnapshot(raw,asOf);
  const envelope=JSON.parse(raw);
+ // The predecessor validator checks PNG containers, but not decoded scanlines.
+ // Migration must fail closed on damaged pixels, including historical artwork.
+ // Deduplicate exact bytes across archives; verify serially before any write.
+ const logos=new Set();
+ function collect(archive){
+  const add=d=>{if(d?.logo!==undefined)logos.add(d.logo)};
+  add(archive.quickDraft);
+  for(const r of archive.documents){add(r.document);for(const v of r.history||[])add(v.document)}
+ }
+ collect(parseDocumentBackup(proof.mainBackup,asOf));
+ const workspace=new Map(envelope.stores.workspace);
+ if(workspace.has("preImport"))collect(parseDocumentBackup(workspace.get("preImport"),asOf));
+ for(const key of ["companyBrandProfiles","companyBrandProfilesBeforeImport"])
+  if(workspace.has(key))for(const p of parseBrands(workspace.get(key)))logos.add(p.logo);
+ for(const logo of logos)await checkBrandPixels(logo);
  return {proof,envelope};
 }
 function baseline(envelope,asOf){
@@ -76,3 +93,4 @@ export async function compareLegacyRecoveryReadback(beforeRaw,readbackRaw,asOf){
  if(!exact(left,right))throw Error("Legacy financial reconciliation differs.");
  return {legacyEvidencePreserved:true,baseline:a,readback:b};
 }
+

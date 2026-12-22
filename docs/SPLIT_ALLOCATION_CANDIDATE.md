@@ -238,3 +238,7 @@ voids, original receipt IDs, draft versus issued deposits and equal-total but
 changed record rejection. 31 focused local tests in the staged candidate passed.
 Full exact-head CI and complete V7 migration/restore remain pending. No real
 workspace data read, no production schema, opener, route or deployment changes.
+
+## Candidate update: migration PNG integrity verification
+
+The new migration-only reconciliation gate verifies decoded PNG scanlines using the existing bounded brand pixel validator, before either baseline or readback is accepted. It checks current document and revision-history logos, quick draft, pre-import recovery point, current and previous company brand profiles. Exact duplicate image bytes are verified once per snapshot, serially. Six valid/damaged synthetic cases demonstrate the legacy structural validator can accept a correct PNG container with an invalid scanline filter; the stricter migration gate rejects it even when both snapshots match. Eight focused local tests passed. Existing predecessor recovery, production UI and schema are unchanged. Full V7 preservation, actual migration and exact-head CI remain pending.
