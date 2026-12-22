@@ -694,17 +694,42 @@ try{
      r.onupgradeneeded=()=>{
       for(const [n,rows] of Object.entries(stores)){
        const s=n==="workspace"?r.result.createObjectStore(n):r.result.createObjectStore(n,{keyPath:n==="entries"?"key":"id"});
+       if(n==="documents"){s.createIndex("workflowKey","workflowKey",{unique:true});s.createIndex("sourceDocumentId","sourceDocumentId")}
+       if(n==="invoices"){s.createIndex("businessNumber",["businessKey","numberKey"],{unique:true});s.createIndex("sourceRoot","sourceRoot",{unique:true})}
        for(const [k,v] of rows)n==="workspace"?s.add(v,k):s.add(v);
       }
      };
      r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
-    });db.close();
-    const upgraded=await new Promise((resolve,reject)=>{
-     const r=indexedDB.open(dbName,7);
-     r.onupgradeneeded=()=>r.result.createObjectStore("quoteAllocations",{keyPath:"id"});
-     r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
-    });upgraded.close();return {raw,dbName,day};
+    });
+    // Write after backup capture in the original V6 tab, then close.
+    await new Promise((resolve,reject)=>{const t=db.transaction("workspace","readwrite");t.objectStore("workspace").put("dark","settings:theme:v1");t.oncomplete=resolve;t.onabort=()=>reject(t.error)});
+    db.close();return {raw,dbName,day};
    });
+   const rehearsal=await b.evaluate(async({raw,dbName,day})=>{
+    const {rehearseInactiveV7Upgrade}=await import("/src/core/legacy-migration-audit.mjs");
+    const args={beforeRaw:raw,asOf:day,confirmed:true};
+    let staleRefused=false;
+    try{await rehearseInactiveV7Upgrade(dbName,args)}catch(e){staleRefused=/records changed/.test(e.message)}
+    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName,6);r.onupgradeneeded=()=>{r.transaction.abort()};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    let unchanged;
+    try{unchanged=await new Promise((resolve,reject)=>{
+     const t=db.transaction("workspace","readwrite"),w=t.objectStore("workspace"),r=w.get("settings:theme:v1");
+     r.onsuccess=()=>w.put("light","settings:theme:v1");
+     t.oncomplete=()=>resolve({version:db.version,storeCount:db.objectStoreNames.length,theme:r.result});t.onabort=()=>reject(t.error);
+    })}finally{db.close()}
+    const result=await rehearseInactiveV7Upgrade(dbName,args);
+    const newer=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName,7);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+    try{
+     const schema=await new Promise((resolve,reject)=>{
+      const t=newer.transaction(["documents","invoices","quoteAllocations"],"readonly"),d=t.objectStore("documents"),i=t.objectStore("invoices"),q=t.objectStore("quoteAllocations").count();
+      const oldIndexes={workflow:d.index("workflowKey").unique,documentSource:d.index("sourceDocumentId").unique,business:i.index("businessNumber").unique,root:i.index("sourceRoot").unique};
+      t.oncomplete=()=>resolve({...oldIndexes,allocations:q.result});t.onabort=()=>reject(t.error);
+     });
+     return {staleRefused,unchanged,committed:result.inactiveUpgradeCommitted,preserved:result.legacyEvidencePreserved,schema};
+    }finally{newer.close()}
+   },legacyView);
+   assert.deepEqual(rehearsal,{staleRefused:true,unchanged:{version:6,storeCount:5,theme:"dark"},committed:true,preserved:true,schema:{workflow:true,documentSource:false,business:true,root:true,allocations:0}});
+   console.log(name+": native exclusive V6 rehearsal rejects stale backup without changing version or data, retry preserves all original indexes");
    const preserved=await b.evaluate(async({raw,dbName,day})=>{
     const {verifyInactiveV7LegacyReadback}=await import("/src/core/legacy-migration-audit.mjs");
     const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(dbName,7);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});

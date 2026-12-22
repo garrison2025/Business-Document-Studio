@@ -211,3 +211,55 @@ test("pre-activation readback refuses omitted stores, existing allocations, tamp
  await assert.rejects(verifyInactiveV7LegacyReadback(f.db,before,asOf),/isolated/);
  assert.equal(f.stats().txCount,0);
 });
+
+import {rehearseInactiveV7Upgrade} from "../src/core/legacy-migration-audit.mjs";
+const rehearsalName="bds-split-preservation-fixture-test";
+function upgradeFixture(a,{catalogVersion=6,oldVersion=6,blocked=false,wrongIndex=false}={}){
+ let opens=0,created=0,aborted=0,committed=false;
+ const rows=structuredClone(a.stores),names=Object.keys(rows);
+ const idb={databases:async()=>[{name:rehearsalName,version:catalogVersion}],open(name,version){
+  opens++;assert.equal(name,rehearsalName);assert.equal(version,7);
+  const r={};let stopped=false,completed=0;
+  const db=preservationDB(a).db;
+  db.objectStoreNames={length:names.length,contains:n=>names.includes(n)};
+  db.close=()=>{};
+  db.createObjectStore=(name,opts)=>{assert.equal(name,"quoteAllocations");assert.deepEqual(opts,{keyPath:"id"});created++;};
+  const tx={abort(){if(stopped)return;stopped=true;aborted++;r.error=Error("AbortError");queueMicrotask(()=>r.onerror())},
+   objectStore(n){
+    const defs=n==="documents"?[["workflowKey","workflowKey",true],["sourceDocumentId","sourceDocumentId",false]]:n==="invoices"?[["sourceRoot","sourceRoot",!wrongIndex],["businessNumber",["businessKey","numberKey"],true]]:[];
+    return {keyPath:n==="workspace"?null:n==="entries"?"key":"id",autoIncrement:false,indexNames:{length:defs.length,contains:k=>defs.some(d=>d[0]===k)},
+     index(key){const d=defs.find(x=>x[0]===key);return {keyPath:d[1],unique:d[2],multiEntry:false}},
+     openCursor(){let i=0;const req={};const next=()=>queueMicrotask(()=>{
+      if(stopped)return;
+      const pair=rows[n][i++];
+      req.result=pair?{primaryKey:pair[0],value:pair[1],continue:next}:null;req.onsuccess();
+      if(!pair&&++completed===names.length&&!stopped){committed=true;db.objectStoreNames={length:6,contains:k=>names.includes(k)||k==="quoteAllocations"};r.onsuccess()}
+     });next();return req}
+    };
+   }};
+  r.result=db;r.transaction=tx;
+  queueMicrotask(()=>{if(blocked)r.onblocked();r.onupgradeneeded({oldVersion,newVersion:7})});
+  return r;
+ }};
+ return {idb,stats:()=>({opens,created,aborted,committed})};
+}
+test("confirmed rehearsal adds only one empty store after exact predecessor compare and completes readback",async()=>{
+ const a=fixtureWithOperationsAndLibrary(),f=upgradeFixture(a);
+ const proof=await rehearseInactiveV7Upgrade(rehearsalName,{beforeRaw:raw(a),asOf,confirmed:true,idb:f.idb});
+ assert.equal(proof.inactiveUpgradeCommitted,true);assert.equal(proof.legacyEvidencePreserved,true);
+ assert.deepEqual(f.stats(),{opens:1,created:1,aborted:0,committed:true});
+});
+test("stale backup, schema drift, blocked-late request and missing predecessor abort before changing schema",async()=>{
+ const a=fixtureWithOperationsAndLibrary(),beforeRaw=raw(a);
+ const changed=structuredClone(a);changed.stores.workspace.at(-1)[1]="dark";
+ for(const [f,pattern] of [[upgradeFixture(changed),/records changed/],[upgradeFixture(a,{wrongIndex:true}),/predecessor index/],[upgradeFixture(a,{blocked:true}),/blocked/],[upgradeFixture(a,{oldVersion:0}),/predecessor changed/]]){
+  await assert.rejects(rehearseInactiveV7Upgrade(rehearsalName,{beforeRaw,asOf,confirmed:true,idb:f.idb}),pattern);
+  assert.deepEqual(f.stats(),{opens:1,created:0,aborted:1,committed:false});
+ }
+ const no=upgradeFixture(a,{catalogVersion:7});
+ await assert.rejects(rehearseInactiveV7Upgrade(rehearsalName,{beforeRaw,asOf,confirmed:true,idb:no.idb}),/not confirmed/);
+ assert.equal(no.stats().opens,0);
+ await assert.rejects(rehearseInactiveV7Upgrade("bds-private-tracker",{beforeRaw,asOf,confirmed:true,idb:no.idb}),/isolated/);
+ await assert.rejects(rehearseInactiveV7Upgrade(rehearsalName,{beforeRaw,asOf,confirmed:false,idb:no.idb}),/confirmed/);
+ assert.equal(no.stats().opens,0);
+});

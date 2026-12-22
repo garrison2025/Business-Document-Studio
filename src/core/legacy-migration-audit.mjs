@@ -147,3 +147,84 @@ export async function verifyInactiveV7LegacyReadback(db,beforeRaw,asOf){
  const readbackRaw=formatR51RecoverySnapshot({generation:envelope.generation,date:asOf,stores});
  return compareLegacyRecoveryReadback(beforeRaw,readbackRaw,asOf);
 }
+
+// Pre-activation upgrade rehearsal: V6 -> V7 only, synthetic DB names only.
+// Preserve every predecessor index, record and marker. Add only an empty store.
+// No activation marker or split operation can be used after this rehearsal.
+const predecessorIndexes={
+ documents:[["workflowKey","workflowKey",true],["sourceDocumentId","sourceDocumentId",false]],
+ invoices:[["businessNumber",["businessKey","numberKey"],true],["sourceRoot","sourceRoot",true]],
+ operations:[],entries:[],workspace:[]
+};
+function assertPredecessorSchema(tx){
+ for(const name of R51_STORE_NAMES){
+  const s=tx.objectStore(name),indexes=predecessorIndexes[name];
+  if(s.keyPath!==primaryKeys[name]||s.autoIncrement!==false||s.indexNames.length!==indexes.length)throw Error("Unexpected V6 predecessor schema.");
+  for(const [key,path,unique] of indexes){
+   if(!s.indexNames.contains(key))throw Error("Missing V6 predecessor index.");
+   const index=s.index(key);
+   if(!exact(index.keyPath,path)||index.unique!==unique||index.multiEntry!==false)throw Error("Unexpected V6 predecessor index.");
+  }
+ }
+}
+export async function rehearseInactiveV7Upgrade(name,{beforeRaw,asOf,confirmed,idb=globalThis.indexedDB}={}){
+ if(typeof name!=="string"||!preservationPrefix.test(name)||confirmed!==true||typeof idb?.databases!=="function")
+  throw Error("An explicitly confirmed isolated V6 upgrade rehearsal is required.");
+ const {envelope}=await verified(beforeRaw,asOf);
+ if(envelope.generation!==6)throw Error("A verified V6 predecessor snapshot is required.");
+ const catalog=await idb.databases();
+ if(!Array.isArray(catalog)||catalog.some(x=>!x||typeof x.name!=="string"))throw Error("Invalid predecessor catalog.");
+ const hits=catalog.filter(x=>x.name===name);
+ if(hits.length!==1||hits[0].version!==6)throw Error("The existing V6 predecessor was not confirmed.");
+ return new Promise((resolve,reject)=>{
+  let blocked=false,error,ownUpgrade=false;
+  const r=idb.open(name,7);
+  // A blocked request may still run later. Keep handlers live and abort it.
+  r.onblocked=()=>{blocked=true;reject(Error("Upgrade rehearsal blocked; close the other fixture tab and retry."))};
+  r.onerror=()=>reject(error||r.error||Error("Upgrade rehearsal aborted."));
+  r.onupgradeneeded=e=>{
+   const db=r.result,tx=r.transaction;
+   const fail=x=>{if(error)return;error=x;try{tx.abort()}catch{reject(x)}};
+   try{
+    if(blocked||e.oldVersion!==6||e.newVersion!==7||db.name!==name||db.objectStoreNames.length!==R51_STORE_NAMES.length||
+       !R51_STORE_NAMES.every(n=>db.objectStoreNames.contains(n)))throw Error("The V6 predecessor changed or the rehearsal was blocked.");
+    assertPredecessorSchema(tx);
+    const stores=Object.fromEntries(R51_STORE_NAMES.map(n=>[n,[]]));
+    let pending=R51_STORE_NAMES.length,bytes=0;const encoder=new TextEncoder();
+    for(const n of R51_STORE_NAMES){
+     const request=tx.objectStore(n).openCursor();
+     request.onerror=()=>fail(request.error||Error("Predecessor read failed."));
+     request.onsuccess=()=>{
+      if(error)return;
+      try{
+       const cursor=request.result;
+       if(cursor){
+        const rows=stores[n],pair=[cursor.primaryKey,cursor.value];
+        if(rows.length>=10000)throw Error("Predecessor record limit exceeded.");
+        bytes+=encoder.encode(JSON.stringify(pair)).byteLength;assertDocumentBackupSize(bytes);
+        rows.push(pair);cursor.continue();return;
+       }
+       if(--pending)return;
+       // Synchronous lossless predecessor validation under the exclusive
+       // versionchange lock. Never await crypto or external work here.
+       const current=JSON.parse(formatR51RecoverySnapshot({generation:6,date:envelope.date,stores}));
+       for(const k of R51_STORE_NAMES)
+        if(!exact(ordered(current.stores[k]),ordered(envelope.stores[k])))throw Error("Predecessor records changed after backup review.");
+       db.createObjectStore("quoteAllocations",{keyPath:"id"});
+       ownUpgrade=true;
+      }catch(x){fail(x)}
+     };
+    }
+   }catch(x){fail(x)}
+  };
+  r.onsuccess=async()=>{
+   const db=r.result;db.onversionchange=()=>db.close();
+   if(blocked||!ownUpgrade||error){db.close();reject(error||Error("Another request changed the database; no rehearsal approval."));return}
+   try{
+    const proof=await verifyInactiveV7LegacyReadback(db,beforeRaw,asOf);
+    resolve({inactiveUpgradeCommitted:true,legacyEvidencePreserved:proof.legacyEvidencePreserved,baseline:proof.baseline});
+   }catch(e){reject(Error("Inactive V7 version committed, but readback failed; keep the original backup. "+e.message))}
+   finally{db.close()}
+  };
+ });
+}
