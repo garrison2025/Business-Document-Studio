@@ -486,21 +486,70 @@ try{
    assert.deepEqual(fence,{refused:true,missing:false,v:7});
    await createEmptyRestoreTarget(a,"synthetic-split-fence-race");
    await fresh.evaluate(()=>{
-    const original=indexedDB.databases.bind(indexedDB);
-    indexedDB.databases=async()=>{
-     const list=await original();
+    const originalCatalog=indexedDB.databases,originalOpen=indexedDB.open;
+    const trace={witness:[],opens:[],upgrades:[],aborts:0,errors:[],successes:0};
+    window.splitFenceTrace=trace;
+    indexedDB.databases=async function(){
+     const list=await originalCatalog.call(this);
+     trace.witness=list.filter(x=>x.name==="synthetic-split-fence-race").map(x=>x.version);
      await new Promise(resolve=>{window.releaseFenceCatalog=resolve});
      return list;
     };
-    window.fenceResult=import("/src/core/split-workspace-fence.mjs").then(({openExistingSplitEvidenceWorkspace:open})=>open("synthetic-split-fence-race")).then(db=>{db.close();return false},()=>true).finally(()=>{indexedDB.databases=original});
+    indexedDB.open=function(...args){
+     const r=originalOpen.apply(this,args);
+     if(args[0]==="synthetic-split-fence-race"){
+      trace.opens.push(args[1]??null);
+      r.addEventListener("upgradeneeded",e=>{
+       trace.upgrades.push({oldVersion:e.oldVersion,stores:Array.from(r.result.objectStoreNames)});
+       r.transaction.addEventListener("abort",()=>{trace.aborts++},{once:true});
+      });
+      r.addEventListener("error",()=>trace.errors.push(r.error?.name));
+      r.addEventListener("success",()=>{trace.successes++});
+     }
+     return r;
+    };
+    window.fenceResult=import("/src/core/split-workspace-fence.mjs").then(({openExistingSplitEvidenceWorkspace:open})=>open("synthetic-split-fence-race")).then(db=>{db.close();return false},()=>true).finally(()=>{
+     indexedDB.databases=originalCatalog;indexedDB.open=originalOpen;
+    });
    });
    await fresh.waitForFunction(()=>typeof window.releaseFenceCatalog==="function");
+   assert.deepEqual(await fresh.evaluate(()=>window.splitFenceTrace),{witness:[7],opens:[],upgrades:[],aborts:0,errors:[],successes:0});
    await a.evaluate(()=>new Promise((resolve,reject)=>{
     const r=indexedDB.deleteDatabase("synthetic-split-fence-race");r.onsuccess=resolve;r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Synthetic deletion blocked"));
    }));
    await fresh.evaluate(()=>window.releaseFenceCatalog());
    assert.equal(await fresh.evaluate(()=>window.fenceResult),true);
-   assert.equal(await a.evaluate(async()=>(await indexedDB.databases()).some(x=>x.name==="synthetic-split-fence-race")),false);
+   assert.deepEqual(await fresh.evaluate(()=>window.splitFenceTrace),{witness:[7],opens:[7],upgrades:[{oldVersion:0,stores:[]}],aborts:1,errors:["AbortError"],successes:0});
+   // An aborted provisional create may leave version-zero catalog metadata
+   // (also covered by the existing R51 guards). A fresh observer must see
+   // no positive version, and a native, always-aborted probe must observe
+   // oldVersion zero with no stores. Never commit or delete on this probe.
+   const observer=await context.newPage();
+   try{
+    await observer.goto(url);
+    const proof=await observer.evaluate(async()=>{
+     const n="synthetic-split-fence-race";
+     const catalog=async()=>(await indexedDB.databases()).filter(x=>x.name===n).map(x=>x.version);
+     const before=await catalog(),events=[];
+     const result=await new Promise(resolve=>{
+      const r=indexedDB.open(n,7);
+      r.onupgradeneeded=e=>{
+       events.push({oldVersion:e.oldVersion,stores:Array.from(r.result.objectStoreNames)});
+       r.transaction.addEventListener("abort",()=>events.push("abort"),{once:true});
+       r.transaction.abort();
+      };
+      r.onerror=()=>resolve(r.error?.name);
+      r.onsuccess=()=>{r.result.close();resolve("unexpected success")};
+      r.onblocked=()=>resolve("unexpected blocked");
+     });
+     return {before,events,result,after:await catalog()};
+    });
+    for(const observed of [proof.before,proof.after])
+     assert.ok(observed.length===0||(observed.length===1&&observed[0]===0),"Unexpected committed catalog version: "+JSON.stringify(proof));
+    assert.deepEqual(proof.events,[{oldVersion:0,stores:[]},"abort"],JSON.stringify(proof));
+    assert.equal(proof.result,"AbortError",JSON.stringify(proof));
+    console.log(name+": stale-catalog native trace and fresh aborted probe establish no committed database; catalog "+JSON.stringify([proof.before,proof.after]));
+   }finally{await observer.close()}
    // The real immutable predecessor's compatible opener uses its original
    // fixed database name, but here it exists only on a fresh loopback origin.
    await a.evaluate(async()=>{
