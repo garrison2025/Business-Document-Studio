@@ -163,3 +163,19 @@ is pending: local browser binaries are not available. Existing production
 opener, schema, export and restore remain untouched. A full versioned workspace
 manifest, compatible migration, confirmed atomic restore and old-client
 exclusion are still required; structural checks cannot authenticate edited files.
+
+## Candidate update: checksum and collection manifest for split evidence
+
+An explicitly versioned `bds-split-evidence-bundle` (version 1 envelope over
+version 7 evidence) retains exact serialized UTF-8 payload, SHA-256, byte count
+and five collection counts. It rejects malformed envelopes, unsupported versions,
+non-well-formed Unicode, oversized payloads, missing/checksum-mismatched evidence,
+incorrect counts and invalid embedded graphs. `readSplitEvidenceBundle` uses a
+single consistent readonly snapshot and hashes outside that transaction. Five new
+focused tests plus thirteen earlier tests passed locally; native fixture adds a
+real browser read, checksum verification and refusal when an entire cancellation
+receipt and its allocations are removed while retaining the original manifest.
+This is corruption detection relative to the original manifest, not authentication,
+encryption or proof of completeness against a maliciously recomputed manifest.
+Still isolated only: no full workspace archive, restore, migration, application
+opener, production export or deployment changes. Native CI remains required.

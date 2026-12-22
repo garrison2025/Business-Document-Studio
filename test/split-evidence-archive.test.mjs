@@ -120,3 +120,44 @@ test("readonly export fails closed at a collection bound instead of truncating",
  const a=make();a.documents=Array(1001).fill(a.documents[0]);
  await assert.rejects(readSplitEvidenceArchive(readDouble(a).db,{asOf:day}),/oversized workspace/);
 });
+
+import {createSplitEvidenceBundle,verifySplitEvidenceBundle,readSplitEvidenceBundle} from "../src/core/split-evidence-bundle.mjs";
+test("manifest preserves exact UTF-8 payload and counts from one consistent snapshot",async()=>{
+ const a=make();
+ a.cancellations[0].details.reason="范围调整 — café";
+ // Cancellation receipt reason is free text and remains linked to the
+ // same independent allocation rows.
+ const raw=await readSplitEvidenceBundle(readDouble(a).db,{asOf:day}),wrapped=JSON.parse(raw);
+ assert.equal(wrapped.payload,JSON.stringify(a));
+ assert.equal(wrapped.manifest.payloadBytes,new TextEncoder().encode(wrapped.payload).length);
+ assert.equal(wrapped.manifest.counts.cancellations,1);
+ assert.equal(wrapped.manifest.counts.discards,1);
+ assert.equal(wrapped.manifest.counts.allocations,2);
+ assert.deepEqual((await verifySplitEvidenceBundle(raw)).archive,JSON.parse(wrapped.payload));
+});
+test("old manifest detects deletion of an entire canceled receipt and its row",async()=>{
+ const a=make(),bundle=JSON.parse(await createSplitEvidenceBundle(JSON.stringify(a)));
+ a.cancellations=[];a.allocations.pop();
+ // Structural preflight alone cannot know that the omitted cancellation
+ // existed. The recorded checksum detects the changed payload.
+ assert.deepEqual(read(a),JSON.parse(JSON.stringify(a)));
+ bundle.payload=JSON.stringify(a);
+ await assert.rejects(verifySplitEvidenceBundle(JSON.stringify(bundle)),/checksum or byte count/);
+});
+test("manifest refuses altered bytes, counts, unknown formats and malformed manifests",async()=>{
+ const raw=await createSplitEvidenceBundle(JSON.stringify(make()));
+ for(const mutate of [b=>b.payload=b.payload.replace("Scope removed","Scope changed"),
+  b=>b.manifest.sha256="0".repeat(64),b=>b.manifest.payloadBytes++,b=>b.manifest.counts.discards++,
+  b=>b.manifest.algorithm="SHA-1",b=>b.version=2,b=>b.extra=true,b=>delete b.manifest.counts.invoices]){
+  const b=JSON.parse(raw);mutate(b);await assert.rejects(verifySplitEvidenceBundle(JSON.stringify(b)));
+ }
+ await assert.rejects(verifySplitEvidenceBundle(JSON.stringify(make())),/version 1/);
+});
+test("bundler validates graph before producing any manifest",async()=>{
+ const bad=make();bad.allocations.pop();
+ await assert.rejects(createSplitEvidenceBundle(JSON.stringify(bad)),/evidence differ/);
+});
+test("manifest rejects unpaired raw Unicode surrogates rather than silently substituting bytes",async()=>{
+ const raw=JSON.stringify(make()).replace("Scope removed","Scope "+String.fromCharCode(0xD800));
+ await assert.rejects(createSplitEvidenceBundle(raw),/well-formed Unicode/);
+});

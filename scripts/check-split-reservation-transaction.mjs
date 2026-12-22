@@ -397,6 +397,21 @@ try{
    assert.equal(forcedReadAbort,true);
    assert.deepEqual(await read(fresh),afterExport);
    assert.deepEqual(await exportEvidence(fresh),postRace);
+   const bundleProof=await fresh.evaluate(async()=>{
+    const {readSplitEvidenceBundle,verifySplitEvidenceBundle}=await import("/src/core/split-evidence-bundle.mjs");
+    const raw=await readSplitEvidenceBundle(window.fixtureDB,{asOf:"2026-12-15"}),verified=await verifySplitEvidenceBundle(raw);
+    const altered=JSON.parse(raw),payload=JSON.parse(altered.payload);
+    payload.cancellations=[];payload.allocations=payload.allocations.filter(x=>x.state!=="canceled");
+    altered.payload=JSON.stringify(payload);
+    let refused=false;
+    try{await verifySplitEvidenceBundle(JSON.stringify(altered))}catch(e){refused=/checksum or byte count/.test(e.message)}
+    return {verified,refused};
+   });
+   assert.deepEqual(bundleProof.verified.archive,postRace);
+   assert.equal(bundleProof.verified.manifest.counts.cancellations,1);
+   assert.equal(bundleProof.refused,true);
+   assert.deepEqual(await read(fresh),afterExport);
+   console.log(name+": native SHA-256 evidence bundle and omitted cancellation refusal passed");
    console.log(name+": native split-only evidence snapshot, concurrent discard, corrupt receipt refusal and forced readonly abort passed");
    console.log(name+": native reserve/discard/issue/void/cancel races, exact V15-10 cap, unique number and forced rollback passed");
    await context.close();
