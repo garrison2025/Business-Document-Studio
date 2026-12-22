@@ -142,11 +142,15 @@ async function ordinaryRestore(browser,base,raw){
    file?.addEventListener("change",()=>add({event:"file-change",selected:file.files?.length??0,bytes:file.files?.[0]?.size??null,...current()}),{capture:true});
    if(status)new MutationObserver(()=>add({event:"status",...current()})).observe(status,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["hidden"]});
   });
+  // The ordinary picker intentionally omits the unrelated industry draft. Its
+  // placeholder is rebuilt even when there are no ordinary documents. Observe
+  // the actual post-toggle refresh without requiring an impossible menu option.
+  const beforeRefresh=await p.locator("#savedDocument option").first().elementHandle();
   await p.locator("#documentPanel > summary").click();
-  // Details can be open before its queued toggle starts the library refresh.
-  // Wait for that refresh's actual result before opening the normal file picker.
-  await p.waitForFunction(id=>[...document.querySelector("#savedDocument").options].some(option=>option.value===id),prior.seed.id);
-  await p.waitForFunction(()=>document.querySelector('#importDocumentBackup:enabled')&&document.querySelector('#theme:enabled'));
+  try{
+   await p.waitForFunction(old=>!old.isConnected&&document.querySelector("#documentPanel").open&&document.querySelector("#importDocumentBackup:enabled")&&document.querySelector("#theme:enabled"),beforeRefresh);
+  }finally{await beforeRefresh.dispose()}
+  assert.equal(await p.locator("#savedDocument").locator("option").count(),1,"industry-only seed is absent from the ordinary picker");
   const upload={name:"synthetic-r51-document-library.json",mimeType:"application/json",buffer:Buffer.from(raw)};
   const feedback=async text=>{
    try{await p.waitForFunction(value=>document.querySelector("#backupImportStatus")?.textContent.includes(value),text);}
