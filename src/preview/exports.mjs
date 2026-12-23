@@ -79,7 +79,7 @@ function makeXlsx(d,s){
  p["xl/workbook.xml"]='<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Document" sheetId="1" r:id="rId1"/></sheets></workbook>';
  p["xl/_rels/workbook.xml.rels"]='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
  const data=rows.map((r,i)=>rowHeight(i+1,i===0?26:i===6?30:i>=base.length?48:18)+r.map((v,j)=>{
-  const ref=String.fromCharCode(65+j)+(i+1),numeric=i>=7&&i<base.length-1&&j>0&&/^\d+(?:\.\d+)?$/.test(v);
+  const ref=String.fromCharCode(65+j)+(i+1),numeric=i>=7&&i<base.length-1&&j>0&&/^\d+(?:\.\d+)?$/.test(v)&&v.replace(".","").replace(/^0+|0+$/g,"").length<=15;
   const total=r[0]==="Total",style=i===0?2:i===6?1:total?(j===4?6:7):numeric?(j===4?5:0):i>=base.length&&j===1?8:0;
   const c='<c r="'+ref+'"'+styleAttr(style);
   return numeric?c+'><v>'+xml(v)+'</v></c>':c+' t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';

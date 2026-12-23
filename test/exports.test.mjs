@@ -102,3 +102,21 @@ test("only optional landscaping workbooks store validated civil dates as typed X
  assert.match(boundary,/<c r="B5" s="9"><v>61<\/v><\/c>/);
  for(const invalid of ["1900-02-29","2027-02-29","1899-12-31","2028-02-29T00:00:00Z"])assert.throws(()=>makeFormulaXlsx({...doc,issueDate:invalid},s,{landscaping}),/Use Excel snapshot/);
 });
+
+test("value snapshot preserves exact inputs beyond 15 significant digits without broadening formula range",()=>{
+ const doc={...d,lines:[
+  item("0.000001","0","999999999.999999"),
+  item("0.000001","0","9999999999.999999"),
+  item("9999999999.999999","0","0.000001"),
+  item("0.000001","0","1234567890.123450")
+ ]};
+ const sh=inspect(makeXlsx(doc,snapshot(doc)))["xl/worksheets/sheet1.xml"];
+ assert.match(sh,/<c r="B8"[^>]*><v>999999999\.999999<\/v><\/c>/);
+ for(const ref of ["B9","C10"]){
+  assert.ok(sh.includes('<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">9999999999.999999</t></is></c>'));
+ }
+ assert.match(sh,/<c r="B11"[^>]*><v>1234567890\.123450<\/v><\/c>/);
+ assert.match(sh,/<c r="E9"[^>]*><v>10000\.00<\/v><\/c>/);
+ assert.doesNotMatch(sh,/<f>/);
+ assert.equal(formulaCompatible(doc),false);
+});
