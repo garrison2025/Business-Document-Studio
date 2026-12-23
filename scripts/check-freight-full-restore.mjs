@@ -16,7 +16,16 @@ export async function checkFreightFullRestore(browser,base){
    if(stage==='seed'){
     const ui=await browser.newContext();
     try{
-     const tab=await ui.newPage();await tab.goto(base+'/workspace/');const target=tab.locator('#documentPanel');await target.locator('summary').first().click();
+     const tab=await ui.newPage();const errors=[];tab.on('pageerror',e=>errors.push(String(e)));
+     for(const route of ['invoice-generator/','estimate-generator/','quote-generator/','']){
+      const response=await tab.goto(base+'/workspace/'+route);assert.equal(response.status(),200,route);
+      await tab.locator('#main-content:not([inert])').waitFor();
+      const target=tab.locator('#documentPanel');await target.locator('summary').first().click();
+      const recovery=target.locator('button#downloadFreightRecovery');
+      assert.equal(await recovery.isVisible(),true,route+' recovery button is not hidden');
+      assert.equal(await recovery.evaluate(el=>typeof el.onclick),'function',route+' recovery action is bound');
+     }
+     assert.deepEqual(errors,[],'all four editors boot without errors');
      const selected={name:'synthetic-business-freight.json',mimeType:'application/json',buffer:Buffer.from(input)};
      const choose=async(yes)=>{
       let received='';tab.once('dialog',async dialog=>{received=dialog.message();await (yes?dialog.accept():dialog.dismiss())});

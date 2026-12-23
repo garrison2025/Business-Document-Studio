@@ -108,9 +108,19 @@ try{
   const html=await read(join(stage,p,"index.html")),back=await read(join(stage,parent,"index.html"));assert.ok(back.includes('href="'+p+'"'),id+" missing final inbound link");assert.ok(html.includes('href="'+workspace+p+'"'),id+" missing workspace");assert.ok((await stat(join(privateStage,p,"index.html"))).isFile(),id+" missing private tool");
  }
  const root=resolve(stage),origin="https://preview.invalid";
+ const composers=new Set(["/workspace/","/workspace/invoice-generator/","/workspace/quote-generator/","/workspace/estimate-generator/"]);
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html"))){
   const p="/"+relative(stage,f).replace(/(^|\/)index\.html$/,"$1"),html=await read(f);
   assert.match(html,/<meta name="robots" content="noindex,nofollow">/,p);
+  // Check the final served DOM contract, after every engine and A7s transform.
+  const scripts=(html.match(/<script\b[^>]*\bsrc="\/workspace\/studio\.mjs"/g)||[]).length;
+  assert.equal(scripts,composers.has(p)?1:0,p+" document engine loading contract");
+  if(scripts){
+   for(const id of ["main-content","documentPanel","downloadPreImport","downloadFreightRecovery"])
+    assert.equal((html.match(new RegExp('\\bid="'+id+'"',"g"))||[]).length,1,p+" required document control "+id);
+   assert.match(html,/<main\b[^>]*\bid="main-content"[^>]*\binert\b/,p+" must remain inert until the engine binds");
+   assert.match(html,/<button\b[^>]*id="downloadFreightRecovery"[^>]*type="button"[^>]*>[^<]+<\/button>/,p+" usable recovery button");
+  }
   for(const m of html.matchAll(/\b(?:href|src|action)="([^"]+)"/g)){
    const u=new URL(m[1],origin+p);
    if(p==="/contact/"&&m[1]==="https://github.com/garrison2025/Business-Document-Studio")continue;

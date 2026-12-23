@@ -11,6 +11,8 @@ const pairs=[
  ["P83",receipt,"es-US","/receipt-generator/",[prefix,"/invoice-tracker/"],["source","word","print"]],
  ["P84",bol,"en","/delivery-note/",["/invoice/commercial-invoice/"],["cargoLines","saveDraft","docx","xlsx","pdf","print"]]
 ];
+const plannedIntents=["generador de facturas gratis","plantillas de facturas","generador de recibos de pago","bill of lading generator"];
+const normalizeIntent=s=>s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const tool=(root,path)=>readFile(join(root,path,"index.html"),"utf8");
 const anchor=(html,path)=>[...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>/g)].some(m=>m[1]===path);
 const expectedFiles=[
@@ -37,6 +39,14 @@ export async function auditFinalRoutes(base,rows,priorTitles,{preview="dist/publ
  for(const [i,[id,path,lang,parent,links,controls]] of pairs.entries()){
   const row=rows[base.length+i];assert.equal(row.indexPlan,"hold",id);assert.equal(row.privateTool,true,id);assert.equal(row.publicPreview,true,id);
   const landing=await tool(preview,path),prod=await tool(site,path),work=await tool(priv,path),prodWork=await tool(join(site,"workspace"),path),english=await tool(site,parent);
+  const target=plannedIntents[i];
+  assert.equal(normalizeIntent(row.primaryIntent),target,id+" V15 primary search intent");
+  assert.equal(rows.filter(r=>normalizeIntent(r.primaryIntent)===target).length,1,id+" one owner for primary intent");
+  for(const h of [landing,prod]){
+   const h1=normalizeIntent(h.match(/<h1\b[^>]*>([^<]+)<\/h1>/i)?.[1]||""),title=normalizeIntent(h.match(/<title>([^<]+)<\/title>/i)?.[1]||"");
+   assert.ok((" "+h1+" ").includes(" "+target+" ")&&(" "+title+" ").includes(" "+target+" "),id+" primary intent in heading and title");
+   if(id==="P84"){const main=h.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1]||"";for(const p of ["/delivery-note/","/invoice/trucking/","/invoice/commercial-invoice/","/invoice-templates/"])assert.ok(anchor(main,p),id+" contextual freight contrast "+p);}
+  }
   for(const h of [landing,prod,work,prodWork]){assert.ok(h.match(/<html\b[^>]*\blang="([^"]+)"/)?.[1]===lang,id+" language");noindex(h,id);assert.equal((h.match(/<h1\b/g)||[]).length,1,id+" H1")}
   assert.ok(anchor(landing,"http://localhost:4174"+path)&&anchor(prod,"/workspace"+path),id+" dedicated editor");
   assert.ok(anchor(english,path)&&anchor(prod,parent),id+" visible navigation both ways");

@@ -32,6 +32,15 @@ export async function assembleA7s(stage){
      kind=({'workspace':'quick','workspace/invoice-generator':'invoice','workspace/estimate-generator':'estimate','workspace/quote-generator':'quote'})[path]
      styles.push('/workspace/studio.css','/d1.css','/a7s-ui/a7s-editorial-detail.css','/a7s-ui/a7s-editorial.css')
      attrs=' data-preset="'+kind+'"'
+     // The generated A7s shell owns layout, not the set of recovery controls.
+     // Retain the actual button from this route's current document-engine template.
+     const preImport=/<button\b[^>]*\bid="downloadPreImport"[^>]*>[^<]+<\/button>/g
+     const freight=/<button\b[^>]*\bid="downloadFreightRecovery"[^>]*>[^<]+<\/button>/g
+     const [recovery,...extras]=before.match(freight)||[]
+     assert(recovery&&!extras.length,'one engine freight recovery control '+path)
+     assert.equal((body.match(preImport)||[]).length,1,'one existing recovery control '+path)
+     if(!body.match(freight))body=body.replace(preImport,button=>button+recovery)
+     assert.deepEqual(body.match(freight),[recovery],'generated recovery control must match engine '+path)
      body+='<script type="module" src="/workspace/studio.mjs"></script><script type="module" src="/workspace/workspace-menu.mjs"></script>'
    }
    styles.push('/a7s-ui/a7s-workbench.css','/a7s-ui/brand/brand-continuity.css')
