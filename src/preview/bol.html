@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Bill of Lading Generator | Business Document Studio</title><link rel="stylesheet" href="./studio.css"><link rel="stylesheet" href="./bol.css"><script type="module" src="./bol.mjs"></script></head>
+<body id="freight"><header class="top"><div>Road freight</div></header>
+<main>
+<div class="mast"><div><small>SHIPPING DOCUMENTS</small><h1>Bill of Lading Generator</h1><p>Prepare a straight bill of lading. Your shipment stays in this browser.</p></div><button id="new">New shipment</button></div>
+<details id="library"><summary>Saved shipments &amp; backups</summary>
+<p>Each save keeps a revision on this device. BOL files use separate, unencrypted backups. Clearing site data removes local copies.</p>
+<div class="bar"><label>Saved revisions<select id="history"></select></label><button id="open">Open revision</button><button id="remove">Delete shipment</button><button id="backup">Back up this shipment</button><button id="restore">Restore a copy</button><input type="file" accept=".json" hidden id="upload"></div></details>
+<div class="desk"><div id="editor">
+<section><div class="bar"><h2>01 &nbsp; Shipment</h2><label>Form layout<select id="layout"><option>Simple</option><option>Detailed</option></select></label></div>
+<div id="details"></div><div id="more"></div></section>
+<section><h2>02 &nbsp; Cargo</h2><p>Use <b>Each</b> for the weight of one package, or <b>Line total</b> for a measured group. Count each handling unit once.</p>
+<div id="cargo"></div><button id="add">+ Add cargo row</button></section>
+</div>
+<aside><div id="sheet"><small>STRAIGHT BILL OF LADING &nbsp; / &nbsp; DRAFT</small><h2 id="ref">Shipment preview</h2><div id="preview"></div></div>
+<div class="bol-actions"><p id="validation" aria-live="polite"></p><label class="verify"><input id="confirm" type="checkbox"> I checked the BOL number and shipment details.</label><div class="bar"><button data-out="pdf">PDF</button><button data-out="docx">Word</button><button data-out="xlsx">Excel</button><button id="print">Print</button></div>
+<button id="save">Save draft</button><p>Freight terms do not record a payment. Signature lines stay blank. Check the carrier’s requirements before use.</p></div></aside></div>
+<p id="message" role="status"></p></main></body></html>

@@ -9,6 +9,8 @@ import {makeTrackerXlsx} from "../src/preview/tracker-xlsx.mjs";
 import {pdfPaths,xlsxPaths} from "../src/config/format-demand.mjs";
 import {makeStructuredBlankPdf} from "../src/preview/structured-pdf.mjs";
 import {structuredXlsx} from "../src/preview/structured-export.mjs";
+import {file as bolFile,previewSvg} from "../src/preview/bol-files.mjs";
+import {example as bolExample} from "../src/preview/bol-data.mjs";
 import {taskContent,taskExample} from "../src/config/task-content.mjs";
 import {templates,templateRows,blankInvoice,blankSnapshot} from "../src/core/templates.mjs";
 import {makeFormulaXlsx} from "../src/preview/exports.mjs";
@@ -28,9 +30,9 @@ const origin=privateURL.origin;
 const esc=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const group=r=>r.path.startsWith("/invoice-templates")?"Templates":r.path.startsWith("/invoice/")?"Industry invoices":r.path.startsWith("/estimate/")?"Industry estimates":r.path.startsWith("/quote/")?"Industry quotes":r.path.includes("calculator")?"Calculators":"Business documents";
 const groups=["Business documents","Industry invoices","Industry estimates","Industry quotes","Templates","Calculators"];
-function describe(r){const x=industryRoutes.find(i=>i.path===r.path);if(x){const p=profiles[x.industry];const kind=x.kind;return {name:p.name+" "+kind,source:"industry.html",preset:r.path,description:focusedIndustryContent[r.path]?.description||intentContent[r.path]?.description||"Create "+kind+" documents for "+p.name.toLowerCase()+" work with "+p.fields.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+". Itemize "+p.charges.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+".",guide:scopedIndustryGuidance[r.path]??industryGuidance[x.industry],fields:p.fields.map(a=>a[1]),charges:p.charges.map(a=>a[1]+" ("+a[2]+")"),notice:kind==="invoice"?"Draft invoice; no payment is recorded.":kind==="estimate"?"Estimate only; state assumptions and exclusions.":"Proposed quotation; customer acceptance is not recorded."};}const a=corePages[r.path];if(!a)throw Error("Missing page content "+r.path);return {name:a[0],source:a[1],preset:a[2],description:a[3],guide:a[4],fields:[],charges:[],notice:"Development preview; verify the document before use."};}
+function describe(r){const x=industryRoutes.find(i=>i.path===r.path);if(x){const p=profiles[x.industry];const kind=x.kind;return {name:p.name+" "+kind,source:"industry.html",preset:r.path,description:focusedIndustryContent[r.path]?.description||intentContent[r.path]?.description||"Create "+kind+" documents for "+p.name.toLowerCase()+" work with "+p.fields.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+". Itemize "+p.charges.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+".",guide:scopedIndustryGuidance[r.path]??industryGuidance[x.industry],fields:p.fields.map(a=>a[1]),charges:p.charges.map(a=>a[1]+" ("+a[2]+")"),notice:kind==="invoice"?"Draft invoice; no payment is recorded.":kind==="estimate"?"Estimate only; state assumptions and exclusions.":"Proposed quotation; customer acceptance is not recorded."};}const a=corePages[r.path];if(!a)throw Error("Missing page content "+r.path);return {name:a[0],source:a[1],preset:a[2],description:a[3],guide:a[4],fields:[],charges:[],notice:r.id==="P84"?"Check your carrier’s instructions. This draft does not certify freight, customs clearance or payment.":"Development preview; verify the document before use."};}
 const pages=routes.map(r=>({...r,...describe(r),group:group(r)}));
-if(pages.length!==80||new Set(pages.map(x=>x.path)).size!==80)throw Error("Invalid frozen route count");
+if(pages.length!==81||new Set(pages.map(x=>x.path)).size!==81)throw Error("Invalid frozen route count");
 const groupId=g=>g.toLowerCase().replaceAll(" ","-");
 const navLinks='<a href="/">All tools</a><a href="/invoice-generator/">Invoices</a><a href="/estimate-generator/">Estimates</a><a href="/quote-generator/">Quotes</a><a href="/receipt-generator/">Receipts</a><a href="/invoice-templates/">Templates</a><a href="/invoice-tracker/">Tracker</a>';
 const nav='<nav aria-label="Main navigation" class="main-nav">'+navLinks+'</nav><details class="mobile-nav"><summary>Tools</summary><nav aria-label="Mobile navigation">'+navLinks+'</nav></details>';
@@ -48,7 +50,7 @@ await writeFile(root+"/robots.txt","User-agent: *\nDisallow: /\n");
 await writeFile(root+"/404.html",shell("Page not found","This document tool or template was not found.",'<section class="hero"><h1>Page not found</h1><p>This tool or file is unavailable. Return to the directory to choose an existing document tool.</p><a class="primary" href="/">Browse all tools</a></section>'));
 await writeFile(priv+"/404.html",'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Workspace page not found | Document Studio</title><link rel="stylesheet" href="/studio.css"></head><body><main><section class="panel"><h1>Workspace page not found</h1><p>This tool path is unavailable. No document data is loaded on this page.</p><a href="/index.html">Return to Quick Create</a></section></main></body></html>');
 await writeFile(priv+"/robots.txt","User-agent: *\nDisallow: /\n");
-await writeFile(root+"/index.html",shell("Free Invoice, Estimate & Receipt Makers","Create invoices, estimates, quotes and receipts in your browser. Browse editable business templates and calculators without signing up.",'<section class="hero home-hero"><p class="eyebrow">BUSINESS DOCUMENT TOOLS</p><h1>Free business document tools</h1><p>Create invoices, receipts, estimates and quotations. Download blank templates or edit business details locally in the private workspace.</p><div class="home-actions"><a class="primary" href="/invoice-generator/">Create an invoice</a><a class="secondary" href="/invoice-templates/">Browse templates</a></div><p class="trust-line">80 tools · Local editing · No account required</p></section><section class="group"><h2>Start with a common task</h2><div class="quick-grid">'+popular.map(([path,title,desc])=>'<a class="quick-card" href="'+path+'"><strong>'+title+'</strong><span>'+desc+'</span></a>').join("")+'</div></section><section class="group category-index"><h2>Browse by category</h2>'+directoryNav+'</section>'+groups.map(g=>'<section class="group directory-group" id="'+groupId(g)+'"><div class="group-head"><h2>'+g+'</h2><span>'+pages.filter(x=>x.group===g).length+' tools</span></div><div class="tools">'+pages.filter(x=>x.group===g).map(tile).join("")+'</div></section>').join("")));
+await writeFile(root+"/index.html",shell("Free Invoice, Estimate & Receipt Makers","Create invoices, estimates, quotes and receipts in your browser. Browse editable business templates and calculators without signing up.",'<section class="hero home-hero"><p class="eyebrow">BUSINESS DOCUMENT TOOLS</p><h1>Free business document tools</h1><p>Create invoices, receipts, estimates and quotations. Download blank templates or edit business details locally in the private workspace.</p><div class="home-actions"><a class="primary" href="/invoice-generator/">Create an invoice</a><a class="secondary" href="/invoice-templates/">Browse templates</a></div><p class="trust-line">81 tools · Local editing · No account required</p></section><section class="group"><h2>Start with a common task</h2><div class="quick-grid">'+popular.map(([path,title,desc])=>'<a class="quick-card" href="'+path+'"><strong>'+title+'</strong><span>'+desc+'</span></a>').join("")+'</div></section><section class="group category-index"><h2>Browse by category</h2>'+directoryNav+'</section>'+groups.map(g=>'<section class="group directory-group" id="'+groupId(g)+'"><div class="group-head"><h2>'+g+'</h2><span>'+pages.filter(x=>x.group===g).length+' tools</span></div><div class="tools">'+pages.filter(x=>x.group===g).map(tile).join("")+'</div></section>').join("")));
 for(const p of pages){
  const out=root+p.path;await mkdir(out,{recursive:true});
  const title=p.name.charAt(0).toUpperCase()+p.name.slice(1);
@@ -119,6 +121,20 @@ for(const p of pages){
   if(!plannedTotal)throw Error("Missing room and window estimate total");
   extraHTML+='<section class="group" id="receipt-example"><p class="eyebrow">FICTIONAL ESTIMATE EXAMPLE</p><h2>'+esc(companion.title)+'</h2><p>'+esc(companion.scope)+'</p><p><strong>Proposed subtotal: '+esc(plannedTotal)+'</strong></p><p>'+esc(companion.boundary)+'</p><a href="/invoice/cleaning/#receipt-example">See this scenario after the visit</a></section>';
  }
+ if(p.id==="P84"){
+  await writeFile(out+"sample.svg",previewSvg(bolExample));
+  const links=[];
+  for(const mode of ["blank","sample"]){
+   const group=[];
+   for(const [format,label] of [["pdf","PDF"],["docx","Word"],["xlsx","Excel"]]){
+    const name=mode+"-bol."+format;
+    await writeFile(out+name,bolFile(bolExample,format,mode));
+    group.push('<a class="secondary" download href="'+p.path+name+'">'+label+' · '+mode+'</a>');
+   }
+   links.push('<h2>'+(mode==="blank"?"Blank bill of lading forms":"Fictional shipment example")+'</h2><div class="receipt-actions">'+group.join("")+'</div>');
+  }
+  extraHTML='<section class="group">'+links.join("")+'<p>Use PDF for a paper copy, Word for text edits or Excel for calculated weight. In Excel enter Each or Line total and use Box, Pallet, Crate, Bag, Drum, Bundle or Piece.</p><img class="bol-thumb" width="306" alt="Example bill of lading showing two cargo rows and a combined weight of 290 lb" src="'+p.path+'sample.svg"></section>'+extraHTML;
+ }
  const exampleLink={
   "/invoice/rental/":{id:"monthly-rent-example",primary:"Monthly rent example",other:"Equipment rental example"},
   "/estimate/cleaning/":{id:"carpet-cleaning-example",primary:"Carpet cleaning example",other:"Room and window estimate example"}
@@ -140,7 +156,7 @@ for(const p of pages){
   ?'<div class="receipt-actions"><a class="primary" id="formula-workbook-download" download href="/invoice-templates/google-sheets/invoice-template.xlsx">Download formula XLSX</a>'+privateLink+'</div>'
   :privateLink+receiptActions;
  const pageDescription=extra?.pageDescription??intentContent[p.path]?.pageDescription??p.description;
- const body=breadcrumb(p)+'<section class="hero'+(catalogHTML?' bds-catalog-intro':'')+'"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(pageDescription)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section>'+catalogHTML+'<div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
+ const body=breadcrumb(p)+'<section class="hero'+(catalogHTML?' bds-catalog-intro':'')+'"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(p.id==="P84"?title:extra?.title||task?.title||title)+'</h1><p>'+esc(pageDescription)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section>'+catalogHTML+'<div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
  await writeFile(out+"/index.html",shell(extra?.title||task?.title||title,pageDescription,body));
  if(p.source){
   const dir=priv+p.path;await mkdir(dir,{recursive:true});let h=await readFile(priv+"/"+p.source,"utf8");

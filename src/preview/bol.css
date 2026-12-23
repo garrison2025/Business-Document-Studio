@@ -1,0 +1,39 @@
+#freight{background:#f3f3ee;color:#172f39;margin:0;font:16px/1.48 system-ui,sans-serif}
+#freight main{display:block;max-width:1240px;box-sizing:border-box;margin:auto;padding:24px clamp(12px,3vw,42px) 60px}
+#freight :is(section,aside,.mast,.desk,.bar,label,div){min-width:0;box-sizing:border-box}
+#freight .mast,#freight .bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+#freight h1,#freight h2{font-family:Georgia,serif;letter-spacing:-.025em;line-height:1.14;margin:8px 0}
+#freight h1{font-size:clamp(29px,4vw,48px)}
+#freight h2{font-size:25px}
+#freight small{font:bold 12px/1.5 system-ui;letter-spacing:.1em;color:#126455}
+#freight p{font-size:14px;margin:10px 0 16px;overflow-wrap:anywhere}
+#freight .desk{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr);align-items:start;gap:22px}
+#freight section,#freight #library,#freight aside{background:white;border:1px solid #d4dfda;border-radius:14px;padding:clamp(14px,2vw,26px);margin:0 0 18px}
+#freight #library{padding:14px 18px;margin-top:14px;background:#e6efea}
+#freight summary{cursor:pointer;font-weight:650}
+#freight label{display:block;color:#334d57;font:600 14px/1.5 system-ui;max-width:100%;overflow-wrap:anywhere}
+#freight :is(input:not([type=checkbox]),select,button){font:inherit;font-size:16px;min-width:0;max-width:100%;min-height:44px;background:white;border:1px solid #adbfbe;border-radius:7px;padding:8px;color:#183441;box-sizing:border-box}
+#freight input:not([type=checkbox]),#freight select{width:100%;margin-top:4px}
+#freight [hidden]{display:none!important}
+#freight button{font-weight:600;cursor:pointer;padding:9px 14px}
+#freight button:hover{background:#e2f2eb}
+#freight #save,#freight [data-out=pdf]{background:#0b6056;color:white}
+#freight #save{width:100%;margin-top:14px}
+#freight :focus-visible{outline:3px solid #bd5a23;outline-offset:3px}
+#freight #details,#freight #more,#freight .line{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+#freight .line{padding:16px 0;border-top:1px solid #c3d2d0;grid-template-columns:repeat(3,minmax(0,1fr))}
+#freight .line .bar,#freight .line label:nth-child(2){grid-column:1/-1}
+#freight .line label:last-child{grid-column:span 2}
+#freight .line button{font-size:14px}
+#freight aside{border-top:5px solid #14695c;overflow-wrap:anywhere}
+#freight #sheet{max-height:50vh;overflow:auto;padding-right:6px}
+#freight #preview p{border-bottom:1px solid #dae2e0;padding:7px 0;margin:0;white-space:pre-wrap}
+#freight #preview strong{display:block;padding:12px;background:#e8f3ed;color:#095c50}
+#freight .verify{margin-bottom:16px}
+#freight .verify input{width:18px;height:18px;vertical-align:middle}
+#freight #message:not(:empty){position:fixed;bottom:12px;left:5%;width:90%;max-width:540px;background:#153c46;color:white;padding:14px;border-radius:8px;z-index:20;box-sizing:border-box;pointer-events:none}
+@media(min-width:901px) and (min-height:840px){#freight aside{position:sticky;top:12px}}
+@media(max-width:900px){#freight .desk{display:block}}
+@media(max-width:610px){#freight #details,#freight #more,#freight .line{grid-template-columns:minmax(0,1fr)}#freight .line label:last-child{grid-column:auto}}
+@media print{#freight header,#freight .mast,#freight #library,#freight #editor,#freight .bol-actions,#freight #message,#freight .skip-link{display:none!important}#freight .desk,#freight aside,#freight #sheet{display:block;position:static;overflow:visible;max-height:none;border:none}#freight #preview p{break-inside:avoid}}
+#freight .workspace-menu:not([open]) nav{display:none}#freight .workspace-menu[open] nav{max-width:calc(100vw - 28px)}

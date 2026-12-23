@@ -12,4 +12,4 @@ for(const r of routes){
 }
 await mkdir("artifacts/keyword-evidence",{recursive:true});
 await writeFile("artifacts/keyword-evidence/public-page-evidence.json",JSON.stringify({schema:1,commit:process.env.GITHUB_SHA||null,routes,pages}));
-console.log("80 actual built HTML pages and validated download paths captured; no private keyword source or user documents.");
+console.log("81 actual built HTML pages and validated download paths captured; no private keyword source or user documents.");

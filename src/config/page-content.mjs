@@ -13,6 +13,11 @@ export const corePages={
     "Prepare a credit memo referencing an original invoice and prior credits.",
     "Enter the original invoice date and total, previous credits and the new credit. A credit adjustment is not evidence of a cash refund."
   ],
+  "/bill-of-lading-generator/": [
+    "Bill of Lading Generator","bol.html",null,
+    "Create a straight bill of lading for a road shipment. Group cargo by package type and weight unit, then download a printable PDF or editable Word and Excel files.",
+    "Use one row per group of identical packages. Check the count against the loading sheet, then choose Each for a per-package weight or Line total for a scale reading covering the group."
+  ],
   "/delivery-note/": [
     "Delivery note",
     "operations.html",
