@@ -418,8 +418,26 @@ try{
  await rows.nth(1).locator('[data-key="category"]').selectOption("materials");await rows.nth(1).locator('[data-key="quantity"]').fill("2");await rows.nth(1).locator('[data-key="price"]').fill("45");assert.match(await dp.locator("#indPaper").textContent(),/USD 270.00/);
  await dp.locator("#indSave").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document saved"));
  const depositDoc=await dp.locator("#indSaved").inputValue();
- await dp.locator("#indDepositPanel summary").click();await dp.locator("#indDepositAmount").fill("100");await dp.locator("#indDepositReference").fill("DEP-R25-QA");await dp.locator("#indDepositConfirmed").check();await dp.locator("#indDepositSave").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Confirmed deposit recorded"));
+ await dp.locator("#indDepositPanel summary").click();await dp.locator("#indDepositAmount").fill("100");await dp.locator("#indDepositReference").fill("DEP-R25-QA");await dp.locator("#indDepositMethod").selectOption("Cash");
+ const confirmed=dp.locator("#indDepositConfirmed");
+ for(const [field,value] of [["Amount","101"],["Method","Card"],["Reference","DEP-EDITED"],["Date","2025-01-01"]]){
+  const input=dp.locator("#indDeposit"+field),original=await input.inputValue();
+  await confirmed.check();
+  if(field==="Method")await input.selectOption(value);else await input.fill(value);
+  assert.equal(await confirmed.isChecked(),false,field+" requires fresh confirmation");
+  if(field==="Method")await input.selectOption(original);else await input.fill(original);
+ }
+ await confirmed.check();await dp.locator("#indDepositSave").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Confirmed deposit recorded"));
  assert.match(await dp.locator("#indPaper").textContent(),/USD 170.00/);assert.match(await dp.locator("#indPaper").textContent(),/USD 270.00/);assert.equal(await dp.locator("#indDepositSave").isDisabled(),true);assert.equal(await dp.locator("#indCustomer").isDisabled(),true);assert.equal(await dp.locator("#indDelete").isDisabled(),true);
+ await dp.locator("#indNew").click();
+ assert.equal(await dp.locator("#indDepositMethod").inputValue(),"Bank transfer");
+ assert.equal(await confirmed.isChecked(),false);
+ await dp.locator("#indSaved").selectOption(depositDoc);await dp.locator("#indOpen").click();
+ await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document opened"));
+ assert.equal(await dp.locator("#indDepositMethod").inputValue(),"Cash");
+ assert.equal(await dp.locator("#indDepositAmount").inputValue(),"100.00");
+ assert.equal(await dp.locator("#indDepositReference").inputValue(),"DEP-R25-QA");
+ assert.ok(await confirmed.isChecked());assert.ok(await confirmed.isDisabled());
  const [depWord]=await Promise.all([dp.waitForEvent("download"),dp.locator("#indWord").click()]);const depBytes=await readFile(await depWord.path());assert.ok(depBytes.includes(Buffer.from("USD 170.00")));assert.ok(depBytes.includes(Buffer.from("USD 270.00")));
  await dp.locator("#indIssue").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry invoice issued"));
  await dp.goto(base+"/");await dp.locator("#documentPanel > summary").click();const [depBackup]=await Promise.all([dp.waitForEvent("download"),dp.locator("#exportDocumentBackup").click()]);const depData=JSON.parse((await readFile(await depBackup.path())).toString()),depRecord=depData.documents.find(x=>x.id===depositDoc);assert.equal(depData.invoices.length,1);assert.equal(depData.invoices[0].total,"270.00");assert.equal(depData.invoices[0].events.length,1);assert.equal(depData.invoices[0].events[0].id,depRecord.advancePayment.id);assert.equal(depData.invoices[0].events[0].amount,"100.00");

@@ -619,14 +619,27 @@ function rowsForCurrent(){
 function updateDepositControls(){
  const visible=["/invoice/contractor/","/invoice/event-planner/"].includes(route()?.path),p=active?.advancePayment;
  $("indDepositPanel").hidden=!visible;if(!visible)return;
- const key=active?.id||"";if($("indDepositPanel").dataset.key!==key){$("indDepositPanel").dataset.key=key;$("indDepositDate").value=today();$("indDepositAmount").value="";$("indDepositReference").value="";$("indDepositConfirmed").checked=false}
+ const panel=$("indDepositPanel"),key=active?.id||"";
+ if(panel.dataset.key!==key||p){
+  panel.dataset.key=key;
+  $("indDepositDate").value=p?.date??today();
+  $("indDepositAmount").value=p?.amount??"";
+  $("indDepositMethod").value=p?.method??"Bank transfer";
+  $("indDepositReference").value=p?.reference??"";
+  $("indDepositConfirmed").checked=!!p;
+ }
  const locked=busy||!active||active.status!=="draft"||dirty()||!!p;
  for(const id of ["indDepositDate","indDepositAmount","indDepositMethod","indDepositReference","indDepositConfirmed","indDepositSave"])$(id).disabled=locked;
- $("indDepositInfo").textContent=p?"Recorded payment "+p.id+" · "+p.currency+" "+p.amount+" · "+p.date+" · "+p.reference+(active.status==="issued"?" · linked at issuance":" · awaiting invoice issuance"):"Save the invoice draft first. Record only a real payment; it does not reduce the invoice total.";
+ $("indDepositInfo").textContent=p?"Recorded payment "+p.id+" · "+p.currency+" "+p.amount+" · "+p.date+" · "+p.method+" · "+p.reference+(active.status==="issued"?" · linked at issuance":" · awaiting invoice issuance"):"Save the invoice draft first. Record only a real payment; it does not reduce the invoice total.";
+}
+for(const id of ["indDepositDate","indDepositAmount","indDepositMethod","indDepositReference"]){
+ for(const event of ["input","change"])$(id).addEventListener(event,()=>{
+  if(!active?.advancePayment)$("indDepositConfirmed").checked=false;
+ });
 }
 $("indDepositSave").onclick=()=>action(async()=>{
  if(!active||dirty()||!$("indDepositConfirmed").checked)throw Error("Save the draft and confirm actual payment.");
- if(!confirm("Record this actual pre-issue payment? The payment ID is retained and linked once when the invoice is issued. It cannot be deleted or transferred to another draft in this version."))return;
+ if(!confirm("Record this actual pre-issue payment?\n"+active.document.currency+" "+v("indDepositAmount")+" · "+v("indDepositDate")+" · "+v("indDepositMethod")+" · "+v("indDepositReference")+"\nThe payment ID is retained and linked once when the invoice is issued. It cannot be deleted or transferred to another draft in this version."))return;
  applyRecord(await saveContractorDeposit(active,{date:v("indDepositDate"),amount:v("indDepositAmount"),method:v("indDepositMethod"),reference:v("indDepositReference"),confirmed:true},today()));await refresh();message("Confirmed deposit recorded.");
 });
 
