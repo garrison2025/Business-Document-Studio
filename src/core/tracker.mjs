@@ -53,7 +53,9 @@ function creditFor(record,eventId,asOf){
 }
 function receiptRows(record,paymentId,asOf){
  const v=receiptFor(record,paymentId,asOf);
- return {rows:[["Document","Payment receipt"],["Receipt reference",v.id],["Invoice",v.invoiceNumber],["Received by",v.business],["Received from",v.customer],["Payment date",v.paymentDate],["Original payment",v.currency+" "+v.receivedAmount],["Refunds recorded",v.currency+" "+v.refundedAmount],["Method",v.method],["Reference",v.reference]],items:[],notes:"",notice:"Original confirmed payment and refunds recorded as of "+asOf+". Reprinting does not create a new payment."};
+ // Long legacy IDs can yield the same derived reference. Keep it and identify the selected payment.
+ const source=v.paymentId.length>=85?[["Payment event ID",v.paymentId]]:[];
+ return {rows:[["Document","Payment receipt"],["Receipt reference",v.id],...source,["Invoice",v.invoiceNumber],["Received by",v.business],["Received from",v.customer],["Payment date",v.paymentDate],["Original payment",v.currency+" "+v.receivedAmount],["Refunds recorded",v.currency+" "+v.refundedAmount],["Method",v.method],["Reference",v.reference]],items:[],notes:"",notice:"Original confirmed payment and refunds recorded as of "+asOf+". Reprinting does not create a new payment."};
 }
 function creditRows(record,eventId,asOf){
  const v=creditFor(record,eventId,asOf);
