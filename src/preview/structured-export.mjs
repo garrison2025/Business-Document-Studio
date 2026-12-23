@@ -20,9 +20,7 @@ function structuredDocx(data,style={}){
  p["word/document.xml"]='<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="900" w:right="900" w:bottom="900" w:left="900" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';return zip(p);
 }
 function structuredXlsx(data){
- const d=normalizeDocument(data),p=packageParts("xl/workbook.xml","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
- p["xl/workbook.xml"]='<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Document" sheetId="1" r:id="rId1"/></sheets></workbook>';
- p["xl/_rels/workbook.xml.rels"]='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
+ const d=normalizeDocument(data),p=singleSheetParts();
  const numHeaders=new Set(["Qty","Quantity","Unit price","Tax %","Gross","Ordered","Previously dispatched","This dispatch","Remaining"]);
  const rows=[...d.head.map(r=>({r})),...d.items.map((r,i)=>({r,numeric:i>0?d.items[0].map(h=>numHeaders.has(h)):[]})),...d.totals.map(r=>({r})),{r:["Notes",d.notes]},{r:["Notice",d.notice]}];
  const sheet=rows.map(({r,numeric},i)=>'<row r="'+(i+1)+'">'+r.map((value,j)=>{const ref=String.fromCharCode(65+j)+(i+1),v=String(value??"");const n=numeric?.[j]&&/^\d+(?:\.\d+)?$/.test(v)&&v.replace(".","").replace(/^0+/,"").length<=15;return n?'<c r="'+ref+'"><v>'+xml(v)+'</v></c>':'<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>'}).join("")+'</row>').join("");
@@ -30,3 +28,10 @@ function structuredXlsx(data){
 }
 function downloadStructured(data,number,format){if(!["docx","xlsx"].includes(format))throw Error("Invalid export format");const bytes=format==="docx"?structuredDocx(data):structuredXlsx(data),type=format==="docx"?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement("a");a.href=url;a.download=(number.replace(/[^A-Za-z0-9_-]/g,"_").slice(0,64)||"document")+"."+format;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 export {normalizeDocument,structuredDocx,structuredXlsx,downloadStructured};
+
+export function singleSheetParts(){
+ const p=packageParts("xl/workbook.xml","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
+ p["xl/workbook.xml"]='<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Document" sheetId="1" r:id="rId1"/></sheets></workbook>';
+ p["xl/_rels/workbook.xml.rels"]='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>';
+ return p;
+}

@@ -44,6 +44,9 @@ function makeStructuredBlankPdf(data,{paper="letter",compactFields=false,compact
  ensure(82);txt("Notes / terms",M,y,10,true);rect(M,y-61,C,46);y-=71;
  for(const v of wrap("Blank template only. Complete and verify before issuing. No transaction is recorded.",Math.floor(C/(9*.6)))){ensure(14);txt(v,M,y,9);y-=14}
  finish();
+ return packPdfPages(pages,W,H);
+}
+export function packPdfPages(pages,W,H){
  const objs=[null,"<< /Type /Catalog /Pages 2 0 R >>",null,"<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>","<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>"],refs=[];
  for(const stream of pages){const id=objs.length;refs.push(id+" 0 R");objs.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+W+" "+H+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+(id+1)+" 0 R >>","<< /Length "+stream.length+" >>\nstream\n"+stream+"\nendstream")}
  objs[2]="<< /Type /Pages /Count "+pages.length+" /Kids ["+refs.join(" ")+"] >>";installPdfFonts(objs);

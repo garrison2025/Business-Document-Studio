@@ -8,5 +8,8 @@ export function plannedLinks(path,paths){
  else if(path.includes("calculator"))targets=[base,"/estimate-generator/",tracker];
  else if(path===tracker)targets=[directory,base];
  else targets=[directory,base,tracker];
+ const bol="/bill-of-lading-generator/",shipping=["/invoice/trucking/","/invoice/commercial-invoice/","/delivery-note/",directory];
+ if(path===bol)targets=shipping;
+ if(shipping.includes(path))targets.push(bol);
  return [...new Set(targets)].filter(x=>x!==path&&paths.includes(x));
 }
