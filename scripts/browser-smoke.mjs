@@ -352,7 +352,8 @@ try{
   assert.match(result.refusal,/exceeds the accepted quote/);assert.equal(result.unchanged,true);assert.equal(result.noTracker,true);assert.equal(result.issued,"issued");
   assert.match(result.stale,/another tab/);assert.equal(result.discarded,true);assert.equal(result.sourcePreserved,true);assert.equal(result.recreated,true);assert.match(result.issuedDelete,/cannot be deleted/);assert.equal(result.industryDiscarded,true);assert.equal(result.industryRecreated,true);
   assert.match(result.industryRefusal,/exceeds the accepted quote/);assert.equal(result.industryUnchanged,true);assert.equal(result.trackerStillOne,true);assert.equal(result.industryIssued,"issued");assert.deepEqual(result.totals,["100.00","110.00"]);assert.equal(result.quotesUnchanged,true);
-  capPage.on("dialog",d=>d.accept());
+  let cancelSwitch=false;
+  capPage.on("dialog",d=>cancelSwitch?d.dismiss():d.accept());
   await capPage.reload();await capPage.locator("#documentPanel > summary").click();
   const usage=capPage.locator("#quoteAmountReview");
   const showQuote=async(id,industry=false)=>{
@@ -376,9 +377,17 @@ try{
   assert.match(await capPage.locator("#quoteAmountReview").innerText(),/Invoice 100[.]00/);
   assert.ok(await capPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await capPage.locator('#items [data-key="price"]').first().fill("35");
+  cancelSwitch=true;
+  await usage.getByRole("button",{name:/Open accepted quote/}).click();
+  cancelSwitch=false;
+  assert.equal(await capPage.locator("#savedDocument").inputValue(),result.uiDraft);
+  assert.equal(await capPage.locator('#items [data-key="price"]').first().inputValue(),"35");
   await capPage.locator("#saveDocument").click();
   await capPage.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
-  await showQuote(result.uiQuote);
+  await usage.getByRole("button",{name:/Open accepted quote/}).click();
+  await capPage.waitForFunction(()=>document.querySelector("#kind").value==="quote");
+  assert.equal(await capPage.locator("#savedDocument").inputValue(),result.uiQuote);
+  await usage.locator("summary").click();
   assert.match(await usage.innerText(),/Draft reserved 35[.]00/);
   assert.match(await usage.innerText(),/Unbilled 65[.]00/);
   await usage.getByRole("button",{name:/Open invoice draft/}).click();
@@ -401,6 +410,11 @@ try{
   assert.match(await capPage.locator("#quoteAmountReview").innerText(),/Totals only/);
   assert.match(await capPage.locator("#quoteAmountReview").innerText(),/Invoice 100[.]00/);
   assert.ok(await capPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await usage.getByRole("button",{name:/Open accepted quote/}).click();
+  await capPage.waitForFunction(id=>document.querySelector("#indSaved").value===id,result.uiIndustryQuote);
+  await usage.locator("summary").click();
+  await usage.getByRole("button",{name:/Open invoice draft/}).click();
+  await capPage.waitForFunction(id=>document.querySelector("#indSaved").value===id,result.uiIndustryDraft);
   assert.equal(await capPage.locator("#indDelete").textContent(),"Discard linked invoice draft");
   await capPage.locator("#indDelete").click();await capPage.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry draft deleted"));
   const afterUI=await capPage.evaluate(async()=>({ids:(await (await import("/document-store.mjs")).listDocuments()).map(d=>d.id),ledger:(await (await import("/tracker-store.mjs")).allInvoices()).length}));

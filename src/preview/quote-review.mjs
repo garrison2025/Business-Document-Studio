@@ -24,21 +24,10 @@ function usageRow(item){
   element("span","Issued "+item.issued),element("span","Draft reserved "+item.reserved));
  return row;
 }
-function showUsage(title,body,overview,select,open){
+function showUsage(title,body,overview,link){
  const {state,currency,number,id,over,summary,lines}=overview;
  title.textContent=(over?"Check billing limits":"Quote billing")+" · "+currency;
- if(id){
-  const button=element("button","Open "+(state==="void"?"void invoice":state==="draft"?"invoice draft":"issued invoice")+(number?" · "+number:""));
-  button.type="button";
-  button.onclick=()=>{
-   if(open.disabled||select.disabled)return;
-   if(!Array.from(select.options).some(o=>o.value===id)){
-    button.textContent="Reopen the quote to refresh this link";button.disabled=true;return;
-   }
-   select.value=id;open.click();
-  };
-  body.append(button);
- }
+ if(id)link(id,state==="void"?"void invoice":state==="draft"?"invoice draft":"issued invoice",number);
  if(state==="void"){
   body.append(element("p","The linked invoice was voided. Review the original record. This workflow cannot issue a replacement automatically."));
   return;
@@ -50,12 +39,25 @@ function showUsage(title,body,overview,select,open){
  if(lines.length)body.append(element("strong","Original quote lines"),...lines.map(usageRow));
  else body.append(element("p","Totals only. Individual lines cannot be matched without stable line IDs."));
 }
-export function mountQuoteReview(anchor,select,open){
+export function mountQuoteReview(anchor,select,open,openSavedById){
  const panel=element("details"),title=element("summary"),warning=element("p"),body=element("div");
  panel.id="quoteAmountReview";panel.className="quote-amount-review";panel.hidden=true;
  warning.textContent="Unsaved edits are excluded. Save this draft to update the comparison.";
  warning.className="quote-over";
  panel.append(title,warning,body);anchor.after(panel);
+ function link(id,label,number){
+  const button=element("button","Open "+label+(number?" · "+number:""));
+  button.type="button";
+  button.onclick=()=>{
+   if(open.disabled||select.disabled)return;
+   if(!Array.from(select.options).some(o=>o.value===id)){
+    button.textContent="Reopen the current document to refresh this link";button.disabled=true;return;
+   }
+   // Only the editor changes the selection after confirmation and a fresh read.
+   openSavedById(id);
+  };
+  body.append(button);
+ }
  let previous,original;
  return (record,records,dirty)=>{
   const isQuote=record?.kind==="quote";
@@ -71,11 +73,12 @@ export function mountQuoteReview(anchor,select,open){
    if(isQuote){
     const overview=quoteBillingOverview(record,records);
     if(!overview)return;
-    showUsage(title,body,overview,select,open);panel.hidden=false;return;
+    showUsage(title,body,overview,link);panel.hidden=false;return;
    }
    const review=quoteComparison(record,source);
    if(!review)return;
    title.textContent=(review.over?"Over quote limit":"Compare with quote")+" · "+(review.number||"Unnumbered")+" · "+review.currency;
+   link(source.id,"accepted quote",review.number);
    body.append(element("p",record.status==="issued"?"Issued invoice compared with the accepted quote.":"Saved draft compared with the accepted quote."),
     ...review.summary.map(comparisonRow),
     element("p","Net amounts exclude tax and include discounts. A lower amount does not authorize a second invoice."));

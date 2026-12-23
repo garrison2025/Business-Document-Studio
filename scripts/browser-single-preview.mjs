@@ -13,7 +13,8 @@ import {readFile,mkdir} from "node:fs/promises";
 import {extname,resolve} from "node:path";
 import {chromium} from "playwright";
 const root=resolve("dist/site");
-const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
+import {routes as allRoutes} from "./evidence-routes.mjs";
+const routes=allRoutes.slice(0,80);
 const headers=Object.fromEntries((await readFile(root+"/_headers","utf8")).trim().split("\n").slice(1).map(s=>{
  const i=s.indexOf(":");return [s.slice(0,i).trim(),s.slice(i+1).trim()];
 }));
@@ -46,6 +47,26 @@ try{
   if(r.method()!=="GET"||r.postData())post.push(u);
   if(/SYNTHQA|Synthetic/i.test(u))leaked.push(u);
  });
+ // Localized and freight pages have distinct layouts outside the original directory.
+ for(const {path} of allRoutes.slice(80)){
+  for(const prefix of ["","/workspace"]){
+   const url=base+prefix+path;
+   const response=await gotoReady(p,url);
+   assert.equal(response.status(),200,url);
+   assert.equal(response.headers()["x-robots-tag"],"noindex, nofollow",url);
+   if(!prefix&&path==="/bill-of-lading-generator/"){
+    const preview=p.locator(".bol-document-preview");
+    await preview.scrollIntoViewIfNeeded();
+    await preview.evaluate(img=>img.decode());
+   }
+   for(const width of [320,390,1440]){
+    await p.setViewportSize({width,height:844});
+    await p.evaluate(()=>document.fonts.ready.then(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))));
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),url+" overflow at "+width);
+   }
+  }
+ }
+ await p.setViewportSize({width:390,height:844});
  const warm={
   tint:"rgb(242, 239, 231)",ink:"rgb(29, 28, 26)",muted:"rgb(92, 88, 82)",brand:"rgb(157, 8, 12)"
  };
@@ -811,5 +832,5 @@ try{
  await checkManualSaveProtection(browser,base);
  await checkIndustryManualSaveProtection(browser,base);
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
- console.log("80 public + 80 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
+ console.log("84 public + 84 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}
