@@ -15,21 +15,27 @@ if(search){
  const groups=[...document.querySelectorAll('#tool-directory .directory-group')];
  const cards=groups.flatMap(group=>[...group.querySelectorAll('a.tool')]);
  const quick=[...document.querySelectorAll('#tool-directory > .group:not(.directory-group)')];
- const clean=value=>value.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,' ').trim();
+ const clean=value=>value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,' ').trim();
+ const index=new Map(cards.map(card=>[card,clean([
+  card.querySelector('strong').textContent,card.querySelector('span').textContent,
+  card.getAttribute('href'),card.dataset.search,card.lang?'español':''
+ ].join(' '))]));
  const update=()=>{
   const terms=clean(query.value).split(' ').filter(Boolean);
   let count=0;
   for(const group of groups){
    let visible=0;
    for(const card of group.querySelectorAll('a.tool')){
-    const haystack=clean(card.textContent+' '+card.getAttribute('href'));
+    const haystack=index.get(card);
     card.hidden=!terms.every(term=>haystack.includes(term));
     if(!card.hidden)visible++;
    }
    group.hidden=visible===0;count+=visible;
   }
   for(const entry of quick)entry.hidden=terms.length>0;
-  status.textContent=terms.length?(count?count+' matching tools':'No matching tools. Try a different search or clear the filter.'):cards.length+' tools available';
+  if(!terms.length)status.textContent=cards.length+' tools available';
+  else if(!count)status.textContent='No matching tools. Try a different search or clear the filter.';
+  else status.textContent=count===1?'1 matching tool':count+' matching tools';
   clear.disabled=!query.value;
  };
  query.addEventListener('input',update);
