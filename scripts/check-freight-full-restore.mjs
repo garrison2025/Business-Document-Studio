@@ -29,7 +29,8 @@ export async function checkFreightFullRestore(browser,base){
      const selected={name:'synthetic-business-freight.json',mimeType:'application/json',buffer:Buffer.from(input)};
      const choose=async(yes)=>{
       let received='';tab.once('dialog',async dialog=>{received=dialog.message();await (yes?dialog.accept():dialog.dismiss())});
-      await tab.locator('#documentBackupFile').setInputFiles(selected);
+      const [chooser]=await Promise.all([tab.waitForEvent('filechooser'),tab.locator('#importDocumentBackup').click()]);
+      await chooser.setFiles(selected);
       await tab.waitForFunction(value=>document.getElementById('backupImportStatus').textContent.includes(value),yes?'Backup imported:':'Import canceled.');
       assert.match(received,/1 freight drafts with history/);
       return tab.evaluate(async()=>{const b=await import('/workspace/bol-store.mjs');const d=await import('/workspace/document-store.mjs');return [ (await b.listBolDrafts()).length,Boolean(await d.previousWorkspaceBackup())]});
