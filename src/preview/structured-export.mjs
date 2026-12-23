@@ -16,7 +16,7 @@ function structuredDocx(data,style={}){
    for(let i=1;i<n;i++)if(d.items.slice(1).some(r=>String(r[i]).length>14&&/^\d+(?:\.\d+)?$/.test(String(r[i])))){widths[i]+=420;widths[0]-=420;}
   }
   body+='<w:tbl><w:tblPr><w:tblW w:w="10440" w:type="dxa"/><w:tblBorders><w:bottom w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4" w:color="D9E1EA"/></w:tblBorders></w:tblPr><w:tblGrid>'+widths.map(w=>'<w:gridCol w:w="'+w+'"/>').join("")+'</w:tblGrid>'+d.items.map((r,i)=>'<w:tr>'+(i===0?'<w:trPr><w:tblHeader/></w:trPr>':'')+r.map((v,j)=>'<w:tc><w:tcPr><w:tcW w:w="'+widths[j]+'" w:type="dxa"/>'+(i===0?'<w:shd w:val="clear" w:fill="'+fill+'"/>':'')+'</w:tcPr>'+para(v,i===0,20)+'</w:tc>').join("")+'</w:tr>').join("")+'</w:tbl>';}
- body+=d.totals.map(r=>para(r.join(": "),r[0]==="Total")).join("")+para("Notes: "+d.notes)+para(d.notice);
+ body+=d.totals.map(r=>para(r.join(": "),r[0]==="Total")).join("")+para((style.notesLabel??"Notes")+": "+d.notes)+para(d.notice);
  p["word/document.xml"]='<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="900" w:right="900" w:bottom="900" w:left="900" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';return zip(p);
 }
 function structuredXlsx(data){

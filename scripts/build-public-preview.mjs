@@ -1,3 +1,4 @@
+import {buildFinalFour,finalFour} from "../src/public/final-four-pages.mjs";
 import {featuredTemplates} from "../src/public/template-catalog-html.mjs";
 import {intentContent,specialistExample} from "../src/config/intent-content.mjs";
 import {plannedLinks} from "../src/config/planned-links.mjs";
@@ -150,5 +151,6 @@ for(const p of pages){
   await writeFile(dir+"/index.html",h);
  }
 }
-await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path],taskContent:!!taskContent[p.path]})),null,2));
-console.log("Built "+pages.length+" separate public and private preview routes. All non-indexable.");
+await buildFinalFour({root,priv,origin});
+await writeFile("dist/page-routing-audit.json",JSON.stringify([...pages,...finalFour.map(([id,path])=>({id,path,primaryIntent:"Local document editor or download",indexPlan:"hold"}))].map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path],taskContent:!!taskContent[p.path]})),null,2));
+console.log("Built "+(pages.length+finalFour.length)+" separate public and private preview routes. All non-indexable.");

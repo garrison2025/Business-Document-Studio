@@ -1,3 +1,4 @@
+import {linkFinalFour,finalFour} from "../src/public/final-four-pages.mjs";
 import {readStableRecoveryAssets,stageStableRecoveryBridge} from "./build-stable-recovery-bridge.mjs";
 import {supportFooter,supportPage,supportPaths} from "../src/public/support-pages.mjs";
 import {verifyLibraryIndex} from "./library-search-index.mjs";
@@ -90,6 +91,7 @@ try{
  }
  await verifyLibraryIndex(stage);
  await assembleA7s(stage);
+ await linkFinalFour(stage);
  // Public support links are local, not injected into exported documents.
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html")&&!f.startsWith(privateStage+"/"))){
   let h=await read(f);
@@ -102,6 +104,9 @@ try{
  }
  // Add only the verified, noindex, same-origin recovery package. Existing editors and stored generations are unchanged.
  await stageStableRecoveryBridge(stage,await readStableRecoveryAssets());
+ for(const [id,p,parent] of finalFour){
+  const html=await read(join(stage,p,"index.html")),back=await read(join(stage,parent,"index.html"));assert.ok(back.includes('href="'+p+'"'),id+" missing final inbound link");assert.ok(html.includes('href="'+workspace+p+'"'),id+" missing workspace");assert.ok((await stat(join(privateStage,p,"index.html"))).isFile(),id+" missing private tool");
+ }
  const root=resolve(stage),origin="https://preview.invalid";
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html"))){
   const p="/"+relative(stage,f).replace(/(^|\/)index\.html$/,"$1"),html=await read(f);
@@ -116,5 +121,5 @@ try{
  }
  await rm(output,{recursive:true,force:true});
  await rename(stage,output);
- console.log("Business Document Studio production build (indexing off): 80 public and 80 workspace routes. Cloudflare Pages static output; deployment not performed.");
+ console.log("Business Document Studio production build (indexing off): 84 public and 84 workspace routes. Cloudflare Pages static output; deployment not performed.");
 }finally{await rm(scratch,{recursive:true,force:true})}
