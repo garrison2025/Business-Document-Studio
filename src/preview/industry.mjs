@@ -31,7 +31,7 @@ function updateIndustryHistoryRestore(){
  industryHistoryHint.hidden=!incompatible;
 }
 $("indHistory").addEventListener("change",updateIndustryHistoryRestore);
-const updateQuoteReview=mountQuoteReview($("indRecord"),$("indSaved"),$("indOpen"));
+const updateQuoteReview=mountQuoteReview($("indRecord"),$("indSaved"),$("indOpen"),openSavedById);
 let saved=[],libraryReadRevision=0;
 const linkedEstimateHint=el("p");linkedEstimateHint.id="indLinkedEstimateHint";linkedEstimateHint.hidden=true;linkedEstimateHint.setAttribute("role","status");$("indRecord").after(linkedEstimateHint);
 function linkedEstimateDrift(quote,records){
@@ -588,7 +588,8 @@ $("indSave").onclick=()=>action(async()=>{
  try{await refresh()}catch{message("Industry document saved, but the library list could not refresh.");return}
  message("Industry document saved.");
 });
-$("indOpen").onclick=()=>action(async()=>{const id=$("indSaved").value;if(!confirm("Replace current editor contents? Unsaved edits will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved industry document.");applyRecord(r);message("Industry document opened.")});
+function openSavedById(id){return action(async()=>{if(!confirm("Replace current editor contents? Unsaved edits will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved industry document.");applyRecord(r);message("Industry document opened.")});}
+$("indOpen").onclick=()=>openSavedById($("indSaved").value);
 $("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;clearLinkedAllocationReview();manualSave.clear();if(isCleaningLinkedQuote(active?.industryInput)){setIndustryPath(cleaningEstimatePath);previous=cleaningEstimatePath;}active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};
 $("indCopy").onclick=()=>action(async()=>{if(dirty()||!active)throw Error("Save changes first.");if(fractionalCateringGuests(active.industryInput))throw Error(guestCountError);const copiesIssuedInvoice=active.kind==="invoice"&&(active.status==="issued"||Boolean(active.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance.":"Create independent copy with a blank number?"))return;applyRecord(await deriveIndustryDocument(active,"copy",today()));await refresh();message(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent industry copy created.")});
 $("indConvert").onclick=()=>action(async()=>{if(dirty()||!active)throw Error("Save changes first.");if(fractionalCateringGuests(active.industryInput))throw Error(guestCountError);const source=active,target=$("indConvertTarget").value,selection=quoteUseSelection(source,"direct-invoice","Create a linked draft with a blank number? No acceptance or payment is recorded.",confirm,today);if(!selection)return;applyRecord(await deriveIndustryDocument(source,target,selection.asOf,selection.review));await refresh();message("Linked industry draft created.")});
