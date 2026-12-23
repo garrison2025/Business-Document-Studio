@@ -19,6 +19,7 @@ test("a work invoice draft never claims issuance in the editor or Word export",(
  const numbered=reviseDocument(invoice,0,{...invoice.document,number:"INV-42"});
  assert.equal(status(numbered),"Invoice draft · INV-42");
  assert.equal(status({...numbered,status:"issued"}),"Invoice issued · INV-42");
+ assert.equal(status({...numbered,status:"issued",voidInfo:{reason:"Canceled"}}),"Invoice void · INV-42");
  assert.throws(()=>workStatusLabel(quote,{...invoice,id:"other"}),/do not match/);
  assert.throws(()=>status({...invoice,status:"unknown"}),/Unknown invoice/);
 });

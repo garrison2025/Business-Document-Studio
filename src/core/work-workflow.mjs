@@ -73,7 +73,7 @@ function workStatusLabel(q,invoice){
  if(!invoice)return "Completed · Check linked invoice";
  checkWorkInvoice(q,invoice);
  if(!["draft","issued"].includes(invoice.status))throw Error("Unknown invoice status");
- return (invoice.status==="issued"?"Invoice issued":"Invoice draft")+(invoice.document.number?" · "+invoice.document.number:"");
+ return (invoice.voidInfo?"Invoice void":invoice.status==="issued"?"Invoice issued":"Invoice draft")+(invoice.document.number?" · "+invoice.document.number:"");
 }
 function workRows(q,changeId=null,invoice=null){
  const w=q.workOrder,d=q.document,c=changeId?w.changes.find(x=>x.id===changeId):null;if(changeId&&!c)throw Error("Choose an approved change");

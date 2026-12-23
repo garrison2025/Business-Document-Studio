@@ -84,6 +84,9 @@ const openWorkInvoice=document.createElement("button");
 openWorkInvoice.type="button";openWorkInvoice.id="openWorkInvoice";openWorkInvoice.hidden=true;
 openWorkInvoice.textContent="Open linked invoice";
 $("workInvoice").after(openWorkInvoice);
+const openWorkSource=document.createElement("button");
+openWorkSource.type="button";openWorkSource.id="openWorkSource";openWorkSource.hidden=true;
+$("openDocument").after(openWorkSource);
 $("workStart").setAttribute("aria-describedby","workInfo");
 const allocationMode="stable-line-id-v1";
 const signature=d=>JSON.stringify(d);
@@ -444,6 +447,9 @@ function updateDocumentControls(){
  $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;
  $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;$("downloadPreImport").disabled=documentBusy;$("downloadFreightRecovery").disabled=documentBusy;
  $("saveDocument").disabled=example||issued||documentBusy;
+ openWorkSource.hidden=!activeDocument?.workOrderId;
+ openWorkSource.disabled=documentBusy||dirty;
+ openWorkSource.textContent=dirty?"Save before opening work order":"Open source quote and work order";
  $("copyDocument").disabled=!activeDocument||dirty||documentBusy;
  const canDiscard=canDiscardLinkedInvoiceDraft(activeDocument),sourceBlocked=knownDependent(activeDocument);
  $("deleteDocument").disabled=!activeDocument||issued||documentBusy||!!activeDocument?.advancePayment||sourceBlocked||!!activeDocument?.sourceDocumentId&&!canDiscard;
@@ -713,6 +719,19 @@ async function refreshedWork(quote){
  if(saved.workOrder.status==="invoiced"&&!invoice)throw Error("Cannot verify the linked invoice. Reopen the saved quote.");
  return invoice;
 }
+openWorkSource.onclick=()=>documentAction(async()=>{
+ const invoice=activeDocument;
+ if(hasProposedNoteEdits())throw Error("Download your proposed note and reset it before leaving this invoice.");
+ if(!invoice?.workOrderId||docDirty())throw Error("Save your edits before switching documents.");
+ await refreshDocuments();
+ const quote=documents.find(d=>d.id===invoice.sourceDocumentId);
+ const linked=linkedWorkInvoice(quote);
+ if(activeDocument!==invoice||!linked||linked.id!==invoice.id||linked.revision!==invoice.revision||hasProposedNoteEdits())
+  throw Error("The linked document changed. Reopen the saved invoice.");
+ checkWorkInvoice(quote,invoice);
+ openDocument(quote);
+ docMessage("Source quote and work order opened.");
+});
 openWorkInvoice.onclick=()=>documentAction(async()=>{
  const quote=activeDocument;
  if(!quote?.workOrder||docDirty())throw Error("Reopen the saved quote first.");
