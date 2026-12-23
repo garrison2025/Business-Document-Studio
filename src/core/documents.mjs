@@ -84,6 +84,42 @@ function quoteBillingBasis(d){
  const shipping=minor(totals.shipping)-(d.inclusive?minor(totals.tax)-lineTax:0n);
  return {net,shipping,lineNet,tax:minor(totals.tax),total:minor(totals.total)};
 }
+function billingFormatter(currency){
+ const dp=prec[currency],scale=10n**BigInt(dp);
+ return n=>String(n/scale)+(dp?"."+String(n%scale).padStart(dp,"0"):"");
+}
+
+// The saved workflow has one invoice slot. Report its use without inferring
+// permission to bill again from a difference, refund, credit or void.
+export function quoteBillingOverview(source,records){
+ if(source?.kind!=="quote"||source.quoteLifecycle?.state!=="accepted"||source.workOrder)return null;
+ const candidates=records.filter(r=>r.kind==="invoice"&&(r.rootId===source.rootId||r.sourceDocumentId===source.id));
+ if(candidates.length>1)throw Error("Multiple invoice links found. Review the saved records before billing.");
+ const target=candidates[0],q=source.document,fmt=billingFormatter(q.currency),zero=fmt(0n);
+ if(target&&(target.sourceDocumentId!==source.id||target.rootId!==source.rootId||
+    !["issued","draft"].includes(target.status)||target.workOrderId||target.priorProgressId||
+    !Number.isSafeInteger(target.sourceRevision)||target.sourceRevision<0||
+    ![source.revision,source.quoteLifecycle.issuedRevision].includes(target.sourceRevision)))
+  throw Error("An invoice exists in this workflow but its direct quote link cannot be verified.");
+ if(target?.voidInfo)return {state:"void",id:target.id,number:target.document.number,currency:q.currency};
+ const state=target?.status??"unused";
+ const usage=item=>({
+  name:item.name,quoted:item.quote,
+  issued:state==="issued"?item.invoice:zero,reserved:state==="draft"?item.invoice:zero,
+  remaining:item.direction==="Over"?zero:item.difference,
+  excess:item.direction==="Over"?item.difference:zero
+ });
+ if(!target){
+  const basis=quoteBillingBasis(q);
+  const unused=(name,n)=>usage({name,quote:fmt(n),difference:fmt(n)});
+  return {state,currency:q.currency,over:false,summary:[unused("Net charges",basis.net),unused("Net shipping",basis.shipping)],
+   lines:q.allocationMode==="stable-line-id-v1"?q.lines.map((line,i)=>unused("Quote "+(i+1)+" · "+line.description,basis.lineNet[i])):[]};
+ }
+ const review=quoteComparison(target,source);
+ if(!review)throw Error("The saved invoice could not be compared with this quote.");
+ return {state,currency:q.currency,number:target.document.number,id:target.id,over:review.over,
+  summary:review.summary.slice(0,2).map(usage),lines:review.lines.map(usage)};
+}
 // Read-only comparison of the saved pair. Unused amounts do not create a
 // second reservation or grant permission to issue another linked invoice.
 export function quoteComparison(record,source){
@@ -95,8 +131,7 @@ export function quoteComparison(record,source){
  if(q.currency!==d.currency||q.business.trim()!==d.business.trim()||q.customer.trim()!==d.customer.trim())
   throw Error("Check the business, customer and currency before comparing amounts.");
  const allowed=quoteBillingBasis(q),requested=quoteBillingBasis(d);
- const dp=prec[q.currency],scale=10n**BigInt(dp);
- const fmt=n=>String(n/scale)+(dp?"."+String(n%scale).padStart(dp,"0"):"");
+ const fmt=billingFormatter(q.currency);
  const pair=(name,a,b,limited=true)=>({
   name,quote:fmt(a),invoice:fmt(b),difference:fmt(a>b?a-b:b-a),
   direction:a===b?"Equal":a>b?"Lower":limited?"Over":"Higher"

@@ -128,3 +128,39 @@ test("legacy quote review avoids invented line matches and excludes work orders"
  assert.equal(quoteComparison(target,{...accepted,id:"other"}),null);
  assert.throws(()=>quoteComparison({...target,document:{...target.document,customer:"Other"}},accepted),/customer/);
 });
+
+import {quoteBillingOverview} from "../src/core/documents.mjs";
+test("partial draft reserves only saved net charges and shipping, issuance moves each amount once",()=>{
+ const source=stableAccepted([{...d.lines[0],id:"labor",price:"60"},{...d.lines[0],id:"parts",price:"40",description:"Parts"}],{shipping:"10"});
+ const linked=convertDocument(source,"invoice","partial",day);
+ const draft=reviseDocument(linked,0,{...linked.document,shipping:"4",lines:[{...linked.document.lines[1],price:"25",taxRate:"10"}]});
+ const status=records=>quoteBillingOverview(source,[source,...records]);
+ const saved=status([draft]);
+ assert.deepEqual(saved.summary.map(x=>[x.quoted,x.reserved,x.issued,x.remaining]),[["100.00","25.00","0.00","75.00"],["10.00","4.00","0.00","6.00"]]);
+ assert.deepEqual(saved.lines.map(x=>x.remaining),["15.00","60.00"]);
+ assert.equal(status([]).summary[0].remaining,"100.00");
+ assert.equal(status([]).summary[0].reserved,"0.00");
+ const billed={...draft,status:"issued",trackerId:"tracker",revision:2};
+ const issued=status([billed]);
+ assert.deepEqual(issued.summary.map(x=>[x.reserved,x.issued,x.remaining]),[["0.00","25.00","75.00"],["0.00","4.00","6.00"]]);
+ assert.equal(status([{...billed,voidInfo:{reason:"Wrong number"}}]).state,"void");
+ assert.equal(status([{...billed,voidInfo:{reason:"Wrong number"}}]).summary,undefined);
+});
+test("overflow stays on its original line and cannot be offset by another item",()=>{
+ const source=stableAccepted([{...d.lines[0],id:"a",price:"60"},{...d.lines[0],id:"b",price:"40"}]);
+ const invoice=convertDocument(source,"invoice","shift",day);
+ const modified=reviseDocument(invoice,0,{...invoice.document,lines:invoice.document.lines.map((line,i)=>({...line,price:i?"30":"70"}))});
+ const overview=quoteBillingOverview(source,[modified]);
+ assert.equal(overview.over,true);
+ assert.deepEqual(overview.lines.map(x=>[x.excess,x.remaining]),[["10.00","0.00"],["0.00","10.00"]]);
+});
+test("billing overview rejects ambiguous sources and preserves the earlier issued quote revision",()=>{
+ const linked=convertDocument(accepted,"invoice","one",day);
+ assert.throws(()=>quoteBillingOverview(accepted,[linked,{...linked,id:"two"}]),/Multiple/);
+ for(const patch of [{sourceDocumentId:"other"},{sourceRevision:0},{rootId:"other"}])
+  assert.throws(()=>quoteBillingOverview(accepted,[{...linked,...patch}]),/cannot be verified/);
+ assert.equal(quoteBillingOverview(accepted,[{...linked,sourceRevision:issued.revision}]).state,"draft");
+ assert.equal(quoteBillingOverview({...accepted,workOrder:{id:"w"}},[]),null);
+ assert.equal(quoteBillingOverview(issued,[]),null);
+ assert.deepEqual(quoteBillingOverview(accepted,[linked]).lines,[]);
+});
