@@ -457,9 +457,40 @@ try{
  assert.equal(await dp.locator("#indDepositReference").inputValue(),"DEP-R25-QA");
  assert.ok(await confirmed.isChecked());assert.ok(await confirmed.isDisabled());
  const [depWord]=await Promise.all([dp.waitForEvent("download"),dp.locator("#indWord").click()]);const depBytes=await readFile(await depWord.path());assert.ok(depBytes.includes(Buffer.from("USD 170.00")));assert.ok(depBytes.includes(Buffer.from("USD 270.00")));
+ const checkDepositImport=async count=>{
+  const result=await dp.evaluate(async()=>{
+   const store=await import("/tracker-store.mjs"),core=await import("/core/tracker.mjs");
+   const [doc]=await (await import("/document-store.mjs")).listDocuments(),day=doc.document.issueDate;
+   const input={kind:"invoice",confirmed:true,business:"Deposit business",customer:"Other customer",currency:"USD",total:"200.00",issueDate:day,dueDate:day};
+   const clean=core.createTrackedInvoice({...input,number:"TRY-1"},"clean",day);
+   const other=core.createTrackedInvoice({...input,number:"TRY-2"},"other",day);
+   const duplicate=core.addTrackedEvent(other,{id:"clash",kind:"payment",amount:"12",method:"Other",reference:"  dep-r25-qa ",date:day,confirmed:true},day);
+   let error="";
+   try{await store.importBackup(JSON.stringify({schemaVersion:1,invoices:[clean,duplicate]}),day)}catch(e){error=e.message}
+   return {error,count:(await store.allInvoices()).length};
+  });
+  assert.match(result.error,/pre-issue deposit/);assert.equal(result.count,count);
+ };
+ await checkDepositImport(0);
  await dp.locator("#indIssue").click();await dp.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry invoice issued"));
  await dp.goto(base+"/");await dp.locator("#documentPanel > summary").click();const [depBackup]=await Promise.all([dp.waitForEvent("download"),dp.locator("#exportDocumentBackup").click()]);const depData=JSON.parse((await readFile(await depBackup.path())).toString()),depRecord=depData.documents.find(x=>x.id===depositDoc);assert.equal(depData.invoices.length,1);assert.equal(depData.invoices[0].total,"270.00");assert.equal(depData.invoices[0].events.length,1);assert.equal(depData.invoices[0].events[0].id,depRecord.advancePayment.id);assert.equal(depData.invoices[0].events[0].amount,"100.00");
- await dp.goto(base+"/tracker.html");await dp.getByRole("button",{name:"View ledger"}).click();assert.match(await dp.locator("#detailBalance").textContent(),/170.00/);assert.deepEqual(de,[]);await dc.close();
+ await dp.goto(base+"/tracker.html");await dp.getByRole("button",{name:"View ledger"}).click();assert.match(await dp.locator("#detailBalance").textContent(),/170.00/);
+ await checkDepositImport(1);
+ const protectedBalance=await dp.evaluate(async()=>{
+  const store=await import("/tracker-store.mjs"),{projectLedger}=await import("/core/ledger.mjs");
+  const [invoice]=await store.allInvoices(),day=invoice.issueDate;
+  const post=(row,event)=>store.recordEvent(row.id,row.revision,{confirmed:true,date:day,reference:"DEP-R25-QA",...event},day);
+  const reject=async row=>{try{await post(row,{kind:"payment",amount:"12.50",method:"Card"});return ""}catch(e){return e.message}};
+  const error=await reject(invoice);
+  const refund=await post(invoice,{kind:"refund",amount:"25",reversesId:invoice.events[0].id});
+  const other=await store.saveIssued({kind:"invoice",confirmed:true,business:invoice.business,customer:"Another customer",number:"TEST-OTHER",currency:"USD",total:"200",issueDate:day,dueDate:day},day);
+  const otherError=await reject(other);
+  const rows=await store.allInvoices();
+  return {error,otherError,due:projectLedger(refund,refund.events,day).due,counts:rows.map(r=>r.events.length).sort()};
+ });
+ assert.match(protectedBalance.error,/pre-issue deposit/);assert.match(protectedBalance.otherError,/pre-issue deposit/);
+ assert.equal(protectedBalance.due,"195.00");assert.deepEqual(protectedBalance.counts,[0,2]);
+ assert.deepEqual(de,[]);await dc.close();
  const industrial=await browser.newContext({viewport:{width:390,height:844}}),ip=await industrial.newPage(),ie=[];
  ip.on("dialog",d=>d.accept());ip.on("pageerror",e=>ie.push(String(e)));
  await ip.goto(base+"/industry.html");await ip.locator("#indLibrary > summary").click();await ip.locator("#indPath").selectOption("/estimate/auto-repair/");

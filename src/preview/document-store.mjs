@@ -99,7 +99,7 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
    if(records.some(d=>d.id!==old.id&&d.priorProgressId===old.priorProgressId&&d.status==="issued"))throw Error("A successor has already been issued for this progress invoice.");
    commit();
   })};
-  if(old.advancePayment){const e=depositEvent(old,asOf);q(invoices.getAll(),rows=>{if(rows.some(x=>x.events.some(p=>p.id===e.id||p.advanceDocumentId!==undefined&&depositKey({...p,business:x.business,currency:x.currency})===depositKey(old.advancePayment))))throw Error("Deposit already linked to an issued invoice.");r=addTrackedEvent(r,e,asOf,{allowAdvance:true});write()})}else write();
+  if(old.advancePayment){const e=depositEvent(old,asOf);q(invoices.getAll(),rows=>{if(rows.some(x=>x.events.some(p=>p.id===e.id||p.kind==="payment"&&p.reference&&depositKey({...p,business:x.business,currency:x.currency})===depositKey(old.advancePayment))))throw Error("Deposit ID or payment reference already recorded on an issued invoice.");r=addTrackedEvent(r,e,asOf,{allowAdvance:true});write()})}else write();
  });
 })}
 export {listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument};

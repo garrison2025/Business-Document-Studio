@@ -1,3 +1,4 @@
+import {depositConflictCheck} from "./core/advance-payment.mjs";
 import {invoiceKey} from "./core/tracker-csv.mjs";
 import {migrateLegacy} from "./workspace-migration.mjs";
 import {openExistingCompatibleWorkspace} from "./core/r51-storage-compat.mjs";
@@ -11,11 +12,55 @@ async function open(){
  catch(e){if(e?.name!=="VersionError")throw e}
  return openExistingCompatibleWorkspace();
 }
-async function tx(mode,operation){const db=await open();try{return await new Promise((resolve,reject)=>{const t=db.transaction("invoices",mode),s=t.objectStore("invoices");let result,err;const fail=e=>{err=e;try{t.abort()}catch{reject(e)}};t.oncomplete=()=>resolve(result);t.onabort=()=>reject(err||t.error||Error("Storage transaction aborted"));t.onerror=()=>{};try{operation(s,v=>result=v,fail)}catch(e){fail(e)}})}finally{db.close()}}
+async function tx(mode,operation,checkDocuments=false){const db=await open();try{return await new Promise((resolve,reject)=>{const t=db.transaction(checkDocuments?["invoices","documents"]:"invoices",mode),s=t.objectStore("invoices");let result,err;const fail=e=>{err=e;try{t.abort()}catch{reject(e)}};t.oncomplete=()=>resolve(result);t.onabort=()=>reject(err||t.error||Error("Storage transaction aborted"));t.onerror=()=>{};try{operation(s,v=>result=v,fail)}catch(e){fail(e)}})}finally{db.close()}}
 function allInvoices(){return tx("readonly",(s,done,fail)=>{const r=s.getAll();r.onsuccess=()=>done(r.result);r.onerror=()=>fail(r.error)})}
 function saveIssued(input,asOf){const record=createTrackedInvoice(input,crypto.randomUUID(),asOf);record.businessKey=record.business.normalize("NFKC").toLowerCase();record.numberKey=record.number.normalize("NFKC").toLowerCase();return tx("readwrite",(s,done,fail)=>{const r=s.add(record);r.onsuccess=()=>done(record);r.onerror=()=>fail(Error(r.error?.name==="ConstraintError"?"Invoice number already exists for this business.":"Invoice could not be saved."))})}
-function recordEvent(id,revision,event,asOf){return tx("readwrite",(s,done,fail)=>{const r=s.get(id);r.onerror=()=>fail(r.error);r.onsuccess=()=>{try{const v=r.result;if(!v||v.revision!==revision)throw Error("Invoice changed in another tab. Refresh and retry.");if(event.kind==="credit"&&(typeof event.reason!=="string"||!event.reason.trim()||typeof event.reference!=="string"||!event.reference.trim()))throw Error("Credit note number and reason are required.");const next=addTrackedEvent(v,{...event,id:crypto.randomUUID()},asOf);const w=s.put(next);w.onsuccess=()=>done(next);w.onerror=()=>fail(w.error)}catch(e){fail(e)}}})}
-function importBackup(raw,asOf){const incoming=parseBackup(raw,asOf);return tx("readwrite",(s,done,fail)=>{const q=s.getAll();q.onerror=()=>fail(q.error);q.onsuccess=()=>{try{const rows=mergeBackup(q.result,incoming);for(const row of rows){const w=s.add(row);w.onerror=()=>fail(w.error)}done(rows.length)}catch(e){fail(e)}}})}
+// Share the same read/write lock as deposit recording and issuance.
+// Scan one record at a time so large document histories are not held in memory.
+function guardPayments(store,rows,write,fail,existing){
+ const check=depositConflictCheck(rows);
+ if(!check)return write();
+ function scan(source,next){
+  const request=source.openCursor();
+  request.onerror=()=>fail(request.error);
+  request.onsuccess=()=>{
+   try{
+    const cursor=request.result;
+    if(!cursor)return next();
+    check(cursor.value);cursor.continue();
+   }catch(error){fail(error)}
+  };
+ }
+ const drafts=()=>scan(store.transaction.objectStore("documents"),write);
+ if(existing){existing.forEach(check);drafts()}else scan(store,drafts);
+}
+function recordEvent(id,revision,event,asOf){
+ return tx("readwrite",(s,done,fail)=>{
+  const r=s.get(id);r.onerror=()=>fail(r.error);
+  r.onsuccess=()=>{try{
+   const v=r.result;
+   if(!v||v.revision!==revision)throw Error("Invoice changed in another tab. Refresh and retry.");
+   if(event.kind==="credit"&&(typeof event.reason!=="string"||!event.reason.trim()||typeof event.reference!=="string"||!event.reference.trim()))throw Error("Credit note number and reason are required.");
+   const next=addTrackedEvent(v,{...event,id:crypto.randomUUID()},asOf);
+   const write=()=>{const w=s.put(next);w.onsuccess=()=>done(next);w.onerror=()=>fail(w.error)};
+   const added=next.events.at(-1);
+   guardPayments(s,[{business:v.business,currency:v.currency,events:[added]}],write,fail);
+  }catch(e){fail(e)}};
+ },event.kind==="payment");
+}
+function importBackup(raw,asOf){
+ const incoming=parseBackup(raw,asOf);
+ return tx("readwrite",(s,done,fail)=>{
+  const q=s.getAll();q.onerror=()=>fail(q.error);
+  q.onsuccess=()=>{try{
+   const rows=mergeBackup(q.result,incoming);
+   guardPayments(s,rows,()=>{
+    for(const row of rows){const w=s.add(row);w.onerror=()=>fail(w.error)}
+    done(rows.length);
+   },fail,q.result);
+  }catch(e){fail(e)}};
+ },true);
+}
 export {open,allInvoices,saveIssued,recordEvent,importBackup};
 
 async function voidInvoice(id,revision,details,asOf){

@@ -35,3 +35,28 @@ function depositRows(record,total){
  return [["Confirmed pre-issue deposit",p.currency+" "+p.amount],["Deposit date",p.date],["Deposit reference",p.reference],["Deposit payment ID",p.id],["Outstanding after deposit (before later events)",p.currency+" "+v.due],["Overpayment after deposit (before later events)",p.currency+" "+v.overpayment]];
 }
 export {recordDeposit,validateDeposit,checkDepositEdit,depositEvent,depositKey,depositRows};
+
+// A draft holds its deposit. After issuance the ledger event represents the
+// same money, so never count the issued document a second time.
+function visitPaymentReferences(row,visit){
+ if(row.status==="draft"&&row.advancePayment)visit(depositKey(row.advancePayment),true);
+ for(const event of row.events??[]){
+  if(event.kind!=="payment"||!event.reference?.trim())continue;
+  visit(depositKey({business:row.business,currency:row.currency,reference:event.reference}),event.advanceDocumentId!==undefined);
+ }
+}
+// Check only new collisions. Existing records remain readable and exportable.
+// Ordinary payments can share a reference, subject to the tracker's review.
+export function depositConflictCheck(incoming){
+ const payments=new Set(),deposits=new Set();
+ function check(key,advance){
+  if(deposits.has(key)||(advance&&payments.has(key)))
+   throw Error("Payment reference conflicts with a pre-issue deposit for this business and currency. Review the original payment before continuing.");
+ }
+ for(const row of incoming)visitPaymentReferences(row,(key,advance)=>{
+  check(key,advance);
+  payments.add(key);
+  if(advance)deposits.add(key);
+ });
+ return payments.size?row=>visitPaymentReferences(row,check):null;
+}
