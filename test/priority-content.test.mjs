@@ -1,6 +1,6 @@
 import {profiles,industryRoutes} from "../src/core/industry-config.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {priorityContent,priorityDocument} from "../src/config/priority-content.mjs";import {structuredDocx} from "../src/preview/structured-export.mjs";
-test("priority pages have distinct guidance and blank templates",()=>{assert.equal(Object.keys(priorityContent).length,62);for(const [path,p] of Object.entries(priorityContent)){assert.ok(p.steps.length>=3);assert.ok(p.faq.length>=2);const b=priorityDocument(path),e=priorityDocument(path,true);assert.ok(e.notice.includes("FICTIONAL"));assert.ok(b.items.slice(1).every(row=>row.every(v=>v==="")));const bytes=Buffer.from(structuredDocx(b));assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(!bytes.includes(Buffer.from("EXAMPLE-00")));}});
+test("priority pages have distinct guidance and blank templates",()=>{assert.equal(Object.keys(priorityContent).length,72);for(const [path,p] of Object.entries(priorityContent)){assert.ok(p.steps.length>=3);assert.ok(p.faq.length>=2);const b=priorityDocument(path),e=priorityDocument(path,true);assert.ok(e.notice.includes("FICTIONAL"));assert.ok(b.items.slice(1).every(row=>row.every(v=>v==="")));const bytes=Buffer.from(structuredDocx(b));assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(!bytes.includes(Buffer.from("EXAMPLE-00")));}});
 test("fictional itemized examples use shared exact calculation",()=>{for(const [path,total] of [["/invoice/auto-repair/","355.00"],["/invoice/contractor/","895.00"],["/estimate-generator/","480.00"],["/quote-generator/","620.00"],["/invoice-generator/","220.00"],["/invoice/cleaning/","183.00"]])assert.deepEqual(priorityDocument(path,true).totals.at(-1),["Total","USD "+total]);});
 
 test("additional core pages have real task-specific fictional samples and blank fields",()=>{
@@ -21,8 +21,8 @@ test("22 enriched industry pages preserve profile-specific fields and exact deri
  const d=priorityDocument("/invoice/construction/",true);assert.equal(d.rows.find(r=>r[0]==="Current gross billing")[1],"3600.00");assert.equal(d.rows.find(r=>r[0]==="Remaining retainage")[1],"660.00");
 });
 
-test("all 49 industry routes have independent content, blank files and valid sample totals",()=>{
- assert.equal(industryRoutes.length,49);
+test("all 59 industry routes have independent content, blank files and valid sample totals",()=>{
+ assert.equal(industryRoutes.length,59);
  for(const r of industryRoutes){
   const p=priorityContent[r.path];assert.ok(p,r.path);assert.ok(p.steps.every(s=>typeof s==="string"&&s.trim().length>20),r.path);
   const b=priorityDocument(r.path),d=priorityDocument(r.path,true);assert.ok(d.notice.includes("FICTIONAL"),r.path);

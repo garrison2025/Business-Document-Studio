@@ -65,7 +65,7 @@ try{
   await p.locator("#stationery-directory-title").waitFor();
   await p.evaluate(()=>document.fonts.ready);
   await p.locator(".stationery-hero-image").evaluate(img=>img.decode());
-  assert.equal(await p.locator(".stationery-home main #tool-directory .tool").count(),70);
+  assert.equal(await p.locator(".stationery-home main #tool-directory .tool").count(),80);
   assert.equal(await p.locator(".stationery-home main #tool-directory .directory-nav a").count(),6);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"home overflow "+width);
   assert.ok(await p.locator("#tool-directory").evaluate(e=>e.getBoundingClientRect().left>=20),"directory gutter");
@@ -82,7 +82,7 @@ try{
   await query.fill("no-such-document-xyz");
   assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),0);
   await p.getByRole("button",{name:"Clear",exact:true}).click();
-  assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),70);
+  assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),80);
   assert.equal(await query.evaluate(e=>document.activeElement===e),true);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
@@ -809,5 +809,5 @@ try{
  await checkManualSaveProtection(browser,base);
  await checkIndustryManualSaveProtection(browser,base);
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});
- console.log("70 public + 70 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
+ console.log("80 public + 80 workspace HTTP 200/noindex; public DOCX; synthetic USD 93.50 saved/reloaded, then offline DOCX/XLSX/PDF; no external requests.");
 }finally{await browser?.close();server.close()}
