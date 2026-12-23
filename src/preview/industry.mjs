@@ -301,20 +301,25 @@ function addCateringGuestCountHint(){
  const hint=el("p");hint.id="indGuestCountHint";hint.className="tiny wide";hint.hidden=true;hint.setAttribute("role","status");
  field.parentElement.after(hint);
 }
-const paintingInvoicePath="/invoice/painting/",paintingBasisId="indPaintingRateBasis";
+const paintingInvoicePath="/invoice/painting/",paintingEstimatePath="/estimate/painting/",paintingBasisId="indPaintingRateBasis";
 function addPaintingRateHint(){
- if(route().path!==paintingInvoicePath)return;
+ const path=route().path;
+ if(path!==paintingInvoicePath&&path!==paintingEstimatePath)return;
  const coats=$("indFields").querySelector('[data-key="coats"]');
  coats.setAttribute("aria-describedby",paintingBasisId);
- const hint=el("p","Use the paintable area once. Coats is recorded on the invoice but does not multiply the charge. For Painting, enter the combined price per sq ft for all coats. If rates are quoted separately per coat, add them first. For example, two rates of 0.75 make a combined rate of 1.50.");
+ const hint=el("p",path===paintingEstimatePath?
+  "Use the measured area once. Planned coats describe the work and do not multiply the charge. Enter one rate per sq ft for all planned coats; combine separate per-coat rates first. In Scope / assumptions, note whether prep and paint are included.":
+  "Use the paintable area once. Coats is recorded on the invoice but does not multiply the charge. For Painting, enter the combined price per sq ft for all coats. If rates are quoted separately per coat, add them first. For example, two rates of 0.75 make a combined rate of 1.50.");
  hint.id=paintingBasisId;hint.className="tiny wide";
  coats.parentElement.after(hint);
 }
 function syncPaintingRates(input){
- if(route().path!==paintingInvoicePath)return;
+ const path=route().path;
+ if(path!==paintingInvoicePath&&path!==paintingEstimatePath)return;
+ const paintingCaption=path===paintingEstimatePath?"Unit price (planned coats)":"Unit price (all coats)";
  for(const [index,row] of [...$("indLines").children].entries()){
   const rate=row.querySelector('[data-key="price"]'),label=rate.parentElement.firstChild;
-  const paints=input.lines[index].category==="painting",caption=paints?"Unit price (all coats)":"Unit price";
+  const paints=input.lines[index].category==="painting",caption=paints?paintingCaption:"Unit price";
   if(label.nodeValue!==caption)label.nodeValue=caption;
   if(paints)rate.setAttribute("aria-describedby",paintingBasisId);else rate.removeAttribute("aria-describedby");
  }
