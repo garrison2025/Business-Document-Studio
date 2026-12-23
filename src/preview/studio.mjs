@@ -13,7 +13,7 @@ import {makePdf} from "./es-exports.mjs";
 import {label as fileLabel} from "./core/document-language.mjs";
 import {logoData,encodeCanvasLogo} from "./core/document-logo.mjs";
 import {open as openWorkspace} from "./tracker-store.mjs";
-import {workRows,workProjection} from "./core/work-workflow.mjs";
+import {workRows,workProjection,workStatusLabel,checkWorkInvoice} from "./core/work-workflow.mjs";
 import {downloadStructured} from "./structured-export.mjs";
 import {changeWork} from "./document-store.mjs";
 import {quoteLocked,quoteState,quoteTargets,quoteUseSelection} from "./core/quote-lifecycle.mjs";
@@ -80,6 +80,13 @@ function setLibraryHint(hint,message){
  if(hint.textContent!==message)hint.textContent=message;
  if(!message)hint.hidden=true;
 }
+const openWorkInvoice=document.createElement("button");
+openWorkInvoice.type="button";openWorkInvoice.id="openWorkInvoice";openWorkInvoice.hidden=true;
+openWorkInvoice.textContent="Open linked invoice";
+$("workInvoice").after(openWorkInvoice);
+const openWorkSource=document.createElement("button");
+openWorkSource.type="button";openWorkSource.id="openWorkSource";openWorkSource.hidden=true;
+$("openDocument").after(openWorkSource);
 $("workStart").setAttribute("aria-describedby","workInfo");
 const allocationMode="stable-line-id-v1";
 const signature=d=>JSON.stringify(d);
@@ -440,6 +447,9 @@ function updateDocumentControls(){
  $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;
  $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;$("downloadPreImport").disabled=documentBusy;$("downloadFreightRecovery").disabled=documentBusy;
  $("saveDocument").disabled=example||issued||documentBusy;
+ openWorkSource.hidden=!activeDocument?.workOrderId;
+ openWorkSource.disabled=documentBusy||dirty;
+ openWorkSource.textContent=dirty?"Save before opening work order":"Open source quote and work order";
  $("copyDocument").disabled=!activeDocument||dirty||documentBusy;
  const canDiscard=canDiscardLinkedInvoiceDraft(activeDocument),sourceBlocked=knownDependent(activeDocument);
  $("deleteDocument").disabled=!activeDocument||issued||documentBusy||!!activeDocument?.advancePayment||sourceBlocked||!!activeDocument?.sourceDocumentId&&!canDiscard;
@@ -670,9 +680,13 @@ function updateWorkControls(){
  }
  $("workStartFields").hidden=!["new","open"].includes(mode);$("workAssigneeWrap").hidden=mode!=="new";$("workChangeFields").hidden=mode!=="open";$("workEvidence").hidden=!["new","open"].includes(mode);
  $("workStart").hidden=mode!=="new";$("workAddChange").hidden=mode!=="open";$("workComplete").hidden=mode!=="open";$("workInvoice").hidden=mode!=="completed";$("workExport").hidden=!w;$("workChangeExport").hidden=!w?.changes.length;$("workExportChange").hidden=!w?.changes.length;
+ const invoice=linkedWorkInvoice(q);
+ openWorkInvoice.hidden=!invoice;
+ openWorkInvoice.disabled=documentBusy||!invoice;
+ const label=w?workStatusLabel(q,invoice):"";
  const existingDirectInvoice=mode==="new"&&knownWorkflowTarget(q,"invoice");
  for(const id of ["workStart","workAddChange","workComplete","workInvoice","workExport","workExportChange"])$(id).disabled=documentBusy||id==="workStart"&&existingDirectInvoice;
- $("workInfo").textContent=existingDirectInvoice?"An invoice already exists for this workflow. Open the saved invoice; only an eligible unissued direct draft can be discarded before starting work.":w?("Work order "+w.number+" · "+w.status+" · "+w.changes.length+" approved changes · "+q.document.currency+" "+calc(workProjection(q,w)).total):"No work order created.";
+ $("workInfo").textContent=existingDirectInvoice?"An invoice already exists for this workflow. Open the saved invoice; only an eligible unissued direct draft can be discarded before starting work.":w?("Work order "+w.number+" · "+label+" · "+w.changes.length+" approved changes · "+q.document.currency+" "+calc(workProjection(q,w)).total):"No work order created.";
  $("workChanges").replaceChildren(...(w?.changes||[]).map(c=>{const p=document.createElement("li");p.textContent=c.number+" · "+c.scope+" · "+c.approval.date+" · "+c.approval.by;return p}));
 }
 const workEvidence=()=>({date:$("workDate").value,by:$("workBy").value,reference:$("workReference").value});
@@ -688,7 +702,53 @@ $("workStart").onclick=()=>workAction("start",{number:$("workNumber").value,scop
 $("workAddChange").onclick=()=>workAction("change",{number:$("workNumber").value,scope:$("workScope").value,line:{description:$("changeDescription").value,quantity:$("changeQty").value,price:$("changeRate").value,taxRate:$("changeTax").value},confirmation:workEvidence()});
 $("workComplete").onclick=()=>workAction("complete",{confirmation:workEvidence()});
 $("workInvoice").onclick=()=>workAction("invoice",{});
-function exportWork(change=false){try{const q=activeDocument,w=q?.workOrder,c=change?w?.changes.find(x=>x.id===$("workChangeExport").value):null;if(!w||change&&!c)throw Error("Select an approved change.");downloadStructured(workRows(q,c?.id),c?.number||w.number,"docx");docMessage("Work document generated locally.")}catch(e){docMessage(e.message)}}
+function linkedWorkInvoice(quote){
+ const work=quote?.workOrder;
+ if(work?.status!=="invoiced")return null;
+ const invoice=documents.find(d=>d.id===work.invoiceId);
+ if(!invoice)return null;
+ try{checkWorkInvoice(quote,invoice);return invoice}catch{return null}
+}
+async function refreshedWork(quote){
+ await refreshDocuments();
+ const saved=documents.find(d=>d.id===quote.id);
+ if(activeDocument!==quote||!saved?.workOrder||saved.revision!==quote.revision||
+    saved.workOrder.id!==quote.workOrder.id||saved.workOrder.revision!==quote.workOrder.revision)
+  throw Error("Work order changed. Reopen the saved quote.");
+ const invoice=linkedWorkInvoice(saved);
+ if(saved.workOrder.status==="invoiced"&&!invoice)throw Error("Cannot verify the linked invoice. Reopen the saved quote.");
+ return invoice;
+}
+openWorkSource.onclick=()=>documentAction(async()=>{
+ const invoice=activeDocument;
+ if(hasProposedNoteEdits())throw Error("Download your proposed note and reset it before leaving this invoice.");
+ if(!invoice?.workOrderId||docDirty())throw Error("Save your edits before switching documents.");
+ await refreshDocuments();
+ const quote=documents.find(d=>d.id===invoice.sourceDocumentId);
+ const linked=linkedWorkInvoice(quote);
+ if(activeDocument!==invoice||!linked||linked.id!==invoice.id||linked.revision!==invoice.revision||hasProposedNoteEdits())
+  throw Error("The linked document changed. Reopen the saved invoice.");
+ checkWorkInvoice(quote,invoice);
+ openDocument(quote);
+ docMessage("Source quote and work order opened.");
+});
+openWorkInvoice.onclick=()=>documentAction(async()=>{
+ const quote=activeDocument;
+ if(!quote?.workOrder||docDirty())throw Error("Reopen the saved quote first.");
+ const invoice=await refreshedWork(quote);
+ if(!invoice)throw Error("No linked work invoice.");
+ openDocument(invoice);
+ docMessage("Linked invoice opened.");
+});
+function exportWork(change=false){
+ const q=activeDocument,w=q?.workOrder,c=change?w?.changes.find(x=>x.id===$("workChangeExport").value):null;
+ return documentAction(async()=>{
+  if(!w||change&&!c)throw Error("Select an approved change.");
+  const invoice=await refreshedWork(q);
+  downloadStructured(workRows(q,c?.id,invoice),c?.number||w.number,"docx");
+  docMessage("Work document generated locally.");
+ });
+}
 $("workExport").onclick=()=>exportWork();$("workExportChange").onclick=()=>exportWork(true);
 
 $("documentLogo").onchange=async()=>{

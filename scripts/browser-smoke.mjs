@@ -273,9 +273,27 @@ try{
  const [workDownload]=await Promise.all([qp.waitForEvent("download"),qp.locator("#workExport").click()]);assert.equal(workDownload.suggestedFilename(),"W-1.docx");
  await qp.locator("#workBy").fill("Manager");await qp.locator("#workReference").fill("Completion report");await qp.locator("#workComplete").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Work completion recorded"));
  await qp.locator("#workInvoice").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Work-linked invoice draft created"));assert.equal(await qp.locator("#kind").inputValue(),"invoice");assert.equal(await qp.locator("#number").inputValue(),"");assert.equal(await qp.locator("#totals dd").last().textContent(),"USD 120.00");assert.equal(await qp.locator('[data-key="price"]').first().isDisabled(),true);
- await qp.locator("#number").fill("I-WORK");await qp.locator("#saveDocument").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
+ await qp.locator("#number").fill("I-WORK");assert.ok(await qp.locator("#openWorkSource").isDisabled());await qp.locator("#saveDocument").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Document saved"));
  const [wb]=await Promise.all([qp.waitForEvent("download"),qp.locator("#exportDocumentBackup").click()]);const workBackup=JSON.parse((await readFile(await wb.path())).toString());assert.equal(workBackup.documents.find(x=>x.id===workQuoteId).workOrder.status,"invoiced");assert.equal(workBackup.invoices.length,0);
+ const reopenWorkInvoice=async expected=>{
+  await qp.locator("#openWorkSource").click();
+  await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Source quote and work order opened"));
+  assert.equal(await qp.locator("#savedDocument").inputValue(),workQuoteId);
+  assert.equal(await qp.locator("#number").inputValue(),"Q-WORK");
+  assert.ok((await qp.locator("#workInfo").innerText()).includes(expected));
+  assert.ok(await qp.locator("#workInvoice").isHidden());
+  const [word]=await Promise.all([qp.waitForEvent("download"),qp.locator("#workExport").click()]);
+  assert.ok((await readFile(await word.path())).includes(Buffer.from(expected)));
+  await qp.locator("#openWorkInvoice").click();
+  await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Linked invoice opened"));
+  assert.equal(await qp.locator("#savedDocument").inputValue(),workBackup.documents.find(d=>d.id===workQuoteId).workOrder.invoiceId);
+  assert.equal(await qp.locator("#number").inputValue(),"I-WORK");
+  assert.equal(await qp.locator("#totals dd").last().textContent(),"USD 120.00");
+ };
+ await reopenWorkInvoice("Invoice draft · I-WORK");
  await qp.locator("#issue").click();await qp.waitForFunction(()=>document.querySelector("#status").textContent.includes("Issued invoice added"));
+ await reopenWorkInvoice("Invoice issued · I-WORK");
+ assert.ok(await qp.locator("#issue").isDisabled());
  const [issuedWorkFile]=await Promise.all([qp.waitForEvent("download"),qp.locator("#exportDocumentBackup").click()]);
  const afterWork=JSON.parse(await readFile(await issuedWorkFile.path(),"utf8"));
  assert.deepEqual(afterWork.documents.find(x=>x.id===workQuoteId),workBackup.documents.find(x=>x.id===workQuoteId));

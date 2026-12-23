@@ -67,12 +67,20 @@ function workMoney(d){const {number,issueDate,dueDate,style,...rest}=d;return JS
 function checkWorkInvoice(q,invoice){
  const w=q.workOrder;if(!w||w.status!=="invoiced"||invoice.id!==w.invoiceId||invoice.workOrderId!==w.id||invoice.workRevision!==w.revision-1||invoice.sourceDocumentId!==q.id||invoice.sourceRevision!==q.revision||invoice.rootId!==q.rootId||invoice.kind!=="invoice"||invoice.industryInput||workMoney(invoice.document)!==workMoney(workProjection(q,w)))throw Error("Work order and linked invoice do not match");
 }
-function workRows(q,changeId=null){
+function workStatusLabel(q,invoice){
+ const w=q.workOrder;
+ if(w.status!=="invoiced")return w.status;
+ if(!invoice)return "Completed · Check linked invoice";
+ checkWorkInvoice(q,invoice);
+ if(!["draft","issued"].includes(invoice.status))throw Error("Unknown invoice status");
+ return (invoice.voidInfo?"Invoice void":invoice.status==="issued"?"Invoice issued":"Invoice draft")+(invoice.document.number?" · "+invoice.document.number:"");
+}
+function workRows(q,changeId=null,invoice=null){
  const w=q.workOrder,d=q.document,c=changeId?w.changes.find(x=>x.id===changeId):null;if(changeId&&!c)throw Error("Choose an approved change");
  const base=calculate(d),total=calculate(workProjection(q,w));
- const rows=[["Document",c?"Approved change order":"Work order"],["Number",c?c.number:w.number],["Source quote",d.number],["From",d.business],["To",d.customer],...detailRows(d),["Assignee",w.assignee],["Status",c?"Approved":w.status],["Scope",c?c.scope:w.scope],["Confirmation date",c?c.approval.date:w.started.date],["Confirmed by",c?c.approval.by:w.started.by],["Reference",c?c.approval.reference:w.started.reference]];
+ const rows=[["Document",c?"Approved change order":"Work order"],["Number",c?c.number:w.number],["Source quote",d.number],["From",d.business],["To",d.customer],...detailRows(d),["Assignee",w.assignee],["Status",c?"Approved":workStatusLabel(q,invoice)],["Scope",c?c.scope:w.scope],["Confirmation date",c?c.approval.date:w.started.date],["Confirmed by",c?c.approval.by:w.started.by],["Reference",c?c.approval.reference:w.started.reference]];
  if(!c){for(const x of w.changes)rows.push(["Approved change "+x.number,x.scope]);if(w.completed)rows.push(["Completed",w.completed.date+" · "+w.completed.by+" · "+w.completed.reference]);}
  const lines=c?[c.line]:workProjection(q,w).lines;
  return {rows,items:[["Description","Qty","Unit price","Tax %"],...lines.map(l=>[l.description+(l.discountPercent!==undefined?" [Discount "+l.discountPercent+"%]":l.lineDiscount!==undefined?" [Discount "+d.currency+" "+l.lineDiscount+"]":""),l.quantity,l.price,l.taxRate])],totals:c?[]:[["Original quote",d.currency+" "+base.total],["Revised contract total",d.currency+" "+total.total]],notes:"Additional charges are recalculated with the original quote discount, shipping and tax method.",notice:"Local work confirmation; not a tax invoice, payment receipt or electronic signature."};
 }
-export {startWorkOrder,validateWorkOrder,updateWork,convertWork,checkWorkInvoice,workProjection,workRows};
+export {startWorkOrder,validateWorkOrder,updateWork,convertWork,checkWorkInvoice,workProjection,workRows,workStatusLabel};
