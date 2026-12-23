@@ -93,3 +93,38 @@ test("stable work-linked invoices retain approved change path",()=>{
  const work={...target,workOrderId:"work-stable",document:{...target.document,lines:[...target.document.lines,{...d.lines[0],id:"approved-extra",price:"20"}]}};
  assert.doesNotThrow(()=>assertLinkedQuoteIssue(work,{...source,workOrder:{id:"work-stable",invoiceId:"stable-work",status:"invoiced"}}));
 });
+
+import {quoteComparison} from "../src/core/documents.mjs";
+test("quote comparison exposes a shifted charge even with an unchanged total",()=>{
+ const lines=[{...d.lines[0],id:"labor",price:"60"},{...d.lines[0],id:"parts",description:"Parts",price:"40"}];
+ const source=stableAccepted(lines),target=convertDocument(source,"invoice","review",day);
+ const compare=lines=>quoteComparison({...target,document:{...target.document,lines}},source);
+ const result=compare([{...lines[1],price:"30"},{...lines[0],price:"70"}]);
+ assert.equal(result.summary[0].direction,"Equal");assert.equal(result.over,true);
+ assert.deepEqual(result.lines.map(r=>[r.name,r.direction,r.difference]),[
+  ["Invoice 1 · Quote 2 · Parts","Lower","10.00"],["Invoice 2 · Quote 1 · Labor","Over","10.00"]]);
+ const partial=compare([lines[1]]);
+ assert.match(partial.lines[1].name,/omitted/);assert.equal(partial.lines[1].difference,"60.00");
+ assert.equal(partial.over,false);
+ assert.throws(()=>compare([{...lines[0],id:"unknown"}]),/no matching/);
+});
+test("quote comparison separates net, shipping and tax at native currency precision",()=>{
+ const lines=[{...d.lines[0],id:"a",price:"6.60",taxRate:"10"},{...d.lines[0],id:"b",price:"4.40",taxRate:"10"}];
+ const source=stableAccepted(lines,{currency:"KWD",discount:"1.10",inclusive:true,shipping:"1.10",shippingRate:"10"});
+ const target=convertDocument(source,"invoice","kwd",day);
+ const review=quoteComparison({...target,document:{...target.document,inclusive:false,discount:"0",shipping:"1.001",lines:[{...lines[0],price:"5.4"}]}},source);
+ assert.deepEqual(review.summary.map(r=>r.quote),["9.000","1.000","1.000","11.000"]);
+ assert.equal(review.summary[1].difference,"0.001");assert.equal(review.over,true);
+ assert.equal(review.lines[0].quote,"5.400");
+ const yen=stableAccepted(lines.map(l=>({...l,price:"300"})),{currency:"JPY"});
+ assert.equal(quoteComparison(convertDocument(yen,"invoice","yen",day),yen).summary[0].quote,"600");
+});
+test("legacy quote review avoids invented line matches and excludes work orders",()=>{
+ const target=convertDocument(accepted,"invoice","legacy",day);
+ const result=quoteComparison({...target,document:{...target.document,lines:[{...d.lines[0],taxRate:"10"}]}},accepted);
+ assert.deepEqual(result.lines,[]);assert.equal(result.over,false);
+ assert.equal(result.summary[2].direction,"Higher");assert.equal(result.summary[3].invoice,"110.00");
+ assert.equal(quoteComparison({...target,workOrderId:"work"},accepted),null);
+ assert.equal(quoteComparison(target,{...accepted,id:"other"}),null);
+ assert.throws(()=>quoteComparison({...target,document:{...target.document,customer:"Other"}},accepted),/customer/);
+});

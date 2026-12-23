@@ -82,7 +82,43 @@ function quoteBillingBasis(d){
  const net=lineNet.reduce((sum,v)=>sum+v,0n);
  const lineTax=totals.line_tax.reduce((sum,v)=>sum+minor(v),0n);
  const shipping=minor(totals.shipping)-(d.inclusive?minor(totals.tax)-lineTax:0n);
- return {net,shipping,lineNet};
+ return {net,shipping,lineNet,tax:minor(totals.tax),total:minor(totals.total)};
+}
+// Read-only comparison of the saved pair. Unused amounts do not create a
+// second reservation or grant permission to issue another linked invoice.
+export function quoteComparison(record,source){
+ if(record?.kind!=="invoice"||record.workOrderId||record.priorProgressId||
+    source?.kind!=="quote"||source.quoteLifecycle?.state!=="accepted"||
+    source.id!==record.sourceDocumentId||source.rootId!==record.rootId||
+    !Number.isSafeInteger(record.sourceRevision)||source.revision<record.sourceRevision)return null;
+ const q=source.document,d=record.document;
+ if(q.currency!==d.currency||q.business.trim()!==d.business.trim()||q.customer.trim()!==d.customer.trim())
+  throw Error("Check the business, customer and currency before comparing amounts.");
+ const allowed=quoteBillingBasis(q),requested=quoteBillingBasis(d);
+ const dp=prec[q.currency],scale=10n**BigInt(dp);
+ const fmt=n=>String(n/scale)+(dp?"."+String(n%scale).padStart(dp,"0"):"");
+ const pair=(name,a,b,limited=true)=>({
+  name,quote:fmt(a),invoice:fmt(b),difference:fmt(a>b?a-b:b-a),
+  direction:a===b?"Equal":a>b?"Lower":limited?"Over":"Higher"
+ });
+ const stable=q.allocationMode==="stable-line-id-v1";
+ const lines=[];
+ if(stable){
+  if(d.allocationMode!==q.allocationMode)throw Error("The invoice is missing the original quote line IDs.");
+  const indices=new Map(q.lines.map((line,i)=>[line.id,i]));
+  for(const [i,line] of d.lines.entries()){
+   const j=indices.get(line.id);
+   if(j===undefined)throw Error("Invoice line "+(i+1)+" has no matching accepted quote line.");
+   indices.delete(line.id);
+   const original=q.lines[j].description;
+   const name="Invoice "+(i+1)+" · Quote "+(j+1)+" · "+original+(line.description!==original?" → "+line.description:"");
+   lines.push(pair(name,allowed.lineNet[j],requested.lineNet[i]));
+  }
+  for(const j of indices.values())lines.push(pair("Quote "+(j+1)+" · "+q.lines[j].description+" (omitted)",allowed.lineNet[j],0n));
+ }
+ const summary=[pair("Net charges",allowed.net,requested.net),pair("Net shipping",allowed.shipping,requested.shipping),
+  pair("Tax",allowed.tax,requested.tax,false),pair("Total",allowed.total,requested.total,false)];
+ return {number:q.number,currency:q.currency,stable,summary,lines,over:[...summary,...lines].some(row=>row.direction==="Over")};
 }
 function assertLinkedQuoteIssue(record,source){
  if(record.sourceDocumentId===null)return;
