@@ -1,3 +1,4 @@
+import {auditFinalRoutes} from "./audit-v15-final-routes.mjs";
 import {plannedLinks} from "../src/config/planned-links.mjs";
 import {pdfPaths,xlsxPaths} from "../src/config/format-demand.mjs";
 import {templates} from "../src/core/templates.mjs";
@@ -5,19 +6,20 @@ import {readFile,stat} from "node:fs/promises";
 import assert from "node:assert/strict";
 const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
 const a=JSON.parse(await readFile("dist/page-routing-audit.json","utf8"));
-assert.equal(a.length,80);assert.deepEqual(a.map(x=>x.path),routes.map(x=>x.path));assert.ok(a.every(x=>!x.indexable));assert.equal(a.filter(x=>x.indexPlan==="conditional").length,14);
+assert.equal(a.length,84);assert.equal(routes.length,80);const legacy=a.slice(0,80);assert.deepEqual(legacy.map(x=>x.path),routes.map(x=>x.path));assert.ok(a.every(x=>!x.indexable));assert.equal(a.filter(x=>x.indexPlan==="conditional").length,14);
 const titles=new Set();
 for(const r of routes){const publicPage=await readFile("dist/public-preview"+r.path+"index.html","utf8"),privatePage=await readFile("dist/private-preview"+r.path+"index.html","utf8");
 assert.match(publicPage,/name="robots" content="noindex,nofollow"/);assert.match(privatePage,/name="robots" content="noindex,nofollow"/);assert.equal((publicPage.match(/<h1>/g)||[]).length,1);assert.ok(publicPage.includes("http://localhost:4174"+r.path));assert.doesNotMatch(publicPage,/<script\b|<form\b|<input\b/);titles.add(publicPage.match(/<title>(.*?)<\/title>/)[1]);const related=publicPage.split('<h2>Related tools</h2>').at(-1);for(const link of plannedLinks(r.path,routes.map(x=>x.path)))assert.ok(related.includes('href="'+link+'"'),r.path+" missing planned link "+link);assert.match(publicPage,/<meta property="og:title" content="[^"]+"/);assert.match(publicPage,/<meta property="og:description" content="[^"]+"/);
 for(const m of publicPage.matchAll(/href="(\/[^"]*)"/g)){const p=m[1].split("#")[0];await stat("dist/public-preview"+p+(p.endsWith("/")?"index.html":""));}
 }
-assert.equal(titles.size,80);console.log("80 public + 80 private routes, unique titles, all links resolve, no public editor inputs or scripts; all noindex.");
+assert.equal(titles.size,80);await auditFinalRoutes(routes,a,titles);console.log("80 public + 80 private routes, unique titles, all links resolve, no public editor inputs or scripts; all noindex.");
 
-assert.equal(a.filter(x=>x.priorityContent).length,72);for(const r of a.filter(x=>x.priorityContent)){const html=await readFile("dist/public-preview"+r.path+"index.html","utf8"),bytes=await readFile("dist/public-preview"+r.path+"blank-template.docx");assert.match(html,/FICTIONAL EXAMPLE/);assert.match(html,/Download blank Word/);assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(!bytes.includes(Buffer.from("EXAMPLE-00")));}console.log("72 enriched pages: fictional examples, blank DOCX and content sections.");
+assert.equal(legacy.filter(x=>x.priorityContent).length,72);for(const r of legacy.filter(x=>x.priorityContent)){const html=await readFile("dist/public-preview"+r.path+"index.html","utf8"),bytes=await readFile("dist/public-preview"+r.path+"blank-template.docx");assert.match(html,/FICTIONAL EXAMPLE/);assert.match(html,/Download blank Word/);assert.equal(bytes.readUInt32LE(0),0x04034b50);assert.ok(!bytes.includes(Buffer.from("EXAMPLE-00")));}console.log("72 enriched pages: fictional examples, blank DOCX and content sections.");
 
-assert.equal(a.filter(x=>x.taskContent).length,8);
-assert.ok(a.every(x=>x.priorityContent!==x.taskContent));
-for(const r of a.filter(x=>x.taskContent)){
+assert.equal(legacy.filter(x=>x.taskContent).length,8);
+assert.ok(legacy.every(x=>x.priorityContent!==x.taskContent));
+assert.ok(a.slice(80).every(x=>x.priorityContent===false&&x.taskContent===false),"four specialized tools must not masquerade as legacy content tiers");
+for(const r of legacy.filter(x=>x.taskContent)){
  const html=await readFile("dist/public-preview"+r.path+"index.html","utf8");
  assert.match(html,/ILLUSTRATIVE EXAMPLE \/ FORMAT DETAILS/);assert.match(html,/Common questions/);
 }

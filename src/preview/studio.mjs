@@ -1,3 +1,4 @@
+import {parseFullBackup} from './core/freight-workspace-backup.mjs';
 import {requireStableRowGeneration,openExistingCompatibleWorkspace,R51_INCOMPATIBLE_WORKSPACE,workspaceDatabase} from "./core/r51-storage-compat.mjs";
 const stableLineMode=d=>d?.allocationMode==="stable-line-id-v1";
 const differs=(a,b)=>a!==undefined&&b!==undefined&&a.allocationMode!==b.allocationMode&&(stableLineMode(a)||stableLineMode(b));
@@ -17,8 +18,8 @@ import {downloadStructured} from "./structured-export.mjs";
 import {changeWork} from "./document-store.mjs";
 import {quoteLocked,quoteState,quoteTargets,quoteUseSelection} from "./core/quote-lifecycle.mjs";
 import {changeQuoteState} from "./document-store.mjs";
-import {assertDocumentBackupSize,parseDocumentBackup} from "./core/document-backup.mjs";
-import {createManualSaveGuard,tx as workspaceTx,listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,readWorkspaceTheme,saveWorkspaceTheme,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,restoreRevision} from "./document-store.mjs";
+import {assertDocumentBackupSize} from "./core/document-backup.mjs";
+import {createManualSaveGuard,tx as workspaceTx,listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,readWorkspaceTheme,saveWorkspaceTheme,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,previousFreightWorkspaceBackup,restoreRevision} from "./document-store.mjs";
 import {cleanDocument,conversionTargets,canDiscardLinkedInvoiceDraft,assertLinkedQuoteIssue} from "./core/documents.mjs";
 import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
@@ -437,7 +438,7 @@ function updateDocumentControls(){
  for(const e of $("items").querySelectorAll("input,button,select"))e.disabled=locked||!!activeDocument?.workOrderId||e.hasAttribute("data-discount-value")&&e.parentElement.parentElement.querySelector("[data-discount-mode]").value==="none";
  $("sample").disabled=!!activeDocument||documentBusy||freshStableChosen;$("save").disabled=!!activeDocument||documentBusy||freshStableChosen;$("restore").disabled=!!activeDocument||documentBusy||freshStableChosen;
  $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;
- $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;$("downloadPreImport").disabled=documentBusy;
+ $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;$("downloadPreImport").disabled=documentBusy;$("downloadFreightRecovery").disabled=documentBusy;
  $("saveDocument").disabled=example||issued||documentBusy;
  $("copyDocument").disabled=!activeDocument||dirty||documentBusy;
  const canDiscard=canDiscardLinkedInvoiceDraft(activeDocument),sourceBlocked=knownDependent(activeDocument);
@@ -526,12 +527,13 @@ function linkedCleaningQuoteBackup(raw){return raw.startsWith('{"type":"bds-docu
 function downloadWorkspaceBackup(raw,filename){
  const blob=new Blob([raw],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
- return (linkedCleaningQuoteBackup(raw)?" This version 5 file needs a workspace with linked cleaning quotes enabled. Keep your earlier backups.":"")+(blob.size>10*1024*1024?" This file needs a BDS version that supports workspace backups larger than 10 MiB. Keep any earlier backups.":"");
+ return (raw.startsWith('{"type":"bds-workspace-with-freight"')?" Includes freight drafts and history. Older BDS readers cannot restore this combined file.":"")+(linkedCleaningQuoteBackup(raw)?" This version 5 file needs a workspace with linked cleaning quotes enabled. Keep your earlier backups.":"")+(blob.size>10*1024*1024?" This file needs a BDS version that supports workspace backups larger than 10 MiB. Keep any earlier backups.":"");
 }
 $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
- const raw=await exportDocumentBackup(today()),parsed=parseDocumentBackup(raw,today()),compatibility=downloadWorkspaceBackup(raw,"document-library-backup.json");
- docMessage("Backup exported: "+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version "+(linkedCleaningQuoteBackup(raw)?"5":"4")+")":"")+". Store it securely."+compatibility+(parsed.detached?" Some tracker invoices have no saved source document.":""));
+ const raw=await exportDocumentBackup(today()),parsed=parseFullBackup(raw,today()),compatibility=downloadWorkspaceBackup(raw,"document-library-backup.json");
+ docMessage("Backup exported: "+(parsed.freight.length?parsed.freight.length+" freight drafts with history, ":"")+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version "+String(JSON.parse(raw).payload?.business.schemaVersion??JSON.parse(raw).schemaVersion)+")":"")+". Store it securely."+compatibility+(parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
+$("downloadFreightRecovery").onclick=()=>documentAction(async()=>{const raw=await previousFreightWorkspaceBackup();if(!raw)throw Error("No last freight-inclusive pre-import snapshot is saved yet.");downloadWorkspaceBackup(raw,"workspace-before-freight-import.json");docMessage("Last freight-inclusive pre-import snapshot exported. An older client may have made a newer, financial-only snapshot. Keep this file securely.");});
 $("downloadPreImport").onclick=()=>documentAction(async()=>{const raw=await previousWorkspaceBackup();if(!raw)throw Error("No pre-import recovery snapshot saved.");const compatibility=downloadWorkspaceBackup(raw,"workspace-before-last-import.json");docMessage("Pre-import recovery snapshot exported. It is not encrypted."+compatibility);});
 function restoreStorageError(error){
  if(error?.name==="QuotaExceededError")return Error("This browser is out of local workspace storage. The backup was not imported; saved records and the previous recovery copy are unchanged. Keep the backup, make space, then retry.");
@@ -559,13 +561,13 @@ $("documentBackupFile").onchange=()=>{
    let raw;try{raw=await file.text()}catch{throw Error("This backup file could not be opened. No saved data changed. Choose the file again or try a saved copy.")}
    try{review=await previewDocumentImport(raw,today())}catch(e){throw describeReadOrPreviewError(e)}
   }
-  if(!review.documents&&!review.invoices&&!review.operations&&!review.library&&!review.quickDraft&&!review.theme)throw Error("Backup is empty.");
+  if(!review.freight&&!review.documents&&!review.invoices&&!review.operations&&!review.library&&!review.quickDraft&&!review.theme)throw Error("Backup is empty.");
   const quoteHistoryNotice=review.earlierIssuedQuoteLinks?"\n\nQuote history: "+review.earlierIssuedQuoteLinks+(review.earlierIssuedQuoteLinks===1?" invoice record links":" invoice records link")+" to earlier issued quote versions rather than their later accepted versions. This can happen in older backups. Import keeps the original links, amounts, and payments.\n\n":" ";
-  if(!confirm("Import "+review.documents+" saved documents and "+review.invoices+" tracker invoices and "+review.operations+" operations, "+review.library+" shortcuts, "+(review.quickDraft?"one quick draft":"no quick draft")+(review.theme?", and the "+review.theme+" theme":"")+"?"+quoteHistoryNotice+"Conflict preflight passed. If the saved workspace changes before import, review the file again. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(review.detached?" "+review.detached+" tracker invoices have no source document in this backup.":""))){backupImportMessage("Import canceled. No saved data changed.");return;}
+  if(!confirm("Import "+(review.freight?review.freight+" freight drafts with history, ":"")+review.documents+" saved documents and "+review.invoices+" tracker invoices and "+review.operations+" operations, "+review.library+" shortcuts, "+(review.quickDraft?"one quick draft":"no quick draft")+(review.theme?", and the "+review.theme+" theme":"")+"?"+quoteHistoryNotice+"Conflict preflight passed. If the saved workspace changes before import, review the file again. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(review.detached?" "+review.detached+" tracker invoices have no source document in this backup.":""))){backupImportMessage("Import canceled. No saved data changed.");return;}
   let result;try{result=await importDocumentBackup(review,today())}catch(e){throw restoreStorageError(e)}
   if(result.theme)applyTheme(result.theme);
   try{await refreshDocuments();await refreshLibrary()}catch(e){backupImportMessage("Backup imported; list refresh failed: "+e.message);return}
-  backupImportMessage("Backup imported: "+result.documents+" documents, "+result.invoices+" tracker invoices, "+result.operations+" operations, "+result.library+" shortcuts, "+(result.quickDraft?"one quick draft":"no quick draft")+". Pre-import snapshot saved locally.");
+  backupImportMessage("Backup imported: "+(result.freight?result.freight+" freight drafts with history, ":"")+result.documents+" documents, "+result.invoices+" tracker invoices, "+result.operations+" operations, "+result.library+" shortcuts, "+(result.quickDraft?"one quick draft":"no quick draft")+". Pre-import snapshot saved locally.");
  },backupImportMessage);
 };
 

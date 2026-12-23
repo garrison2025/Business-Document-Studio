@@ -1,9 +1,10 @@
+import {freightKey,freightRecoveryKey,parseFullBackup,makeFullBackup,mergeFullBackup} from './core/freight-workspace-backup.mjs';
 import {recordDeposit,depositEvent,depositKey} from "./core/advance-payment.mjs";
 import {addTrackedEvent} from "./core/tracker.mjs";
 import {startWorkOrder,updateWork,convertWork,checkWorkInvoice} from "./core/work-workflow.mjs";
 import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry,linkedStableReviewLogic} from "./core/industry-workflow.mjs";
-import {parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceSettings} from "./core/document-backup.mjs";
+import {workspaceSettings} from "./core/document-backup.mjs";
 import {open} from "./tracker-store.mjs";
 import {cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
 import {requireCleaningQuoteGeneration,gateR51CompatibleTransaction,requireStableRowGeneration} from "./core/r51-storage-compat.mjs";
@@ -113,14 +114,14 @@ function saveWorkspaceTheme(theme){
 }
 function snapshotStores(t,q,done){
  const w=t.objectStore("workspace");
- q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>done({documents,invoices,operations,library,draft,theme})))))));
+ q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>q(w.get(freightKey),freight=>done({documents,invoices,operations,library,draft,theme,freight}))))))));
 }
-function backupWorkspace({library,draft,theme}){
- return {library,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})};
+function backupWorkspace({library,draft,theme,freight}){
+ return {library,freight,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})};
 }
-function exportDocumentBackup(asOf){return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,state=>done(makeDocumentBackup(state.documents,state.invoices,asOf,state.operations,backupWorkspace(state)))));}
+function exportDocumentBackup(asOf){return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,state=>done(makeFullBackup(state.documents,state.invoices,asOf,state.operations,backupWorkspace(state)))));}
 function snapshotForImport(t,q,done){
- snapshotStores(t,q,state=>q(t.objectStore("workspace").get("preImport"),previous=>done(state,previous)));
+ snapshotStores(t,q,state=>{const w=t.objectStore("workspace");q(w.get("preImport"),previous=>q(w.get(freightRecoveryKey),protectedRecovery=>done({...state,protectedRecovery},previous)))});
 }
 // BDS stores JSON-shaped records. Compare the actual saved fields (including nested
 // history), not timestamps or counters that an already-open tab may not update.
@@ -137,7 +138,7 @@ function sameBackupState(current,observed){
 const importPreviews=new WeakMap();
 const recheckImport=()=>Error("The saved workspace changed after preview. No backup data was imported and the recovery snapshot was not replaced. Choose the same file again to review and confirm against the current workspace.");
 function previewDocumentImport(raw,asOf){
- const incoming=parseDocumentBackup(raw,asOf);
+ const incoming=parseFullBackup(raw,asOf);
  // Older writers could link an invoice before this quote's recorded acceptance.
  // Report only a known earlier issued revision; keep the graph and restore policy unchanged.
  const earlierQuoteRevisions=new Map(incoming.documents.filter(d=>d.kind==="quote"&&d.quoteLifecycle?.state==="accepted").map(d=>[d.id,d.quoteLifecycle.issuedRevision]));
@@ -146,10 +147,10 @@ function previewDocumentImport(raw,asOf){
   requireImportedRows(t,incoming);
   if(incoming.documents.some(r=>isCleaningLinkedQuote(r.industryInput)))requireCleaningQuoteGeneration(t);
   snapshotForImport(t,q,(state,previous)=>{
-  const rows=mergeDocumentBackup(state.documents,state.invoices,incoming,state.operations,asOf,backupWorkspace(state));
+  const rows=mergeFullBackup(state.documents,state.invoices,incoming,state.operations,asOf,backupWorkspace(state));
   // The preview handle identifies both the parsed file and the reviewed state. Only
   // its counts are exposed to the confirmation UI; the full snapshot stays private.
-  const review=Object.freeze({documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,...(rows.settings?{theme:rows.settings.theme}:{}),...(earlierIssuedQuoteLinks?{earlierIssuedQuoteLinks}:{})});
+  const review=Object.freeze({freight:rows.addedFreight,documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,...(rows.settings?{theme:rows.settings.theme}:{}),...(earlierIssuedQuoteLinks?{earlierIssuedQuoteLinks}:{})});
   importPreviews.set(review,{incoming,asOf,state,previous});
   done(review);
   });
@@ -165,9 +166,12 @@ function importDocumentBackup(review,asOf){
   snapshotForImport(t,q,(state,previous)=>{
   if(previous!==approved.previous||!sameBackupState(state,approved.state))throw recheckImport();
   const {documents,invoices,operations}=state,workspace=backupWorkspace(state);
-  const rows=mergeDocumentBackup(documents,invoices,approved.incoming,operations,asOf,workspace),before=makeDocumentBackup(documents,invoices,asOf,operations,workspace),w=t.objectStore("workspace");
+  const rows=mergeFullBackup(documents,invoices,approved.incoming,operations,asOf,workspace),before=makeFullBackup(documents,invoices,asOf,operations,workspace),w=t.objectStore("workspace");
   // Recovery snapshot and all imported rows are committed together or not at all.
   q(w.put(before,"preImport"),()=>{});
+  // Older supported clients may update preImport but cannot replace this last freight-inclusive copy.
+  if(state.freight?.length)q(w.put(before,freightRecoveryKey),()=>{});
+  if(rows.addedFreight)q(w.put(rows.freight,freightKey),()=>{});
   for(const r of rows.documents)q(t.objectStore("documents").add(r),()=>{});
   for(const r of rows.invoices)q(t.objectStore("invoices").add(r),()=>{});
   for(const r of rows.operations)q(t.objectStore("operations").add(r),()=>{});
@@ -179,6 +183,7 @@ function importDocumentBackup(review,asOf){
  });
 }
 function previousWorkspaceBackup(){return tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get("preImport"),done))}
+export function previousFreightWorkspaceBackup(){return tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get(freightRecoveryKey),done))}
 export {exportDocumentBackup,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,readWorkspaceTheme,saveWorkspaceTheme};
 
 function restoreRevision(active,revision){

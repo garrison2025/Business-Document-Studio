@@ -14,7 +14,7 @@ export const finalFour=[
  ["P84","/bill-of-lading-generator/","/delivery-note/","Bill of Lading Generator","bol.html"]
 ];
 const desc=["Prepare una factura para su negocio en Estados Unidos. Revise los impuestos y descargue el documento en el idioma que elija.","Elija una plantilla de factura en español para su sector y abra el archivo en PDF, Word o Excel.","Documente un pago confirmado sin duplicar su registro. Guarde o imprima un recibo en español.","Prepare a road freight handover, check cargo counts and weights, and download your own bill of lading."];
-const shell=(lang,title,description,body)=>'<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+title+' | Business Document Studio</title><meta name="description" content="'+description+'"><link rel="stylesheet" href="/site.css"></head><body><a href="#main-content" class="skip-link">'+(lang==="en"?"Skip to main content":"Saltar al contenido")+'</a><header class="brandbar"><a class="brand" href="/">Business Document Studio</a></header><main class="container" id="main-content" tabindex="-1">'+body+'</main></body></html>';
+const shell=(lang,title,description,body)=>'<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+title+' | Business Document Studio</title><meta name="description" content="'+description+'"><meta property="og:title" content="'+title+' | Business Document Studio"><meta property="og:description" content="'+description+'"><link rel="stylesheet" href="/site.css"></head><body><a href="#main-content" class="skip-link">'+(lang==="en"?"Skip to main content":"Saltar al contenido")+'</a><header class="brandbar"><a class="brand" href="/">Business Document Studio</a></header><main class="container" id="main-content" tabindex="-1">'+body+'</main></body></html>';
 export async function buildFinalFour({root,priv,origin}){
  for(const [i,[id,p,en,name,editor]] of finalFour.entries()){
   const spanish=id!=="P84",out=join(root,p),work=join(priv,p);
@@ -41,7 +41,7 @@ export async function linkFinalFour(stage){
  const alternates=(en,es)=>'<link rel="alternate" hreflang="en-US" href="'+en+'"><link rel="alternate" hreflang="es-US" href="'+es+'">';
  for(const [id,p,en,name] of finalFour){
   await fix(p,s=>s.replace('</head>','<link rel="canonical" href="'+p+'">'+(id==="P84"?'':alternates(en,p))+'</head>'));
-  await fix(en,s=>{const a='<p class="related-tool"><a href="'+p+'"'+(id==="P84"?'':' lang="es-US"')+'>'+name+'</a></p>';const out=s.replace('</body>',a+'</body>');return id==="P84"?out:out.replace('</head>',alternates(en,p)+'</head>')});
+  await fix(en,s=>{const a='<p class="related-tool"><a href="'+p+'"'+(id==="P84"?'':' lang="es-US"')+'>'+name+'</a></p>';const out=s.replace('</body>',a+'</body>');return id==="P84"?out:out.replace('</head>','<link rel="canonical" href="'+en+'">'+alternates(en,p)+'</head>')});
  }
  const filter="es-catalog-filter.mjs";await copyFile("src/public/"+filter,join(stage,filter));await writeFile(join(stage,"es-catalog-filter.css"),".es-catalog [hidden]{display:none!important}\n");
  for(const p of [finalFour[1][1],"/workspace"+finalFour[1][1]])await fix(p,s=>s.replace("</head>",'<link rel="stylesheet" href="/es-catalog-filter.css"><script type="module" src="/'+filter+'"></script></head>'));
