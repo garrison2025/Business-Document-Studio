@@ -389,7 +389,13 @@ const routeSamples={
   quote:"Record the proposed work area, plant count and specifications before the customer decides."
  }
 };
-export const scopedIndustryGuidance=Object.fromEntries(Object.entries(routeSamples).map(([path,entry])=>[path,entry.guide]));
+export const scopedIndustryGuidance={
+ ...Object.fromEntries(Object.entries(routeSamples).map(([path,entry])=>[path,entry.guide])),
+ "/estimate/auto-repair/":"What can the customer approve today? In this example, ask for the $95 brake inspection first. List the proposed pad replacement separately and use Assumptions / exclusions to explain why rotors are outside this estimate.",
+ "/invoice/auto-repair/":"Check the repair order before charging the diagnostic fee. The example bills it separately, bringing $170 of labor and $120 of parts to $355. If the shop waived the $65 fee with the repair, leave it off and check that the subtotal is $290.",
+ "/estimate/cleaning/":"Show the customer what changes if they skip spot treatment. At $0.35 per square foot, 500 sq ft of carpet costs $175. A separate $25 treatment brings the estimate to $200. List furniture moving under exclusions if the customer will handle it.",
+ "/invoice/cleaning/":"Reconcile the visit against the work log. Three rooms at $45 and four windows at $12 total $183. If the crew cleaned only three windows, change the window quantity to 3 and check for a $171 subtotal before sending."
+};
 const sampleFor=r=>routeSamples[r.path]??samples[r.industry];
 
 const legacy=new Set(["/invoice/auto-repair/","/invoice/contractor/","/invoice/cleaning/"]);

@@ -87,24 +87,40 @@ try{
   await p.locator("#stationery-directory-title").waitFor();
   await p.evaluate(()=>document.fonts.ready);
   await p.locator(".stationery-hero-image").evaluate(img=>img.decode());
-  assert.equal(await p.locator(".stationery-home main #tool-directory .tool").count(),80);
-  assert.equal(await p.locator(".stationery-home main #tool-directory .directory-nav a").count(),6);
+  assert.equal(await p.locator(".stationery-home main #tool-directory .tool").count(),84);
+  assert.equal(await p.locator(".stationery-home main #tool-directory .directory-nav a").count(),7);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"home overflow "+width);
   assert.ok(await p.locator("#tool-directory").evaluate(e=>e.getBoundingClientRect().left>=20),"directory gutter");
   assert.equal(await p.locator("#tool-directory .tool").first().evaluate(e=>getComputedStyle(e).borderRadius),"0px");
   if(width===390||width===1440)await p.locator("#tool-directory").screenshot({path:"artifacts/browser/stationery-directory-"+width+".png"});
  }
  // Directory enhancement must not hide the static links when JS fails.
+ const staticDirectory=await browser.newContext({javaScriptEnabled:false,viewport:{width:320,height:844}});
+ try{
+  const plain=await staticDirectory.newPage();
+  await plain.goto(base+"/");
+  const links=plain.locator("#tool-directory a.tool:visible");
+  assert.deepEqual((await links.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href")))).sort(),allRoutes.map(r=>r.path).sort());
+  await plain.locator('a.tool[href="/es/generador-de-recibos/"]').click();
+  assert.equal(plain.url(),base+"/es/generador-de-recibos/");
+ }finally{await staticDirectory.close()}
  const query=p.getByRole("searchbox",{name:"Find a document maker"});
  for(const width of [320,390,1440]){
   await p.setViewportSize({width,height:844});
+  const matches=p.locator("#tool-directory .directory-group .tool:visible");
+  assert.deepEqual((await matches.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href")))).sort(),allRoutes.map(r=>r.path).sort());
+  for(const [term,ids] of [["BOL",["P84"]],["Spanish invoice",["P81","P82"]],["factura",["P81","P82"]],["recibo",["P83"]],["espanol",["P81","P82","P83"]],["español",["P81","P82","P83"]]]){
+   await query.fill(term);
+   assert.deepEqual(await matches.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href"))),allRoutes.filter(r=>ids.includes(r.id)).map(r=>r.path),term);
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
   await query.fill("auto repair");
   assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),2);
   assert.equal(await p.getByRole("status").filter({hasText:"2 matching tools"}).count(),1);
   await query.fill("no-such-document-xyz");
   assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),0);
   await p.getByRole("button",{name:"Clear",exact:true}).click();
-  assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),80);
+  assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),84);
   assert.equal(await query.evaluate(e=>document.activeElement===e),true);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
