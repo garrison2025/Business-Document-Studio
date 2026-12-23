@@ -612,6 +612,7 @@ function rowsForCurrent(){
  const d={...industryRows(current),logo:logo.get()};if(active?.advancePayment&&["/invoice/contractor/","/invoice/event-planner/"].includes(current.path)){
   const p=active.advancePayment;if(current.business.trim()!==p.business||current.customer.trim()!==p.customer||current.currency!==p.currency||current.date<p.date)throw Error("Deposit-linked parties, currency and earliest issue date cannot change.");
   d.rows.push(...depositRows(active,current.totals.total));
+  if(current.status==="draft")d.notice="Draft billing document with a confirmed deposit.";
   d.notice+=" Deposit applied once; balances shown here exclude later tracker transactions.";
  }return d;
 }

@@ -155,6 +155,28 @@ try{
    assert.equal(await page.locator("#indExcel").isEnabled(),true);
    await checkWidths("handyman filled workbench","private");
   }
+  if(r.path==="/invoice/event-planner/"){
+   for(const [id,value] of [["indNumber","QA-R78"],["indBusiness","Synthetic events"],["indCustomer","Synthetic client"],["indDate","2025-11-15"],["indTarget","2025-12-15"]])await page.locator("#"+id).fill(value);
+   const rows=page.locator("#indLines .industry-line");
+   await rows.first().locator('[data-key="price"]').fill("400");
+   await page.locator("#indAdd").click();
+   await rows.nth(1).locator('[data-key="category"]').selectOption("vendor");
+   await rows.nth(1).locator('[data-key="price"]').fill("100");
+   await page.locator("#indLibrary > summary").click();
+   await page.locator("#indSave").click();
+   await page.locator("#indDepositPanel > summary").click();
+   await page.locator("#indDepositAmount").fill("150");
+   await page.locator("#indDepositDate").fill("2025-11-14");
+   await page.locator("#indDepositReference").fill("SYNTHETIC-DEP");
+   await page.locator("#indDepositConfirmed").check();
+   page.once("dialog",dialog=>dialog.accept());
+   await page.locator("#indDepositSave").click();
+   await page.locator("#indPaper").getByText(/Outstanding after deposit.*350[.]00/).waitFor();
+   const paper=await page.locator("#indPaper").innerText();
+   assert.match(paper,/Total: USD 500[.]00/);
+   assert.doesNotMatch(paper,/No payment recorded/);
+   assert.ok(await page.locator("#indDepositSave").isDisabled());
+  }
   console.log("Entry route passed: "+r.path);
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(bad,[]);
