@@ -1,5 +1,5 @@
-import {makeDocx,makeXlsx,zip} from "./exports.mjs";
-import {makePdf} from "./pdf.mjs";
+import {zip} from "./exports.mjs";
+import {makeDocx,makeXlsx,makePdf} from "./es-exports.mjs";
 function makeDocumentZip(document,snapshot,{logoPixels=null}={}){
  if(document.example)throw Error("Example data cannot be exported.");
  const files={

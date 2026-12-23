@@ -1,3 +1,4 @@
+import {parseFullBackup,mergeFullBackup} from '../src/core/freight-workspace-backup.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -22,15 +23,15 @@ test("ordinary workspace restore describes only known earlier issued quote links
  assert.ok(guardStart>=0&&guardEnd>guardStart);
  const guard=source.slice(guardStart,guardEnd);
  let generation=5,enabled=false,snapshots=0;
- const preview=new Function("parseDocumentBackup","tx","workspaceStores","isCleaningLinkedQuote","snapshotForImport","mergeDocumentBackup","backupWorkspace","requireStableRowGeneration",guard+"\n"+source.slice(start,end)+"return previewDocumentImport;")(
-   parseDocumentBackup,(_stores,mode,work)=>{
+ const preview=new Function("parseFullBackup","tx","workspaceStores","isCleaningLinkedQuote","snapshotForImport","mergeFullBackup","backupWorkspace","requireStableRowGeneration",guard+"\n"+source.slice(start,end)+"return previewDocumentImport;")(
+   parseFullBackup,(_stores,mode,work)=>{
     assert.equal(mode,"readonly");
     const db={name:"bds-private-tracker",version:generation,objectStoreNames:{length:R51_STORE_NAMES.length,contains:n=>R51_STORE_NAMES.includes(n)}};
     const t={db,objectStore:n=>{assert.equal(n,"workspace");return {get:key=>key==="r51Generation"?r51GenerationStamp():enabled?{scope:"bds-stable-row-allocation",generation:6}:undefined};}};
     const req=(value,use)=>use(value);
     return new Promise(done=>gateR51CompatibleTransaction(t,req,()=>work(t,req,done)));
    },[],()=>false,
-   (_t,_q,done)=>{snapshots++;done({documents:[],invoices:[],operations:[]},null);},mergeDocumentBackup,()=>workspace,requireStableRowGeneration);
+   (_t,_q,done)=>{snapshots++;done({documents:[],invoices:[],operations:[]},null);},mergeFullBackup,()=>workspace,requireStableRowGeneration);
  const text=readFileSync(new URL("../src/preview/studio.mjs",import.meta.url),"utf8");
  const first=text.indexOf('$("documentBackupFile").onchange=()=>{'),last=text.indexOf("\n};",first)+3;
  assert.ok(first>=0&&last>first);

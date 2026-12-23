@@ -101,7 +101,7 @@ const stores=["documents","invoices","operations","entries","workspace"];
 const today=()=>{const n=new Date();return [n.getFullYear(),String(n.getMonth()+1).padStart(2,"0"),String(n.getDate()).padStart(2,"0")].join("-")};
 function read(t,q,key,done){
  const w=t.objectStore("workspace");
- const calls=[...stores.slice(0,4).map(k=>t.objectStore(k).getAll()),w.get("current"),w.get("preImport"),w.get(key)];
+ const calls=[...stores.slice(0,4).map(k=>t.objectStore(k).getAll()),w.get("current"),w.get("preImport"),w.get(key),w.get("bol-library:v1")];
  const state=[];
  for(const [i,r] of calls.entries())q(r,value=>{state[i]=value;if(i===calls.length-1)done(state)});
 }
@@ -113,6 +113,7 @@ async function prepare(backupV3,memoArchive,previousCheckpoint){
  const [docs,invoices,ops,library,quickDraft,,old]=state;
  const currentV3=makeDocumentBackup(docs,invoices,date,ops,{library,quickDraft:quickDraft??null});
  const plan=await planMemoRestore({backupV3,memoArchive,previousCheckpoint,date,currentV3,existingHead:old?.head});
+ if(plan.plannedWorkspace && state[7]!==undefined && (!Array.isArray(state[7])||state[7].length))throw Error("Use full workspace import for a workspace containing freight drafts. No changes made.");
  return {key,date,state,plan,memoArchive,currentV3,newer:JSON.parse(backupV3).schemaVersion===5};
 }
 function commit(x){
@@ -122,6 +123,7 @@ function commit(x){
   if(x.date!==today()||JSON.stringify(state)!==JSON.stringify(x.state))throw Error("Workspace changed after preview. Check the pair again; no restore was written.");
   const w=t.objectStore("workspace"),p=x.plan.plannedWorkspace;
   if(p){
+   if(state[7]!==undefined && (!Array.isArray(state[7])||state[7].length))throw Error("A paired memo restore cannot replace the recovery snapshot in a workspace with freight drafts. Use the full workspace backup first. Nothing was imported.");
    // Match the existing app's original backup semantics. The separate memo never becomes an invoice.
    q(w.put(x.currentV3,"preImport"),()=>{});
    for(const [store,rows] of [["documents",p.documents],["invoices",p.invoices],["operations",p.operations],["entries",p.library]])

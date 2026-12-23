@@ -1,3 +1,4 @@
+import {buildFinalFour,finalFour} from "../src/public/final-four-pages.mjs";
 import {featuredTemplates} from "../src/public/template-catalog-html.mjs";
 import {intentContent,specialistExample} from "../src/config/intent-content.mjs";
 import {plannedLinks} from "../src/config/planned-links.mjs";
@@ -150,5 +151,8 @@ for(const p of pages){
   await writeFile(dir+"/index.html",h);
  }
 }
-await writeFile("dist/page-routing-audit.json",JSON.stringify(pages.map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path],taskContent:!!taskContent[p.path]})),null,2));
-console.log("Built "+pages.length+" separate public and private preview routes. All non-indexable.");
+await buildFinalFour({root,priv,origin});
+// V15 §§24.2/24.4: the three US-Spanish targets have no per-query metrics; keep all four outside the historical keyword totals.
+const finalFourIntent={P81:"generador de facturas gratis",P82:"plantillas de facturas",P83:"generador de recibos de pago",P84:"bill of lading generator"};
+await writeFile("dist/page-routing-audit.json",JSON.stringify([...pages,...finalFour.map(([id,path])=>({id,path,primaryIntent:finalFourIntent[id],indexPlan:"hold"}))].map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path],taskContent:!!taskContent[p.path]})),null,2));
+console.log("Built "+(pages.length+finalFour.length)+" separate public and private preview routes. All non-indexable.");

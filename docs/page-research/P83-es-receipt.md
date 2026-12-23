@@ -1,0 +1,3 @@
+# P83 · Recibo de un abono
+A customer requests a replacement proof of one partial payment, not a new invoice. The page uses the fictional 125 USD payment dated 2026-12-19 against 400 USD, distinguishing the amount received from the balance. Recorded refunds are shown separately on tracked copies. Reprints read a confirmed event by ID and never call the ledger writer. Manual entries are transient, require explicit confirmation and do not update tracking.
+CFPB Spanish toolkit https://files.consumerfinance.gov/f/documents/bcfp_your-money-goals_a-financial-empowerment-toolkit_es.pdf was consulted for Spanish receipt terminology and organizing records. No claim about legal sufficiency or required retention periods.

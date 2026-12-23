@@ -1,3 +1,4 @@
+import {freightKey,freightRecoveryKey,makeFullBackup,parseFullBackup} from './freight-workspace-backup.mjs';
 // Activation/recovery only. Keep ordinary existing workspace backups unchanged.
 import {makeDocumentBackup,parseDocumentBackup,assertDocumentBackupSize} from "./document-backup.mjs";
 import {parseBrands} from "./company-brand-profiles.mjs";
@@ -33,7 +34,7 @@ function jsonable(obj){
  }
 }
 function shape(envelope){
- assert(plain(envelope)&&Object.keys(envelope).length===keys.length&&keys.every(k=>own(envelope,k))&&envelope.type===TYPE&&((envelope.schemaVersion===1&&[4,5].includes(envelope.generation))||(envelope.schemaVersion===2&&envelope.generation===6)),"Unsupported cleaning quote recovery file.");
+ assert(plain(envelope)&&Object.keys(envelope).length===keys.length&&keys.every(k=>own(envelope,k))&&envelope.type===TYPE&&((envelope.schemaVersion===1&&[4,5].includes(envelope.generation))||(envelope.schemaVersion===2&&envelope.generation===6)||(envelope.schemaVersion===3&&[4,5,6].includes(envelope.generation))),"Unsupported cleaning quote recovery file.");
  dueDate({date:envelope.date,net_days:0});
  const stores=envelope.stores;
  assert(plain(stores)&&Object.keys(stores).length===R51_STORE_NAMES.length,"Recovery snapshot must cover every current store.");
@@ -46,18 +47,20 @@ function shape(envelope){
    assert(Array.isArray(pair)&&pair.length===2&&id(pair[0])&&!dst.has(pair[0]),"Invalid or duplicate recovery record key.");
    const [key,value]=pair;
    if(name!=="workspace")assert(plain(value)&&value[name==="entries"?"key":"id"]===key,"Recovery key does not match the stored record.");
-   else assert(known.has(key)||(envelope.generation===6&&key===stableKey)||memoKey.test(key),"Recovery snapshot contains an unrecognized workspace entry.");
+   else assert(known.has(key)||(envelope.schemaVersion===3&&[freightKey,freightRecoveryKey].includes(key))||(envelope.generation===6&&key===stableKey)||memoKey.test(key),"Recovery snapshot contains an unrecognized workspace entry.");
    dst.set(key,value);
   }
   maps.set(name,dst);
  }
+ const freightAware=maps.get("workspace").has(freightKey)||maps.get("workspace").has(freightRecoveryKey);
+ assert((envelope.schemaVersion===3)===freightAware,"Freight recovery schema does not match stored data.");
  return maps;
 }
 // Pure byte comparison for the upgradeneeded transaction: no asynchronous crypto
 // or document parsing while the exclusive transaction is live. The reviewed file
 // is itself only accepted after the validators below complete.
 export function formatR51RecoverySnapshot({generation,date,stores}){
- const snapshot={type:TYPE,schemaVersion:generation===6?2:1,generation,date,stores};
+ const snapshot={type:TYPE,schemaVersion:stores?.workspace?.some?.(p=>Array.isArray(p)&&[freightKey,freightRecoveryKey].includes(p[0]))?3:generation===6?2:1,generation,date,stores};
  jsonable(snapshot);shape(snapshot);
  const raw=JSON.stringify(snapshot);
  assertDocumentBackupSize(raw.length);assertDocumentBackupSize(encoder.encode(raw).byteLength);
@@ -75,12 +78,15 @@ export async function validateR51RecoverySnapshot(raw,asOf){
  assert(e.generation===4?!w.has(R51_MARKER_KEY):validR51GenerationStamp(w.get(R51_MARKER_KEY)),"Recovery file does not match the cleaning quote workspace generation.");
  if(e.generation===6)assert(stableStamp(w.get(stableKey)),"Recovery file does not match the stable row workspace generation.");
  for(const key of ["companyBrandProfiles","companyBrandProfilesBeforeImport"])if(w.has(key))parseBrands(w.get(key));
- if(w.has("preImport"))parseDocumentBackup(w.get("preImport"),asOf);
+ if(w.has("preImport"))(e.schemaVersion===3?parseFullBackup:parseDocumentBackup)(w.get("preImport"),asOf);
+ if(w.has(freightRecoveryKey))assert(parseFullBackup(w.get(freightRecoveryKey),asOf).freight.length>0,"Protected freight recovery copy is invalid.");
  const current={library:[...maps.get("entries").values()],quickDraft:w.get("current")??null,...(w.has("settings:theme:v1")?{settings:{theme:w.get("settings:theme:v1")}}:{})};
  const documents=[...maps.get("documents").values()],invoices=[...maps.get("invoices").values()];
  if(e.generation===4)assert(!documents.some(x=>x.industryInput?.path==="/quote/cleaning/"),"The older workspace contains an unexpected cleaning quote.");
- const documentArchive=makeDocumentBackup(documents,invoices,asOf,[...maps.get("operations").values()],current);
- parseDocumentBackup(documentArchive,asOf);
+ const documentArchive=e.schemaVersion===3
+  ?makeFullBackup(documents,invoices,asOf,[...maps.get("operations").values()],{...current,freight:w.get(freightKey)})
+  :makeDocumentBackup(documents,invoices,asOf,[...maps.get("operations").values()],current);
+ (e.schemaVersion===3?parseFullBackup:parseDocumentBackup)(documentArchive,asOf);
  // Existing memos are a distinct review-only format. Do not drop them from the
  // full snapshot or treat uncheckable ones as a complete confirmed recovery.
  for(const [key,memo] of w){

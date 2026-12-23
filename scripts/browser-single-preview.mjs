@@ -1,3 +1,4 @@
+import {checkFreightFullRestore} from './check-freight-full-restore.mjs';
 import {checkIndustryManualSaveProtection} from "./check-industry-manual-save-protection.mjs";
 import {checkManualSaveProtection} from "./check-manual-save-protection.mjs";
 import {checkWorkspaceBackupSafety} from "./check-workspace-backup-safety.mjs";
@@ -806,6 +807,7 @@ try{
   console.log("Canceled switch and library refresh preserve pending writes; reload and DOCX/XLSX keep the correct HVAC draft and leave the ledger untouched.");
  }finally{await libraryDrafts.close()}
  await checkWorkspaceBackupSafety(browser,base);
+ await checkFreightFullRestore(browser,base);
  await checkManualSaveProtection(browser,base);
  await checkIndustryManualSaveProtection(browser,base);
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});

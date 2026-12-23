@@ -20,6 +20,7 @@ function cleanDocument(input){
   if(l.discountPercent!==undefined)row.discountPercent=value(l.discountPercent,25);
   return row;
  });
+ if(input.language!==undefined){if(!["en-US","es-US"].includes(input.language))throw Error("Invalid document language");d.language=input.language;}
  if(input.logo!==undefined){logoData(input.logo);d.logo=input.logo}
  Object.assign(d,cleanDetails(input));
  calculate(d);return d;
