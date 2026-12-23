@@ -609,19 +609,20 @@ $("indQuoteConfirm").onclick=()=>action(async()=>{
 });
 
 function rowsForCurrent(){
- const d={...industryRows(current),logo:logo.get()};if(active?.advancePayment&&current.path==="/invoice/contractor/"){
+ const d={...industryRows(current),logo:logo.get()};if(active?.advancePayment&&["/invoice/contractor/","/invoice/event-planner/"].includes(current.path)){
   const p=active.advancePayment;if(current.business.trim()!==p.business||current.customer.trim()!==p.customer||current.currency!==p.currency||current.date<p.date)throw Error("Deposit-linked parties, currency and earliest issue date cannot change.");
   d.rows.push(...depositRows(active,current.totals.total));
+  if(current.status==="draft")d.notice="Draft billing document with a confirmed deposit.";
   d.notice+=" Deposit applied once; balances shown here exclude later tracker transactions.";
  }return d;
 }
 function updateDepositControls(){
- const visible=route()?.path==="/invoice/contractor/",p=active?.advancePayment;
+ const visible=["/invoice/contractor/","/invoice/event-planner/"].includes(route()?.path),p=active?.advancePayment;
  $("indDepositPanel").hidden=!visible;if(!visible)return;
  const key=active?.id||"";if($("indDepositPanel").dataset.key!==key){$("indDepositPanel").dataset.key=key;$("indDepositDate").value=today();$("indDepositAmount").value="";$("indDepositReference").value="";$("indDepositConfirmed").checked=false}
  const locked=busy||!active||active.status!=="draft"||dirty()||!!p;
  for(const id of ["indDepositDate","indDepositAmount","indDepositMethod","indDepositReference","indDepositConfirmed","indDepositSave"])$(id).disabled=locked;
- $("indDepositInfo").textContent=p?"Recorded payment "+p.id+" · "+p.currency+" "+p.amount+" · "+p.date+" · "+p.reference+(active.status==="issued"?" · linked at issuance":" · awaiting invoice issuance"):"Save the contractor invoice draft first. Record only a real payment; it does not reduce the invoice total.";
+ $("indDepositInfo").textContent=p?"Recorded payment "+p.id+" · "+p.currency+" "+p.amount+" · "+p.date+" · "+p.reference+(active.status==="issued"?" · linked at issuance":" · awaiting invoice issuance"):"Save the invoice draft first. Record only a real payment; it does not reduce the invoice total.";
 }
 $("indDepositSave").onclick=()=>action(async()=>{
  if(!active||dirty()||!$("indDepositConfirmed").checked)throw Error("Save the draft and confirm actual payment.");

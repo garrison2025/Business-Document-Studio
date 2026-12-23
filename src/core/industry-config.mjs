@@ -1808,6 +1808,57 @@ export const profiles={
     }
   }
 };
+profiles["pressure-washing"].charges.push(["equipment","Equipment fee","job"]);
+Object.assign(profiles,{
+ "staffing-agency":{
+  name:"Staffing agency",
+  fields:[["start","Assignment starts","date"],["end","Assignment ends","date"],["po","Purchase order"],["staff","Worker codes"],["shift","Approved time sheets"]],
+  charges:[["labor","Approved time","hour"],["overtime","Extra shift","hour"],["fee","Agency fee","assignment"],["expense","Expense","item"]]
+ },
+ "property-management":{
+  name:"Property management",
+  fields:[["property","Property / unit code"],["start","Period starts","date"],["end","Period ends","date"],["order","Work order"],["voucher","Expense receipt"]],
+  charges:[["management","Management fee","month"],["repair","Maintenance work","job"],["expense","Owner reimbursement","receipt"],["advance","Vendor outlay","item"]]
+ },
+ "bookkeeper":{
+  name:"Bookkeeping",
+  fields:[["start","Books from","date"],["end","Books through","date"],["package","Monthly package"],["cleanup","Catch-up scope"],["hours","Additional hours","number"]],
+  charges:[["monthly","Monthly package","month"],["cleanup","Ledger cleanup","hour"],["extra","Additional service","hour"]],
+  sources:{"cleanup":"hours"}
+ },
+ "law-firm":{
+  name:"Law firm",
+  fields:[["matter","Matter code"],["period","Billing period"],["role","Timekeeper role"],["reference","Disbursement reference"]],
+  charges:[["time","Professional time","hour"],["cost","Disbursement","item"],["fixed","Fixed fee","matter"]]
+ },
+ "commercial-invoice":{
+  name:"Commercial",
+  fields:[["origin","Country of origin"],["hs","HS code as supplied"],["terms","Incoterms / named place"],["packages","Package count","number"],["net","Net weight (kg)","number"],["gross","Gross weight (kg)","number"],["reference","Shipment reference"]],
+  charges:[["goods","Goods","unit"],["freight","Freight","shipment"],["insurance","Insurance","shipment"]]
+ },
+ "veterinarian":{
+  name:"Veterinary",
+  fields:[["patient","Pet code"],["visit","Visit date","date"],["ref","Visit reference"],["goods","Product reference"]],
+  charges:[["service","Visit service","visit"],["product","Dispensed product","unit"],["lab","Lab service","test"]]
+ },
+ "computer-repair":{
+  name:"Computer repair",
+  fields:[["device","Device code"],["ticket","Repair ticket"],["work","Completed repairs"],["hours","Bench hours","number"],["warranty","Agreed warranty note"]],
+  charges:[["diagnostic","Diagnostic fee","device"],["part","Replacement part","unit"],["labor","Bench labor","hour"]],
+  sources:{"labor":"hours"}
+ },
+ "event-planner":{
+  name:"Event planning",
+  fields:[["event","Event date","date"],["phase","Planning stage"],["venue","Venue"],["vendor","Vendor receipt"],["change","Approved change reference"]],
+  charges:[["planning","Planning fee","phase"],["vendor","Vendor outlay","receipt"],["onsite","On-site coordination","hour"],["change","Approved change","item"]]
+ },
+ "interior-design":{
+  name:"Interior design",
+  fields:[["phase","Design phase"],["room","Room / space"],["milestone","Milestone"],["purchase","Purchase reference"],["hours","Extra hours","number"]],
+  charges:[["design","Design fee","phase"],["purchase","Procurement outlay","item"],["time","Additional design time","hour"],["delivery","Delivery","trip"]],
+  sources:{"time":"hours"}
+ },
+});
 export const industryRoutes=[
   {
     "path": "/invoice/appliance-repair/",
@@ -2055,6 +2106,19 @@ export const industryRoutes=[
     "industry": "roofing"
   }
 ];
+
+industryRoutes.push(
+ {"path":"/invoice/staffing-agency/","kind":"invoice","industry":"staffing-agency"},
+ {"path":"/invoice/property-management/","kind":"invoice","industry":"property-management"},
+ {"path":"/invoice/bookkeeper/","kind":"invoice","industry":"bookkeeper"},
+ {"path":"/invoice/law-firm/","kind":"invoice","industry":"law-firm"},
+ {"path":"/invoice/commercial-invoice/","kind":"invoice","industry":"commercial-invoice"},
+ {"path":"/invoice/veterinarian/","kind":"invoice","industry":"veterinarian"},
+ {"path":"/invoice/computer-repair/","kind":"invoice","industry":"computer-repair"},
+ {"path":"/invoice/event-planner/","kind":"invoice","industry":"event-planner"},
+ {"path":"/invoice/pressure-washing/","kind":"invoice","industry":"pressure-washing"},
+ {"path":"/invoice/interior-design/","kind":"invoice","industry":"interior-design"},
+);
 
 // This descriptor is an internal document type, not a public or workspace URL.
 // It is intentionally absent from industryRoutes (the deployment/SEO inventory).

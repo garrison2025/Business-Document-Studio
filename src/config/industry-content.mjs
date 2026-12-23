@@ -16,6 +16,116 @@ const samples={
 };
 
 const routeSamples={
+ "/invoice/staffing-agency/":{
+  guide:"Match each shift to the client’s purchase order. Use worker codes so the billing copy can travel without payroll details.",
+  fields:{"start":"2026-11-23","end":"2026-11-29","po":"PO-42","staff":"W17 and W23","shift":"Shift A, batch 8"},
+  scope:"Two approved shifts at one distribution site.",
+  lines:[{"category":"labor","description":"W17 regular shift","quantity":"8","price":"25","taxRate":"0","source":"manual"},{"category":"labor","description":"W23 regular shift","quantity":"8","price":"25","taxRate":"0","source":"manual"},{"category":"fee","description":"Placement coordination","quantity":"1","price":"100","taxRate":"0","source":"manual"}],
+  invoice:"Enter the assignment dates and time sheet batch, then give each worker a separate row with approved hours.",
+  rule:"Two eight-hour shifts at $25 yield $400. The $100 coordination fee applies once to the assignment.",
+  check:"Check whether the bill rate already includes your agency margin. Payroll and withholding are outside this invoice.",
+  question:"How do I bill a replacement partway through a shift?",
+  answer:"Split the time at handover. If W17 worked three hours and W23 covered the remaining five, enter 3 and 5 against their codes. Keep a flat placement fee on one row."
+ },
+ "/invoice/property-management/":{
+  guide:"Give the owner a trail from unit code to work order to supplier receipt. Keep rent collections and escrow movements off the fee invoice.",
+  fields:{"property":"BLD-4 / 2B","start":"2026-11-01","end":"2026-11-30","order":"WO-19","voucher":"R-31"},
+  scope:"Monthly management and one unit repair.",
+  lines:[{"category":"management","description":"November management","quantity":"1","price":"300","taxRate":"0","source":"manual"},{"category":"repair","description":"Door adjustment WO-19","quantity":"1","price":"150","taxRate":"0","source":"manual"},{"category":"expense","description":"Replacement hardware R-31","quantity":"1","price":"40","taxRate":"0","source":"manual"}],
+  invoice:"Identify the managed property and statement month. Match every repair to its authorization and any recoverable purchase to its receipt.",
+  rule:"The $150 repair covers labor only. Hardware bought for $40 is recoverable separately alongside the $300 management fee.",
+  check:"If an owner paid the supplier directly, remove that outlay before sending the bill.",
+  question:"Does a maintenance reserve reduce this invoice?",
+  answer:"A reserve balance alone says nothing about which bill it covered. Reconcile the owner statement first and record only a confirmed payment against this invoice."
+ },
+ "/invoice/bookkeeper/":{
+  guide:"Draw a boundary between the regular close and older catch-up work. Label each line with the month of the books it covers.",
+  fields:{"start":"2026-11-01","end":"2026-11-30","package":"Two bank reconciliations","cleanup":"Prior month coding","hours":"3"},
+  scope:"November close with a separate October cleanup.",
+  lines:[{"category":"monthly","description":"November close","quantity":"1","price":"250","taxRate":"0","source":"manual"},{"category":"cleanup","description":"October uncategorized entries","quantity":"1","price":"40","taxRate":"0","source":"profile"}],
+  invoice:"Set the service period for recurring work and list the accounts covered by the package. Enter only extra hours in the cleanup field.",
+  rule:"A $250 close plus three prior-period hours at $40 gives $370. Choose the profile quantity for cleanup to reuse those hours.",
+  check:"Remove any reconciliation already covered by the monthly fee. No audit or tax filing is performed here.",
+  question:"How should I show two months of backlog?",
+  answer:"Use manual quantities on separate dated rows for each month. A shared three-hour field repeated on both lines would charge six hours."
+ },
+ "/invoice/law-firm/":{
+  guide:"Use a matter code and short task labels for a billing copy. Leave privileged narrative and private case files out of the export.",
+  fields:{"matter":"M-108","period":"November 2026","role":"Associate","reference":"RC-15"},
+  scope:"Document review and an agreed copying expense.",
+  lines:[{"category":"time","description":"M-108 document review","quantity":"2.5","price":"160","taxRate":"0","source":"manual"},{"category":"cost","description":"Copy service RC-15","quantity":"1","price":"30","taxRate":"0","source":"manual"}],
+  invoice:"Identify the matter, billing period and timekeeper role. Enter hours as decimals and cite the vendor reference on the cost line.",
+  rule:"Two hours and thirty minutes is 2.5 hours. At $160 per hour the time charge is $400 before the $30 disbursement.",
+  check:"Reconcile actual payments separately. This tool does not administer trust funds or determine whether fees are earned.",
+  question:"Where does a retainer appear?",
+  answer:"Do not subtract a retainer balance as a discount. Keep the fee calculation intact and record a payment only after the amount applied to this bill is confirmed."
+ },
+ "/invoice/commercial-invoice/":{
+  guide:"Prepare an editable commercial invoice for a shipment. Copy classification and origin from verified shipping records. The editor does not classify goods, file declarations or certify documents.",
+  fields:{"origin":"Canada","hs":"0901.21","terms":"FCA Example Depot","packages":"2","net":"10","gross":"11","reference":"SHIP-8"},
+  scope:"Two cartons containing ten bags in total.",
+  lines:[{"category":"goods","description":"Roasted coffee, 1 kg bags","quantity":"10","price":"20","taxRate":"0","source":"manual"},{"category":"freight","description":"Agreed freight","quantity":"1","price":"25","taxRate":"0","source":"manual"}],
+  invoice:"Record the named place with the agreed trade term. Use the package count for cartons and the item quantity for the units sold.",
+  rule:"Ten bags at $20 plus $25 freight total $225. Packaging explains the difference between 10 kg net and 11 kg gross.",
+  check:"Check who bears freight under the agreement. For mixed origins or codes, identify each on its own goods row and avoid a misleading shared header.",
+  question:"Can I edit the commercial invoice in Word?",
+  answer:"Download the blank DOCX and edit the shipment fields and goods table directly. Use a pro forma document for a preliminary offer. Verify the final quantities and charges against the packed shipment."
+ },
+ "/invoice/veterinarian/":{
+  guide:"Pair each completed service with a visit reference. Use a pet code when a billing copy needs no detailed medical history.",
+  fields:{"patient":"PET-42","visit":"2026-11-27","ref":"V-09","goods":"PK-2"},
+  scope:"One completed visit and two supply packs.",
+  lines:[{"category":"service","description":"Completed visit V-09","quantity":"1","price":"80","taxRate":"0","source":"manual"},{"category":"product","description":"Care supplies PK-2","quantity":"2","price":"30","taxRate":"0","source":"manual"}],
+  invoice:"Enter the visit date and pet code. Separate services from goods so the owner can see which quantities were supplied.",
+  rule:"The $80 visit is charged once. Two $30 packs bring the invoice to $140 before any confirmed payment.",
+  check:"Check the quantity actually handed over and exclude proposed visits. This billing record provides no diagnosis or insurance filing.",
+  question:"Can the owner use the invoice as a payment receipt?",
+  answer:"An unpaid invoice only lists charges. Record the amount actually received and issue a separate receipt for that amount, especially when the balance is only partly paid."
+ },
+ "/invoice/computer-repair/":{
+  guide:"Link a device code to the repair ticket without entering passwords, recovery keys or private file names. Copy only agreed coverage into the warranty field.",
+  fields:{"device":"PC-12","ticket":"T-84","work":"Fan replaced and tested","hours":"2","warranty":"See signed parts terms T-84"},
+  scope:"Cooling fan replacement after thermal inspection.",
+  lines:[{"category":"diagnostic","description":"Thermal inspection","quantity":"1","price":"40","taxRate":"0","source":"manual"},{"category":"part","description":"Replacement fan","quantity":"1","price":"65","taxRate":"0","source":"manual"},{"category":"labor","description":"Installation and load test","quantity":"1","price":"45","taxRate":"0","source":"profile"}],
+  invoice:"Describe the completed fix and test. Match replacement parts to the job and enter billable bench time separately.",
+  rule:"A $40 inspection, $65 fan and two hours at $45 total $195 when the inspection is separately billable.",
+  check:"If the diagnostic fee is waived on repair, remove it. Recheck the ticket before describing any warranty.",
+  question:"What if the inspection was already paid?",
+  answer:"If the inspection belongs on this invoice, keep the charge and record the confirmed payment once. If it was billed on a separate settled ticket, leave it off this one."
+ },
+ "/invoice/event-planner/":{
+  guide:"Reconcile the planning fee, vendor receipts and client payments before issuing a final event bill. Keep supplier spending separate from money received from the client.",
+  fields:{"event":"2026-11-28","phase":"Final coordination","venue":"Example Hall","vendor":"AV-17","change":"CH-2"},
+  scope:"Final coordination with approved projector hire.",
+  lines:[{"category":"planning","description":"Final coordination","quantity":"1","price":"400","taxRate":"0","source":"manual"},{"category":"vendor","description":"Projector hire AV-17","quantity":"1","price":"100","taxRate":"0","source":"manual"}],
+  invoice:"Set the event date and stage, attach a receipt reference to each recoverable cost and identify any approved changes.",
+  rule:"A $400 fee and $100 hire produce a $500 invoice. A confirmed $150 deposit leaves $350 due without changing the fee.",
+  check:"Save the draft before recording a deposit. Check its reference and avoid entering it again as a discount or tracker payment.",
+  question:"Should I charge for a vendor the client paid directly?",
+  answer:"Leave the vendor amount off the bill when the client paid it directly. List only your agreed coordination fee and any costs you actually advanced."
+ },
+ "/invoice/pressure-washing/":{
+  guide:"Invoice the area actually washed. Compare it with the estimate and note any surface the crew skipped before calculating the final charge.",
+  fields:{"site":"Example courtyard","area":"500","surface":"Concrete","scope":"Completed courtyard wash"},
+  scope:"Completed courtyard wash with separately agreed equipment.",
+  lines:[{"category":"wash","description":"Completed concrete wash","quantity":"1","price":"0.30","taxRate":"0","source":"profile"},{"category":"equipment","description":"Surface cleaner rental","quantity":"1","price":"50","taxRate":"0","source":"manual"}],
+  invoice:"Enter the service address, finished surface and measured square footage. Use the area quantity on the wash line.",
+  rule:"At $0.30 per square foot, 500 square feet costs $150. A separately approved $50 equipment fee brings the bill to $200.",
+  check:"Do not carry the estimate total into the invoice as another charge. Exclude equipment already built into the area rate.",
+  question:"What if part of a driveway was inaccessible?",
+  answer:"Use the completed area for area-based billing. For example, if 100 of 600 square feet were blocked, enter 500 and explain the excluded section in the scope."
+ },
+ "/invoice/interior-design/":{
+  guide:"Tie the phase fee to a room and a delivered milestone. Keep purchases traceable to supplier references so a client can reconcile them against a procurement schedule.",
+  fields:{"phase":"Concept","room":"Reading room","milestone":"Layout approved","purchase":"SW-9","hours":"2"},
+  scope:"Approved reading room layout and additional sourcing.",
+  lines:[{"category":"design","description":"Reading room concept","quantity":"1","price":"500","taxRate":"0","source":"manual"},{"category":"purchase","description":"Sample boards SW-9","quantity":"1","price":"120","taxRate":"0","source":"manual"},{"category":"time","description":"Additional sourcing","quantity":"1","price":"90","taxRate":"0","source":"profile"}],
+  invoice:"Name the room, record the milestone and describe what the phase price includes. Add client-authorized purchases on separate rows.",
+  rule:"A $500 concept, $120 in boards and two extra hours at $90 total $800. Only time outside the phase scope belongs on the hourly row.",
+  check:"Review supplier credits and returns before passing through a purchase. Exclude items paid for by the client directly.",
+  question:"How do I split work across rooms?",
+  answer:"Put the room name in each design row and identify the shared milestone in the header. Allocate a single delivery fee once unless the supplier actually billed separate trips."
+ },
  // FTC home-improvement consumer guidance distinguishes work description, materials, schedule and price.
  "/quote/construction/":{
   fields:{site:"Fictional community workshop",contract:"EXAMPLE-THRESHOLD-QUOTE",phase:"Proposed entry threshold replacement",scope:"One entry threshold and debris removal",alternates:"Decorative coating may be priced separately; excluded from base quote"},

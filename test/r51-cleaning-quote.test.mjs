@@ -33,8 +33,8 @@ function sparseSnapshot(docs,generation=4){
 test("R51 derives only a workspace-linked cleaning quote with real preserved items and no new published route",()=>{
  const {estimate,invoice,quote}=linked();
  const routeInventory=JSON.parse(readFileSync(new URL("../src/config/routes.json",import.meta.url)));
- assert.equal(routeInventory.length,70);
- assert.equal(industryRoutes.length,49);
+ assert.equal(routeInventory.length,80);
+ assert.equal(industryRoutes.length,59);
  assert.ok(!routeInventory.some(r=>r.path===cleaningLinkedQuotePath));
  assert.ok(!industryRoutes.some(r=>r.path===cleaningLinkedQuotePath));
  assert.deepEqual(industryTargets(cleaningEstimatePath).map(r=>r.path),["/invoice/cleaning/",cleaningLinkedQuotePath]);

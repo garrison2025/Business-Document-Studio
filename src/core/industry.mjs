@@ -29,6 +29,10 @@ function compileIndustry(d){
  const dp=currencyDP[d.currency],date=dueDate({date:d.date,net_days:0}),target=dueDate({date:d.target,net_days:0});if(target<date)throw Error("Due date or validity cannot precede issue date.");
  const fields={};for(const [key,label,type] of profile.fields){const v=text(d.fields?.[key]??"",500);if(v&&type==="date")dueDate({date:v,net_days:0});if(v&&(type==="number"||type==="percent")){const n=units(v);if(type==="percent"&&n>100000000n)throw Error(label+" cannot exceed 100%.");}fields[key]=v}
  if(fields.start&&fields.end&&fields.end<fields.start)throw Error("End date cannot precede start date.");
+ if(route.industry==="commercial-invoice"){
+  if(fields.packages&&(!/^\d+$/.test(fields.packages)||units(fields.packages)===0n))throw Error("Package count must be a positive whole number.");
+  if(fields.net&&fields.gross&&units(fields.gross)<units(fields.net))throw Error("Gross weight cannot be less than net weight.");
+ }
  const scope=text(d.scope??"",5000,kind!=="invoice");
  const base={path:d.path,kind,industry:route.industry,title:profile.name+" "+kind,number:text(d.number,64,true),business:text(d.business,160,true),customer:text(d.customer,160,true),date,target,currency:d.currency,fields,scope,status:kind==="quote"?"proposed":kind==="estimate"?"estimated":"draft",notes:text(d.notes??"",5000)};
  let lines=[],progressResult=null;

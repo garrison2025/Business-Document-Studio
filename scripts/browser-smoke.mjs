@@ -1,3 +1,4 @@
+import {industryRoutes} from "../src/core/industry-config.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -180,7 +181,7 @@ try{
  await page.locator("#indPath").selectOption("/invoice/construction/");await page.locator("#indMode").selectOption("progress");for(const [key,value] of [["contract","10000"],["completion_percent","50"],["prior_gross","2000"],["retainage_percent","10"]])await page.locator('#indProgress [data-key="'+key+'"]').fill(value);assert.match(await page.locator("#indPaper").textContent(),/USD 2700.00/);
  await page.screenshot({path:"artifacts/browser/industry-desktop.png",fullPage:true});await page.setViewportSize({width:320,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:"artifacts/browser/industry-mobile.png",fullPage:true});
  await page.setViewportSize({width:1440,height:1000});
- assert.equal(await page.locator("#indPath option").count(),49);
+ assert.deepEqual(await page.locator("#indPath option").evaluateAll(options=>options.map(o=>o.value)),industryRoutes.map(r=>r.path));
  await page.locator("#indPath").selectOption("/invoice/hotel/");
  await page.locator('#indFields [data-key="start"]').fill("2026-12-10");await page.locator('#indFields [data-key="end"]').fill("2026-12-13");await page.locator('#indFields [data-key="rooms"]').fill("2");
  await page.locator('#indLines [data-key="source"]').selectOption("profile");await page.locator('#indLines [data-key="price"]').fill("120");assert.match(await page.locator("#indPaper").textContent(),/USD 720.00/);
