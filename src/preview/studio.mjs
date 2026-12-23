@@ -54,7 +54,7 @@ function makeLibraryHint(buttonId,id){
  hint.id=id;hint.className="tiny wide";hint.hidden=true;hint.setAttribute("role","status");
  button.setAttribute("aria-describedby",id);button.parentElement.after(hint);return hint;
 }
-const updateQuoteReview=mountQuoteReview($("documentInfo"));
+const updateQuoteReview=mountQuoteReview($("documentInfo"),$("savedDocument"),$("openDocument"));
 const deleteSourceHint=makeLibraryHint("deleteDocument","deleteSourceHint");
 const conversionHint=makeLibraryHint("convertDocument","conversionAvailabilityHint");
 const linkedIssueHint=makeLibraryHint("issue","linkedIssuePreflightHint");

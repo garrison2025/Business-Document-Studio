@@ -31,7 +31,7 @@ function updateIndustryHistoryRestore(){
  industryHistoryHint.hidden=!incompatible;
 }
 $("indHistory").addEventListener("change",updateIndustryHistoryRestore);
-const updateQuoteReview=mountQuoteReview($("indRecord"));
+const updateQuoteReview=mountQuoteReview($("indRecord"),$("indSaved"),$("indOpen"));
 let saved=[],libraryReadRevision=0;
 const linkedEstimateHint=el("p");linkedEstimateHint.id="indLinkedEstimateHint";linkedEstimateHint.hidden=true;linkedEstimateHint.setAttribute("role","status");$("indRecord").after(linkedEstimateHint);
 function linkedEstimateDrift(quote,records){
@@ -495,7 +495,7 @@ async function refresh({background=false}={}){
   options.append(new Option("Choose a saved industry document",""));
   for(const r of rows)options.append(new Option(profiles[industryDocumentRoute(r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));
   select.replaceChildren(options);
-  saved=rows;updateLinkedEstimateHint();updateIndustryDeleteControl();
+  saved=rows;updateQuoteReview(active,saved,dirty());updateLinkedEstimateHint();updateIndustryDeleteControl();
   if(saved.some(r=>r.id===id))select.value=id;
  }catch(e){
   if(!background)throw e;
