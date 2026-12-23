@@ -1,5 +1,5 @@
 import {party,catalog} from "./library.mjs";
-import {validateDeposit,depositEvent,depositKey} from "./advance-payment.mjs";
+import {depositConflictCheck,validateDeposit,depositEvent,depositKey} from "./advance-payment.mjs";
 import {validateVoidInfo} from "./tracker.mjs";
 import {validateWorkOrder,checkWorkInvoice} from "./work-workflow.mjs";
 import {validateQuoteLifecycle} from "./quote-lifecycle.mjs";
@@ -132,6 +132,8 @@ function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existin
  const incomingRoots=new Set([...incoming.documents.map(r=>r.rootId),...incoming.invoices.map(r=>r.sourceRoot).filter(Boolean)]);
  if(incoming.documents.some(r=>existingIds.has(r.id))||[...incomingRoots].some(r=>existingRoots.has(r)))throw Error("Backup conflicts with an existing document or workflow. No records imported.");
  mergeBackup(existingInvoices,incoming.invoices);
+ const check=depositConflictCheck([...incoming.documents,...incoming.invoices]);
+ if(check){existingDocuments.forEach(check);existingInvoices.forEach(check)}
  if(existingDocuments.length+incoming.documents.length>MAX_RECORDS||existingInvoices.length+incoming.invoices.length>MAX_RECORDS)throw Error("Combined record limit exceeded. No records imported.");
  validateGraph([...existingDocuments,...incoming.documents],[...existingInvoices,...incoming.invoices]);
  if(existingOperations.length||incoming.operations?.length){const ids=new Set(existingOperations.map(r=>r.id)),incomingIds=new Set((incoming.operations||[]).map(r=>r.id));if((incoming.operations||[]).some(r=>ids.has(r.id)||r.sourceId&&!incomingIds.has(r.sourceId)))throw Error("Operation backup conflicts with existing records");validateOperations([...existingOperations,...(incoming.operations||[])],asOf)}
