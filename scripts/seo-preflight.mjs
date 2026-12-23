@@ -3,12 +3,13 @@ import {industryRoutes,profiles} from "../src/core/industry-config.mjs";
 import {readFile,readdir,writeFile,mkdir,stat} from "node:fs/promises";
 import {join} from "node:path";
 import assert from "node:assert/strict";
-const routes=JSON.parse(await readFile("src/config/routes.json","utf8")),root="dist/public-preview",priv="dist/private-preview",paths=["/",...routes.map(r=>r.path)],read=p=>readFile(p,"utf8");
+import {routes} from "./evidence-routes.mjs";
+const root="dist/public-preview",priv="dist/private-preview",paths=["/",...routes.map(r=>r.path)],read=p=>readFile(p,"utf8");
 const unique={title:new Set(),description:new Set(),h1:new Set()},report=[];
 function value(html,pattern,label){const m=html.match(pattern);assert.ok(m?.[1]?.trim(),label);return m[1]}
 for(const path of paths){
  const html=await read(root+path+"index.html"),label=path;
- assert.match(html,/<html lang="en">/);assert.equal((html.match(/<h1>/g)||[]).length,1);
+ assert.ok(html.includes(path.startsWith("/es/")?'<html lang="es-US">':'<html lang="en">'),label+" language");assert.equal((html.match(/<h1>/g)||[]).length,1);
  const title=value(html,/<title>([^<]+)<\/title>/,label+" title"),description=value(html,/<meta name="description" content="([^"]+)"/,label+" description"),h1=value(html,/<h1>([^<]+)<\/h1>/,label+" H1");
  for(const [k,v] of Object.entries({title,description,h1})){assert.ok(!unique[k].has(v),label+" duplicate "+k);unique[k].add(v)}
  assert.equal(value(html,/<meta property="og:description" content="([^"]+)"/,label+" og description"),description);
@@ -16,7 +17,7 @@ for(const path of paths){
  assert.match(html,/<meta name="robots" content="noindex,nofollow">/);
  assert.doesNotMatch(html,/<link[^>]+rel="canonical"|property="og:url"|<script\b|<form\b|<input\b/i);
  const bc=html.match(/<nav class="crumb"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
- if(path!=="/"){assert.ok(bc,label+" breadcrumbs");assert.equal((bc.match(/itemtype="https:\/\/schema.org\/ListItem"/g)||[]).length,3);assert.deepEqual([...bc.matchAll(/itemprop="position" content="(\d+)"/g)].map(m=>m[1]),["1","2","3"]);assert.match(bc,/aria-current="page"/)}
+ if(path!=="/"){assert.ok(bc,label+" breadcrumbs");const positions=routes.find(r=>r.path===path)?.indexPlan==="hold"?["1","2"]:["1","2","3"];assert.equal((bc.match(/itemtype="https:\/\/schema.org\/ListItem"/g)||[]).length,positions.length);assert.deepEqual([...bc.matchAll(/itemprop="position" content="(\d+)"/g)].map(m=>m[1]),positions);assert.match(bc,/aria-current="page"/)}
  const anchors=[...html.matchAll(/href="(\/[^"]*)"/g)].map(m=>m[1]);
  for(const href of anchors){const [target,fragment]=href.split("#");const f=root+target+(target.endsWith("/")?"index.html":"");assert.ok((await stat(f)).isFile(),href);if(fragment){const dest=await read(f);assert.ok(dest.includes('id="'+fragment+'"'),label+" broken fragment "+href)}}
  for(const m of html.matchAll(/href="#([^"]+)"/g))assert.ok(html.includes('id="'+m[1]+'"'),label+" broken local anchor "+m[1]);
@@ -85,5 +86,5 @@ for(const path of paths){
 async function htmlFiles(dir){const out=[];for(const e of await readdir(dir,{withFileTypes:true})){const p=join(dir,e.name);if(e.isDirectory())out.push(...await htmlFiles(p));else if(e.name.endsWith(".html"))out.push(p)}return out}
 const privateFiles=await htmlFiles(priv);for(const p of privateFiles){assert.match(await read(p),/<meta name="robots" content="noindex,nofollow">/,p)}
 for(const dir of [root,priv]){const headers=await read(dir+"/_headers");assert.match(headers,/X-Robots-Tag: noindex, nofollow/);assert.match(await read(dir+"/robots.txt"),/Disallow: \//);assert.match(await read(dir+"/404.html"),/<meta name="robots" content="noindex,nofollow">/);assert.ok(!(await readdir(dir)).includes("sitemap.xml"))}
-const summary={publicEntries:report.length,uniqueTitles:unique.title.size,uniqueDescriptions:unique.description.size,uniqueH1:unique.h1.size,structuredBreadcrumbs:report.filter(r=>r.breadcrumbs).length,privateHtmlFilesNoindex:privateFiles.length,approvedIndexPages:0,planned:routes.filter(r=>r.indexPlan==="planned").length,conditional:routes.filter(r=>r.indexPlan==="conditional").length,representativeSamples:routes.filter(r=>r.serpSample).length,missingRepresentativeSamples:routes.filter(r=>!r.serpSample).length,frozenRoutePageFilesVerified:routes.length,routeDownloadLinks:report.reduce((n,r)=>n+r.downloads.length,0),specializedIndustryRoutesVerified:report.filter(r=>r.privatePreset).length,productionVerified:false};
+const summary={publicEntries:report.length,uniqueTitles:unique.title.size,uniqueDescriptions:unique.description.size,uniqueH1:unique.h1.size,structuredBreadcrumbs:report.filter(r=>r.breadcrumbs).length,privateHtmlFilesNoindex:privateFiles.length,approvedIndexPages:0,held:routes.filter(r=>r.indexPlan==="hold").length,planned:routes.filter(r=>r.indexPlan==="planned").length,conditional:routes.filter(r=>r.indexPlan==="conditional").length,representativeSamples:routes.filter(r=>r.serpSample).length,missingRepresentativeSamples:routes.filter(r=>!r.serpSample).length,frozenRoutePageFilesVerified:routes.filter(r=>r.indexPlan!=="hold").length,totalRoutePageFilesVerified:routes.length,routeDownloadLinks:report.reduce((n,r)=>n+r.downloads.length,0),specializedIndustryRoutesVerified:report.filter(r=>r.privatePreset).length,productionVerified:false};
 await mkdir("artifacts/keyword-evidence",{recursive:true});await writeFile("artifacts/keyword-evidence/seo-preflight.json",JSON.stringify({commit:process.env.GITHUB_SHA||null,summary,report},null,2));console.log(JSON.stringify(summary,null,2));

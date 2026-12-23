@@ -20,7 +20,10 @@ export async function buildFinalFour({root,priv,origin}){
   const spanish=id!=="P84",out=join(root,p),work=join(priv,p);
   await mkdir(out,{recursive:true});await mkdir(work,{recursive:true});
   const entry='<a class="primary" rel="noreferrer" href="'+origin+p+'">'+(spanish?'Abrir el editor':'Open private tool')+'</a>';
-  const crumb='<nav aria-label="'+(spanish?'Ruta de navegación':'Breadcrumb')+'"><a href="/">'+(spanish?'Herramientas':'All tools')+'</a> / '+name+'</nav>';
+  const crumb=`<nav class="crumb" aria-label="${spanish?'Ruta de navegación':'Breadcrumb'}"><ol itemscope itemtype="https://schema.org/BreadcrumbList">
+   <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/"><span itemprop="name">${spanish?'Herramientas':'All tools'}</span></a><meta itemprop="position" content="1"></li>
+   <li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem" aria-current="page"><span itemprop="name">${name}</span><meta itemprop="position" content="2"></li>
+  </ol></nav>`;
   let content,assets={};
   if(id==="P81"){content=invoiceLanding(crumb,entry);assets=invoiceFiles()}
   if(id==="P82"){content=catalogLanding(crumb,entry);assets=catalogFiles()}
