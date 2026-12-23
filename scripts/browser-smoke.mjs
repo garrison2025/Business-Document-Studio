@@ -356,6 +356,10 @@ try{
   await capPage.reload();await capPage.locator("#documentPanel > summary").click();
   await capPage.locator("#savedDocument").selectOption(result.uiDraft);await capPage.locator("#openDocument").click();
   await capPage.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));
+  await capPage.locator("#quoteAmountReview > summary").click();
+  assert.match(await capPage.locator("#quoteAmountReview").innerText(),/Totals only/);
+  assert.match(await capPage.locator("#quoteAmountReview").innerText(),/Invoice 100[.]00/);
+  assert.ok(await capPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.equal(await capPage.locator("#deleteDocument").textContent(),"Discard linked invoice draft");
   await capPage.locator("#deleteDocument").click();await capPage.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document deleted"));
   await capPage.locator("#savedDocument").selectOption(result.uiQuote);await capPage.locator("#openDocument").click();
@@ -365,6 +369,10 @@ try{
   await capPage.goto(base+"/industry.html");await capPage.locator("#indLibrary > summary").click();
   await capPage.locator("#indSaved").selectOption(result.uiIndustryDraft);await capPage.locator("#indOpen").click();
   await capPage.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry document opened"));
+  await capPage.locator("#quoteAmountReview > summary").click();
+  assert.match(await capPage.locator("#quoteAmountReview").innerText(),/Totals only/);
+  assert.match(await capPage.locator("#quoteAmountReview").innerText(),/Invoice 100[.]00/);
+  assert.ok(await capPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.equal(await capPage.locator("#indDelete").textContent(),"Discard linked invoice draft");
   await capPage.locator("#indDelete").click();await capPage.waitForFunction(()=>document.querySelector("#indLibraryStatus").textContent.includes("Industry draft deleted"));
   const afterUI=await capPage.evaluate(async()=>({ids:(await (await import("/document-store.mjs")).listDocuments()).map(d=>d.id),ledger:(await (await import("/tracker-store.mjs")).allInvoices()).length}));

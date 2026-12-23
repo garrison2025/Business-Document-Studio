@@ -1,3 +1,4 @@
+import {mountQuoteReview} from "./quote-review.mjs";
 import {parseFullBackup} from './core/freight-workspace-backup.mjs';
 import {requireStableRowGeneration,openExistingCompatibleWorkspace,R51_INCOMPATIBLE_WORKSPACE,workspaceDatabase} from "./core/r51-storage-compat.mjs";
 const stableLineMode=d=>d?.allocationMode==="stable-line-id-v1";
@@ -53,6 +54,7 @@ function makeLibraryHint(buttonId,id){
  hint.id=id;hint.className="tiny wide";hint.hidden=true;hint.setAttribute("role","status");
  button.setAttribute("aria-describedby",id);button.parentElement.after(hint);return hint;
 }
+const updateQuoteReview=mountQuoteReview($("documentInfo"));
 const deleteSourceHint=makeLibraryHint("deleteDocument","deleteSourceHint");
 const conversionHint=makeLibraryHint("convertDocument","conversionAvailabilityHint");
 const linkedIssueHint=makeLibraryHint("issue","linkedIssuePreflightHint");
@@ -468,6 +470,7 @@ function updateDocumentControls(){
  for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=locked||!!activeDocument?.workOrderId;
  $("autoSave").disabled=!activeDocument||issued||documentBusy;
  if(issued&&$("autoSave").checked){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off for issued documents."}
+ updateQuoteReview(activeDocument,documents,dirty);
  updateNoteProposal();
  updateHistory(dirty);updateQuoteControls();updateWorkControls();refreshStableRail();
 }

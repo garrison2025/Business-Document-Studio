@@ -1,3 +1,4 @@
+import {mountQuoteReview} from "./quote-review.mjs";
 import {logoEditor} from "./logo-editor.mjs";
 import {presetFor} from "./core/industry-presets.mjs";
 import {saveContractorDeposit} from "./document-store.mjs";
@@ -30,6 +31,7 @@ function updateIndustryHistoryRestore(){
  industryHistoryHint.hidden=!incompatible;
 }
 $("indHistory").addEventListener("change",updateIndustryHistoryRestore);
+const updateQuoteReview=mountQuoteReview($("indRecord"));
 let saved=[],libraryReadRevision=0;
 const linkedEstimateHint=el("p");linkedEstimateHint.id="indLinkedEstimateHint";linkedEstimateHint.hidden=true;linkedEstimateHint.setAttribute("role","status");$("indRecord").after(linkedEstimateHint);
 function linkedEstimateDrift(quote,records){
@@ -472,6 +474,7 @@ function controls(){
  $("indNew").disabled=busy;$("indOpen").disabled=busy;$("indSaved").disabled=busy;
  $("indCopy").disabled=busy||!active||changed||legacyFraction||isCleaningLinkedQuote(active?.industryInput);
  updateIndustryDeleteControl();
+ updateQuoteReview(active,saved,changed);
  $("indIssue").disabled=locked||!active||changed||active.kind!=="invoice"||!current;
  const targets=active&&(!quoteLocked(active)||quoteState(active)==="accepted")?industryTargets(active.industryInput.path).filter(r=>r.path!==cleaningLinkedQuotePath||r51.enabled):[],key=targets.map(r=>r.path).join(",");
  r51.sync(route()?.path===cleaningEstimatePath);
