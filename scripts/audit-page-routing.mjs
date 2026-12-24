@@ -41,3 +41,9 @@ assert.match(roofingWordPage,/Use this blank Word file to invoice a roofing job\
 assert.match(roofingWordPage,/roof address, measured area and waste allowance/);
 const hvacWordPage=await readFile("dist/public-preview/invoice/hvac/index.html","utf8");
 assert.doesNotMatch(hvacWordPage,/Use this blank Word file to invoice a roofing job\./);
+
+const roofingQuoteWordPage=await readFile("dist/public-preview/quote/roofing/index.html","utf8");
+assert.match(roofingQuoteWordPage,/Use this blank Word file to propose a roofing job\./);
+assert.match(roofingQuoteWordPage,/valid-until date and terms/);
+assert.doesNotMatch(roofingWordPage,/Use this blank Word file to propose a roofing job\./);
+assert.doesNotMatch(hvacWordPage,/Use this blank Word file to propose a roofing job\./);
