@@ -35,3 +35,9 @@ const tracker=await readFile("dist/public-preview/invoice-tracker/invoice-tracke
 
 const directory=await readFile("dist/public-preview/invoice-templates/index.html","utf8");assert.equal((directory.match(/class="directory-list"/g)||[]).length,5);for(const r of routes.filter(r=>r.path.startsWith("/invoice/")))assert.ok(directory.includes('download href="'+r.path+'blank-template.docx"'),r.path);
 for(const paper of ["letter","a4"]){const b=await readFile("dist/public-preview/invoice-templates/pdf/example-"+paper+".pdf");assert.equal(b.subarray(0,8).toString(),"%PDF-1.4");assert.ok(b.includes(Buffer.from("FICTIONAL-EXAMPLE-NOT-FOR-ISSUE")));assert.ok(!b.includes(Buffer.from("/AcroForm")));}
+
+const roofingWordPage=await readFile("dist/public-preview/invoice/roofing/index.html","utf8");
+assert.match(roofingWordPage,/Use this blank Word file to invoice a roofing job\./);
+assert.match(roofingWordPage,/roof address, measured area and waste allowance/);
+const hvacWordPage=await readFile("dist/public-preview/invoice/hvac/index.html","utf8");
+assert.doesNotMatch(hvacWordPage,/Use this blank Word file to invoice a roofing job\./);
