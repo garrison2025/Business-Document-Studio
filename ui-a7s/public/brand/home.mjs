@@ -21,7 +21,10 @@ if(search){
   card.getAttribute('href'),card.dataset.search,card.lang?'español':''
  ].join(' '))]));
  const update=()=>{
-  const terms=clean(query.value).split(' ').filter(Boolean);
+  // Only fold known document nouns. Keep abbreviations such as BOL and XLS intact.
+  const terms=clean(query.value).split(' ').filter(Boolean).map(term=>
+   term.replace(/^(invoice|receipt|quote|quotation|estimate|template|calculator|document|factura|recibo)s$/, '$1')
+  );
   let count=0;
   for(const group of groups){
    let visible=0;

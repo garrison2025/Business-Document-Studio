@@ -109,10 +109,17 @@ try{
   await p.setViewportSize({width,height:844});
   const matches=p.locator("#tool-directory .directory-group .tool:visible");
   assert.deepEqual((await matches.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href")))).sort(),allRoutes.map(r=>r.path).sort());
-  for(const [term,ids] of [["BOL",["P84"]],["Spanish invoice",["P81","P82"]],["factura",["P81","P82"]],["recibo",["P83"]],["espanol",["P81","P82","P83"]],["español",["P81","P82","P83"]]]){
+  for(const [term,ids] of [["roofing quotes",["P66"]],["roofing estimates",["P59"]],["AUTO REPAIR INVOICES",["P19"]],["BOL",["P84"]],["Spanish invoice",["P81","P82"]],["factura",["P81","P82"]],["recibo",["P83"]],["espanol",["P81","P82","P83"]],["español",["P81","P82","P83"]]]){
    await query.fill(term);
    assert.deepEqual(await matches.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href"))),allRoutes.filter(r=>ids.includes(r.id)).map(r=>r.path),term);
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  for(const term of ["invoice","receipt","quote","estimate","template","factura","recibo"]){
+   await query.fill(term);
+   const singular=await matches.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href")));
+   assert.ok(singular.length>0,term);
+   await query.fill(term+"s");
+   assert.deepEqual(await matches.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href"))),singular,term+"s");
   }
   await query.fill("auto repair");
   assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),2);
