@@ -105,14 +105,29 @@ try{
   assert.equal(plain.url(),base+"/es/generador-de-recibos/");
  }finally{await staticDirectory.close()}
  const query=p.getByRole("searchbox",{name:"Find a document maker"});
+ // Compare results to download links in the assembled site, independent of card metadata.
+ const downloadPages=await Promise.all(allRoutes.map(async ({path})=>{
+  const html=await readFile(root+path+"index.html","utf8");
+  return {path,links:Array.from(html.matchAll(/<a\b[^>]*\bdownload\b[^>]*href="([^"]+)"/g),m=>m[1])};
+ }));
  for(const width of [320,390,1440]){
   await p.setViewportSize({width,height:844});
   const matches=p.locator("#tool-directory .directory-group .tool:visible");
   assert.deepEqual((await matches.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href")))).sort(),allRoutes.map(r=>r.path).sort());
-  for(const [term,ids] of [["roofing quotes",["P66"]],["roofing estimates",["P59"]],["AUTO REPAIR INVOICES",["P19"]],["BOL",["P84"]],["Spanish invoice",["P81","P82"]],["factura",["P81","P82"]],["recibo",["P83"]],["espanol",["P81","P82","P83"]],["español",["P81","P82","P83"]]]){
+  for(const [term,ids] of [
+   ["roofing Word",["P44","P59","P66"]],["roofing quotes docx",["P66"]],
+   ["auto repair PDF",["P19"]],["auto repair DOCX",["P19","P50"]],
+   ["BOL PDF",["P84"]],["BOL Excel",["P84"]],["BOL docx",["P84"]],
+   ["roofing quotes",["P66"]],["roofing estimates",["P59"]],["AUTO REPAIR INVOICES",["P19"]],["BOL",["P84"]],["Spanish invoice",["P81","P82"]],["factura",["P81","P82"]],["recibo",["P83"]],["espanol",["P81","P82","P83"]],["español",["P81","P82","P83"]]]){
    await query.fill(term);
    assert.deepEqual(await matches.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href"))),allRoutes.filter(r=>ids.includes(r.id)).map(r=>r.path),term);
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  for(const [term,ext] of [["Word","docx"],["DOCX","docx"],["PDF","pdf"],["Excel","xlsx"],["XLSX","xlsx"]]){
+   const expected=downloadPages.filter(p=>p.links.some(h=>h.endsWith("."+ext))).map(p=>p.path).sort();
+   assert.ok(expected.length,term);
+   await query.fill(term);
+   assert.deepEqual((await matches.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href")))).sort(),expected,term);
   }
   for(const term of ["invoice","receipt","quote","estimate","template","factura","recibo"]){
    await query.fill(term);
