@@ -303,20 +303,41 @@ function addCateringGuestCountHint(){
  const hint=el("p");hint.id="indGuestCountHint";hint.className="tiny wide";hint.hidden=true;hint.setAttribute("role","status");
  field.parentElement.after(hint);
 }
-const paintingInvoicePath="/invoice/painting/",paintingBasisId="indPaintingRateBasis";
+const paintingBasisId="indPaintingRateBasis";
 function addPaintingRateHint(){
- if(route().path!==paintingInvoicePath)return;
+ if(route().industry!=="painting")return;
  const coats=$("indFields").querySelector('[data-key="coats"]');
  coats.setAttribute("aria-describedby",paintingBasisId);
- const hint=el("p","Use the paintable area once. Coats is recorded on the invoice but does not multiply the charge. For Painting, enter the combined price per sq ft for all coats. If rates are quoted separately per coat, add them first. For example, two rates of 0.75 make a combined rate of 1.50.");
+ const hint=el("p",route().kind==="estimate"
+  ?"Enter the paintable area once. Coats describes the planned finish and does not multiply the area. For Painting, combine the rates for all coats. Two coats at 1.05 per sq ft each give a unit price of 2.10. List prep and supplies separately only if excluded from that price."
+  :"Use the paintable area once. Coats is recorded on the invoice but does not multiply the charge. For Painting, enter the combined price per sq ft for all coats. If rates are quoted separately per coat, add them first. For example, two rates of 0.75 make a combined rate of 1.50.");
  hint.id=paintingBasisId;hint.className="tiny wide";
  coats.parentElement.after(hint);
 }
 function syncPaintingRates(input){
- if(route().path!==paintingInvoicePath)return;
+ if(route().industry!=="painting")return;
  for(const [index,row] of [...$("indLines").children].entries()){
   const rate=row.querySelector('[data-key="price"]'),label=rate.parentElement.firstChild;
-  const paints=input.lines[index].category==="painting",caption=paints?"Unit price (all coats)":"Unit price";
+  const {category,source}=input.lines[index];
+  const selector=row.querySelector('[data-key="source"]'),qty=row.querySelector('[data-key="quantity"]');
+  const option=selector.querySelector('option[value="profile"]');
+  const supportsArea=profile().sources[category]==="area",automatic=source==="profile";
+  // Preserve the stored manual input when using the area or reopening a draft.
+  option.disabled=!supportsArea;
+  option.hidden=!supportsArea&&!automatic;
+  let choice="Use paintable area";
+  if(!supportsArea)choice="Unavailable — select Manual";
+  else if(automatic){
+   try{
+    const area=derivedQuantity(profile(),category,input.fields);
+    choice=area==="0"?"Enter a positive area":"Area: "+area+" sq ft";
+   }catch{choice="Check paintable area"}
+  }
+  if(option.textContent!==choice)option.textContent=choice;
+  qty.readOnly=automatic;
+  const quantityLabel=qty.parentElement.firstChild,quantityCaption=automatic?"Saved manual quantity":"Quantity";
+  if(quantityLabel.nodeValue!==quantityCaption)quantityLabel.nodeValue=quantityCaption;
+  const paints=category==="painting",caption=paints?"Unit price (all coats)":"Unit price";
   if(label.nodeValue!==caption)label.nodeValue=caption;
   if(paints)rate.setAttribute("aria-describedby",paintingBasisId);else rate.removeAttribute("aria-describedby");
  }
