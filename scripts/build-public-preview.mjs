@@ -66,7 +66,7 @@ await writeFile(root+"/robots.txt","User-agent: *\nDisallow: /\n");
 await writeFile(root+"/404.html",shell("Page not found","This document tool or template was not found.",'<section class="hero"><h1>Page not found</h1><p>This tool or file is unavailable. Return to the directory to choose an existing document tool.</p><a class="primary" href="/">Browse all tools</a></section>'));
 await writeFile(priv+"/404.html",'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Workspace page not found | Document Studio</title><link rel="stylesheet" href="/studio.css"></head><body><main><section class="panel"><h1>Workspace page not found</h1><p>This tool path is unavailable. No document data is loaded on this page.</p><a href="/index.html">Return to Quick Create</a></section></main></body></html>');
 await writeFile(priv+"/robots.txt","User-agent: *\nDisallow: /\n");
-await writeFile(root+"/index.html",shell("Free Invoice, Estimate & Receipt Makers","Create invoices, estimates, quotes and receipts in your browser. Browse editable business templates and calculators without signing up.",'<section class="hero home-hero"><p class="eyebrow">BUSINESS DOCUMENT TOOLS</p><h1>Free business document tools</h1><p>Create invoices, receipts, estimates and quotations. Download blank templates or edit business details locally in the private workspace.</p><div class="home-actions"><a class="primary" href="/invoice-generator/">Create an invoice</a><a class="secondary" href="/invoice-templates/">Browse templates</a></div><p class="trust-line">'+directoryPages.length+' tools · Local editing · No account required</p></section><section class="group"><h2>Start with a common task</h2><div class="quick-grid">'+popular.map(([path,title,desc])=>'<a class="quick-card" href="'+path+'"><strong>'+title+'</strong><span>'+desc+'</span></a>').join("")+'</div></section><section class="group category-index"><h2>Browse by category</h2>'+directoryNav+'</section>'+groups.map(g=>'<section class="group directory-group" id="'+groupId(g)+'"><div class="group-head"><h2>'+groupLabel(g)+'</h2><span>'+directoryPages.filter(x=>x.group===g).length+(g==='En español'?' herramientas':' tools')+'</span></div><div class="tools">'+directoryPages.filter(x=>x.group===g).map(tile).join("")+'</div></section>').join("")));
+
 for(const p of pages){
  const out=root+p.path;await mkdir(out,{recursive:true});
  const title=p.name.charAt(0).toUpperCase()+p.name.slice(1);
@@ -169,6 +169,21 @@ for(const p of pages){
  }
 }
 await buildFinalFour({root,priv,origin});
+
+// Index actual download links after all page families have rendered. Keep
+// format aliases on directory cards only, never on related-page links.
+const formatTerms={docx:"Word DOCX",xlsx:"Excel XLSX",pdf:"PDF"};
+const directoryCards=await Promise.all(directoryPages.map(async page=>{
+ const html=await readFile(root+page.path+"index.html","utf8");
+ const terms=new Set();
+ for(const [tag] of html.matchAll(/<a\b[^>]*>/gi)){
+  if(!/\sdownload(?:\s|=|>)/i.test(tag))continue;
+  const ext=tag.match(/\shref="[^"]*\.(docx|xlsx|pdf)"/i)?.[1]?.toLowerCase();
+  if(ext)terms.add(formatTerms[ext]);
+ }
+ return {...page,aliases:[page.aliases,...terms].filter(Boolean).join(" ")};
+}));
+await writeFile(root+"/index.html",shell("Free Invoice, Estimate & Receipt Makers","Create invoices, estimates, quotes and receipts in your browser. Browse editable business templates and calculators without signing up.",'<section class="hero home-hero"><p class="eyebrow">BUSINESS DOCUMENT TOOLS</p><h1>Free business document tools</h1><p>Create invoices, receipts, estimates and quotations. Download blank templates or edit business details locally in the private workspace.</p><div class="home-actions"><a class="primary" href="/invoice-generator/">Create an invoice</a><a class="secondary" href="/invoice-templates/">Browse templates</a></div><p class="trust-line">'+directoryPages.length+' tools · Local editing · No account required</p></section><section class="group"><h2>Start with a common task</h2><div class="quick-grid">'+popular.map(([path,title,desc])=>'<a class="quick-card" href="'+path+'"><strong>'+title+'</strong><span>'+desc+'</span></a>').join("")+'</div></section><section class="group category-index"><h2>Browse by category</h2>'+directoryNav+'</section>'+groups.map(g=>'<section class="group directory-group" id="'+groupId(g)+'"><div class="group-head"><h2>'+groupLabel(g)+'</h2><span>'+directoryCards.filter(x=>x.group===g).length+(g==='En español'?' herramientas':' tools')+'</span></div><div class="tools">'+directoryCards.filter(x=>x.group===g).map(tile).join("")+'</div></section>').join("")));
 // V15 §§24.2/24.4: the three US-Spanish targets have no per-query metrics; keep all four outside the historical keyword totals.
 const finalFourIntent={P81:"generador de facturas gratis",P82:"plantillas de facturas",P83:"generador de recibos de pago",P84:"bill of lading generator"};
 await writeFile("dist/page-routing-audit.json",JSON.stringify([...pages,...finalFour.map(([id,path])=>({id,path,primaryIntent:finalFourIntent[id],indexPlan:"hold"}))].map(p=>({id:p.id,path:p.path,primaryIntent:p.primaryIntent,indexPlan:p.indexPlan,privateTool:true,publicPreview:true,indexable:false,priorityContent:!!priorityContent[p.path],taskContent:!!taskContent[p.path]})),null,2));
