@@ -622,9 +622,16 @@ $("restoreRevision").onclick=async event=>{
   }
  }
 };
+let transientAutoNotice=false;
 function scheduleAutosave(){
  clearTimeout(autoTimer);autoTimer=null;
- if(!$("autoSave").checked||!activeDocument||activeDocument.status!=="draft"||quoteLocked(activeDocument)||example||documentBusy||!docDirty())return;
+ if(!$("autoSave").checked||!activeDocument||activeDocument.status!=="draft"||quoteLocked(activeDocument)||example||documentBusy)return;
+ if(!docDirty()){
+  if(transientAutoNotice)$("autoSaveStatus").textContent="Automatic saving enabled for this open draft.";
+  transientAutoNotice=false;
+  return;
+ }
+ transientAutoNotice=true;
  if(!snapshot){$("autoSaveStatus").textContent="Automatic save paused: correct invalid fields. Changes are not saved.";return}
  $("autoSaveStatus").textContent="Unsaved changes; automatic save pending.";
  autoTimer=setTimeout(runAutosave,2000);
@@ -634,6 +641,7 @@ async function runAutosave(){
  if(documentBusy||!$("autoSave").checked||!activeDocument||activeDocument.status!=="draft"||quoteLocked(activeDocument)||!docDirty())return;
  let input;
  try{input=cleanDocument(read())}catch(e){$("autoSaveStatus").textContent="Automatic save paused: "+e.message;return}
+ transientAutoNotice=false;
  const before=activeDocument;documentBusy=true;autoSaving=true;render();
  $("autoSaveStatus").textContent="Saving locally...";
  try{

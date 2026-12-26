@@ -564,18 +564,26 @@ async function action(fn){
   if(completed&&resume&&active===selected)scheduleAuto();
  }
 }
-function autoStatus(text){$("indAutoStatus").textContent=text}
+let transientAutoNotice=false;
+function autoStatus(text,transient=false){
+ transientAutoNotice=transient;
+ $("indAutoStatus").textContent=text;
+}
 function stopAuto(){clearTimeout(autoTimer);autoTimer=undefined;if($("indAutoSave").checked){$("indAutoSave").checked=false;autoStatus("Automatic saving is off.")}}
 function scheduleAuto(){
  clearTimeout(autoTimer);autoTimer=undefined;
- if(!$("indAutoSave").checked||busy||linkedAllocationPreview||active?.status!=="draft"||quoteLocked(active)||!dirty())return;
+ if(!$("indAutoSave").checked||busy||linkedAllocationPreview||active?.status!=="draft"||quoteLocked(active))return;
+ if(!dirty()){
+  if(transientAutoNotice)autoStatus("Automatic saving enabled for this draft.");
+  return;
+ }
  const selected=active;
- autoStatus("Unsaved changes; automatic save pending.");
+ autoStatus("Unsaved changes; automatic save pending.",true);
  autoTimer=setTimeout(async()=>{
   autoTimer=undefined;
   if(active!==selected||busy||!$("indAutoSave").checked||!dirty())return;
   let input;
-  try{input=requireCateringGuests(read());canonicalIndustry(input)}catch{autoStatus("Automatic save paused: correct invalid fields.");return}
+  try{input=requireCateringGuests(read());canonicalIndustry(input)}catch{autoStatus("Automatic save paused: correct invalid fields.",true);return}
   busy=true;controls();
   try{active=await saveIndustry(input,selected);autoSaveInterruptedId=null;manualSave.clear();autoStatus("Automatically saved revision "+active.revision+".")}
   catch(e){autoSaveInterruptedId=selected.id;stopAuto();autoStatus("Automatic save stopped: "+e.message+" Your changes are still in the editor.")}
@@ -627,7 +635,15 @@ $("indSave").onclick=()=>action(async()=>{
  try{await refresh()}catch{message("Industry document saved, but the library list could not refresh.");return}
  message("Industry document saved.");
 });
-function openSavedById(id){return action(async()=>{if(!confirm("Replace current editor contents? Unsaved edits will be lost."))return;await refresh();const r=saved.find(x=>x.id===id);if(!r)throw Error("Select a saved industry document.");applyRecord(r);message("Industry document opened.")});}
+function openSavedById(id){return action(async()=>{
+ if(!confirm("Replace current editor contents? Unsaved edits will be lost."))return;
+ // A failed read leaves the current editor intact. Return normally so action()
+ // can rearm its pending save. Never retry failed writes here.
+ try{await refresh()}catch(e){message("Could not open document: "+e.message);return}
+ const r=saved.find(x=>x.id===id);
+ if(!r){message("Select a saved industry document.");return}
+ applyRecord(r);message("Industry document opened.");
+})}
 $("indOpen").onclick=()=>openSavedById($("indSaved").value);
 $("indNew").onclick=()=>{if(busy||!confirm("Start a new blank industry document?"))return;clearLinkedAllocationReview();manualSave.clear();if(isCleaningLinkedQuote(active?.industryInput)){setIndustryPath(cleaningEstimatePath);previous=cleaningEstimatePath;}active=null;logo.set(undefined);for(const id of ["indNumber","indBusiness","indCustomer","indScope","indNotes"])$(id).value="";$("indDate").value=today();$("indTarget").value=today();$("indDiscount").value="0";$("indInclusive").checked=false;setup();message("New blank document.")};
 $("indCopy").onclick=()=>action(async()=>{if(dirty()||!active)throw Error("Save changes first.");if(fractionalCateringGuests(active.industryInput))throw Error(guestCountError);const copiesIssuedInvoice=active.kind==="invoice"&&(active.status==="issued"||Boolean(active.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance.":"Create independent copy with a blank number?"))return;applyRecord(await deriveIndustryDocument(active,"copy",today()));await refresh();message(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent industry copy created.")});
