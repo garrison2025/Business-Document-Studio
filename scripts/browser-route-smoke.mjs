@@ -10,7 +10,7 @@ import {readFile,mkdir} from "node:fs/promises";
 import {resolve,extname} from "node:path";
 import {chromium} from "playwright";
 import {corePages} from "../src/config/page-content.mjs";
-import {industryRoutes} from "../src/core/industry-config.mjs";
+import {industryRoutes,profiles} from "../src/core/industry-config.mjs";
 import {priorityContent} from "../src/config/priority-content.mjs";
 const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
 const mime={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".txt":"text/plain; charset=utf-8",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
@@ -114,6 +114,24 @@ try{
   else if(r.path.includes("calculator"))await page.locator("#calcResults dd").first().waitFor();
   else if(r.path.startsWith("/invoice-templates"))assert.equal(await page.locator("[data-template]").count(),12);
   await checkWidths("private "+r.path,"private");
+  if(industry&&profiles[industry.industry].sources){
+   const spec=profiles[industry.industry];
+   const choices=await page.locator("#indLines .industry-line").first().evaluate(row=>{
+    const category=row.querySelector('[data-key="category"]'),source=row.querySelector('[data-key="source"]');
+    const initial=category.value;
+    const choose=value=>{
+     category.value=value;
+     category.dispatchEvent(new Event("change",{bubbles:true}));
+    };
+    const result=Array.from(category.options,o=>{
+     choose(o.value);
+     return [o.value,Array.from(source.options,item=>item.value)];
+    });
+    choose(initial);
+    return result;
+   });
+   assert.deepEqual(choices,spec.charges.map(([id])=>[id,Object.hasOwn(spec.sources,id)?["manual","profile"]:["manual"]]),r.path+" quantity sources");
+  }
   if(industry||core?.[1]==="operations.html"||core?.[1]==="settlements.html"){assert.equal(await page.locator(".preview-empty").count(),1);assert.ok(await page.locator(".preview-empty h2").isVisible());}
   if(core?.[1]==="index.html"){await page.setViewportSize({width:320,height:844});assert.equal(await page.locator(".workspace-shortcuts").isVisible(),false);assert.ok(await page.locator("header.top").evaluate(e=>e.getBoundingClientRect().height)<=85);await page.setViewportSize({width:390,height:844});}
   const menu=page.locator(".workspace-menu > summary");await menu.focus();await page.keyboard.press("Enter");assert.equal(await page.locator(".workspace-menu").getAttribute("open"),"");assert.equal(await page.locator(".workspace-menu nav a").count(),7);assert.equal(await page.locator(".workspace-menu nav a").first().isVisible(),true);await page.keyboard.press("Enter");

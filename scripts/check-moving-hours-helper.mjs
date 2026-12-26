@@ -48,6 +48,8 @@ export async function checkMovingHoursHelper(browser,base){
   assert.equal(await total(),"Total: USD 235.00");assert.deepEqual(await record(id),old);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const source=line(0,"source");
+  assert.equal(await line(0,"quantity").isEditable(),false);
+  assert.equal(await source.locator("option:checked").textContent(),"3 · Billable labor hours");
   const geometry=await source.evaluate(e=>{
    const r=e.getBoundingClientRect(),label=e.parentElement,outer=label.getBoundingClientRect(),row=label.parentElement.getBoundingClientRect();
    return {wholeRow:Math.abs(outer.left-row.left)<=1&&Math.abs(outer.right-row.right)<=1,
@@ -62,7 +64,9 @@ export async function checkMovingHoursHelper(browser,base){
   assert.equal(await apply.evaluate(e=>e===document.activeElement),true);
   assert.equal(await hours.inputValue(),"6");assert.equal(await total(),"Total: USD 340.00");
   assert.equal(await line(0,"quantity").inputValue(),"7");assert.deepEqual(await record(id),old);
+  assert.equal(await source.locator("option:checked").textContent(),"6 · Billable labor hours");
   await line(0,"source").selectOption("manual");assert.equal(await total(),"Total: USD 375.00");
+  assert.equal(await line(0,"quantity").isEditable(),true);
   await line(0,"source").selectOption("profile");assert.equal(await total(),"Total: USD 340.00");
   await m("#indSave").click();await status("Industry document saved.");
   const next=await record(id),reverted=structuredClone(next.industryInput);
