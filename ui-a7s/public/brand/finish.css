@@ -29,3 +29,8 @@
 .library-shelf button,.bds-file-toolbar button.save-template{cursor:pointer;background:#fffaf4;border:1px solid #c8bcb0;border-radius:5px;padding:7px 10px;color:#870f14;margin-top:6px;font:600 14px/1.4 system-ui}
 .library-shelf button+button{margin-left:8px}
 .library-shelf button:disabled{opacity:.65;cursor:default}
+.bds-compact-sample .catalog-charges{padding:0;margin:12px 0;list-style:none;font-variant-numeric:tabular-nums}
+.bds-compact-sample .catalog-charges li{border-bottom:1px solid #d9d0c4;padding:11px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
+.catalog-charges strong{grid-column:1/-1;line-height:1.35}
+.catalog-charges span{color:#595148;font:14px/1.5 system-ui}
+.catalog-charges b{color:#84121a}

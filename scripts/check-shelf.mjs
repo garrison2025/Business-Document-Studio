@@ -22,6 +22,24 @@ export async function checkShelf(browser,base){
   assert.equal(await saved.count(),2);
   await saved.first().click();
   assert.equal(await saved.count(),1);
+  await p.locator('#library-kind').selectOption('quote');
+  for(const sector of ['roofing','catering','construction','electrical','graphic-design','landscaping','photography']){
+   await p.locator('#library-industry').selectOption(sector);
+   assert.equal(await p.locator('.bds-file-list li').count(),1,sector);
+   assert.equal(await p.locator('.bds-file-primary').getAttribute('href'),'/workspace/quote/'+sector+'/');
+  }
+  await p.locator('#library-industry').selectOption('all');
+  await p.locator('#library-search').fill('roofing quotes');
+  assert.equal(await p.locator('.bds-file-list li').count(),1);
+  await p.locator('#library-kind').selectOption('estimate');
+  await p.locator('#library-search').fill('carpet cleaning estimates');
+  await p.locator('.bds-file-list button').first().click();
+  const sample=await p.locator('.bds-compact-sample').innerText();
+  assert.match(sample,/500 sq ft × 0.35/);
+  assert.match(sample,/175.00/);
+  assert.match(sample,/25.00/);
+  assert.match(sample,/USD 200.00/);
+  assert.doesNotMatch(sample,/183.00/);
   assert.deepEqual(errors,[]);
  }finally{await ctx.close()}
 }

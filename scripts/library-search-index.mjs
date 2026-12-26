@@ -3,12 +3,15 @@ import assert from 'node:assert/strict'
 import { readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { priorityContent, priorityDocument } from '../src/config/priority-content.mjs'
+import { specialistExample } from '../src/config/intent-content.mjs'
 import { templates } from '../src/core/templates.mjs'
 
 const curatedPath='ui-a7s/src/bds/library-entries.json'
 const indexPath='ui-a7s/src/bds/library-index.json'
 const knownAssets=/\.(?:docx|xlsx|pdf)$/
 const formats=new Map([
+ ['/invoice-generator/','Itemized invoice generator'],
+ ['/invoice-templates/','Classic invoice template'],
  ['/invoice-templates/word/','Word invoice templates'],
  ['/invoice-templates/pdf/','Printable and fillable PDF invoice templates'],
  ['/invoice-templates/excel/','Excel invoice template'],
@@ -32,7 +35,7 @@ export async function makeLibraryIndex(site, workspaceRoot=resolve(site,"workspa
   const shipped=await readdir(siteFile(path))
   const files=shipped.filter(f=>knownAssets.test(f)&&!f.startsWith('example-')).sort()
   if(!files.length||(!priorityContent[path]&&!formats.has(path)))continue
-  const item=byRoute.get(path), doc=priorityContent[path]?priorityDocument(path,true):null
+  const item=byRoute.get(path), doc=path==='/estimate/cleaning/'?specialistExample(path):priorityContent[path]?priorityDocument(path,true):null
   const title=item?.title||formats.get(path)||doc.rows[0][1]
   const downloads=files.map(file=>({label:fileLabel(file),href:path+file}))
   const editor='/workspace'+path
@@ -43,16 +46,20 @@ export async function makeLibraryIndex(site, workspaceRoot=resolve(site,"workspa
    for(const t of templates){
     const href=path+'invoice-'+t.id+'.docx'
     assert(downloads.some(x=>x.href===href),href+' must exist')
-    entries.push({id:'style-'+t.id,title:t.name+' Invoice',kind:'invoice',keywords:t.name+' invoice word docx '+t.description,example:path,editor,layout:true,downloads:[{label:'Word',href}]})
+    entries.push({id:'style-'+t.id,title:t.name+' Invoice · Word design',kind:'invoice',keywords:t.name+' invoice word docx '+t.description,example:path,editor,layout:true,downloads:[{label:'Word',href}]})
    }
    continue
   }
   const sample=doc?{rows:doc.rows.slice(1,4),total:doc.totals.at(-1)?.[1]||''}:null
-  entries.push({id:item?.id||path.slice(1,-1).replaceAll('/','-'),title,kind:kindFor(path),keywords:[title,primaryIntent,item?.keywords,...downloads.map(x=>x.label)].filter(Boolean).join(' '),example:path,editor,downloads,...(item?{featured:true}:{}),...(sample?{sample}:{})})
+  const industry=/^\/(invoice|estimate|quote)\//.test(path)
+  const charges=industry?doc.items.slice(1).map(([description,qty,unit,rate,,gross])=>[description,qty+' '+unit+' × '+rate,gross]):[]
+  const aliases=path==='/estimate/cleaning/'?'carpet spot treatment rooms windows':path==='/invoice/rental/'?'equipment rental monthly rent lease':''
+  entries.push({...(industry?{charges}:{}),id:item?.id||path.slice(1,-1).replaceAll('/','-'),title,kind:kindFor(path),keywords:[title,primaryIntent,aliases,item?.keywords,...downloads.map(x=>x.label)].filter(Boolean).join(' '),example:path,editor,downloads,...(item?{featured:true}:{}),...(sample?{sample}:{})})
  }
  const featured=curated.map(x=>{const e=entries.find(t=>t.id===x.id&&t.featured);assert(e,'Missing featured '+x.id);return e})
  const remaining=entries.filter(e=>!e.featured).sort((a,b)=>a.title.localeCompare(b.title,'en')||a.id.localeCompare(b.id,'en'))
  const result=[...featured,...remaining]
+ assert.equal(new Set(result.map(x=>x.title.toLowerCase())).size,result.length,'Duplicate catalog labels')
  assert(new Set(result.map(x=>x.id)).size===result.length,'Duplicate search entries')
  return JSON.stringify(result,null,2)+'\n'
 }

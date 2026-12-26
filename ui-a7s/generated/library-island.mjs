@@ -51,29 +51,29 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 	}
 	function x(e) {
 		if (h = !1, b(e), !m) {
-			if (n(c) !== null) m = !0, ee || (ee = !0, C());
+			if (n(c) !== null) m = !0, ee || (ee = !0, w());
 			else {
 				var t = n(l);
-				t !== null && se(x, t.startTime - e);
+				t !== null && oe(x, t.startTime - e);
 			}
 		}
 	}
-	var ee = !1, te = -1, S = 5, ne = -1;
-	function re() {
-		return g ? !0 : !(e.unstable_now() - ne < S);
+	var ee = !1, S = -1, C = 5, te = -1;
+	function ne() {
+		return g ? !0 : !(e.unstable_now() - te < C);
 	}
-	function ie() {
+	function re() {
 		if (g = !1, ee) {
 			var t = e.unstable_now();
-			ne = t;
+			te = t;
 			var i = !0;
 			try {
 				e: {
-					m = !1, h && (h = !1, v(te), te = -1), p = !0;
+					m = !1, h && (h = !1, v(S), S = -1), p = !0;
 					var a = f;
 					try {
 						t: {
-							for (b(t), d = n(c); d !== null && !(d.expirationTime > t && re());) {
+							for (b(t), d = n(c); d !== null && !(d.expirationTime > t && ne());) {
 								var o = d.callback;
 								if (typeof o == "function") {
 									d.callback = null, f = d.priorityLevel;
@@ -89,7 +89,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 							if (d !== null) i = !0;
 							else {
 								var u = n(l);
-								u !== null && se(x, u.startTime - t), i = !1;
+								u !== null && oe(x, u.startTime - t), i = !1;
 							}
 						}
 						break e;
@@ -99,31 +99,31 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 					i = void 0;
 				}
 			} finally {
-				i ? C() : ee = !1;
+				i ? w() : ee = !1;
 			}
 		}
 	}
-	var C;
-	if (typeof y == "function") C = function() {
-		y(ie);
+	var w;
+	if (typeof y == "function") w = function() {
+		y(re);
 	};
 	else if (typeof MessageChannel < "u") {
-		var ae = new MessageChannel(), oe = ae.port2;
-		ae.port1.onmessage = ie, C = function() {
-			oe.postMessage(null);
+		var ie = new MessageChannel(), ae = ie.port2;
+		ie.port1.onmessage = re, w = function() {
+			ae.postMessage(null);
 		};
-	} else C = function() {
-		_(ie, 0);
+	} else w = function() {
+		_(re, 0);
 	};
-	function se(t, n) {
-		te = _(function() {
+	function oe(t, n) {
+		S = _(function() {
 			t(e.unstable_now());
 		}, n);
 	}
 	e.unstable_IdlePriority = 5, e.unstable_ImmediatePriority = 1, e.unstable_LowPriority = 4, e.unstable_NormalPriority = 3, e.unstable_Profiling = null, e.unstable_UserBlockingPriority = 2, e.unstable_cancelCallback = function(e) {
 		e.callback = null;
 	}, e.unstable_forceFrameRate = function(e) {
-		0 > e || 125 < e ? console.error("forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported") : S = 0 < e ? Math.floor(1e3 / e) : 5;
+		0 > e || 125 < e ? console.error("forceFrameRate takes a positive int between 0 and 125, forcing frame rates higher than 125 fps is not supported") : C = 0 < e ? Math.floor(1e3 / e) : 5;
 	}, e.unstable_getCurrentPriorityLevel = function() {
 		return f;
 	}, e.unstable_next = function(e) {
@@ -184,8 +184,8 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			startTime: a,
 			expirationTime: s,
 			sortIndex: -1
-		}, a > o ? (r.sortIndex = a, t(l, r), n(c) === null && r === n(l) && (h ? (v(te), te = -1) : h = !0, se(x, a - o))) : (r.sortIndex = s, t(c, r), m || p || (m = !0, ee || (ee = !0, C()))), r;
-	}, e.unstable_shouldYield = re, e.unstable_wrapCallback = function(e) {
+		}, a > o ? (r.sortIndex = a, t(l, r), n(c) === null && r === n(l) && (h ? (v(S), S = -1) : h = !0, oe(x, a - o))) : (r.sortIndex = s, t(c, r), m || p || (m = !0, ee || (ee = !0, w()))), r;
+	}, e.unstable_shouldYield = ne, e.unstable_wrapCallback = function(e) {
 		var t = f;
 		return function() {
 			var n = f;
@@ -229,14 +229,14 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 	var x = b.prototype = new y();
 	x.constructor = b, g(x, v.prototype), x.isPureReactComponent = !0;
 	var ee = Array.isArray;
-	function te() {}
-	var S = {
+	function S() {}
+	var C = {
 		H: null,
 		A: null,
 		T: null,
 		S: null
-	}, ne = Object.prototype.hasOwnProperty;
-	function re(e, n, r) {
+	}, te = Object.prototype.hasOwnProperty;
+	function ne(e, n, r) {
 		var i = r.ref;
 		return {
 			$$typeof: t,
@@ -246,13 +246,13 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			props: r
 		};
 	}
-	function ie(e, t) {
-		return re(e.type, t, e.props);
+	function re(e, t) {
+		return ne(e.type, t, e.props);
 	}
-	function C(e) {
+	function w(e) {
 		return typeof e == "object" && !!e && e.$$typeof === t;
 	}
-	function ae(e) {
+	function ie(e) {
 		var t = {
 			"=": "=0",
 			":": "=2"
@@ -261,15 +261,15 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			return t[e];
 		});
 	}
-	var oe = /\/+/g;
-	function se(e, t) {
-		return typeof e == "object" && e && e.key != null ? ae("" + e.key) : t.toString(36);
+	var ae = /\/+/g;
+	function oe(e, t) {
+		return typeof e == "object" && e && e.key != null ? ie("" + e.key) : t.toString(36);
 	}
-	function w(e) {
+	function T(e) {
 		switch (e.status) {
 			case "fulfilled": return e.value;
 			case "rejected": throw e.reason;
-			default: switch (typeof e.status == "string" ? e.then(te, te) : (e.status = "pending", e.then(function(t) {
+			default: switch (typeof e.status == "string" ? e.then(S, S) : (e.status = "pending", e.then(function(t) {
 				e.status === "pending" && (e.status = "fulfilled", e.value = t);
 			}, function(t) {
 				e.status === "pending" && (e.status = "rejected", e.reason = t);
@@ -280,7 +280,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		}
 		throw e;
 	}
-	function ce(e, r, i, a, o) {
+	function se(e, r, i, a, o) {
 		var s = typeof e;
 		(s === "undefined" || s === "boolean") && (e = null);
 		var c = !1;
@@ -296,30 +296,30 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				case n:
 					c = !0;
 					break;
-				case d: return c = e._init, ce(c(e._payload), r, i, a, o);
+				case d: return c = e._init, se(c(e._payload), r, i, a, o);
 			}
 		}
-		if (c) return o = o(e), c = a === "" ? "." + se(e, 0) : a, ee(o) ? (i = "", c != null && (i = c.replace(oe, "$&/") + "/"), ce(o, r, i, "", function(e) {
+		if (c) return o = o(e), c = a === "" ? "." + oe(e, 0) : a, ee(o) ? (i = "", c != null && (i = c.replace(ae, "$&/") + "/"), se(o, r, i, "", function(e) {
 			return e;
-		})) : o != null && (C(o) && (o = ie(o, i + (o.key == null || e && e.key === o.key ? "" : ("" + o.key).replace(oe, "$&/") + "/") + c)), r.push(o)), 1;
+		})) : o != null && (w(o) && (o = re(o, i + (o.key == null || e && e.key === o.key ? "" : ("" + o.key).replace(ae, "$&/") + "/") + c)), r.push(o)), 1;
 		c = 0;
 		var l = a === "" ? "." : a + ":";
-		if (ee(e)) for (var u = 0; u < e.length; u++) a = e[u], s = l + se(a, u), c += ce(a, r, i, s, o);
-		else if (u = m(e), typeof u == "function") for (e = u.call(e), u = 0; !(a = e.next()).done;) a = a.value, s = l + se(a, u++), c += ce(a, r, i, s, o);
+		if (ee(e)) for (var u = 0; u < e.length; u++) a = e[u], s = l + oe(a, u), c += se(a, r, i, s, o);
+		else if (u = m(e), typeof u == "function") for (e = u.call(e), u = 0; !(a = e.next()).done;) a = a.value, s = l + oe(a, u++), c += se(a, r, i, s, o);
 		else if (s === "object") {
-			if (typeof e.then == "function") return ce(w(e), r, i, a, o);
+			if (typeof e.then == "function") return se(T(e), r, i, a, o);
 			throw r = String(e), Error("Objects are not valid as a React child (found: " + (r === "[object Object]" ? "object with keys {" + Object.keys(e).join(", ") + "}" : r) + "). If you meant to render a collection of children, use an array instead.");
 		}
 		return c;
 	}
-	function le(e, t, n) {
+	function ce(e, t, n) {
 		if (e == null) return e;
 		var r = [], i = 0;
-		return ce(e, r, "", "", function(e) {
+		return se(e, r, "", "", function(e) {
 			return t.call(n, e, i++);
 		}), r;
 	}
-	function ue(e) {
+	function le(e) {
 		if (e._status === -1) {
 			var t = e._result;
 			t = t(), t.then(function(t) {
@@ -331,7 +331,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		if (e._status === 1) return e._result.default;
 		throw e._result;
 	}
-	var T = typeof reportError == "function" ? reportError : function(e) {
+	var E = typeof reportError == "function" ? reportError : function(e) {
 		if (typeof window == "object" && typeof window.ErrorEvent == "function") {
 			var t = new window.ErrorEvent("error", {
 				bubbles: !0,
@@ -345,33 +345,33 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			return;
 		}
 		console.error(e);
-	}, E = {
-		map: le,
+	}, D = {
+		map: ce,
 		forEach: function(e, t, n) {
-			le(e, function() {
+			ce(e, function() {
 				t.apply(this, arguments);
 			}, n);
 		},
 		count: function(e) {
 			var t = 0;
-			return le(e, function() {
+			return ce(e, function() {
 				t++;
 			}), t;
 		},
 		toArray: function(e) {
-			return le(e, function(e) {
+			return ce(e, function(e) {
 				return e;
 			}) || [];
 		},
 		only: function(e) {
-			if (!C(e)) throw Error("React.Children.only expected to receive a single React element child.");
+			if (!w(e)) throw Error("React.Children.only expected to receive a single React element child.");
 			return e;
 		}
 	};
-	e.Activity = f, e.Children = E, e.Component = v, e.Fragment = r, e.Profiler = a, e.PureComponent = b, e.StrictMode = i, e.Suspense = l, e.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE = S, e.__COMPILER_RUNTIME = {
+	e.Activity = f, e.Children = D, e.Component = v, e.Fragment = r, e.Profiler = a, e.PureComponent = b, e.StrictMode = i, e.Suspense = l, e.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE = C, e.__COMPILER_RUNTIME = {
 		__proto__: null,
 		c: function(e) {
-			return S.H.useMemoCache(e);
+			return C.H.useMemoCache(e);
 		}
 	}, e.cache = function(e) {
 		return function() {
@@ -382,14 +382,14 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 	}, e.cloneElement = function(e, t, n) {
 		if (e == null) throw Error("The argument must be a React element, but you passed " + e + ".");
 		var r = g({}, e.props), i = e.key;
-		if (t != null) for (a in t.key !== void 0 && (i = "" + t.key), t) !ne.call(t, a) || a === "key" || a === "__self" || a === "__source" || a === "ref" && t.ref === void 0 || (r[a] = t[a]);
+		if (t != null) for (a in t.key !== void 0 && (i = "" + t.key), t) !te.call(t, a) || a === "key" || a === "__self" || a === "__source" || a === "ref" && t.ref === void 0 || (r[a] = t[a]);
 		var a = arguments.length - 2;
 		if (a === 1) r.children = n;
 		else if (1 < a) {
 			for (var o = Array(a), s = 0; s < a; s++) o[s] = arguments[s + 2];
 			r.children = o;
 		}
-		return re(e.type, i, r);
+		return ne(e.type, i, r);
 	}, e.createContext = function(e) {
 		return e = {
 			$$typeof: s,
@@ -404,7 +404,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		}, e;
 	}, e.createElement = function(e, t, n) {
 		var r, i = {}, a = null;
-		if (t != null) for (r in t.key !== void 0 && (a = "" + t.key), t) ne.call(t, r) && r !== "key" && r !== "__self" && r !== "__source" && (i[r] = t[r]);
+		if (t != null) for (r in t.key !== void 0 && (a = "" + t.key), t) te.call(t, r) && r !== "key" && r !== "__self" && r !== "__source" && (i[r] = t[r]);
 		var o = arguments.length - 2;
 		if (o === 1) i.children = n;
 		else if (1 < o) {
@@ -412,7 +412,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			i.children = s;
 		}
 		if (e && e.defaultProps) for (r in o = e.defaultProps, o) i[r] === void 0 && (i[r] = o[r]);
-		return re(e, a, i);
+		return ne(e, a, i);
 	}, e.createRef = function() {
 		return { current: null };
 	}, e.forwardRef = function(e) {
@@ -420,14 +420,14 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			$$typeof: c,
 			render: e
 		};
-	}, e.isValidElement = C, e.lazy = function(e) {
+	}, e.isValidElement = w, e.lazy = function(e) {
 		return {
 			$$typeof: d,
 			_payload: {
 				_status: -1,
 				_result: e
 			},
-			_init: ue
+			_init: le
 		};
 	}, e.memo = function(e, t) {
 		return {
@@ -436,54 +436,54 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			compare: t === void 0 ? null : t
 		};
 	}, e.startTransition = function(e) {
-		var t = S.T, n = {};
-		S.T = n;
+		var t = C.T, n = {};
+		C.T = n;
 		try {
-			var r = e(), i = S.S;
-			i !== null && i(n, r), typeof r == "object" && r && typeof r.then == "function" && r.then(te, T);
+			var r = e(), i = C.S;
+			i !== null && i(n, r), typeof r == "object" && r && typeof r.then == "function" && r.then(S, E);
 		} catch (e) {
-			T(e);
+			E(e);
 		} finally {
-			t !== null && n.types !== null && (t.types = n.types), S.T = t;
+			t !== null && n.types !== null && (t.types = n.types), C.T = t;
 		}
 	}, e.unstable_useCacheRefresh = function() {
-		return S.H.useCacheRefresh();
+		return C.H.useCacheRefresh();
 	}, e.use = function(e) {
-		return S.H.use(e);
+		return C.H.use(e);
 	}, e.useActionState = function(e, t, n) {
-		return S.H.useActionState(e, t, n);
+		return C.H.useActionState(e, t, n);
 	}, e.useCallback = function(e, t) {
-		return S.H.useCallback(e, t);
+		return C.H.useCallback(e, t);
 	}, e.useContext = function(e) {
-		return S.H.useContext(e);
+		return C.H.useContext(e);
 	}, e.useDebugValue = function() {}, e.useDeferredValue = function(e, t) {
-		return S.H.useDeferredValue(e, t);
+		return C.H.useDeferredValue(e, t);
 	}, e.useEffect = function(e, t) {
-		return S.H.useEffect(e, t);
+		return C.H.useEffect(e, t);
 	}, e.useEffectEvent = function(e) {
-		return S.H.useEffectEvent(e);
+		return C.H.useEffectEvent(e);
 	}, e.useId = function() {
-		return S.H.useId();
+		return C.H.useId();
 	}, e.useImperativeHandle = function(e, t, n) {
-		return S.H.useImperativeHandle(e, t, n);
+		return C.H.useImperativeHandle(e, t, n);
 	}, e.useInsertionEffect = function(e, t) {
-		return S.H.useInsertionEffect(e, t);
+		return C.H.useInsertionEffect(e, t);
 	}, e.useLayoutEffect = function(e, t) {
-		return S.H.useLayoutEffect(e, t);
+		return C.H.useLayoutEffect(e, t);
 	}, e.useMemo = function(e, t) {
-		return S.H.useMemo(e, t);
+		return C.H.useMemo(e, t);
 	}, e.useOptimistic = function(e, t) {
-		return S.H.useOptimistic(e, t);
+		return C.H.useOptimistic(e, t);
 	}, e.useReducer = function(e, t, n) {
-		return S.H.useReducer(e, t, n);
+		return C.H.useReducer(e, t, n);
 	}, e.useRef = function(e) {
-		return S.H.useRef(e);
+		return C.H.useRef(e);
 	}, e.useState = function(e) {
-		return S.H.useState(e);
+		return C.H.useState(e);
 	}, e.useSyncExternalStore = function(e, t, n) {
-		return S.H.useSyncExternalStore(e, t, n);
+		return C.H.useSyncExternalStore(e, t, n);
 	}, e.useTransition = function() {
-		return S.H.useTransition();
+		return C.H.useTransition();
 	}, e.version = "19.2.7";
 })), i = /* @__PURE__ */ e(((e, t) => {
 	t.exports = r();
@@ -724,55 +724,55 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		}
 		return null;
 	}
-	var h = Object.assign, g = Symbol.for("react.element"), _ = Symbol.for("react.transitional.element"), v = Symbol.for("react.portal"), y = Symbol.for("react.fragment"), b = Symbol.for("react.strict_mode"), x = Symbol.for("react.profiler"), ee = Symbol.for("react.consumer"), te = Symbol.for("react.context"), S = Symbol.for("react.forward_ref"), ne = Symbol.for("react.suspense"), re = Symbol.for("react.suspense_list"), ie = Symbol.for("react.memo"), C = Symbol.for("react.lazy"), ae = Symbol.for("react.activity"), oe = Symbol.for("react.memo_cache_sentinel"), se = Symbol.iterator;
-	function w(e) {
-		return typeof e != "object" || !e ? null : (e = se && e[se] || e["@@iterator"], typeof e == "function" ? e : null);
+	var h = Object.assign, g = Symbol.for("react.element"), _ = Symbol.for("react.transitional.element"), v = Symbol.for("react.portal"), y = Symbol.for("react.fragment"), b = Symbol.for("react.strict_mode"), x = Symbol.for("react.profiler"), ee = Symbol.for("react.consumer"), S = Symbol.for("react.context"), C = Symbol.for("react.forward_ref"), te = Symbol.for("react.suspense"), ne = Symbol.for("react.suspense_list"), re = Symbol.for("react.memo"), w = Symbol.for("react.lazy"), ie = Symbol.for("react.activity"), ae = Symbol.for("react.memo_cache_sentinel"), oe = Symbol.iterator;
+	function T(e) {
+		return typeof e != "object" || !e ? null : (e = oe && e[oe] || e["@@iterator"], typeof e == "function" ? e : null);
 	}
-	var ce = Symbol.for("react.client.reference");
-	function le(e) {
+	var se = Symbol.for("react.client.reference");
+	function ce(e) {
 		if (e == null) return null;
-		if (typeof e == "function") return e.$$typeof === ce ? null : e.displayName || e.name || null;
+		if (typeof e == "function") return e.$$typeof === se ? null : e.displayName || e.name || null;
 		if (typeof e == "string") return e;
 		switch (e) {
 			case y: return "Fragment";
 			case x: return "Profiler";
 			case b: return "StrictMode";
-			case ne: return "Suspense";
-			case re: return "SuspenseList";
-			case ae: return "Activity";
+			case te: return "Suspense";
+			case ne: return "SuspenseList";
+			case ie: return "Activity";
 		}
 		if (typeof e == "object") switch (e.$$typeof) {
 			case v: return "Portal";
-			case te: return e.displayName || "Context";
+			case S: return e.displayName || "Context";
 			case ee: return (e._context.displayName || "Context") + ".Consumer";
-			case S:
+			case C:
 				var t = e.render;
 				return e = e.displayName, e ||= (e = t.displayName || t.name || "", e === "" ? "ForwardRef" : "ForwardRef(" + e + ")");
-			case ie: return t = e.displayName || null, t === null ? le(e.type) || "Memo" : t;
-			case C:
+			case re: return t = e.displayName || null, t === null ? ce(e.type) || "Memo" : t;
+			case w:
 				t = e._payload, e = e._init;
 				try {
-					return le(e(t));
+					return ce(e(t));
 				} catch {}
 		}
 		return null;
 	}
-	var ue = Array.isArray, T = r.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, E = a.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, de = {
+	var le = Array.isArray, E = r.__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, D = a.__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE, ue = {
 		pending: !1,
 		data: null,
 		method: null,
 		action: null
-	}, fe = [], pe = -1;
-	function me(e) {
+	}, de = [], fe = -1;
+	function pe(e) {
 		return { current: e };
 	}
-	function D(e) {
-		0 > pe || (e.current = fe[pe], fe[pe] = null, pe--);
+	function me(e) {
+		0 > fe || (e.current = de[fe], de[fe] = null, fe--);
 	}
 	function O(e, t) {
-		pe++, fe[pe] = e.current, e.current = t;
+		fe++, de[fe] = e.current, e.current = t;
 	}
-	var he = me(null), ge = me(null), _e = me(null), ve = me(null);
+	var he = pe(null), ge = pe(null), _e = pe(null), ve = pe(null);
 	function ye(e, t) {
 		switch (O(_e, t), O(ge, e), O(he, null), t.nodeType) {
 			case 9:
@@ -790,10 +790,10 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				default: e = 0;
 			}
 		}
-		D(he), O(he, e);
+		me(he), O(he, e);
 	}
 	function be() {
-		D(he), D(ge), D(_e);
+		me(he), me(ge), me(_e);
 	}
 	function xe(e) {
 		e.memoizedState !== null && O(ve, e);
@@ -801,7 +801,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		t !== n && (O(ge, e), O(he, n));
 	}
 	function Se(e) {
-		ge.current === e && (D(he), D(ge)), ve.current === e && (D(ve), Qf._currentValue = de);
+		ge.current === e && (me(he), me(ge)), ve.current === e && (me(ve), Qf._currentValue = ue);
 	}
 	var Ce, we;
 	function Te(e) {
@@ -1079,15 +1079,15 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		return e &= -e, 2 < e ? 8 < e ? e & 0x7ffffff ? 32 : 268435456 : 8 : 2;
 	}
 	function pt() {
-		var e = E.p;
+		var e = D.p;
 		return e === 0 ? (e = window.event, e === void 0 ? 32 : mp(e.type)) : e;
 	}
 	function mt(e, t) {
-		var n = E.p;
+		var n = D.p;
 		try {
-			return E.p = e, t();
+			return D.p = e, t();
 		} finally {
-			E.p = n;
+			D.p = n;
 		}
 	}
 	var ht = Math.random().toString(36).slice(2), gt = "__reactFiber$" + ht, _t = "__reactProps$" + ht, vt = "__reactContainer$" + ht, yt = "__reactEvents$" + ht, bt = "__reactListeners$" + ht, xt = "__reactHandles$" + ht, St = "__reactResources$" + ht, Ct = "__reactMarker$" + ht;
@@ -1297,7 +1297,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		if (t == null) {
 			if (r != null) {
 				if (n != null) throw Error(s(92));
-				if (ue(r)) {
+				if (le(r)) {
 					if (1 < r.length) throw Error(s(93));
 					r = r[0];
 				}
@@ -2009,29 +2009,29 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		if (r = e, typeof e == "function") vi(e) && (o = 1);
 		else if (typeof e == "string") o = Uf(e, n, he.current) ? 26 : e === "html" || e === "head" || e === "body" ? 27 : 5;
 		else e: switch (e) {
-			case ae: return e = _i(31, n, t, i), e.elementType = ae, e.lanes = a, e;
+			case ie: return e = _i(31, n, t, i), e.elementType = ie, e.lanes = a, e;
 			case y: return Si(n.children, i, a, t);
 			case b:
 				o = 8, i |= 24;
 				break;
 			case x: return e = _i(12, n, t, i | 2), e.elementType = x, e.lanes = a, e;
-			case ne: return e = _i(13, n, t, i), e.elementType = ne, e.lanes = a, e;
-			case re: return e = _i(19, n, t, i), e.elementType = re, e.lanes = a, e;
+			case te: return e = _i(13, n, t, i), e.elementType = te, e.lanes = a, e;
+			case ne: return e = _i(19, n, t, i), e.elementType = ne, e.lanes = a, e;
 			default:
 				if (typeof e == "object" && e) switch (e.$$typeof) {
-					case te:
+					case S:
 						o = 10;
 						break e;
 					case ee:
 						o = 9;
 						break e;
-					case S:
+					case C:
 						o = 11;
 						break e;
-					case ie:
+					case re:
 						o = 14;
 						break e;
-					case C:
+					case w:
 						o = 16, r = null;
 						break e;
 				}
@@ -2175,12 +2175,12 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 	function Qi(e) {
 		Ui === null ? Ui = [e] : Ui.push(e);
 	}
-	var $i = me(null), ea = null, ta = null;
+	var $i = pe(null), ea = null, ta = null;
 	function na(e, t, n) {
 		O($i, t._currentValue), t._currentValue = n;
 	}
 	function ra(e) {
-		e._currentValue = $i.current, D($i);
+		e._currentValue = $i.current, me($i);
 	}
 	function ia(e, t, n) {
 		for (; e !== null;) {
@@ -2290,7 +2290,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			});
 		};
 	}, pa = t.unstable_scheduleCallback, ma = t.unstable_NormalPriority, M = {
-		$$typeof: te,
+		$$typeof: S,
 		Consumer: null,
 		Provider: null,
 		_currentValue: null,
@@ -2347,11 +2347,11 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			for (r.status = "rejected", r.reason = e, e = 0; e < n.length; e++) (0, n[e])(void 0);
 		}), r;
 	}
-	var wa = T.S;
-	T.S = function(e, t) {
+	var wa = E.S;
+	E.S = function(e, t) {
 		tu = Fe(), typeof t == "object" && t && typeof t.then == "function" && xa(e, t), wa !== null && wa(e, t);
 	};
-	var Ta = me(null);
+	var Ta = pe(null);
 	function Ea() {
 		var e = Ta.current;
 		return e === null ? G.pooledCache : e;
@@ -2454,7 +2454,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		}
 		function l(e, t, n, r) {
 			var a = n.type;
-			return a === y ? d(e, t, n.props.children, r, n.key) : t !== null && (t.elementType === a || typeof a == "object" && a && a.$$typeof === C && Fa(a) === t.type) ? (t = i(t, n.props), Ha(t, n), t.return = e, t) : (t = xi(n.type, n.key, n.props, null, e.mode, r), Ha(t, n), t.return = e, t);
+			return a === y ? d(e, t, n.props.children, r, n.key) : t !== null && (t.elementType === a || typeof a == "object" && a && a.$$typeof === w && Fa(a) === t.type) ? (t = i(t, n.props), Ha(t, n), t.return = e, t) : (t = xi(n.type, n.key, n.props, null, e.mode, r), Ha(t, n), t.return = e, t);
 		}
 		function u(e, t, n, r) {
 			return t === null || t.tag !== 4 || t.stateNode.containerInfo !== n.containerInfo || t.stateNode.implementation !== n.implementation ? (t = Ti(n, e.mode, r), t.return = e, t) : (t = i(t, n.children || []), t.return = e, t);
@@ -2468,11 +2468,11 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				switch (t.$$typeof) {
 					case _: return n = xi(t.type, t.key, t.props, null, e.mode, n), Ha(n, t), n.return = e, n;
 					case v: return t = Ti(t, e.mode, n), t.return = e, t;
-					case C: return t = Fa(t), f(e, t, n);
+					case w: return t = Fa(t), f(e, t, n);
 				}
-				if (ue(t) || w(t)) return t = Si(t, e.mode, n, null), t.return = e, t;
+				if (le(t) || T(t)) return t = Si(t, e.mode, n, null), t.return = e, t;
 				if (typeof t.then == "function") return f(e, Va(t), n);
-				if (t.$$typeof === te) return f(e, ua(e, t), n);
+				if (t.$$typeof === S) return f(e, ua(e, t), n);
 				Ua(e, t);
 			}
 			return null;
@@ -2484,11 +2484,11 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				switch (n.$$typeof) {
 					case _: return n.key === i ? l(e, t, n, r) : null;
 					case v: return n.key === i ? u(e, t, n, r) : null;
-					case C: return n = Fa(n), p(e, t, n, r);
+					case w: return n = Fa(n), p(e, t, n, r);
 				}
-				if (ue(n) || w(n)) return i === null ? d(e, t, n, r, null) : null;
+				if (le(n) || T(n)) return i === null ? d(e, t, n, r, null) : null;
 				if (typeof n.then == "function") return p(e, t, Va(n), r);
-				if (n.$$typeof === te) return p(e, t, ua(e, n), r);
+				if (n.$$typeof === S) return p(e, t, ua(e, n), r);
 				Ua(e, n);
 			}
 			return null;
@@ -2499,11 +2499,11 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				switch (r.$$typeof) {
 					case _: return e = e.get(r.key === null ? n : r.key) || null, l(t, e, r, i);
 					case v: return e = e.get(r.key === null ? n : r.key) || null, u(t, e, r, i);
-					case C: return r = Fa(r), m(e, t, n, r, i);
+					case w: return r = Fa(r), m(e, t, n, r, i);
 				}
-				if (ue(r) || w(r)) return e = e.get(n) || null, d(t, e, r, i, null);
+				if (le(r) || T(r)) return e = e.get(n) || null, d(t, e, r, i, null);
 				if (typeof r.then == "function") return m(e, t, n, Va(r), i);
-				if (r.$$typeof === te) return m(e, t, n, ua(t, r), i);
+				if (r.$$typeof === S) return m(e, t, n, ua(t, r), i);
 				Ua(t, r);
 			}
 			return null;
@@ -2561,7 +2561,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 											n(e, r.sibling), c = i(r, a.props.children), c.return = e, e = c;
 											break e;
 										}
-									} else if (r.elementType === l || typeof l == "object" && l && l.$$typeof === C && Fa(l) === r.type) {
+									} else if (r.elementType === l || typeof l == "object" && l && l.$$typeof === w && Fa(l) === r.type) {
 										n(e, r.sibling), c = i(r, a.props), Ha(c, a), c.return = e, e = c;
 										break e;
 									}
@@ -2589,15 +2589,15 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 							c = Ti(a, e.mode, c), c.return = e, e = c;
 						}
 						return o(e);
-					case C: return a = Fa(a), b(e, r, a, c);
+					case w: return a = Fa(a), b(e, r, a, c);
 				}
-				if (ue(a)) return h(e, r, a, c);
-				if (w(a)) {
-					if (l = w(a), typeof l != "function") throw Error(s(150));
+				if (le(a)) return h(e, r, a, c);
+				if (T(a)) {
+					if (l = T(a), typeof l != "function") throw Error(s(150));
 					return a = l.call(a), g(e, r, a, c);
 				}
 				if (typeof a.then == "function") return b(e, r, Va(a), c);
-				if (a.$$typeof === te) return b(e, r, ua(e, a), c);
+				if (a.$$typeof === S) return b(e, r, ua(e, a), c);
 				Ua(e, a);
 			}
 			return typeof a == "string" && a !== "" || typeof a == "number" || typeof a == "bigint" ? (a = "" + a, r !== null && r.tag === 6 ? (n(e, r.sibling), c = i(r, a), c.return = e, e = c) : (n(e, r), c = Ci(a, e.mode, c), c.return = e, e = c), o(e)) : n(e, r);
@@ -2763,7 +2763,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		var n = e.callbacks;
 		if (n !== null) for (e.callbacks = null, e = 0; e < n.length; e++) ro(n[e], t);
 	}
-	var ao = me(null), oo = me(0);
+	var ao = pe(null), oo = pe(0);
 	function so(e, t) {
 		e = Gl, O(oo, e), O(ao, t), Gl = e | t.baseLanes;
 	}
@@ -2771,9 +2771,9 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		O(oo, Gl), O(ao, ao.current);
 	}
 	function lo() {
-		Gl = oo.current, D(ao), D(oo);
+		Gl = oo.current, me(ao), me(oo);
 	}
-	var uo = me(null), fo = null;
+	var uo = pe(null), fo = null;
 	function po(e) {
 		var t = e.alternate;
 		O(N, N.current & 1), O(uo, e), fo === null && (t === null || ao.current !== null || t.memoizedState !== null) && (fo = e);
@@ -2788,9 +2788,9 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		O(N, N.current), O(uo, uo.current);
 	}
 	function _o(e) {
-		D(uo), fo === e && (fo = null), D(N);
+		me(uo), fo === e && (fo = null), me(N);
 	}
-	var N = me(0);
+	var N = pe(0);
 	function vo(e) {
 		for (var t = e; t !== null;) {
 			if (t.tag === 13) {
@@ -2821,10 +2821,10 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		return !0;
 	}
 	function Oo(e, t, n, r, i, a) {
-		return yo = a, P = t, t.memoizedState = null, t.updateQueue = null, t.lanes = 0, T.H = e === null || e.memoizedState === null ? Ws : Gs, So = !1, a = n(r, i), So = !1, xo && (a = Ao(t, n, r, i)), ko(e), a;
+		return yo = a, P = t, t.memoizedState = null, t.updateQueue = null, t.lanes = 0, E.H = e === null || e.memoizedState === null ? Ws : Gs, So = !1, a = n(r, i), So = !1, xo && (a = Ao(t, n, r, i)), ko(e), a;
 	}
 	function ko(e) {
-		T.H = Us;
+		E.H = Us;
 		var t = F !== null && F.next !== null;
 		if (yo = 0, I = F = P = null, bo = !1, wo = 0, To = null, t) throw Error(s(300));
 		e === null || z || (e = e.dependencies, e !== null && sa(e) && (z = !0));
@@ -2838,12 +2838,12 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				var a = e.updateQueue;
 				a.lastEffect = null, a.events = null, a.stores = null, a.memoCache != null && (a.memoCache.index = 0);
 			}
-			T.H = Ks, a = t(n, r);
+			E.H = Ks, a = t(n, r);
 		} while (xo);
 		return a;
 	}
 	function jo() {
-		var e = T.H, t = e.useState()[0];
+		var e = E.H, t = e.useState()[0];
 		return t = typeof t.then == "function" ? Lo(t) : t, e = e.useState()[0], (F === null ? null : F.memoizedState) !== e && (P.flags |= 1024), t;
 	}
 	function Mo() {
@@ -2902,12 +2902,12 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 	}
 	function Lo(e) {
 		var t = wo;
-		return wo += 1, To === null && (To = []), e = Pa(To, e, t), t = P, (I === null ? t.memoizedState : I.next) === null && (t = t.alternate, T.H = t === null || t.memoizedState === null ? Ws : Gs), e;
+		return wo += 1, To === null && (To = []), e = Pa(To, e, t), t = P, (I === null ? t.memoizedState : I.next) === null && (t = t.alternate, E.H = t === null || t.memoizedState === null ? Ws : Gs), e;
 	}
 	function Ro(e) {
 		if (typeof e == "object" && e) {
 			if (typeof e.then == "function") return Lo(e);
-			if (e.$$typeof === te) return la(e);
+			if (e.$$typeof === S) return la(e);
 		}
 		throw Error(s(438, String(e)));
 	}
@@ -2925,7 +2925,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		if (t ??= {
 			data: [],
 			index: 0
-		}, n === null && (n = Io(), P.updateQueue = n), n.memoCache = t, n = t.data[t.index], n === void 0) for (n = t.data[t.index] = Array(e), r = 0; r < e; r++) n[r] = oe;
+		}, n === null && (n = Io(), P.updateQueue = n), n.memoCache = t, n = t.data[t.index], n === void 0) for (n = t.data[t.index] = Array(e), r = 0; r < e; r++) n[r] = ae;
 		return t.index++, n;
 	}
 	function Bo(e, t) {
@@ -3088,21 +3088,21 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 					a.listeners.push(e);
 				}
 			};
-			T.T === null ? a.isTransition = !1 : n(!0), r(a), n = t.pending, n === null ? (a.next = t.pending = a, $o(t, a)) : (a.next = n.next, t.pending = n.next = a);
+			E.T === null ? a.isTransition = !1 : n(!0), r(a), n = t.pending, n === null ? (a.next = t.pending = a, $o(t, a)) : (a.next = n.next, t.pending = n.next = a);
 		}
 	}
 	function $o(e, t) {
 		var n = t.action, r = t.payload, i = e.state;
 		if (t.isTransition) {
-			var a = T.T, o = {};
-			T.T = o;
+			var a = E.T, o = {};
+			E.T = o;
 			try {
-				var s = n(i, r), c = T.S;
+				var s = n(i, r), c = E.S;
 				c !== null && c(o, s), es(e, t, s);
 			} catch (n) {
 				ns(e, t, n);
 			} finally {
-				a !== null && o.types !== null && (a.types = o.types), T.T = a;
+				a !== null && o.types !== null && (a.types = o.types), E.T = a;
 			}
 		} else try {
 			a = n(i, r), es(e, t, a);
@@ -3310,12 +3310,12 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		return jr(n, t) ? n : ao.current === null ? !(yo & 42) || yo & 0x40000000 && !(q & 261930) ? (z = !0, e.memoizedState = n) : (e = mu(), P.lanes |= e, Kl |= e, t) : (e = Ts(e, n, r), jr(e, t) || (z = !0), e);
 	}
 	function Ds(e, t, n, r, i) {
-		var a = E.p;
-		E.p = a !== 0 && 8 > a ? a : 8;
-		var o = T.T, s = {};
-		T.T = s, zs(e, !1, t, n);
+		var a = D.p;
+		D.p = a !== 0 && 8 > a ? a : 8;
+		var o = E.T, s = {};
+		E.T = s, zs(e, !1, t, n);
 		try {
-			var c = i(), l = T.S;
+			var c = i(), l = E.S;
 			l !== null && l(s, c), typeof c == "object" && c && typeof c.then == "function" ? Rs(e, t, Ca(c, r), pu(e)) : Rs(e, t, r, pu(e));
 		} catch (n) {
 			Rs(e, t, {
@@ -3324,13 +3324,13 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				reason: n
 			}, pu());
 		} finally {
-			E.p = a, o !== null && s.types !== null && (o.types = s.types), T.T = o;
+			D.p = a, o !== null && s.types !== null && (o.types = s.types), E.T = o;
 		}
 	}
 	function Os() {}
 	function ks(e, t, n, r) {
 		if (e.tag !== 5) throw Error(s(476));
-		Ds(e, As(e).queue, t, de, n === null ? Os : function() {
+		Ds(e, As(e).queue, t, ue, n === null ? Os : function() {
 			return js(e), n(r);
 		});
 	}
@@ -3338,15 +3338,15 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		var t = e.memoizedState;
 		if (t !== null) return t;
 		t = {
-			memoizedState: de,
-			baseState: de,
+			memoizedState: ue,
+			baseState: ue,
 			baseQueue: null,
 			queue: {
 				pending: null,
 				lanes: 0,
 				dispatch: null,
 				lastRenderedReducer: Bo,
-				lastRenderedState: de
+				lastRenderedState: ue
 			},
 			next: null
 		};
@@ -4154,16 +4154,16 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 					else {
 						if (e != null) {
 							var i = e.$$typeof;
-							if (i === S) {
+							if (i === C) {
 								t.tag = 11, t = lc(null, t, e, r, n);
 								break e;
 							}
-							if (i === ie) {
+							if (i === re) {
 								t.tag = 14, t = uc(null, t, e, r, n);
 								break e;
 							}
 						}
-						throw t = le(e) || e, Error(s(306, t, ""));
+						throw t = ce(e) || e, Error(s(306, t, ""));
 					}
 				}
 				return t;
@@ -4402,7 +4402,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			case 4: return be(), e === null && Sd(t.stateNode.containerInfo), B(t), null;
 			case 10: return ra(t.type), B(t), null;
 			case 19:
-				if (D(N), r = t.memoizedState, r === null) return B(t), null;
+				if (me(N), r = t.memoizedState, r === null) return B(t), null;
 				if (i = !!(t.flags & 128), a = r.rendering, a === null) {
 					if (i) Vc(r, !1);
 					else {
@@ -4425,7 +4425,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				}
 				return r.tail === null ? (B(t), null) : (e = r.tail, r.rendering = e, r.tail = e.sibling, r.renderingStartTime = Fe(), e.sibling = null, n = N.current, O(N, i ? n & 1 | 2 : n & 1), j && Li(t, r.treeForkCount), e);
 			case 22:
-			case 23: return _o(t), lo(), r = t.memoizedState !== null, e === null ? r && (t.flags |= 8192) : e.memoizedState !== null !== r && (t.flags |= 8192), r ? n & 536870912 && !(t.flags & 128) && (B(t), t.subtreeFlags & 6 && (t.flags |= 8192)) : B(t), n = t.updateQueue, n !== null && Bc(t, n.retryQueue), n = null, e !== null && e.memoizedState !== null && e.memoizedState.cachePool !== null && (n = e.memoizedState.cachePool.pool), r = null, t.memoizedState !== null && t.memoizedState.cachePool !== null && (r = t.memoizedState.cachePool.pool), r !== n && (t.flags |= 2048), e !== null && D(Ta), null;
+			case 23: return _o(t), lo(), r = t.memoizedState !== null, e === null ? r && (t.flags |= 8192) : e.memoizedState !== null !== r && (t.flags |= 8192), r ? n & 536870912 && !(t.flags & 128) && (B(t), t.subtreeFlags & 6 && (t.flags |= 8192)) : B(t), n = t.updateQueue, n !== null && Bc(t, n.retryQueue), n = null, e !== null && e.memoizedState !== null && e.memoizedState.cachePool !== null && (n = e.memoizedState.cachePool.pool), r = null, t.memoizedState !== null && t.memoizedState.cachePool !== null && (r = t.memoizedState.cachePool.pool), r !== n && (t.flags |= 2048), e !== null && me(Ta), null;
 			case 24: return n = null, e !== null && (n = e.memoizedState.cache), t.memoizedState.cache !== n && (t.flags |= 2048), ra(M), B(t), null;
 			case 25:
 			case 30: return null;
@@ -4451,11 +4451,11 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 					Xi();
 				}
 				return e = t.flags, e & 65536 ? (t.flags = e & -65537 | 128, t) : null;
-			case 19: return D(N), null;
+			case 19: return me(N), null;
 			case 4: return be(), null;
 			case 10: return ra(t.type), null;
 			case 22:
-			case 23: return _o(t), lo(), e !== null && D(Ta), e = t.flags, e & 65536 ? (t.flags = e & -65537 | 128, t) : null;
+			case 23: return _o(t), lo(), e !== null && me(Ta), e = t.flags, e & 65536 ? (t.flags = e & -65537 | 128, t) : null;
 			case 24: return ra(M), null;
 			default: return null;
 		}
@@ -4480,14 +4480,14 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				_o(t);
 				break;
 			case 19:
-				D(N);
+				me(N);
 				break;
 			case 10:
 				ra(t.type);
 				break;
 			case 22:
 			case 23:
-				_o(t), lo(), e !== null && D(Ta);
+				_o(t), lo(), e !== null && me(Ta);
 				break;
 			case 24: ra(M);
 		}
@@ -5427,7 +5427,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		}
 	}, Bl = typeof WeakMap == "function" ? WeakMap : Map, W = 0, G = null, K = null, q = 0, J = 0, Vl = null, Hl = !1, Ul = !1, Wl = !1, Gl = 0, Y = 0, Kl = 0, ql = 0, Jl = 0, Yl = 0, Xl = 0, Zl = null, Ql = null, $l = !1, eu = 0, tu = 0, nu = 1e400, ru = null, iu = null, X = 0, au = null, ou = null, su = 0, cu = 0, lu = null, uu = null, du = 0, fu = null;
 	function pu() {
-		return W & 2 && q !== 0 ? q & -q : T.T === null ? pt() : dd();
+		return W & 2 && q !== 0 ? q & -q : E.T === null ? pt() : dd();
 	}
 	function mu() {
 		if (Yl === 0) {
@@ -5577,19 +5577,19 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		return Gl = t, li(), n;
 	}
 	function Cu(e, t) {
-		P = null, T.H = Us, t === ka || t === ja ? (t = La(), J = 3) : t === Aa ? (t = La(), J = 4) : J = t === sc ? 8 : typeof t == "object" && t && typeof t.then == "function" ? 6 : 1, Vl = t, K === null && (Y = 1, tc(e, Di(t, e.current)));
+		P = null, E.H = Us, t === ka || t === ja ? (t = La(), J = 3) : t === Aa ? (t = La(), J = 4) : J = t === sc ? 8 : typeof t == "object" && t && typeof t.then == "function" ? 6 : 1, Vl = t, K === null && (Y = 1, tc(e, Di(t, e.current)));
 	}
 	function wu() {
 		var e = uo.current;
 		return e === null ? !0 : (q & 4194048) === q ? fo === null : (q & 62914560) === q || q & 536870912 ? e === fo : !1;
 	}
 	function Tu() {
-		var e = T.H;
-		return T.H = Us, e === null ? Us : e;
+		var e = E.H;
+		return E.H = Us, e === null ? Us : e;
 	}
 	function Eu() {
-		var e = T.A;
-		return T.A = zl, e;
+		var e = E.A;
+		return E.A = zl, e;
 	}
 	function Du() {
 		Y = 4, Hl || (q & 4194048) !== q && uo.current !== null || (Ul = !0), !(Kl & 0x7ffffff) && !(ql & 0x7ffffff) || G === null || yu(G, q, Yl, !1);
@@ -5628,7 +5628,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				Cu(e, t);
 			}
 		while (1);
-		return t && e.shellSuspendCounter++, ta = ea = null, W = r, T.H = i, T.A = a, K === null && (G = null, q = 0, li()), o;
+		return t && e.shellSuspendCounter++, ta = ea = null, W = r, E.H = i, E.A = a, K === null && (G = null, q = 0, li()), o;
 	}
 	function ku() {
 		for (; K !== null;) Mu(K);
@@ -5701,7 +5701,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				Cu(e, t);
 			}
 		while (1);
-		return ta = ea = null, T.H = r, T.A = i, W = n, K === null ? (G = null, q = 0, li(), Y) : 0;
+		return ta = ea = null, E.H = r, E.A = i, W = n, K === null ? (G = null, q = 0, li(), Y) : 0;
 	}
 	function ju() {
 		for (; K !== null && !Ne();) Mu(K);
@@ -5787,11 +5787,11 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			if (a = t.lanes | t.childLanes, a |= ci, st(e, n, a, o, c, l), e === G && (K = G = null, q = 0), ou = t, au = e, su = n, cu = a, lu = i, uu = r, t.subtreeFlags & 10256 || t.flags & 10256 ? (e.callbackNode = null, e.callbackPriority = 0, Xu(ze, function() {
 				return Uu(), null;
 			})) : (e.callbackNode = null, e.callbackPriority = 0), r = !!(t.flags & 13878), t.subtreeFlags & 13878 || r) {
-				r = T.T, T.T = null, i = E.p, E.p = 2, o = W, W |= 4;
+				r = E.T, E.T = null, i = D.p, D.p = 2, o = W, W |= 4;
 				try {
 					sl(e, t, n);
 				} finally {
-					W = o, E.p = i, T.T = r;
+					W = o, D.p = i, E.T = r;
 				}
 			}
 			X = 1, Ru(), zu(), Bu();
@@ -5802,9 +5802,9 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			X = 0;
 			var e = au, t = ou, n = !!(t.flags & 13878);
 			if (t.subtreeFlags & 13878 || n) {
-				n = T.T, T.T = null;
-				var r = E.p;
-				E.p = 2;
+				n = E.T, E.T = null;
+				var r = D.p;
+				D.p = 2;
 				var i = W;
 				W |= 4;
 				try {
@@ -5839,7 +5839,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 					}
 					sp = !!Rd, zd = Rd = null;
 				} finally {
-					W = i, E.p = r, T.T = n;
+					W = i, D.p = r, E.T = n;
 				}
 			}
 			e.current = t, X = 2;
@@ -5850,15 +5850,15 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			X = 0;
 			var e = au, t = ou, n = !!(t.flags & 8772);
 			if (t.subtreeFlags & 8772 || n) {
-				n = T.T, T.T = null;
-				var r = E.p;
-				E.p = 2;
+				n = E.T, E.T = null;
+				var r = D.p;
+				D.p = 2;
 				var i = W;
 				W |= 4;
 				try {
 					cl(e, t.alternate, t);
 				} finally {
-					W = i, E.p = r, T.T = n;
+					W = i, D.p = r, E.T = n;
 				}
 			}
 			X = 3;
@@ -5874,14 +5874,14 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 				Ge.onCommitFiberRoot(We, t, void 0, (t.current.flags & 128) == 128);
 			} catch {}
 			if (r !== null) {
-				t = T.T, i = E.p, E.p = 2, T.T = null;
+				t = E.T, i = D.p, D.p = 2, E.T = null;
 				try {
 					for (var a = e.onRecoverableError, o = 0; o < r.length; o++) {
 						var s = r[o];
 						a(s.value, { componentStack: s.stack });
 					}
 				} finally {
-					T.T = t, E.p = i;
+					E.T = t, D.p = i;
 				}
 			}
 			su & 3 && Hu(), rd(e), i = e.pendingLanes, n & 261930 && i & 42 ? e === fu ? du++ : (du = 0, fu = e) : du = 0, id(0, !1);
@@ -5897,9 +5897,9 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		if (X !== 5) return !1;
 		var e = au, t = cu;
 		cu = 0;
-		var n = ft(su), r = T.T, i = E.p;
+		var n = ft(su), r = E.T, i = D.p;
 		try {
-			E.p = 32 > n ? 32 : n, T.T = null, n = lu, lu = null;
+			D.p = 32 > n ? 32 : n, E.T = null, n = lu, lu = null;
 			var a = au, o = su;
 			if (X = 0, ou = au = null, su = 0, W & 6) throw Error(s(331));
 			var c = W;
@@ -5908,7 +5908,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 			} catch {}
 			return !0;
 		} finally {
-			E.p = i, T.T = r, Vu(e, t);
+			D.p = i, E.T = r, Vu(e, t);
 		}
 	}
 	function Wu(e, t, n) {
@@ -7137,8 +7137,8 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 	function gf(e) {
 		return typeof e.getRootNode == "function" ? e.getRootNode() : e.nodeType === 9 ? e : e.ownerDocument;
 	}
-	var _f = E.d;
-	E.d = {
+	var _f = D.d;
+	D.d = {
 		f: vf,
 		r: yf,
 		D: Sf,
@@ -7524,11 +7524,11 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		}
 	}
 	var Qf = {
-		$$typeof: te,
+		$$typeof: S,
 		Provider: null,
 		Consumer: null,
-		_currentValue: de,
-		_currentValue2: de,
+		_currentValue: ue,
+		_currentValue2: ue,
 		_threadCount: 0
 	};
 	function $f(e, t, n, r, i, a, o, s, c) {
@@ -7572,23 +7572,23 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 	}
 	var sp = !0;
 	function cp(e, t, n, r) {
-		var i = T.T;
-		T.T = null;
-		var a = E.p;
+		var i = E.T;
+		E.T = null;
+		var a = D.p;
 		try {
-			E.p = 2, up(e, t, n, r);
+			D.p = 2, up(e, t, n, r);
 		} finally {
-			E.p = a, T.T = i;
+			D.p = a, E.T = i;
 		}
 	}
 	function lp(e, t, n, r) {
-		var i = T.T;
-		T.T = null;
-		var a = E.p;
+		var i = E.T;
+		E.T = null;
+		var a = D.p;
 		try {
-			E.p = 8, up(e, t, n, r);
+			D.p = 8, up(e, t, n, r);
 		} finally {
-			E.p = a, T.T = i;
+			D.p = a, E.T = i;
 		}
 	}
 	function up(e, t, n, r) {
@@ -7931,7 +7931,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 	};
 	var Lp = r.version;
 	if (Lp !== "19.2.7") throw Error(s(527, Lp, "19.2.7"));
-	E.findDOMNode = function(e) {
+	D.findDOMNode = function(e) {
 		var t = e._reactInternals;
 		if (t === void 0) throw typeof e.render == "function" ? Error(s(188)) : (e = Object.keys(e).join(","), Error(s(268, e)));
 		return e = p(t), e = e === null ? null : m(e), e = e === null ? null : e.stateNode;
@@ -7940,7 +7940,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		bundleType: 0,
 		version: "19.2.7",
 		rendererPackageName: "react-dom",
-		currentDispatcherRef: T,
+		currentDispatcherRef: E,
 		reconcilerVersion: "19.2.7"
 	};
 	if (typeof __REACT_DEVTOOLS_GLOBAL_HOOK__ < "u") {
@@ -7963,7 +7963,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 		}
 	}
 	n(), t.exports = s();
-})), l = i(), u = c(), d = /*#__PURE__*/ JSON.parse("[{\"id\":\"auto-repair\",\"title\":\"Auto Repair Invoice\",\"kind\":\"invoice\",\"keywords\":\"Auto Repair Invoice auto repair invoice template auto repair invoice labor hours replacement parts vehicle details Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/auto-repair/\",\"editor\":\"/workspace/invoice/auto-repair/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/auto-repair/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/auto-repair/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/auto-repair/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-001\"],[\"From\",\"Example business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 355.00\"}},{\"id\":\"photography\",\"title\":\"Photography Invoice\",\"kind\":\"invoice\",\"keywords\":\"Photography Invoice photography invoice template photography invoice session edited images delivery details Word\",\"example\":\"/invoice/photography/\",\"editor\":\"/workspace/invoice/photography/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/photography/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PHOTOGRAPHY-INVOICE\"],[\"From\",\"Example Photography business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 565.00\"}},{\"id\":\"plumbing\",\"title\":\"Plumbing Estimate\",\"kind\":\"estimate\",\"keywords\":\"Plumbing Estimate plumbing estimate template plumbing estimate scope fixture allowance labor Word\",\"example\":\"/estimate/plumbing/\",\"editor\":\"/workspace/estimate/plumbing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/plumbing/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PLUMBING-ESTIMATE\"],[\"From\",\"Example Plumbing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 260.00\"}},{\"id\":\"roofing\",\"title\":\"Roofing Quote\",\"kind\":\"quote\",\"keywords\":\"Roofing Quote roofing quote template roofing quote scope of work materials valid until Word\",\"example\":\"/quote/roofing/\",\"editor\":\"/workspace/quote/roofing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/roofing/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-ROOFING-QUOTE\"],[\"From\",\"Example Roofing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 4680.00\"}},{\"id\":\"rent\",\"title\":\"Rent Receipt\",\"kind\":\"receipt\",\"keywords\":\"Rent Receipt rent receipt template rent receipt rent period payment method amount received Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/rent-receipt/\",\"editor\":\"/workspace/rent-receipt/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/rent-receipt/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/rent-receipt/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/rent-receipt/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Receipt number\",\"EXAMPLE-RENT\"],[\"Payment date\",\"2026-12-15\"],[\"Landlord / agent\",\"Example landlord\"]],\"total\":\"USD 300.00\"}},{\"id\":\"cleaning\",\"title\":\"Cleaning Invoice\",\"kind\":\"invoice\",\"keywords\":\"Cleaning Invoice cleaning invoice template cleaning invoice service description supplies line items Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/cleaning/\",\"editor\":\"/workspace/invoice/cleaning/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/cleaning/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/cleaning/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/cleaning/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-001\"],[\"From\",\"Example business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 183.00\"}},{\"id\":\"invoice-appliance-repair\",\"title\":\"Appliance repair invoice\",\"kind\":\"invoice\",\"keywords\":\"Appliance repair invoice appliance repair invoice template Word\",\"example\":\"/invoice/appliance-repair/\",\"editor\":\"/workspace/invoice/appliance-repair/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/appliance-repair/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-APPLIANCE-REPAIR-INVOICE\"],[\"From\",\"Example Appliance repair business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 300.00\"}},{\"id\":\"estimate-auto-repair\",\"title\":\"Auto repair estimate\",\"kind\":\"estimate\",\"keywords\":\"Auto repair estimate auto repair estimate template Word\",\"example\":\"/estimate/auto-repair/\",\"editor\":\"/workspace/estimate/auto-repair/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/auto-repair/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-AUTO-REPAIR-ESTIMATE\"],[\"From\",\"Example Auto repair business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 355.00\"}},{\"id\":\"invoice-bookkeeper\",\"title\":\"Bookkeeping invoice\",\"kind\":\"invoice\",\"keywords\":\"Bookkeeping invoice bookkeeping invoice template Word\",\"example\":\"/invoice/bookkeeper/\",\"editor\":\"/workspace/invoice/bookkeeper/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/bookkeeper/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-BOOKKEEPER-INVOICE\"],[\"From\",\"Example Bookkeeping business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 370.00\"}},{\"id\":\"quote-generator\",\"title\":\"BUSINESS QUOTATION\",\"kind\":\"quote\",\"keywords\":\"BUSINESS QUOTATION quotation maker Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/quote-generator/\",\"editor\":\"/workspace/quote-generator/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/quote-generator/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/quote-generator/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/quote-generator/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Document number\",\"EXAMPLE-QUOTE\"],[\"Issue date\",\"2026-12-01\"],[\"Valid until\",\"2026-12-31\"]],\"total\":\"USD 620.00\"}},{\"id\":\"invoice-car-rental\",\"title\":\"Car rental invoice\",\"kind\":\"invoice\",\"keywords\":\"Car rental invoice car rental invoice template Word Excel\",\"example\":\"/invoice/car-rental/\",\"editor\":\"/workspace/invoice/car-rental/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/car-rental/blank-template.docx\"},{\"label\":\"Excel\",\"href\":\"/invoice/car-rental/blank-template.xlsx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-CAR-RENTAL-INVOICE\"],[\"From\",\"Example Car rental business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 195.00\"}},{\"id\":\"cash-receipt\",\"title\":\"CASH RECEIPT\",\"kind\":\"receipt\",\"keywords\":\"CASH RECEIPT cash payment receipt template Word\",\"example\":\"/cash-receipt/\",\"editor\":\"/workspace/cash-receipt/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/cash-receipt/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-009\"],[\"Received by\",\"Example business\"],[\"Received from\",\"Example customer\"]],\"total\":\"\"}},{\"id\":\"invoice-catering\",\"title\":\"Catering invoice\",\"kind\":\"invoice\",\"keywords\":\"Catering invoice catering invoice template Word\",\"example\":\"/invoice/catering/\",\"editor\":\"/workspace/invoice/catering/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/catering/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-CATERING-INVOICE\"],[\"From\",\"Example Catering business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 634.00\"}},{\"id\":\"quote-catering\",\"title\":\"Catering quote\",\"kind\":\"quote\",\"keywords\":\"Catering quote catering quote template Word\",\"example\":\"/quote/catering/\",\"editor\":\"/workspace/quote/catering/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/catering/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-CATERING-QUOTE\"],[\"From\",\"Example Catering business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 1578.00\"}},{\"id\":\"style-classic\",\"title\":\"Classic Invoice\",\"kind\":\"invoice\",\"keywords\":\"Classic invoice word docx Traditional general-purpose invoice\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-classic.docx\"}]},{\"id\":\"estimate-cleaning\",\"title\":\"Cleaning estimate\",\"kind\":\"estimate\",\"keywords\":\"Cleaning estimate carpet cleaning estimate template Word\",\"example\":\"/estimate/cleaning/\",\"editor\":\"/workspace/estimate/cleaning/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/cleaning/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-CLEANING-ESTIMATE\"],[\"From\",\"Example Cleaning business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 183.00\"}},{\"id\":\"invoice-commercial-invoice\",\"title\":\"Commercial invoice\",\"kind\":\"invoice\",\"keywords\":\"Commercial invoice commercial invoice template Word\",\"example\":\"/invoice/commercial-invoice/\",\"editor\":\"/workspace/invoice/commercial-invoice/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/commercial-invoice/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-COMMERCIAL-INVOICE-INVOICE\"],[\"From\",\"Example Commercial business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 225.00\"}},{\"id\":\"style-compact\",\"title\":\"Compact Invoice\",\"kind\":\"invoice\",\"keywords\":\"Compact invoice word docx Dense line item layout\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-compact.docx\"}]},{\"id\":\"invoice-computer-repair\",\"title\":\"Computer repair invoice\",\"kind\":\"invoice\",\"keywords\":\"Computer repair invoice computer repair invoice template Word\",\"example\":\"/invoice/computer-repair/\",\"editor\":\"/workspace/invoice/computer-repair/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/computer-repair/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-COMPUTER-REPAIR-INVOICE\"],[\"From\",\"Example Computer repair business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 195.00\"}},{\"id\":\"invoice-construction\",\"title\":\"Construction invoice\",\"kind\":\"invoice\",\"keywords\":\"Construction invoice sample invoice for construction Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/construction/\",\"editor\":\"/workspace/invoice/construction/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/construction/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/construction/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/construction/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-001\"],[\"From\",\"Example business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 3240.00\"}},{\"id\":\"quote-construction\",\"title\":\"Construction quote\",\"kind\":\"quote\",\"keywords\":\"Construction quote construction quote template Word\",\"example\":\"/quote/construction/\",\"editor\":\"/workspace/quote/construction/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/construction/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-CONSTRUCTION-QUOTE\"],[\"From\",\"Example Construction business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 1690.00\"}},{\"id\":\"invoice-consulting\",\"title\":\"Consulting invoice\",\"kind\":\"invoice\",\"keywords\":\"Consulting invoice consulting invoice template Word Excel\",\"example\":\"/invoice/consulting/\",\"editor\":\"/workspace/invoice/consulting/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/consulting/blank-template.docx\"},{\"label\":\"Excel\",\"href\":\"/invoice/consulting/blank-template.xlsx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-CONSULTING-INVOICE\"],[\"From\",\"Example Consulting business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 765.00\"}},{\"id\":\"invoice-contractor\",\"title\":\"Contractor invoice\",\"kind\":\"invoice\",\"keywords\":\"Contractor invoice contractor invoice template Printable PDF A4 Printable PDF US Letter Word Excel\",\"example\":\"/invoice/contractor/\",\"editor\":\"/workspace/invoice/contractor/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/contractor/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/contractor/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/contractor/blank-template.docx\"},{\"label\":\"Excel\",\"href\":\"/invoice/contractor/blank-template.xlsx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-001\"],[\"From\",\"Example business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 895.00\"}},{\"id\":\"style-contractor\",\"title\":\"Contractor Invoice\",\"kind\":\"invoice\",\"keywords\":\"Contractor invoice word docx Project reference and job information\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-contractor.docx\"}]},{\"id\":\"style-corporate\",\"title\":\"Corporate Invoice\",\"kind\":\"invoice\",\"keywords\":\"Corporate invoice word docx Formal structured business document\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-corporate.docx\"}]},{\"id\":\"credit-note\",\"title\":\"CREDIT NOTE\",\"kind\":\"other\",\"keywords\":\"CREDIT NOTE credit memo template Word\",\"example\":\"/credit-note/\",\"editor\":\"/workspace/credit-note/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/credit-note/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-010\"],[\"Issued by\",\"Example business\"],[\"Customer\",\"Example customer\"]],\"total\":\"\"}},{\"id\":\"invoice-daycare\",\"title\":\"Daycare invoice\",\"kind\":\"invoice\",\"keywords\":\"Daycare invoice daycare invoice template Word\",\"example\":\"/invoice/daycare/\",\"editor\":\"/workspace/invoice/daycare/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/daycare/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-DAYCARE-INVOICE\"],[\"From\",\"Example Daycare business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 249.00\"}},{\"id\":\"delivery-note\",\"title\":\"DELIVERY NOTE\",\"kind\":\"other\",\"keywords\":\"DELIVERY NOTE delivery note template Word\",\"example\":\"/delivery-note/\",\"editor\":\"/workspace/delivery-note/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/delivery-note/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-012\"],[\"From / sender\",\"Example business\"],[\"To / recipient\",\"Example customer\"]],\"total\":\"\"}},{\"id\":\"invoice-dj\",\"title\":\"DJ invoice\",\"kind\":\"invoice\",\"keywords\":\"DJ invoice dj invoice template Word\",\"example\":\"/invoice/dj/\",\"editor\":\"/workspace/invoice/dj/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/dj/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-DJ-INVOICE\"],[\"From\",\"Example DJ business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 505.00\"}},{\"id\":\"estimate-electrical\",\"title\":\"Electrical estimate\",\"kind\":\"estimate\",\"keywords\":\"Electrical estimate electrical estimate template Word\",\"example\":\"/estimate/electrical/\",\"editor\":\"/workspace/estimate/electrical/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/electrical/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-ELECTRICAL-ESTIMATE\"],[\"From\",\"Example Electrical business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 250.00\"}},{\"id\":\"invoice-electrical\",\"title\":\"Electrical invoice\",\"kind\":\"invoice\",\"keywords\":\"Electrical invoice electrical invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/electrical/\",\"editor\":\"/workspace/invoice/electrical/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/electrical/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/electrical/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/electrical/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-001\"],[\"From\",\"Example business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 365.00\"}},{\"id\":\"quote-electrical\",\"title\":\"Electrical quote\",\"kind\":\"quote\",\"keywords\":\"Electrical quote electrical quote template Word\",\"example\":\"/quote/electrical/\",\"editor\":\"/workspace/quote/electrical/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/electrical/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-ELECTRICAL-QUOTE\"],[\"From\",\"Example Electrical business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 365.00\"}},{\"id\":\"style-elegant\",\"title\":\"Elegant Invoice\",\"kind\":\"invoice\",\"keywords\":\"Elegant invoice word docx Refined centered title and restrained warm palette\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-elegant.docx\"}]},{\"id\":\"estimate-generator\",\"title\":\"ESTIMATE\",\"kind\":\"estimate\",\"keywords\":\"ESTIMATE estimate maker Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/estimate-generator/\",\"editor\":\"/workspace/estimate-generator/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/estimate-generator/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/estimate-generator/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/estimate-generator/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Document number\",\"EXAMPLE-ESTIMATE\"],[\"Issue date\",\"2026-12-01\"],[\"Valid until\",\"2026-12-31\"]],\"total\":\"USD 480.00\"}},{\"id\":\"invoice-event-planner\",\"title\":\"Event planning invoice\",\"kind\":\"invoice\",\"keywords\":\"Event planning invoice event planning invoice template Word\",\"example\":\"/invoice/event-planner/\",\"editor\":\"/workspace/invoice/event-planner/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/event-planner/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-EVENT-PLANNER-INVOICE\"],[\"From\",\"Example Event planning business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 500.00\"}},{\"id\":\"invoice-templates-excel\",\"title\":\"Excel invoice template\",\"kind\":\"invoice\",\"keywords\":\"Excel invoice template invoice templates excel Excel\",\"example\":\"/invoice-templates/excel/\",\"editor\":\"/workspace/invoice-templates/excel/\",\"downloads\":[{\"label\":\"Excel\",\"href\":\"/invoice-templates/excel/invoice-template.xlsx\"}]},{\"id\":\"estimate-fence\",\"title\":\"Fence estimate\",\"kind\":\"estimate\",\"keywords\":\"Fence estimate fence estimate template Word\",\"example\":\"/estimate/fence/\",\"editor\":\"/workspace/estimate/fence/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/fence/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-FENCE-ESTIMATE\"],[\"From\",\"Example Fence business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 3000.00\"}},{\"id\":\"invoice-freelance\",\"title\":\"Freelance invoice\",\"kind\":\"invoice\",\"keywords\":\"Freelance invoice sample freelance invoice Word\",\"example\":\"/invoice/freelance/\",\"editor\":\"/workspace/invoice/freelance/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/freelance/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-FREELANCE-INVOICE\"],[\"From\",\"Example Freelance business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 345.00\"}},{\"id\":\"invoice-templates-google-docs\",\"title\":\"Google Docs invoice template\",\"kind\":\"invoice\",\"keywords\":\"Google Docs invoice template invoice template google docs Word\",\"example\":\"/invoice-templates/google-docs/\",\"editor\":\"/workspace/invoice-templates/google-docs/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/google-docs/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Business\",\"Example Studio (fictional)\"],[\"Bill to\",\"Example Client (fictional)\"],[\"Invoice number\",\"EXAMPLE-001\"]],\"total\":\"USD 125.00\"}},{\"id\":\"invoice-templates-google-sheets\",\"title\":\"Google Sheets invoice template\",\"kind\":\"invoice\",\"keywords\":\"Google Sheets invoice template invoice template google sheets Excel\",\"example\":\"/invoice-templates/google-sheets/\",\"editor\":\"/workspace/invoice-templates/google-sheets/\",\"downloads\":[{\"label\":\"Excel\",\"href\":\"/invoice-templates/google-sheets/invoice-template.xlsx\"}]},{\"id\":\"invoice-graphic-design\",\"title\":\"Graphic design invoice\",\"kind\":\"invoice\",\"keywords\":\"Graphic design invoice graphic design invoice Word\",\"example\":\"/invoice/graphic-design/\",\"editor\":\"/workspace/invoice/graphic-design/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/graphic-design/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-GRAPHIC-DESIGN-INVOICE\"],[\"From\",\"Example Graphic design business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 360.00\"}},{\"id\":\"quote-graphic-design\",\"title\":\"Graphic design quote\",\"kind\":\"quote\",\"keywords\":\"Graphic design quote graphic design quote sample Word\",\"example\":\"/quote/graphic-design/\",\"editor\":\"/workspace/quote/graphic-design/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/graphic-design/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-GRAPHIC-DESIGN-QUOTE\"],[\"From\",\"Example Graphic design business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 360.00\"}},{\"id\":\"invoice-handyman\",\"title\":\"Handyman invoice\",\"kind\":\"invoice\",\"keywords\":\"Handyman invoice handyman invoice template Word\",\"example\":\"/invoice/handyman/\",\"editor\":\"/workspace/invoice/handyman/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/handyman/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-HANDYMAN-INVOICE\"],[\"From\",\"Example Handyman business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 220.00\"}},{\"id\":\"invoice-hotel\",\"title\":\"Hotel invoice\",\"kind\":\"invoice\",\"keywords\":\"Hotel invoice hotel invoice template Word\",\"example\":\"/invoice/hotel/\",\"editor\":\"/workspace/invoice/hotel/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/hotel/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-HOTEL-INVOICE\"],[\"From\",\"Example Hotel business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 645.00\"}},{\"id\":\"invoice-hourly\",\"title\":\"Hourly invoice\",\"kind\":\"invoice\",\"keywords\":\"Hourly invoice hourly invoice template Word\",\"example\":\"/invoice/hourly/\",\"editor\":\"/workspace/invoice/hourly/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/hourly/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-HOURLY-INVOICE\"],[\"From\",\"Example Hourly business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 660.00\"}},{\"id\":\"estimate-hvac\",\"title\":\"HVAC estimate\",\"kind\":\"estimate\",\"keywords\":\"HVAC estimate hvac estimate template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/estimate/hvac/\",\"editor\":\"/workspace/estimate/hvac/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/estimate/hvac/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/estimate/hvac/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/estimate/hvac/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-HVAC-ESTIMATE\"],[\"From\",\"Example HVAC business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 424.00\"}},{\"id\":\"invoice-hvac\",\"title\":\"HVAC invoice\",\"kind\":\"invoice\",\"keywords\":\"HVAC invoice hvac invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/hvac/\",\"editor\":\"/workspace/invoice/hvac/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/hvac/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/hvac/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/hvac/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-HVAC-INVOICE\"],[\"From\",\"Example HVAC business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 424.00\"}},{\"id\":\"invoice-interior-design\",\"title\":\"Interior design invoice\",\"kind\":\"invoice\",\"keywords\":\"Interior design invoice interior design invoice template Word\",\"example\":\"/invoice/interior-design/\",\"editor\":\"/workspace/invoice/interior-design/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/interior-design/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-INTERIOR-DESIGN-INVOICE\"],[\"From\",\"Example Interior design business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 800.00\"}},{\"id\":\"invoice-generator\",\"title\":\"INVOICE\",\"kind\":\"invoice\",\"keywords\":\"INVOICE invoice generation online Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice-generator/\",\"editor\":\"/workspace/invoice-generator/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice-generator/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice-generator/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice-generator/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Document number\",\"EXAMPLE-INVOICE\"],[\"Issue date\",\"2026-12-01\"],[\"Due date\",\"2026-12-31\"]],\"total\":\"USD 220.00\"}},{\"id\":\"invoice-templates\",\"title\":\"INVOICE\",\"kind\":\"invoice\",\"keywords\":\"INVOICE invoicing templates Word\",\"example\":\"/invoice-templates/\",\"editor\":\"/workspace/invoice-templates/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Business\",\"Example Studio (fictional)\"],[\"Bill to\",\"Example Client (fictional)\"],[\"Invoice number\",\"EXAMPLE-001\"]],\"total\":\"USD 125.00\"}},{\"id\":\"style-itemized\",\"title\":\"Itemized Invoice\",\"kind\":\"invoice\",\"keywords\":\"Itemized invoice word docx Detailed charge table and reference information\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-itemized.docx\"}]},{\"id\":\"invoice-landscaping\",\"title\":\"Landscaping invoice\",\"kind\":\"invoice\",\"keywords\":\"Landscaping invoice landscaping invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/landscaping/\",\"editor\":\"/workspace/invoice/landscaping/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/landscaping/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/landscaping/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/landscaping/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-LANDSCAPING-INVOICE\"],[\"From\",\"Example Landscaping business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 918.00\"}},{\"id\":\"quote-landscaping\",\"title\":\"Landscaping quote\",\"kind\":\"quote\",\"keywords\":\"Landscaping quote landscaping quotation Word\",\"example\":\"/quote/landscaping/\",\"editor\":\"/workspace/quote/landscaping/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/landscaping/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-LANDSCAPING-QUOTE\"],[\"From\",\"Example Landscaping business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 918.00\"}},{\"id\":\"invoice-law-firm\",\"title\":\"Law firm invoice\",\"kind\":\"invoice\",\"keywords\":\"Law firm invoice law firm invoice template Word\",\"example\":\"/invoice/law-firm/\",\"editor\":\"/workspace/invoice/law-firm/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/law-firm/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-LAW-FIRM-INVOICE\"],[\"From\",\"Example Law firm business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 430.00\"}},{\"id\":\"estimate-lawn-care\",\"title\":\"Lawn care estimate\",\"kind\":\"estimate\",\"keywords\":\"Lawn care estimate lawn care estimate template Word\",\"example\":\"/estimate/lawn-care/\",\"editor\":\"/workspace/estimate/lawn-care/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/lawn-care/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-LAWN-CARE-ESTIMATE\"],[\"From\",\"Example Lawn care business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 215.00\"}},{\"id\":\"invoice-lawn-care\",\"title\":\"Lawn care invoice\",\"kind\":\"invoice\",\"keywords\":\"Lawn care invoice lawn care invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/lawn-care/\",\"editor\":\"/workspace/invoice/lawn-care/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/lawn-care/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/lawn-care/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/lawn-care/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-LAWN-CARE-INVOICE\"],[\"From\",\"Example Lawn care business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 215.00\"}},{\"id\":\"style-letterhead\",\"title\":\"Letterhead Invoice\",\"kind\":\"invoice\",\"keywords\":\"Letterhead invoice word docx Business identity emphasized at top\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-letterhead.docx\"}]},{\"id\":\"style-minimal\",\"title\":\"Minimal Invoice\",\"kind\":\"invoice\",\"keywords\":\"Minimal invoice word docx Simple typography and quiet table\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-minimal.docx\"}]},{\"id\":\"style-modern\",\"title\":\"Modern Invoice\",\"kind\":\"invoice\",\"keywords\":\"Modern invoice word docx Strong title and contemporary teal accents\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-modern.docx\"}]},{\"id\":\"invoice-moving-company\",\"title\":\"Moving company invoice\",\"kind\":\"invoice\",\"keywords\":\"Moving company invoice moving company invoice template Word\",\"example\":\"/invoice/moving-company/\",\"editor\":\"/workspace/invoice/moving-company/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/moving-company/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-MOVING-COMPANY-INVOICE\"],[\"From\",\"Example Moving company business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 625.00\"}},{\"id\":\"invoice-musician\",\"title\":\"Musician invoice\",\"kind\":\"invoice\",\"keywords\":\"Musician invoice musician invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/musician/\",\"editor\":\"/workspace/invoice/musician/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/musician/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/musician/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/musician/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-MUSICIAN-INVOICE\"],[\"From\",\"Example Musician business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 550.00\"}},{\"id\":\"estimate-painting\",\"title\":\"Painting estimate\",\"kind\":\"estimate\",\"keywords\":\"Painting estimate painting estimate template Word\",\"example\":\"/estimate/painting/\",\"editor\":\"/workspace/estimate/painting/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/painting/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PAINTING-ESTIMATE\"],[\"From\",\"Example Painting business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 1200.00\"}},{\"id\":\"invoice-painting\",\"title\":\"Painting invoice\",\"kind\":\"invoice\",\"keywords\":\"Painting invoice painting invoice template Word\",\"example\":\"/invoice/painting/\",\"editor\":\"/workspace/invoice/painting/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/painting/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PAINTING-INVOICE\"],[\"From\",\"Example Painting business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 1200.00\"}},{\"id\":\"receipt-generator\",\"title\":\"PAYMENT RECEIPT\",\"kind\":\"receipt\",\"keywords\":\"PAYMENT RECEIPT receipt maker Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/receipt-generator/\",\"editor\":\"/workspace/receipt-generator/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/receipt-generator/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/receipt-generator/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/receipt-generator/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Receipt number\",\"EXAMPLE-PAYMENT\"],[\"Payment date\",\"2026-12-15\"],[\"Received by\",\"Example Studio\"]],\"total\":\"USD 75.00\"}},{\"id\":\"invoice-pest-control\",\"title\":\"Pest control invoice\",\"kind\":\"invoice\",\"keywords\":\"Pest control invoice pest control invoice template Word\",\"example\":\"/invoice/pest-control/\",\"editor\":\"/workspace/invoice/pest-control/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/pest-control/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PEST-CONTROL-INVOICE\"],[\"From\",\"Example Pest control business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 275.00\"}},{\"id\":\"quote-photography\",\"title\":\"Photography quote\",\"kind\":\"quote\",\"keywords\":\"Photography quote photography quote template Word\",\"example\":\"/quote/photography/\",\"editor\":\"/workspace/quote/photography/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/photography/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PHOTOGRAPHY-QUOTE\"],[\"From\",\"Example Photography business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 565.00\"}},{\"id\":\"invoice-plumbing\",\"title\":\"Plumbing invoice\",\"kind\":\"invoice\",\"keywords\":\"Plumbing invoice plumbing invoice template Word\",\"example\":\"/invoice/plumbing/\",\"editor\":\"/workspace/invoice/plumbing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/plumbing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PLUMBING-INVOICE\"],[\"From\",\"Example Plumbing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 240.00\"}},{\"id\":\"estimate-pressure-washing\",\"title\":\"Pressure washing estimate\",\"kind\":\"estimate\",\"keywords\":\"Pressure washing estimate pressure washing estimate template Word\",\"example\":\"/estimate/pressure-washing/\",\"editor\":\"/workspace/estimate/pressure-washing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/pressure-washing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PRESSURE-WASHING-ESTIMATE\"],[\"From\",\"Example Pressure washing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 325.00\"}},{\"id\":\"invoice-pressure-washing\",\"title\":\"Pressure washing invoice\",\"kind\":\"invoice\",\"keywords\":\"Pressure washing invoice pressure washing invoice template Word\",\"example\":\"/invoice/pressure-washing/\",\"editor\":\"/workspace/invoice/pressure-washing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/pressure-washing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PRESSURE-WASHING-INVOICE\"],[\"From\",\"Example Pressure washing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 200.00\"}},{\"id\":\"style-print-friendly\",\"title\":\"Print-friendly Invoice\",\"kind\":\"invoice\",\"keywords\":\"Print-friendly invoice word docx Monochrome low-ink layout\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-print-friendly.docx\"}]},{\"id\":\"invoice-templates-pdf\",\"title\":\"Printable and fillable PDF invoice templates\",\"kind\":\"invoice\",\"keywords\":\"Printable and fillable PDF invoice templates sample invoice pdf Fillable PDF A4 Fillable PDF US Letter Printable PDF A4 Printable PDF US Letter\",\"example\":\"/invoice-templates/pdf/\",\"editor\":\"/workspace/invoice-templates/pdf/\",\"downloads\":[{\"label\":\"Fillable PDF A4\",\"href\":\"/invoice-templates/pdf/fillable-a4.pdf\"},{\"label\":\"Fillable PDF US Letter\",\"href\":\"/invoice-templates/pdf/fillable-letter.pdf\"},{\"label\":\"Printable PDF A4\",\"href\":\"/invoice-templates/pdf/printable-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice-templates/pdf/printable-letter.pdf\"}]},{\"id\":\"style-professional\",\"title\":\"Professional Invoice\",\"kind\":\"invoice\",\"keywords\":\"Professional invoice word docx Detailed business and customer information\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-professional.docx\"}]},{\"id\":\"proforma-invoice\",\"title\":\"PROFORMA INVOICE\",\"kind\":\"other\",\"keywords\":\"PROFORMA INVOICE proforma invoice generator Word Excel\",\"example\":\"/proforma-invoice/\",\"editor\":\"/workspace/proforma-invoice/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/proforma-invoice/blank-template.docx\"},{\"label\":\"Excel\",\"href\":\"/proforma-invoice/blank-template.xlsx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-012\"],[\"From / sender\",\"Example business\"],[\"To / recipient\",\"Example customer\"]],\"total\":\"USD 125.00\"}},{\"id\":\"invoice-property-management\",\"title\":\"Property management invoice\",\"kind\":\"invoice\",\"keywords\":\"Property management invoice property management invoice template Word\",\"example\":\"/invoice/property-management/\",\"editor\":\"/workspace/invoice/property-management/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/property-management/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PROPERTY-MANAGEMENT-INVOICE\"],[\"From\",\"Example Property management business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 490.00\"}},{\"id\":\"purchase-order\",\"title\":\"PURCHASE ORDER\",\"kind\":\"other\",\"keywords\":\"PURCHASE ORDER purchase order creator Word\",\"example\":\"/purchase-order/\",\"editor\":\"/workspace/purchase-order/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/purchase-order/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-012\"],[\"Buyer\",\"Example business\"],[\"Supplier\",\"Example customer\"]],\"total\":\"USD 125.00\"}},{\"id\":\"invoice-rental\",\"title\":\"Rental invoice\",\"kind\":\"invoice\",\"keywords\":\"Rental invoice rent invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/rental/\",\"editor\":\"/workspace/invoice/rental/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/rental/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/rental/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/rental/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-RENTAL-INVOICE\"],[\"From\",\"Example Rental business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 325.00\"}},{\"id\":\"estimate-roofing\",\"title\":\"Roofing estimate\",\"kind\":\"estimate\",\"keywords\":\"Roofing estimate roofing estimate template Word\",\"example\":\"/estimate/roofing/\",\"editor\":\"/workspace/estimate/roofing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/roofing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-ROOFING-ESTIMATE\"],[\"From\",\"Example Roofing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 4680.00\"}},{\"id\":\"invoice-roofing\",\"title\":\"Roofing invoice\",\"kind\":\"invoice\",\"keywords\":\"Roofing invoice roofing invoice template Word\",\"example\":\"/invoice/roofing/\",\"editor\":\"/workspace/invoice/roofing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/roofing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-ROOFING-INVOICE\"],[\"From\",\"Example Roofing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 4680.00\"}},{\"id\":\"sales-receipt\",\"title\":\"SALES RECEIPT\",\"kind\":\"receipt\",\"keywords\":\"SALES RECEIPT sales receipt template Word\",\"example\":\"/sales-receipt/\",\"editor\":\"/workspace/sales-receipt/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/sales-receipt/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-011\"],[\"Received by\",\"Example business\"],[\"Received from\",\"Example customer\"]],\"total\":\"\"}},{\"id\":\"style-service\",\"title\":\"Service Invoice\",\"kind\":\"invoice\",\"keywords\":\"Service invoice word docx Service period and work description\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-service.docx\"}]},{\"id\":\"invoice-staffing-agency\",\"title\":\"Staffing agency invoice\",\"kind\":\"invoice\",\"keywords\":\"Staffing agency invoice staffing agency invoice template Word\",\"example\":\"/invoice/staffing-agency/\",\"editor\":\"/workspace/invoice/staffing-agency/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/staffing-agency/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-STAFFING-AGENCY-INVOICE\"],[\"From\",\"Example Staffing agency business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 500.00\"}},{\"id\":\"invoice-towing\",\"title\":\"Towing invoice\",\"kind\":\"invoice\",\"keywords\":\"Towing invoice towing invoice Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/towing/\",\"editor\":\"/workspace/invoice/towing/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/towing/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/towing/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/towing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-TOWING-INVOICE\"],[\"From\",\"Example Towing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 207.00\"}},{\"id\":\"invoice-tree-service\",\"title\":\"Tree service invoice\",\"kind\":\"invoice\",\"keywords\":\"Tree service invoice tree service invoice template Word\",\"example\":\"/invoice/tree-service/\",\"editor\":\"/workspace/invoice/tree-service/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/tree-service/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-TREE-SERVICE-INVOICE\"],[\"From\",\"Example Tree service business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 600.00\"}},{\"id\":\"invoice-trucking\",\"title\":\"Trucking invoice\",\"kind\":\"invoice\",\"keywords\":\"Trucking invoice trucking invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/trucking/\",\"editor\":\"/workspace/invoice/trucking/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/trucking/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/trucking/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/trucking/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-TRUCKING-INVOICE\"],[\"From\",\"Example Trucking business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 675.00\"}},{\"id\":\"invoice-veterinarian\",\"title\":\"Veterinary invoice\",\"kind\":\"invoice\",\"keywords\":\"Veterinary invoice veterinary invoice template Word\",\"example\":\"/invoice/veterinarian/\",\"editor\":\"/workspace/invoice/veterinarian/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/veterinarian/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-VETERINARIAN-INVOICE\"],[\"From\",\"Example Veterinary business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 140.00\"}},{\"id\":\"invoice-videography\",\"title\":\"Videography invoice\",\"kind\":\"invoice\",\"keywords\":\"Videography invoice videographer invoice template Word\",\"example\":\"/invoice/videography/\",\"editor\":\"/workspace/invoice/videography/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/videography/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-VIDEOGRAPHY-INVOICE\"],[\"From\",\"Example Videography business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 970.00\"}},{\"id\":\"invoice-web-development\",\"title\":\"Web development invoice\",\"kind\":\"invoice\",\"keywords\":\"Web development invoice software contractor invoice Word\",\"example\":\"/invoice/web-development/\",\"editor\":\"/workspace/invoice/web-development/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/web-development/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-WEB-DEVELOPMENT-INVOICE\"],[\"From\",\"Example Web development business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 785.00\"}}]"), f = /* @__PURE__ */ e(((e) => {
+})), l = i(), u = c(), d = /*#__PURE__*/ JSON.parse("[{\"charges\":[[\"Diagnostic fee\",\"1 visit × 65\",\"65.00\"],[\"Repair labor\",\"2 hour × 85\",\"170.00\"],[\"Replacement parts\",\"1 unit × 120\",\"120.00\"]],\"id\":\"auto-repair\",\"title\":\"Auto Repair Invoice\",\"kind\":\"invoice\",\"keywords\":\"Auto Repair Invoice auto repair invoice template auto repair invoice labor hours replacement parts vehicle details Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/auto-repair/\",\"editor\":\"/workspace/invoice/auto-repair/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/auto-repair/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/auto-repair/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/auto-repair/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-001\"],[\"From\",\"Example business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 355.00\"}},{\"charges\":[[\"Completed archive portrait coverage\",\"5 hour × 70\",\"350.00\"],[\"Delivered finished portraits\",\"18 image × 10\",\"180.00\"],[\"Agreed archive visit travel\",\"1 trip × 35\",\"35.00\"]],\"id\":\"photography\",\"title\":\"Photography Invoice\",\"kind\":\"invoice\",\"keywords\":\"Photography Invoice photography invoice template photography invoice session edited images delivery details Word\",\"example\":\"/invoice/photography/\",\"editor\":\"/workspace/invoice/photography/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/photography/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PHOTOGRAPHY-INVOICE\"],[\"From\",\"Example Photography business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 565.00\"}},{\"charges\":[[\"Proposed diagnostic visit\",\"1 visit × 95\",\"95.00\"],[\"Proposed additional investigation time\",\"1.5 hour × 110\",\"165.00\"]],\"id\":\"plumbing\",\"title\":\"Plumbing Estimate\",\"kind\":\"estimate\",\"keywords\":\"Plumbing Estimate plumbing estimate template plumbing estimate scope fixture allowance labor Word\",\"example\":\"/estimate/plumbing/\",\"editor\":\"/workspace/estimate/plumbing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/plumbing/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PLUMBING-ESTIMATE\"],[\"From\",\"Example Plumbing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 260.00\"}},{\"charges\":[[\"Specified shingle assembly\",\"1260 sq ft × 2\",\"2520.00\"],[\"Proposed installation as specified\",\"1200 sq ft × 1.65\",\"1980.00\"],[\"Specified contained haul-away\",\"1 load × 180\",\"180.00\"]],\"id\":\"roofing\",\"title\":\"Roofing Quote\",\"kind\":\"quote\",\"keywords\":\"Roofing Quote roofing quote template roofing quote scope of work materials valid until Word\",\"example\":\"/quote/roofing/\",\"editor\":\"/workspace/quote/roofing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/roofing/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-ROOFING-QUOTE\"],[\"From\",\"Example Roofing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 4680.00\"}},{\"id\":\"rent\",\"title\":\"Rent Receipt\",\"kind\":\"receipt\",\"keywords\":\"Rent Receipt rent receipt template rent receipt rent period payment method amount received Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/rent-receipt/\",\"editor\":\"/workspace/rent-receipt/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/rent-receipt/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/rent-receipt/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/rent-receipt/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Receipt number\",\"EXAMPLE-RENT\"],[\"Payment date\",\"2026-12-15\"],[\"Landlord / agent\",\"Example landlord\"]],\"total\":\"USD 300.00\"}},{\"charges\":[[\"Room cleaning\",\"3 room × 45\",\"135.00\"],[\"Window cleaning\",\"4 window × 12\",\"48.00\"]],\"id\":\"cleaning\",\"title\":\"Cleaning Invoice\",\"kind\":\"invoice\",\"keywords\":\"Cleaning Invoice cleaning invoice template cleaning invoice service description supplies line items Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/cleaning/\",\"editor\":\"/workspace/invoice/cleaning/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/cleaning/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/cleaning/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/cleaning/blank-template.docx\"}],\"featured\":true,\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-001\"],[\"From\",\"Example business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 183.00\"}},{\"charges\":[[\"Diagnostic visit\",\"1 visit × 65\",\"65.00\"],[\"Repair labor\",\"2 hour × 70\",\"140.00\"],[\"Pump\",\"1 unit × 95\",\"95.00\"]],\"id\":\"invoice-appliance-repair\",\"title\":\"Appliance repair invoice\",\"kind\":\"invoice\",\"keywords\":\"Appliance repair invoice appliance repair invoice template Word\",\"example\":\"/invoice/appliance-repair/\",\"editor\":\"/workspace/invoice/appliance-repair/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/appliance-repair/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-APPLIANCE-REPAIR-INVOICE\"],[\"From\",\"Example Appliance repair business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 300.00\"}},{\"charges\":[[\"Brake inspection only\",\"1 visit × 95\",\"95.00\"],[\"Proposed front pad replacement labor\",\"1.25 hour × 112\",\"140.00\"],[\"Proposed front brake pad set\",\"1 unit × 120\",\"120.00\"]],\"id\":\"estimate-auto-repair\",\"title\":\"Auto repair estimate\",\"kind\":\"estimate\",\"keywords\":\"Auto repair estimate auto repair estimate template Word\",\"example\":\"/estimate/auto-repair/\",\"editor\":\"/workspace/estimate/auto-repair/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/auto-repair/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-AUTO-REPAIR-ESTIMATE\"],[\"From\",\"Example Auto repair business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 355.00\"}},{\"charges\":[[\"November close\",\"1 month × 250\",\"250.00\"],[\"October uncategorized entries\",\"3 hour × 40\",\"120.00\"]],\"id\":\"invoice-bookkeeper\",\"title\":\"Bookkeeping invoice\",\"kind\":\"invoice\",\"keywords\":\"Bookkeeping invoice bookkeeping invoice template Word\",\"example\":\"/invoice/bookkeeper/\",\"editor\":\"/workspace/invoice/bookkeeper/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/bookkeeper/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-BOOKKEEPER-INVOICE\"],[\"From\",\"Example Bookkeeping business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 370.00\"}},{\"id\":\"quote-generator\",\"title\":\"BUSINESS QUOTATION\",\"kind\":\"quote\",\"keywords\":\"BUSINESS QUOTATION quotation maker Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/quote-generator/\",\"editor\":\"/workspace/quote-generator/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/quote-generator/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/quote-generator/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/quote-generator/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Document number\",\"EXAMPLE-QUOTE\"],[\"Issue date\",\"2026-12-01\"],[\"Valid until\",\"2026-12-31\"]],\"total\":\"USD 620.00\"}},{\"charges\":[[\"Vehicle rental\",\"3 day × 55\",\"165.00\"],[\"Excess miles\",\"25 mile × 0.40\",\"10.00\"],[\"Agreed refueling\",\"1 unit × 20\",\"20.00\"]],\"id\":\"invoice-car-rental\",\"title\":\"Car rental invoice\",\"kind\":\"invoice\",\"keywords\":\"Car rental invoice car rental invoice template Word Excel\",\"example\":\"/invoice/car-rental/\",\"editor\":\"/workspace/invoice/car-rental/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/car-rental/blank-template.docx\"},{\"label\":\"Excel\",\"href\":\"/invoice/car-rental/blank-template.xlsx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-CAR-RENTAL-INVOICE\"],[\"From\",\"Example Car rental business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 195.00\"}},{\"id\":\"cash-receipt\",\"title\":\"CASH RECEIPT\",\"kind\":\"receipt\",\"keywords\":\"CASH RECEIPT cash payment receipt template Word\",\"example\":\"/cash-receipt/\",\"editor\":\"/workspace/cash-receipt/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/cash-receipt/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-009\"],[\"Received by\",\"Example business\"],[\"Received from\",\"Example customer\"]],\"total\":\"\"}},{\"charges\":[[\"Delivered boxed lunches\",\"32 guest × 17\",\"544.00\"],[\"Completed workshop delivery\",\"1 trip × 48\",\"48.00\"],[\"Approved workroom setup\",\"1.5 hour × 28\",\"42.00\"]],\"id\":\"invoice-catering\",\"title\":\"Catering invoice\",\"kind\":\"invoice\",\"keywords\":\"Catering invoice catering invoice template Word\",\"example\":\"/invoice/catering/\",\"editor\":\"/workspace/invoice/catering/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/catering/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-CATERING-INVOICE\"],[\"From\",\"Example Catering business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 634.00\"}},{\"charges\":[[\"Proposed two-course dinner\",\"54 guest × 24\",\"1296.00\"],[\"Proposed server time\",\"6 hour × 32\",\"192.00\"],[\"Proposed serving-station rental\",\"2 unit × 45\",\"90.00\"]],\"id\":\"quote-catering\",\"title\":\"Catering quote\",\"kind\":\"quote\",\"keywords\":\"Catering quote catering quote template Word\",\"example\":\"/quote/catering/\",\"editor\":\"/workspace/quote/catering/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/catering/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-CATERING-QUOTE\"],[\"From\",\"Example Catering business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 1578.00\"}},{\"id\":\"style-classic\",\"title\":\"Classic Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Classic invoice word docx Traditional general-purpose invoice\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-classic.docx\"}]},{\"id\":\"invoice-templates\",\"title\":\"Classic invoice template\",\"kind\":\"invoice\",\"keywords\":\"Classic invoice template invoicing templates Word\",\"example\":\"/invoice-templates/\",\"editor\":\"/workspace/invoice-templates/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Business\",\"Example Studio (fictional)\"],[\"Bill to\",\"Example Client (fictional)\"],[\"Invoice number\",\"EXAMPLE-001\"]],\"total\":\"USD 125.00\"}},{\"charges\":[[\"Carpet cleaning\",\"500 sq ft × 0.35\",\"175.00\"],[\"Spot treatment\",\"1 visit × 25\",\"25.00\"]],\"id\":\"estimate-cleaning\",\"title\":\"Cleaning estimate\",\"kind\":\"estimate\",\"keywords\":\"Cleaning estimate carpet cleaning estimate template carpet spot treatment rooms windows Word\",\"example\":\"/estimate/cleaning/\",\"editor\":\"/workspace/estimate/cleaning/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/cleaning/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-SPECIALIST\"],[\"From\",\"Example business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 200.00\"}},{\"charges\":[[\"Roasted coffee, 1 kg bags\",\"10 unit × 20\",\"200.00\"],[\"Agreed freight\",\"1 shipment × 25\",\"25.00\"]],\"id\":\"invoice-commercial-invoice\",\"title\":\"Commercial invoice\",\"kind\":\"invoice\",\"keywords\":\"Commercial invoice commercial invoice template Word\",\"example\":\"/invoice/commercial-invoice/\",\"editor\":\"/workspace/invoice/commercial-invoice/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/commercial-invoice/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-COMMERCIAL-INVOICE-INVOICE\"],[\"From\",\"Example Commercial business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 225.00\"}},{\"id\":\"style-compact\",\"title\":\"Compact Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Compact invoice word docx Dense line item layout\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-compact.docx\"}]},{\"charges\":[[\"Thermal inspection\",\"1 device × 40\",\"40.00\"],[\"Replacement fan\",\"1 unit × 65\",\"65.00\"],[\"Installation and load test\",\"2 hour × 45\",\"90.00\"]],\"id\":\"invoice-computer-repair\",\"title\":\"Computer repair invoice\",\"kind\":\"invoice\",\"keywords\":\"Computer repair invoice computer repair invoice template Word\",\"example\":\"/invoice/computer-repair/\",\"editor\":\"/workspace/invoice/computer-repair/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/computer-repair/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-COMPUTER-REPAIR-INVOICE\"],[\"From\",\"Example Computer repair business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 195.00\"}},{\"charges\":[[\"Current progress billing (net of retainage and releases)\",\"1 job × 3240.00\",\"3240.00\"]],\"id\":\"invoice-construction\",\"title\":\"Construction invoice\",\"kind\":\"invoice\",\"keywords\":\"Construction invoice sample invoice for construction Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/construction/\",\"editor\":\"/workspace/invoice/construction/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/construction/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/construction/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/construction/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-001\"],[\"From\",\"Example business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 3240.00\"}},{\"charges\":[[\"Proposed threshold removal and installation\",\"12 hour × 90\",\"1080.00\"],[\"Replacement threshold assembly\",\"1 unit × 460\",\"460.00\"],[\"Proposed one-day equipment hire\",\"1 day × 150\",\"150.00\"]],\"id\":\"quote-construction\",\"title\":\"Construction quote\",\"kind\":\"quote\",\"keywords\":\"Construction quote construction quote template Word\",\"example\":\"/quote/construction/\",\"editor\":\"/workspace/quote/construction/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/construction/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-CONSTRUCTION-QUOTE\"],[\"From\",\"Example Construction business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 1690.00\"}},{\"charges\":[[\"Approved booking workflow review hours\",\"6 hour × 120\",\"720.00\"],[\"Approved interview transcription reimbursement\",\"1 unit × 45\",\"45.00\"]],\"id\":\"invoice-consulting\",\"title\":\"Consulting invoice\",\"kind\":\"invoice\",\"keywords\":\"Consulting invoice consulting invoice template Word Excel\",\"example\":\"/invoice/consulting/\",\"editor\":\"/workspace/invoice/consulting/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/consulting/blank-template.docx\"},{\"label\":\"Excel\",\"href\":\"/invoice/consulting/blank-template.xlsx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-CONSULTING-INVOICE\"],[\"From\",\"Example Consulting business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 765.00\"}},{\"charges\":[[\"Labor\",\"8 hour × 65\",\"520.00\"],[\"Materials\",\"1 unit × 280\",\"280.00\"],[\"Equipment\",\"1 day × 95\",\"95.00\"]],\"id\":\"invoice-contractor\",\"title\":\"Contractor invoice\",\"kind\":\"invoice\",\"keywords\":\"Contractor invoice contractor invoice template Printable PDF A4 Printable PDF US Letter Word Excel\",\"example\":\"/invoice/contractor/\",\"editor\":\"/workspace/invoice/contractor/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/contractor/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/contractor/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/contractor/blank-template.docx\"},{\"label\":\"Excel\",\"href\":\"/invoice/contractor/blank-template.xlsx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-001\"],[\"From\",\"Example business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 895.00\"}},{\"id\":\"style-contractor\",\"title\":\"Contractor Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Contractor invoice word docx Project reference and job information\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-contractor.docx\"}]},{\"id\":\"style-corporate\",\"title\":\"Corporate Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Corporate invoice word docx Formal structured business document\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-corporate.docx\"}]},{\"id\":\"credit-note\",\"title\":\"CREDIT NOTE\",\"kind\":\"other\",\"keywords\":\"CREDIT NOTE credit memo template Word\",\"example\":\"/credit-note/\",\"editor\":\"/workspace/credit-note/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/credit-note/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-010\"],[\"Issued by\",\"Example business\"],[\"Customer\",\"Example customer\"]],\"total\":\"\"}},{\"charges\":[[\"Daily care\",\"5 day × 45\",\"225.00\"],[\"Extended care\",\"2 hour × 12\",\"24.00\"]],\"id\":\"invoice-daycare\",\"title\":\"Daycare invoice\",\"kind\":\"invoice\",\"keywords\":\"Daycare invoice daycare invoice template Word\",\"example\":\"/invoice/daycare/\",\"editor\":\"/workspace/invoice/daycare/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/daycare/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-DAYCARE-INVOICE\"],[\"From\",\"Example Daycare business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 249.00\"}},{\"id\":\"delivery-note\",\"title\":\"DELIVERY NOTE\",\"kind\":\"other\",\"keywords\":\"DELIVERY NOTE delivery note template Word\",\"example\":\"/delivery-note/\",\"editor\":\"/workspace/delivery-note/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/delivery-note/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-012\"],[\"From / sender\",\"Example business\"],[\"To / recipient\",\"Example customer\"]],\"total\":\"\"}},{\"charges\":[[\"Performance hours\",\"4 hour × 100\",\"400.00\"],[\"Sound hire\",\"1 unit × 75\",\"75.00\"],[\"Travel\",\"1 trip × 30\",\"30.00\"]],\"id\":\"invoice-dj\",\"title\":\"DJ invoice\",\"kind\":\"invoice\",\"keywords\":\"DJ invoice dj invoice template Word\",\"example\":\"/invoice/dj/\",\"editor\":\"/workspace/invoice/dj/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/dj/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-DJ-INVOICE\"],[\"From\",\"Example DJ business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 505.00\"}},{\"charges\":[[\"Proposed cable allowance\",\"20 unit × 3\",\"60.00\"],[\"Proposed labor\",\"2 hour × 75\",\"150.00\"],[\"User-entered permit allowance\",\"1 unit × 40\",\"40.00\"]],\"id\":\"estimate-electrical\",\"title\":\"Electrical estimate\",\"kind\":\"estimate\",\"keywords\":\"Electrical estimate electrical estimate template Word\",\"example\":\"/estimate/electrical/\",\"editor\":\"/workspace/estimate/electrical/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/electrical/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-ELECTRICAL-ESTIMATE\"],[\"From\",\"Example Electrical business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 250.00\"}},{\"charges\":[[\"Completed counter service\",\"3 hour × 85\",\"255.00\"],[\"Installed dimmer controls\",\"2 unit × 55\",\"110.00\"]],\"id\":\"invoice-electrical\",\"title\":\"Electrical invoice\",\"kind\":\"invoice\",\"keywords\":\"Electrical invoice electrical invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/electrical/\",\"editor\":\"/workspace/invoice/electrical/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/electrical/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/electrical/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/electrical/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-001\"],[\"From\",\"Example business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 365.00\"}},{\"charges\":[[\"Proposed after-hours fixture replacement\",\"2 hour × 95\",\"190.00\"],[\"Specified stockroom fixtures\",\"2 unit × 87.50\",\"175.00\"]],\"id\":\"quote-electrical\",\"title\":\"Electrical quote\",\"kind\":\"quote\",\"keywords\":\"Electrical quote electrical quote template Word\",\"example\":\"/quote/electrical/\",\"editor\":\"/workspace/quote/electrical/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/electrical/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-ELECTRICAL-QUOTE\"],[\"From\",\"Example Electrical business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 365.00\"}},{\"id\":\"style-elegant\",\"title\":\"Elegant Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Elegant invoice word docx Refined centered title and restrained warm palette\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-elegant.docx\"}]},{\"id\":\"estimate-generator\",\"title\":\"ESTIMATE\",\"kind\":\"estimate\",\"keywords\":\"ESTIMATE estimate maker Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/estimate-generator/\",\"editor\":\"/workspace/estimate-generator/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/estimate-generator/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/estimate-generator/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/estimate-generator/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Document number\",\"EXAMPLE-ESTIMATE\"],[\"Issue date\",\"2026-12-01\"],[\"Valid until\",\"2026-12-31\"]],\"total\":\"USD 480.00\"}},{\"charges\":[[\"Final coordination\",\"1 phase × 400\",\"400.00\"],[\"Projector hire AV-17\",\"1 receipt × 100\",\"100.00\"]],\"id\":\"invoice-event-planner\",\"title\":\"Event planning invoice\",\"kind\":\"invoice\",\"keywords\":\"Event planning invoice event planning invoice template Word\",\"example\":\"/invoice/event-planner/\",\"editor\":\"/workspace/invoice/event-planner/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/event-planner/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-EVENT-PLANNER-INVOICE\"],[\"From\",\"Example Event planning business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 500.00\"}},{\"id\":\"invoice-templates-excel\",\"title\":\"Excel invoice template\",\"kind\":\"invoice\",\"keywords\":\"Excel invoice template invoice templates excel Excel\",\"example\":\"/invoice-templates/excel/\",\"editor\":\"/workspace/invoice-templates/excel/\",\"downloads\":[{\"label\":\"Excel\",\"href\":\"/invoice-templates/excel/invoice-template.xlsx\"}]},{\"charges\":[[\"Proposed fence sections, including standard posts\",\"120 linear ft × 21\",\"2520.00\"],[\"Separately priced gate installations\",\"2 gate × 240\",\"480.00\"]],\"id\":\"estimate-fence\",\"title\":\"Fence estimate\",\"kind\":\"estimate\",\"keywords\":\"Fence estimate fence estimate template Word\",\"example\":\"/estimate/fence/\",\"editor\":\"/workspace/estimate/fence/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/fence/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-FENCE-ESTIMATE\"],[\"From\",\"Example Fence business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 3000.00\"}},{\"charges\":[[\"Freelance editing\",\"5 hour × 65\",\"325.00\"],[\"Approved expense\",\"1 unit × 20\",\"20.00\"]],\"id\":\"invoice-freelance\",\"title\":\"Freelance invoice\",\"kind\":\"invoice\",\"keywords\":\"Freelance invoice sample freelance invoice Word\",\"example\":\"/invoice/freelance/\",\"editor\":\"/workspace/invoice/freelance/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/freelance/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-FREELANCE-INVOICE\"],[\"From\",\"Example Freelance business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 345.00\"}},{\"id\":\"invoice-templates-google-docs\",\"title\":\"Google Docs invoice template\",\"kind\":\"invoice\",\"keywords\":\"Google Docs invoice template invoice template google docs Word\",\"example\":\"/invoice-templates/google-docs/\",\"editor\":\"/workspace/invoice-templates/google-docs/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/google-docs/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Business\",\"Example Studio (fictional)\"],[\"Bill to\",\"Example Client (fictional)\"],[\"Invoice number\",\"EXAMPLE-001\"]],\"total\":\"USD 125.00\"}},{\"id\":\"invoice-templates-google-sheets\",\"title\":\"Google Sheets invoice template\",\"kind\":\"invoice\",\"keywords\":\"Google Sheets invoice template invoice template google sheets Excel\",\"example\":\"/invoice-templates/google-sheets/\",\"editor\":\"/workspace/invoice-templates/google-sheets/\",\"downloads\":[{\"label\":\"Excel\",\"href\":\"/invoice-templates/google-sheets/invoice-template.xlsx\"}]},{\"charges\":[[\"Delivered directory sign layouts\",\"2 concept × 150\",\"300.00\"],[\"Approved directory update after the first review\",\"1 round × 60\",\"60.00\"]],\"id\":\"invoice-graphic-design\",\"title\":\"Graphic design invoice\",\"kind\":\"invoice\",\"keywords\":\"Graphic design invoice graphic design invoice Word\",\"example\":\"/invoice/graphic-design/\",\"editor\":\"/workspace/invoice/graphic-design/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/graphic-design/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-GRAPHIC-DESIGN-INVOICE\"],[\"From\",\"Example Graphic design business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 360.00\"}},{\"charges\":[[\"Proposed exhibition poster directions\",\"2 concept × 115\",\"230.00\"],[\"Final-file package for one selected design\",\"1 job × 130\",\"130.00\"]],\"id\":\"quote-graphic-design\",\"title\":\"Graphic design quote\",\"kind\":\"quote\",\"keywords\":\"Graphic design quote graphic design quote sample Word\",\"example\":\"/quote/graphic-design/\",\"editor\":\"/workspace/quote/graphic-design/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/graphic-design/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-GRAPHIC-DESIGN-QUOTE\"],[\"From\",\"Example Graphic design business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 360.00\"}},{\"charges\":[[\"Handyman labor\",\"3 hour × 65\",\"195.00\"],[\"Fixings\",\"1 unit × 25\",\"25.00\"]],\"id\":\"invoice-handyman\",\"title\":\"Handyman invoice\",\"kind\":\"invoice\",\"keywords\":\"Handyman invoice handyman invoice template Word\",\"example\":\"/invoice/handyman/\",\"editor\":\"/workspace/invoice/handyman/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/handyman/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-HANDYMAN-INVOICE\"],[\"From\",\"Example Handyman business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 220.00\"}},{\"charges\":[[\"Room charge\",\"6 room-night × 100\",\"600.00\"],[\"Parking\",\"3 night × 15\",\"45.00\"]],\"id\":\"invoice-hotel\",\"title\":\"Hotel invoice\",\"kind\":\"invoice\",\"keywords\":\"Hotel invoice hotel invoice template Word\",\"example\":\"/invoice/hotel/\",\"editor\":\"/workspace/invoice/hotel/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/hotel/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-HOTEL-INVOICE\"],[\"From\",\"Example Hotel business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 645.00\"}},{\"charges\":[[\"Regular hours\",\"8 hour × 60\",\"480.00\"],[\"Agreed overtime\",\"2 hour × 90\",\"180.00\"]],\"id\":\"invoice-hourly\",\"title\":\"Hourly invoice\",\"kind\":\"invoice\",\"keywords\":\"Hourly invoice hourly invoice template Word\",\"example\":\"/invoice/hourly/\",\"editor\":\"/workspace/invoice/hourly/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/hourly/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-HOURLY-INVOICE\"],[\"From\",\"Example Hourly business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 660.00\"}},{\"charges\":[[\"Proposed blower control repair labor\",\"2 hour × 120\",\"240.00\"],[\"Proposed replacement blower control board\",\"1 unit × 184\",\"184.00\"]],\"id\":\"estimate-hvac\",\"title\":\"HVAC estimate\",\"kind\":\"estimate\",\"keywords\":\"HVAC estimate hvac estimate template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/estimate/hvac/\",\"editor\":\"/workspace/estimate/hvac/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/estimate/hvac/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/estimate/hvac/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/estimate/hvac/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-HVAC-ESTIMATE\"],[\"From\",\"Example HVAC business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 424.00\"}},{\"charges\":[[\"Completed drain repair and flow check\",\"2.5 hour × 120\",\"300.00\"],[\"Installed replacement float switch\",\"1 unit × 124\",\"124.00\"]],\"id\":\"invoice-hvac\",\"title\":\"HVAC invoice\",\"kind\":\"invoice\",\"keywords\":\"HVAC invoice hvac invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/hvac/\",\"editor\":\"/workspace/invoice/hvac/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/hvac/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/hvac/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/hvac/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-HVAC-INVOICE\"],[\"From\",\"Example HVAC business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 424.00\"}},{\"charges\":[[\"Reading room concept\",\"1 phase × 500\",\"500.00\"],[\"Sample boards SW-9\",\"1 item × 120\",\"120.00\"],[\"Additional sourcing\",\"2 hour × 90\",\"180.00\"]],\"id\":\"invoice-interior-design\",\"title\":\"Interior design invoice\",\"kind\":\"invoice\",\"keywords\":\"Interior design invoice interior design invoice template Word\",\"example\":\"/invoice/interior-design/\",\"editor\":\"/workspace/invoice/interior-design/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/interior-design/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-INTERIOR-DESIGN-INVOICE\"],[\"From\",\"Example Interior design business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 800.00\"}},{\"id\":\"style-itemized\",\"title\":\"Itemized Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Itemized invoice word docx Detailed charge table and reference information\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-itemized.docx\"}]},{\"id\":\"invoice-generator\",\"title\":\"Itemized invoice generator\",\"kind\":\"invoice\",\"keywords\":\"Itemized invoice generator invoice generation online Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice-generator/\",\"editor\":\"/workspace/invoice-generator/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice-generator/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice-generator/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice-generator/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Document number\",\"EXAMPLE-INVOICE\"],[\"Issue date\",\"2026-12-01\"],[\"Due date\",\"2026-12-31\"]],\"total\":\"USD 220.00\"}},{\"charges\":[[\"Four installed shade shrubs\",\"4 unit × 48\",\"192.00\"],[\"Completed courtyard bed preparation\",\"260 sq ft × 2.55\",\"663.00\"],[\"Authorized debris haul\",\"1 load × 63\",\"63.00\"]],\"id\":\"invoice-landscaping\",\"title\":\"Landscaping invoice\",\"kind\":\"invoice\",\"keywords\":\"Landscaping invoice landscaping invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/landscaping/\",\"editor\":\"/workspace/invoice/landscaping/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/landscaping/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/landscaping/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/landscaping/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-LANDSCAPING-INVOICE\"],[\"From\",\"Example Landscaping business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 918.00\"}},{\"charges\":[[\"Eight proposed compact shrubs\",\"8 unit × 32\",\"256.00\"],[\"Proposed entrance-bed preparation\",\"220 sq ft × 2.80\",\"616.00\"],[\"Proposed installation debris haul\",\"1 load × 46\",\"46.00\"]],\"id\":\"quote-landscaping\",\"title\":\"Landscaping quote\",\"kind\":\"quote\",\"keywords\":\"Landscaping quote landscaping quotation Word\",\"example\":\"/quote/landscaping/\",\"editor\":\"/workspace/quote/landscaping/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/landscaping/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-LANDSCAPING-QUOTE\"],[\"From\",\"Example Landscaping business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 918.00\"}},{\"charges\":[[\"M-108 document review\",\"2.5 hour × 160\",\"400.00\"],[\"Copy service RC-15\",\"1 item × 30\",\"30.00\"]],\"id\":\"invoice-law-firm\",\"title\":\"Law firm invoice\",\"kind\":\"invoice\",\"keywords\":\"Law firm invoice law firm invoice template Word\",\"example\":\"/invoice/law-firm/\",\"editor\":\"/workspace/invoice/law-firm/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/law-firm/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-LAW-FIRM-INVOICE\"],[\"From\",\"Example Law firm business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 430.00\"}},{\"charges\":[[\"Fixed April front-lawn package (up to three visits)\",\"1 unit × 185\",\"185.00\"],[\"One-time entrance-path cleanup\",\"1 unit × 30\",\"30.00\"]],\"id\":\"estimate-lawn-care\",\"title\":\"Lawn care estimate\",\"kind\":\"estimate\",\"keywords\":\"Lawn care estimate lawn care estimate template Word\",\"example\":\"/estimate/lawn-care/\",\"editor\":\"/workspace/estimate/lawn-care/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/lawn-care/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-LAWN-CARE-ESTIMATE\"],[\"From\",\"Example Lawn care business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 215.00\"}},{\"charges\":[[\"Completed courtyard mowing visits\",\"4 visit × 45\",\"180.00\"],[\"Approved branch collection\",\"1 unit × 35\",\"35.00\"]],\"id\":\"invoice-lawn-care\",\"title\":\"Lawn care invoice\",\"kind\":\"invoice\",\"keywords\":\"Lawn care invoice lawn care invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/lawn-care/\",\"editor\":\"/workspace/invoice/lawn-care/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/lawn-care/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/lawn-care/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/lawn-care/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-LAWN-CARE-INVOICE\"],[\"From\",\"Example Lawn care business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 215.00\"}},{\"id\":\"style-letterhead\",\"title\":\"Letterhead Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Letterhead invoice word docx Business identity emphasized at top\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-letterhead.docx\"}]},{\"id\":\"style-minimal\",\"title\":\"Minimal Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Minimal invoice word docx Simple typography and quiet table\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-minimal.docx\"}]},{\"id\":\"style-modern\",\"title\":\"Modern Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Modern invoice word docx Strong title and contemporary teal accents\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-modern.docx\"}]},{\"charges\":[[\"Moving labor\",\"6 hour × 90\",\"540.00\"],[\"Mileage\",\"30 mile × 1.50\",\"45.00\"],[\"Packing supplies\",\"1 unit × 40\",\"40.00\"]],\"id\":\"invoice-moving-company\",\"title\":\"Moving company invoice\",\"kind\":\"invoice\",\"keywords\":\"Moving company invoice moving company invoice template Word\",\"example\":\"/invoice/moving-company/\",\"editor\":\"/workspace/invoice/moving-company/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/moving-company/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-MOVING-COMPANY-INVOICE\"],[\"From\",\"Example Moving company business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 625.00\"}},{\"charges\":[[\"Performance sets\",\"2 set × 200\",\"400.00\"],[\"Rehearsal\",\"3 hour × 40\",\"120.00\"],[\"Travel\",\"1 trip × 30\",\"30.00\"]],\"id\":\"invoice-musician\",\"title\":\"Musician invoice\",\"kind\":\"invoice\",\"keywords\":\"Musician invoice musician invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/musician/\",\"editor\":\"/workspace/invoice/musician/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/musician/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/musician/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/musician/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-MUSICIAN-INVOICE\"],[\"From\",\"Example Musician business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 550.00\"}},{\"charges\":[[\"Proposed two-coat wall finish\",\"480 sq ft × 2.10\",\"1008.00\"],[\"Light preparation of paintable walls\",\"480 sq ft × 0.40\",\"192.00\"]],\"id\":\"estimate-painting\",\"title\":\"Painting estimate\",\"kind\":\"estimate\",\"keywords\":\"Painting estimate painting estimate template Word\",\"example\":\"/estimate/painting/\",\"editor\":\"/workspace/estimate/painting/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/painting/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PAINTING-ESTIMATE\"],[\"From\",\"Example Painting business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 1200.00\"}},{\"charges\":[[\"Completed wall repaint, two coats included\",\"320 sq ft × 3.50\",\"1120.00\"],[\"Approved repair of anchor holes\",\"1 hour × 80\",\"80.00\"]],\"id\":\"invoice-painting\",\"title\":\"Painting invoice\",\"kind\":\"invoice\",\"keywords\":\"Painting invoice painting invoice template Word\",\"example\":\"/invoice/painting/\",\"editor\":\"/workspace/invoice/painting/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/painting/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PAINTING-INVOICE\"],[\"From\",\"Example Painting business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 1200.00\"}},{\"id\":\"receipt-generator\",\"title\":\"PAYMENT RECEIPT\",\"kind\":\"receipt\",\"keywords\":\"PAYMENT RECEIPT receipt maker Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/receipt-generator/\",\"editor\":\"/workspace/receipt-generator/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/receipt-generator/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/receipt-generator/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/receipt-generator/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Receipt number\",\"EXAMPLE-PAYMENT\"],[\"Payment date\",\"2026-12-15\"],[\"Received by\",\"Example Studio\"]],\"total\":\"USD 75.00\"}},{\"charges\":[[\"Treatment visits\",\"3 visit × 75\",\"225.00\"],[\"Initial inspection\",\"1 visit × 50\",\"50.00\"]],\"id\":\"invoice-pest-control\",\"title\":\"Pest control invoice\",\"kind\":\"invoice\",\"keywords\":\"Pest control invoice pest control invoice template Word\",\"example\":\"/invoice/pest-control/\",\"editor\":\"/workspace/invoice/pest-control/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/pest-control/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PEST-CONTROL-INVOICE\"],[\"From\",\"Example Pest control business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 275.00\"}},{\"charges\":[[\"Proposed kitchen photography\",\"2 hour × 150\",\"300.00\"],[\"Proposed 15 finished menu edits\",\"15 image × 15\",\"225.00\"],[\"Proposed location travel\",\"1 trip × 40\",\"40.00\"]],\"id\":\"quote-photography\",\"title\":\"Photography quote\",\"kind\":\"quote\",\"keywords\":\"Photography quote photography quote template Word\",\"example\":\"/quote/photography/\",\"editor\":\"/workspace/quote/photography/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/quote/photography/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PHOTOGRAPHY-QUOTE\"],[\"From\",\"Example Photography business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 565.00\"}},{\"charges\":[[\"Agreed scheduled service visit\",\"1 visit × 50\",\"50.00\"],[\"Installed supply fittings\",\"2 unit × 30\",\"60.00\"],[\"Completed fitting replacement and check\",\"2 hour × 65\",\"130.00\"]],\"id\":\"invoice-plumbing\",\"title\":\"Plumbing invoice\",\"kind\":\"invoice\",\"keywords\":\"Plumbing invoice plumbing invoice template Word\",\"example\":\"/invoice/plumbing/\",\"editor\":\"/workspace/invoice/plumbing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/plumbing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PLUMBING-INVOICE\"],[\"From\",\"Example Plumbing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 240.00\"}},{\"charges\":[[\"Pressure washing\",\"800 sq ft × 0.35\",\"280.00\"],[\"Spot treatment\",\"1 unit × 45\",\"45.00\"]],\"id\":\"estimate-pressure-washing\",\"title\":\"Pressure washing estimate\",\"kind\":\"estimate\",\"keywords\":\"Pressure washing estimate pressure washing estimate template Word\",\"example\":\"/estimate/pressure-washing/\",\"editor\":\"/workspace/estimate/pressure-washing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/pressure-washing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PRESSURE-WASHING-ESTIMATE\"],[\"From\",\"Example Pressure washing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 325.00\"}},{\"charges\":[[\"Completed concrete wash\",\"500 sq ft × 0.30\",\"150.00\"],[\"Surface cleaner rental\",\"1 job × 50\",\"50.00\"]],\"id\":\"invoice-pressure-washing\",\"title\":\"Pressure washing invoice\",\"kind\":\"invoice\",\"keywords\":\"Pressure washing invoice pressure washing invoice template Word\",\"example\":\"/invoice/pressure-washing/\",\"editor\":\"/workspace/invoice/pressure-washing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/pressure-washing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PRESSURE-WASHING-INVOICE\"],[\"From\",\"Example Pressure washing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 200.00\"}},{\"id\":\"style-print-friendly\",\"title\":\"Print-friendly Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Print-friendly invoice word docx Monochrome low-ink layout\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-print-friendly.docx\"}]},{\"id\":\"invoice-templates-pdf\",\"title\":\"Printable and fillable PDF invoice templates\",\"kind\":\"invoice\",\"keywords\":\"Printable and fillable PDF invoice templates sample invoice pdf Fillable PDF A4 Fillable PDF US Letter Printable PDF A4 Printable PDF US Letter\",\"example\":\"/invoice-templates/pdf/\",\"editor\":\"/workspace/invoice-templates/pdf/\",\"downloads\":[{\"label\":\"Fillable PDF A4\",\"href\":\"/invoice-templates/pdf/fillable-a4.pdf\"},{\"label\":\"Fillable PDF US Letter\",\"href\":\"/invoice-templates/pdf/fillable-letter.pdf\"},{\"label\":\"Printable PDF A4\",\"href\":\"/invoice-templates/pdf/printable-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice-templates/pdf/printable-letter.pdf\"}]},{\"id\":\"style-professional\",\"title\":\"Professional Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Professional invoice word docx Detailed business and customer information\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-professional.docx\"}]},{\"id\":\"proforma-invoice\",\"title\":\"PROFORMA INVOICE\",\"kind\":\"other\",\"keywords\":\"PROFORMA INVOICE proforma invoice generator Word Excel\",\"example\":\"/proforma-invoice/\",\"editor\":\"/workspace/proforma-invoice/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/proforma-invoice/blank-template.docx\"},{\"label\":\"Excel\",\"href\":\"/proforma-invoice/blank-template.xlsx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-012\"],[\"From / sender\",\"Example business\"],[\"To / recipient\",\"Example customer\"]],\"total\":\"USD 125.00\"}},{\"charges\":[[\"November management\",\"1 month × 300\",\"300.00\"],[\"Door adjustment WO-19\",\"1 job × 150\",\"150.00\"],[\"Replacement hardware R-31\",\"1 receipt × 40\",\"40.00\"]],\"id\":\"invoice-property-management\",\"title\":\"Property management invoice\",\"kind\":\"invoice\",\"keywords\":\"Property management invoice property management invoice template Word\",\"example\":\"/invoice/property-management/\",\"editor\":\"/workspace/invoice/property-management/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/property-management/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-PROPERTY-MANAGEMENT-INVOICE\"],[\"From\",\"Example Property management business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 490.00\"}},{\"id\":\"purchase-order\",\"title\":\"PURCHASE ORDER\",\"kind\":\"other\",\"keywords\":\"PURCHASE ORDER purchase order creator Word\",\"example\":\"/purchase-order/\",\"editor\":\"/workspace/purchase-order/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/purchase-order/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-012\"],[\"Buyer\",\"Example business\"],[\"Supplier\",\"Example customer\"]],\"total\":\"USD 125.00\"}},{\"charges\":[[\"Equipment rental\",\"6 asset-day × 45\",\"270.00\"],[\"Delivery\",\"1 trip × 55\",\"55.00\"]],\"id\":\"invoice-rental\",\"title\":\"Rental invoice\",\"kind\":\"invoice\",\"keywords\":\"Rental invoice rent invoice template equipment rental monthly rent lease Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/rental/\",\"editor\":\"/workspace/invoice/rental/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/rental/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/rental/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/rental/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-RENTAL-INVOICE\"],[\"From\",\"Example Rental business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 325.00\"}},{\"charges\":[[\"Budgeted shingles including cutting allowance\",\"990 sq ft × 3\",\"2970.00\"],[\"Budgeted installation\",\"900 sq ft × 1.70\",\"1530.00\"],[\"Estimated one-load disposal\",\"1 load × 180\",\"180.00\"]],\"id\":\"estimate-roofing\",\"title\":\"Roofing estimate\",\"kind\":\"estimate\",\"keywords\":\"Roofing estimate roofing estimate template Word\",\"example\":\"/estimate/roofing/\",\"editor\":\"/workspace/estimate/roofing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/estimate/roofing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-ROOFING-ESTIMATE\"],[\"From\",\"Example Roofing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 4680.00\"}},{\"charges\":[[\"Agreed shingle supply with cutting allowance\",\"1100 sq ft × 2.50\",\"2750.00\"],[\"Completed roof installation\",\"1000 sq ft × 1.75\",\"1750.00\"],[\"Completed haul-away\",\"1 load × 180\",\"180.00\"]],\"id\":\"invoice-roofing\",\"title\":\"Roofing invoice\",\"kind\":\"invoice\",\"keywords\":\"Roofing invoice roofing invoice template Word\",\"example\":\"/invoice/roofing/\",\"editor\":\"/workspace/invoice/roofing/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/roofing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-ROOFING-INVOICE\"],[\"From\",\"Example Roofing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 4680.00\"}},{\"id\":\"sales-receipt\",\"title\":\"SALES RECEIPT\",\"kind\":\"receipt\",\"keywords\":\"SALES RECEIPT sales receipt template Word\",\"example\":\"/sales-receipt/\",\"editor\":\"/workspace/sales-receipt/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/sales-receipt/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-011\"],[\"Received by\",\"Example business\"],[\"Received from\",\"Example customer\"]],\"total\":\"\"}},{\"id\":\"style-service\",\"title\":\"Service Invoice · Word design\",\"kind\":\"invoice\",\"keywords\":\"Service invoice word docx Service period and work description\",\"example\":\"/invoice-templates/word/\",\"editor\":\"/workspace/invoice-templates/word/\",\"layout\":true,\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice-templates/word/invoice-service.docx\"}]},{\"charges\":[[\"W17 regular shift\",\"8 hour × 25\",\"200.00\"],[\"W23 regular shift\",\"8 hour × 25\",\"200.00\"],[\"Placement coordination\",\"1 assignment × 100\",\"100.00\"]],\"id\":\"invoice-staffing-agency\",\"title\":\"Staffing agency invoice\",\"kind\":\"invoice\",\"keywords\":\"Staffing agency invoice staffing agency invoice template Word\",\"example\":\"/invoice/staffing-agency/\",\"editor\":\"/workspace/invoice/staffing-agency/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/staffing-agency/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-STAFFING-AGENCY-INVOICE\"],[\"From\",\"Example Staffing agency business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 500.00\"}},{\"charges\":[[\"Hook-up\",\"1 job × 85\",\"85.00\"],[\"Towing mileage\",\"18 mile × 4\",\"72.00\"],[\"Storage\",\"2 day × 25\",\"50.00\"]],\"id\":\"invoice-towing\",\"title\":\"Towing invoice\",\"kind\":\"invoice\",\"keywords\":\"Towing invoice towing invoice Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/towing/\",\"editor\":\"/workspace/invoice/towing/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/towing/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/towing/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/towing/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-TOWING-INVOICE\"],[\"From\",\"Example Towing business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 207.00\"}},{\"charges\":[[\"Tree work\",\"3 tree × 120\",\"360.00\"],[\"Stump grinding\",\"2 stump × 75\",\"150.00\"],[\"Debris hauling\",\"1 load × 90\",\"90.00\"]],\"id\":\"invoice-tree-service\",\"title\":\"Tree service invoice\",\"kind\":\"invoice\",\"keywords\":\"Tree service invoice tree service invoice template Word\",\"example\":\"/invoice/tree-service/\",\"editor\":\"/workspace/invoice/tree-service/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/tree-service/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-TREE-SERVICE-INVOICE\"],[\"From\",\"Example Tree service business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 600.00\"}},{\"charges\":[[\"Freight mileage\",\"250 mile × 2.20\",\"550.00\"],[\"Detention\",\"2 hour × 50\",\"100.00\"],[\"Agreed toll\",\"1 unit × 25\",\"25.00\"]],\"id\":\"invoice-trucking\",\"title\":\"Trucking invoice\",\"kind\":\"invoice\",\"keywords\":\"Trucking invoice trucking invoice template Printable PDF A4 Printable PDF US Letter Word\",\"example\":\"/invoice/trucking/\",\"editor\":\"/workspace/invoice/trucking/\",\"downloads\":[{\"label\":\"Printable PDF A4\",\"href\":\"/invoice/trucking/blank-a4.pdf\"},{\"label\":\"Printable PDF US Letter\",\"href\":\"/invoice/trucking/blank-letter.pdf\"},{\"label\":\"Word\",\"href\":\"/invoice/trucking/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-TRUCKING-INVOICE\"],[\"From\",\"Example Trucking business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 675.00\"}},{\"charges\":[[\"Completed visit V-09\",\"1 visit × 80\",\"80.00\"],[\"Care supplies PK-2\",\"2 unit × 30\",\"60.00\"]],\"id\":\"invoice-veterinarian\",\"title\":\"Veterinary invoice\",\"kind\":\"invoice\",\"keywords\":\"Veterinary invoice veterinary invoice template Word\",\"example\":\"/invoice/veterinarian/\",\"editor\":\"/workspace/invoice/veterinarian/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/veterinarian/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-VETERINARIAN-INVOICE\"],[\"From\",\"Example Veterinary business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 140.00\"}},{\"charges\":[[\"Video production\",\"4 hour × 110\",\"440.00\"],[\"Video editing\",\"6 hour × 75\",\"450.00\"],[\"Equipment hire\",\"1 day × 80\",\"80.00\"]],\"id\":\"invoice-videography\",\"title\":\"Videography invoice\",\"kind\":\"invoice\",\"keywords\":\"Videography invoice videographer invoice template Word\",\"example\":\"/invoice/videography/\",\"editor\":\"/workspace/invoice/videography/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/videography/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-VIDEOGRAPHY-INVOICE\"],[\"From\",\"Example Videography business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 970.00\"}},{\"charges\":[[\"Development time\",\"8 hour × 95\",\"760.00\"],[\"Approved expense\",\"1 unit × 25\",\"25.00\"]],\"id\":\"invoice-web-development\",\"title\":\"Web development invoice\",\"kind\":\"invoice\",\"keywords\":\"Web development invoice software contractor invoice Word\",\"example\":\"/invoice/web-development/\",\"editor\":\"/workspace/invoice/web-development/\",\"downloads\":[{\"label\":\"Word\",\"href\":\"/invoice/web-development/blank-template.docx\"}],\"sample\":{\"rows\":[[\"Number\",\"EXAMPLE-WEB-DEVELOPMENT-INVOICE\"],[\"From\",\"Example Web development business\"],[\"To\",\"Example customer\"]],\"total\":\"USD 785.00\"}}]"), f = /* @__PURE__ */ e(((e) => {
 	var t = Symbol.for("react.transitional.element"), n = Symbol.for("react.fragment");
 	function r(e, n, r) {
 		var i = null;
@@ -8750,29 +8750,49 @@ var x = /* @__PURE__ */ new Map([
 	["excel", "xlsx"],
 	["xlsx", "xlsx"],
 	["pdf", "pdf"]
-]), ee = (e) => e.normalize("NFKC").toLowerCase().match(/[a-z0-9]+/g) ?? [], te = (e) => e.split("-").map((e) => ["hvac", "dj"].includes(e) ? e.toUpperCase() : e.charAt(0).toUpperCase() + e.slice(1)).join(" "), S = d.map((e) => ({
+]), ee = /* @__PURE__ */ new Map([
+	["invoices", "invoice"],
+	["invoicing", "invoice"],
+	["estimates", "estimate"],
+	["quotes", "quote"],
+	["quotation", "quote"],
+	["quotations", "quote"],
+	["receipts", "receipt"],
+	["templates", "template"],
+	["videographer", "videography"],
+	["photographer", "photography"],
+	["electrician", "electrical"],
+	["plumber", "plumbing"],
+	["roofer", "roofing"],
+	["bookkeeping", "bookkeeper"]
+]), S = (e) => (e.normalize("NFKC").toLowerCase().match(/[a-z0-9]+/g) ?? []).map((e) => ee.get(e) ?? e), C = (e) => e.split("-").map((e) => ["hvac", "dj"].includes(e) ? e.toUpperCase() : e.charAt(0).toUpperCase() + e.slice(1)).join(" "), te = d.map((e) => ({
 	doc: e,
-	industry: e.example.match(/^\/(?:invoice|estimate)\/([^/]+)\/$/)?.[1],
+	industry: e.example.match(/^\/(?:invoice|estimate|quote)\/([^/]+)\/$/)?.[1],
 	formats: new Set(e.downloads.flatMap(b)),
-	keywords: ee(e.keywords)
-})), ne = [...new Set(S.flatMap((e) => e.industry ? [e.industry] : []))].sort(), re = y.filter((e) => e.id === "all" || S.some((t) => t.formats.has(e.id)));
-function ie() {
-	let [e, t] = (0, l.useState)(""), [n, r] = (0, l.useState)("all"), [i, a] = (0, l.useState)("all"), [o, s] = (0, l.useState)("all"), [c, u] = (0, l.useState)(d[0]?.id ?? ""), [f, h] = (0, l.useState)("list"), [g, y] = (0, l.useState)(!1), ie = (0, l.useRef)(null), C = (0, l.useRef)(null), ae = ee(e), oe = g || n !== "all" || i !== "all" || o !== "all" || ae.length > 0, se = S.filter((e) => (oe || e.doc.featured) && (n === "all" || e.doc.kind === n) && (i === "all" || e.industry === i) && (o === "all" || e.formats.has(o)) && ae.every((t) => {
+	keywords: S([
+		e.keywords,
+		e.kind,
+		"template",
+		...(e.charges ?? []).map((e) => e[0])
+	].join(" "))
+})), ne = [...new Set(te.flatMap((e) => e.industry ? [e.industry] : []))].sort(), re = y.filter((e) => e.id === "all" || te.some((t) => t.formats.has(e.id)));
+function w() {
+	let [e, t] = (0, l.useState)(""), [n, r] = (0, l.useState)("all"), [i, a] = (0, l.useState)("all"), [o, s] = (0, l.useState)("all"), [c, u] = (0, l.useState)(d[0]?.id ?? ""), [f, h] = (0, l.useState)("list"), [g, y] = (0, l.useState)(!1), ee = (0, l.useRef)(null), w = (0, l.useRef)(null), ie = S(e), ae = g || n !== "all" || i !== "all" || o !== "all" || ie.length > 0, oe = te.filter((e) => (ae || e.doc.featured) && (n === "all" || e.doc.kind === n) && (i === "all" || e.industry === i) && (o === "all" || e.formats.has(o)) && ie.every((t) => {
 		let n = x.get(t);
 		return n ? e.formats.has(n) : e.keywords.some((e) => e.startsWith(t));
-	})).map((e) => e.doc), w = se.find((e) => e.id === c) ?? se[0], ce = [...w?.downloads ?? []].sort((e, t) => {
+	})).map((e) => e.doc), T = oe.find((e) => e.id === c) ?? oe[0], se = [...T?.downloads ?? []].sort((e, t) => {
 		let n = (e) => (o !== "all" && b(e).includes(o) ? 2 : 0) + Number(e.label === "Word");
 		return n(t) - n(e);
-	}), le = (e) => {
+	}), ce = (e) => {
 		let t = b(e);
 		return t.includes("google-docs") ? "DOCX for Google Docs import" : t.includes("google-sheets") ? "XLSX for Google Sheets import" : e.label;
-	}, ue = (e) => {
+	}, le = (e) => {
 		u(e), h("preview"), typeof window < "u" && window.matchMedia("(max-width: 740px)").matches && requestAnimationFrame(() => {
-			C.current?.focus(), C.current?.scrollIntoView({ block: "start" });
+			w.current?.focus(), w.current?.scrollIntoView({ block: "start" });
 		});
-	}, T = () => {
+	}, E = () => {
 		h("preview"), requestAnimationFrame(() => {
-			let e = C.current?.querySelector("#active-file-title");
+			let e = w.current?.querySelector("#active-file-title");
 			e?.focus({ preventScroll: !0 }), e?.scrollIntoView({ block: "nearest" });
 		});
 	};
@@ -8869,7 +8889,7 @@ function ie() {
 										className: "bds-file-search",
 										children: [/* @__PURE__ */ (0, p.jsx)("input", {
 											id: "library-search",
-											ref: ie,
+											ref: ee,
 											type: "search",
 											value: e,
 											autoComplete: "off",
@@ -8878,7 +8898,7 @@ function ie() {
 										}), /* @__PURE__ */ (0, p.jsx)("button", {
 											type: "button",
 											onClick: () => {
-												t(""), r("all"), a("all"), s("all"), y(!1), ie.current?.focus();
+												t(""), r("all"), a("all"), s("all"), y(!1), ee.current?.focus();
 											},
 											children: "Clear"
 										})]
@@ -8924,7 +8944,7 @@ function ie() {
 														children: "All industries"
 													}), ne.map((e) => /* @__PURE__ */ (0, p.jsx)("option", {
 														value: e,
-														children: te(e)
+														children: C(e)
 													}, e))]
 												})]
 											})
@@ -8933,16 +8953,16 @@ function ie() {
 									/* @__PURE__ */ (0, p.jsxs)("p", {
 										role: "status",
 										children: [
-											se.length,
+											oe.length,
 											" ",
-											oe ? se.length === 1 ? "template" : "templates" : "featured templates"
+											ae ? oe.length === 1 ? "template" : "templates" : "featured templates"
 										]
 									}),
-									!oe && /* @__PURE__ */ (0, p.jsxs)("button", {
+									!ae && /* @__PURE__ */ (0, p.jsxs)("button", {
 										className: "bds-show-all",
 										type: "button",
 										onClick: () => {
-											y(!0), ie.current?.focus();
+											y(!0), ee.current?.focus();
 										},
 										children: [
 											"Browse all ",
@@ -8954,11 +8974,11 @@ function ie() {
 							}),
 							/* @__PURE__ */ (0, p.jsx)("ul", {
 								className: "bds-file-list",
-								"data-expanded": oe ? "true" : void 0,
-								children: se.map((e) => /* @__PURE__ */ (0, p.jsxs)("li", { children: [/* @__PURE__ */ (0, p.jsxs)("button", {
+								"data-expanded": ae ? "true" : void 0,
+								children: oe.map((e) => /* @__PURE__ */ (0, p.jsxs)("li", { children: [/* @__PURE__ */ (0, p.jsxs)("button", {
 									type: "button",
-									"aria-pressed": w?.id === e.id,
-									onClick: () => ue(e.id),
+									"aria-pressed": T?.id === e.id,
+									onClick: () => le(e.id),
 									children: [/* @__PURE__ */ (0, p.jsxs)("span", { children: [/* @__PURE__ */ (0, p.jsx)("strong", { children: e.title }), /* @__PURE__ */ (0, p.jsxs)("small", { children: [
 										e.kind,
 										" · ",
@@ -8967,16 +8987,16 @@ function ie() {
 										"aria-hidden": "true",
 										children: "›"
 									})]
-								}), w?.id === e.id && /* @__PURE__ */ (0, p.jsx)("a", {
+								}), T?.id === e.id && /* @__PURE__ */ (0, p.jsx)("a", {
 									className: "bds-file-preview-jump",
 									href: "#active-file-title",
 									onClick: (e) => {
-										e.preventDefault(), T();
+										e.preventDefault(), E();
 									},
 									children: "Jump to selected preview"
 								})] }, e.id))
 							}),
-							se.length === 0 && /* @__PURE__ */ (0, p.jsx)("p", {
+							oe.length === 0 && /* @__PURE__ */ (0, p.jsx)("p", {
 								className: "bds-file-empty",
 								children: "No matching templates. Clear the filters or browse the full directory below."
 							})
@@ -8985,15 +9005,15 @@ function ie() {
 						className: "bds-file-stage",
 						"aria-labelledby": "active-file-title",
 						tabIndex: -1,
-						ref: C,
-						children: w ? /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: [/* @__PURE__ */ (0, p.jsxs)("div", {
+						ref: w,
+						children: T ? /* @__PURE__ */ (0, p.jsxs)(p.Fragment, { children: [/* @__PURE__ */ (0, p.jsxs)("div", {
 							className: "bds-file-toolbar",
 							children: [/* @__PURE__ */ (0, p.jsxs)("div", { children: [
 								/* @__PURE__ */ (0, p.jsx)("button", {
 									className: "bds-file-back",
 									type: "button",
 									onClick: () => {
-										h("list"), requestAnimationFrame(() => ie.current?.focus());
+										h("list"), requestAnimationFrame(() => ee.current?.focus());
 									},
 									children: "‹ Back to list"
 								}),
@@ -9001,42 +9021,53 @@ function ie() {
 								/* @__PURE__ */ (0, p.jsx)("h2", {
 									id: "active-file-title",
 									tabIndex: -1,
-									children: w.title
+									children: T.title
 								})
 							] }), /* @__PURE__ */ (0, p.jsxs)("div", {
 								className: "bds-file-actions",
-								children: [ce.map((e) => /* @__PURE__ */ (0, p.jsxs)("a", {
+								children: [se.map((e) => /* @__PURE__ */ (0, p.jsxs)("a", {
 									href: e.href,
 									download: !0,
-									"aria-label": `Download blank ${w.title} as ${le(e)}`,
-									children: ["Download ", le(e)]
+									"aria-label": `Download blank ${T.title} as ${ce(e)}`,
+									children: ["Download ", ce(e)]
 								}, e.href)), /* @__PURE__ */ (0, p.jsx)("a", {
 									className: "bds-file-primary",
-									href: w.layout ? `/workspace/invoice-generator/?design=${encodeURIComponent(w.id.slice(6))}` : w.editor,
-									"aria-label": `Create ${w.title} online`,
+									href: T.layout ? `/workspace/invoice-generator/?design=${encodeURIComponent(T.id.slice(6))}` : T.editor,
+									"aria-label": `Create ${T.title} online`,
 									children: "Create online"
 								})]
 							})]
 						}), /* @__PURE__ */ (0, p.jsxs)("figure", {
 							className: "bds-file-paper",
-							children: [w.featured ? /* @__PURE__ */ (0, p.jsx)("a", {
-								href: w.example,
-								"aria-label": `Preview ${w.title} example`,
+							children: [T.featured ? /* @__PURE__ */ (0, p.jsx)("a", {
+								href: T.example,
+								"aria-label": `Preview ${T.title} example`,
 								children: /* @__PURE__ */ (0, p.jsx)("img", {
-									src: `/a7s-ui/template-preview/${w.id}.png`,
-									alt: `Fictional example of ${w.title}`
+									src: `/a7s-ui/template-preview/${T.id}.png`,
+									alt: `Fictional example of ${T.title}`
 								})
-							}) : w.sample ? /* @__PURE__ */ (0, p.jsxs)("div", {
+							}) : T.sample ? /* @__PURE__ */ (0, p.jsxs)("div", {
 								className: "bds-compact-sample",
-								"aria-label": `Fictional example of ${w.title}`,
-								children: [/* @__PURE__ */ (0, p.jsx)("p", { children: "FICTIONAL EXAMPLE" }), /* @__PURE__ */ (0, p.jsxs)("dl", { children: [w.sample.rows.map(([e, t]) => /* @__PURE__ */ (0, p.jsxs)("div", { children: [/* @__PURE__ */ (0, p.jsx)("dt", { children: e }), /* @__PURE__ */ (0, p.jsx)("dd", { children: t })] }, e)), w.sample.total && /* @__PURE__ */ (0, p.jsxs)("div", { children: [/* @__PURE__ */ (0, p.jsx)("dt", { children: "Example total" }), /* @__PURE__ */ (0, p.jsx)("dd", { children: w.sample.total })] })] })]
+								"aria-label": `Fictional example of ${T.title}`,
+								children: [
+									/* @__PURE__ */ (0, p.jsx)("p", { children: "FICTIONAL EXAMPLE" }),
+									T.charges?.length ? /* @__PURE__ */ (0, p.jsx)("ul", {
+										className: "catalog-charges",
+										children: T.charges.map(([e, t, n], r) => /* @__PURE__ */ (0, p.jsxs)("li", { children: [
+											/* @__PURE__ */ (0, p.jsx)("strong", { children: e }),
+											/* @__PURE__ */ (0, p.jsx)("span", { children: t }),
+											/* @__PURE__ */ (0, p.jsx)("b", { children: n })
+										] }, r))
+									}) : null,
+									/* @__PURE__ */ (0, p.jsxs)("dl", { children: [!T.charges?.length && T.sample.rows.map(([e, t]) => /* @__PURE__ */ (0, p.jsxs)("div", { children: [/* @__PURE__ */ (0, p.jsx)("dt", { children: e }), /* @__PURE__ */ (0, p.jsx)("dd", { children: t })] }, e)), T.sample.total && /* @__PURE__ */ (0, p.jsxs)("div", { children: [/* @__PURE__ */ (0, p.jsx)("dt", { children: "Example total" }), /* @__PURE__ */ (0, p.jsx)("dd", { children: T.sample.total })] })] })
+								]
 							}) : /* @__PURE__ */ (0, p.jsx)("p", {
 								className: "bds-compact-sample",
-								children: w.layout ? "Edit this style with your own invoice details, or download its blank Word file." : "Open the template page for its example and format details."
+								children: T.layout ? "Edit this style with your own invoice details, or download its blank Word file." : "Open the template page for its example and format details."
 							}), /* @__PURE__ */ (0, p.jsx)("figcaption", { children: /* @__PURE__ */ (0, p.jsxs)("a", {
-								href: w.example,
-								"aria-label": w.featured ? void 0 : `Preview ${w.title} example`,
-								children: [w.layout ? "Open Word template page" : "Open full example", " ↗"]
+								href: T.example,
+								"aria-label": T.featured ? void 0 : `Preview ${T.title} example`,
+								children: [T.layout ? "Open Word template page" : "Open full example", " ↗"]
 							}) })]
 						})] }) : /* @__PURE__ */ (0, p.jsx)("div", {
 							className: "bds-file-toolbar",
@@ -9053,5 +9084,5 @@ function ie() {
 	});
 }
 // src/library-island.tsx
-var C = document.getElementById("bds-library-island");
-C && (0, u.hydrateRoot)(C, /* @__PURE__ */ (0, p.jsx)(ie, {}));
+var ie = document.getElementById("bds-library-island");
+ie && (0, u.hydrateRoot)(ie, /* @__PURE__ */ (0, p.jsx)(w, {}));

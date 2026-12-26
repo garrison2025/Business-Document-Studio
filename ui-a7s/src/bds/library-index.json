@@ -1,5 +1,22 @@
 [
   {
+    "charges": [
+      [
+        "Diagnostic fee",
+        "1 visit × 65",
+        "65.00"
+      ],
+      [
+        "Repair labor",
+        "2 hour × 85",
+        "170.00"
+      ],
+      [
+        "Replacement parts",
+        "1 unit × 120",
+        "120.00"
+      ]
+    ],
     "id": "auto-repair",
     "title": "Auto Repair Invoice",
     "kind": "invoice",
@@ -40,6 +57,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Completed archive portrait coverage",
+        "5 hour × 70",
+        "350.00"
+      ],
+      [
+        "Delivered finished portraits",
+        "18 image × 10",
+        "180.00"
+      ],
+      [
+        "Agreed archive visit travel",
+        "1 trip × 35",
+        "35.00"
+      ]
+    ],
     "id": "photography",
     "title": "Photography Invoice",
     "kind": "invoice",
@@ -72,6 +106,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Proposed diagnostic visit",
+        "1 visit × 95",
+        "95.00"
+      ],
+      [
+        "Proposed additional investigation time",
+        "1.5 hour × 110",
+        "165.00"
+      ]
+    ],
     "id": "plumbing",
     "title": "Plumbing Estimate",
     "kind": "estimate",
@@ -104,6 +150,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Specified shingle assembly",
+        "1260 sq ft × 2",
+        "2520.00"
+      ],
+      [
+        "Proposed installation as specified",
+        "1200 sq ft × 1.65",
+        "1980.00"
+      ],
+      [
+        "Specified contained haul-away",
+        "1 load × 180",
+        "180.00"
+      ]
+    ],
     "id": "roofing",
     "title": "Roofing Quote",
     "kind": "quote",
@@ -176,6 +239,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Room cleaning",
+        "3 room × 45",
+        "135.00"
+      ],
+      [
+        "Window cleaning",
+        "4 window × 12",
+        "48.00"
+      ]
+    ],
     "id": "cleaning",
     "title": "Cleaning Invoice",
     "kind": "invoice",
@@ -216,6 +291,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Diagnostic visit",
+        "1 visit × 65",
+        "65.00"
+      ],
+      [
+        "Repair labor",
+        "2 hour × 70",
+        "140.00"
+      ],
+      [
+        "Pump",
+        "1 unit × 95",
+        "95.00"
+      ]
+    ],
     "id": "invoice-appliance-repair",
     "title": "Appliance repair invoice",
     "kind": "invoice",
@@ -247,6 +339,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Brake inspection only",
+        "1 visit × 95",
+        "95.00"
+      ],
+      [
+        "Proposed front pad replacement labor",
+        "1.25 hour × 112",
+        "140.00"
+      ],
+      [
+        "Proposed front brake pad set",
+        "1 unit × 120",
+        "120.00"
+      ]
+    ],
     "id": "estimate-auto-repair",
     "title": "Auto repair estimate",
     "kind": "estimate",
@@ -278,6 +387,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "November close",
+        "1 month × 250",
+        "250.00"
+      ],
+      [
+        "October uncategorized entries",
+        "3 hour × 40",
+        "120.00"
+      ]
+    ],
     "id": "invoice-bookkeeper",
     "title": "Bookkeeping invoice",
     "kind": "invoice",
@@ -348,6 +469,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Vehicle rental",
+        "3 day × 55",
+        "165.00"
+      ],
+      [
+        "Excess miles",
+        "25 mile × 0.40",
+        "10.00"
+      ],
+      [
+        "Agreed refueling",
+        "1 unit × 20",
+        "20.00"
+      ]
+    ],
     "id": "invoice-car-rental",
     "title": "Car rental invoice",
     "kind": "invoice",
@@ -414,6 +552,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Delivered boxed lunches",
+        "32 guest × 17",
+        "544.00"
+      ],
+      [
+        "Completed workshop delivery",
+        "1 trip × 48",
+        "48.00"
+      ],
+      [
+        "Approved workroom setup",
+        "1.5 hour × 28",
+        "42.00"
+      ]
+    ],
     "id": "invoice-catering",
     "title": "Catering invoice",
     "kind": "invoice",
@@ -445,6 +600,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Proposed two-course dinner",
+        "54 guest × 24",
+        "1296.00"
+      ],
+      [
+        "Proposed server time",
+        "6 hour × 32",
+        "192.00"
+      ],
+      [
+        "Proposed serving-station rental",
+        "2 unit × 45",
+        "90.00"
+      ]
+    ],
     "id": "quote-catering",
     "title": "Catering quote",
     "kind": "quote",
@@ -477,7 +649,7 @@
   },
   {
     "id": "style-classic",
-    "title": "Classic Invoice",
+    "title": "Classic Invoice · Word design",
     "kind": "invoice",
     "keywords": "Classic invoice word docx Traditional general-purpose invoice",
     "example": "/invoice-templates/word/",
@@ -491,10 +663,53 @@
     ]
   },
   {
+    "id": "invoice-templates",
+    "title": "Classic invoice template",
+    "kind": "invoice",
+    "keywords": "Classic invoice template invoicing templates Word",
+    "example": "/invoice-templates/",
+    "editor": "/workspace/invoice-templates/",
+    "downloads": [
+      {
+        "label": "Word",
+        "href": "/invoice-templates/blank-template.docx"
+      }
+    ],
+    "sample": {
+      "rows": [
+        [
+          "Business",
+          "Example Studio (fictional)"
+        ],
+        [
+          "Bill to",
+          "Example Client (fictional)"
+        ],
+        [
+          "Invoice number",
+          "EXAMPLE-001"
+        ]
+      ],
+      "total": "USD 125.00"
+    }
+  },
+  {
+    "charges": [
+      [
+        "Carpet cleaning",
+        "500 sq ft × 0.35",
+        "175.00"
+      ],
+      [
+        "Spot treatment",
+        "1 visit × 25",
+        "25.00"
+      ]
+    ],
     "id": "estimate-cleaning",
     "title": "Cleaning estimate",
     "kind": "estimate",
-    "keywords": "Cleaning estimate carpet cleaning estimate template Word",
+    "keywords": "Cleaning estimate carpet cleaning estimate template carpet spot treatment rooms windows Word",
     "example": "/estimate/cleaning/",
     "editor": "/workspace/estimate/cleaning/",
     "downloads": [
@@ -507,21 +722,33 @@
       "rows": [
         [
           "Number",
-          "EXAMPLE-CLEANING-ESTIMATE"
+          "EXAMPLE-SPECIALIST"
         ],
         [
           "From",
-          "Example Cleaning business"
+          "Example business"
         ],
         [
           "To",
           "Example customer"
         ]
       ],
-      "total": "USD 183.00"
+      "total": "USD 200.00"
     }
   },
   {
+    "charges": [
+      [
+        "Roasted coffee, 1 kg bags",
+        "10 unit × 20",
+        "200.00"
+      ],
+      [
+        "Agreed freight",
+        "1 shipment × 25",
+        "25.00"
+      ]
+    ],
     "id": "invoice-commercial-invoice",
     "title": "Commercial invoice",
     "kind": "invoice",
@@ -554,7 +781,7 @@
   },
   {
     "id": "style-compact",
-    "title": "Compact Invoice",
+    "title": "Compact Invoice · Word design",
     "kind": "invoice",
     "keywords": "Compact invoice word docx Dense line item layout",
     "example": "/invoice-templates/word/",
@@ -568,6 +795,23 @@
     ]
   },
   {
+    "charges": [
+      [
+        "Thermal inspection",
+        "1 device × 40",
+        "40.00"
+      ],
+      [
+        "Replacement fan",
+        "1 unit × 65",
+        "65.00"
+      ],
+      [
+        "Installation and load test",
+        "2 hour × 45",
+        "90.00"
+      ]
+    ],
     "id": "invoice-computer-repair",
     "title": "Computer repair invoice",
     "kind": "invoice",
@@ -599,6 +843,13 @@
     }
   },
   {
+    "charges": [
+      [
+        "Current progress billing (net of retainage and releases)",
+        "1 job × 3240.00",
+        "3240.00"
+      ]
+    ],
     "id": "invoice-construction",
     "title": "Construction invoice",
     "kind": "invoice",
@@ -638,6 +889,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Proposed threshold removal and installation",
+        "12 hour × 90",
+        "1080.00"
+      ],
+      [
+        "Replacement threshold assembly",
+        "1 unit × 460",
+        "460.00"
+      ],
+      [
+        "Proposed one-day equipment hire",
+        "1 day × 150",
+        "150.00"
+      ]
+    ],
     "id": "quote-construction",
     "title": "Construction quote",
     "kind": "quote",
@@ -669,6 +937,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Approved booking workflow review hours",
+        "6 hour × 120",
+        "720.00"
+      ],
+      [
+        "Approved interview transcription reimbursement",
+        "1 unit × 45",
+        "45.00"
+      ]
+    ],
     "id": "invoice-consulting",
     "title": "Consulting invoice",
     "kind": "invoice",
@@ -704,6 +984,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Labor",
+        "8 hour × 65",
+        "520.00"
+      ],
+      [
+        "Materials",
+        "1 unit × 280",
+        "280.00"
+      ],
+      [
+        "Equipment",
+        "1 day × 95",
+        "95.00"
+      ]
+    ],
     "id": "invoice-contractor",
     "title": "Contractor invoice",
     "kind": "invoice",
@@ -748,7 +1045,7 @@
   },
   {
     "id": "style-contractor",
-    "title": "Contractor Invoice",
+    "title": "Contractor Invoice · Word design",
     "kind": "invoice",
     "keywords": "Contractor invoice word docx Project reference and job information",
     "example": "/invoice-templates/word/",
@@ -763,7 +1060,7 @@
   },
   {
     "id": "style-corporate",
-    "title": "Corporate Invoice",
+    "title": "Corporate Invoice · Word design",
     "kind": "invoice",
     "keywords": "Corporate invoice word docx Formal structured business document",
     "example": "/invoice-templates/word/",
@@ -808,6 +1105,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Daily care",
+        "5 day × 45",
+        "225.00"
+      ],
+      [
+        "Extended care",
+        "2 hour × 12",
+        "24.00"
+      ]
+    ],
     "id": "invoice-daycare",
     "title": "Daycare invoice",
     "kind": "invoice",
@@ -870,6 +1179,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Performance hours",
+        "4 hour × 100",
+        "400.00"
+      ],
+      [
+        "Sound hire",
+        "1 unit × 75",
+        "75.00"
+      ],
+      [
+        "Travel",
+        "1 trip × 30",
+        "30.00"
+      ]
+    ],
     "id": "invoice-dj",
     "title": "DJ invoice",
     "kind": "invoice",
@@ -901,6 +1227,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Proposed cable allowance",
+        "20 unit × 3",
+        "60.00"
+      ],
+      [
+        "Proposed labor",
+        "2 hour × 75",
+        "150.00"
+      ],
+      [
+        "User-entered permit allowance",
+        "1 unit × 40",
+        "40.00"
+      ]
+    ],
     "id": "estimate-electrical",
     "title": "Electrical estimate",
     "kind": "estimate",
@@ -932,6 +1275,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Completed counter service",
+        "3 hour × 85",
+        "255.00"
+      ],
+      [
+        "Installed dimmer controls",
+        "2 unit × 55",
+        "110.00"
+      ]
+    ],
     "id": "invoice-electrical",
     "title": "Electrical invoice",
     "kind": "invoice",
@@ -971,6 +1326,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Proposed after-hours fixture replacement",
+        "2 hour × 95",
+        "190.00"
+      ],
+      [
+        "Specified stockroom fixtures",
+        "2 unit × 87.50",
+        "175.00"
+      ]
+    ],
     "id": "quote-electrical",
     "title": "Electrical quote",
     "kind": "quote",
@@ -1003,7 +1370,7 @@
   },
   {
     "id": "style-elegant",
-    "title": "Elegant Invoice",
+    "title": "Elegant Invoice · Word design",
     "kind": "invoice",
     "keywords": "Elegant invoice word docx Refined centered title and restrained warm palette",
     "example": "/invoice-templates/word/",
@@ -1056,6 +1423,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Final coordination",
+        "1 phase × 400",
+        "400.00"
+      ],
+      [
+        "Projector hire AV-17",
+        "1 receipt × 100",
+        "100.00"
+      ]
+    ],
     "id": "invoice-event-planner",
     "title": "Event planning invoice",
     "kind": "invoice",
@@ -1101,6 +1480,18 @@
     ]
   },
   {
+    "charges": [
+      [
+        "Proposed fence sections, including standard posts",
+        "120 linear ft × 21",
+        "2520.00"
+      ],
+      [
+        "Separately priced gate installations",
+        "2 gate × 240",
+        "480.00"
+      ]
+    ],
     "id": "estimate-fence",
     "title": "Fence estimate",
     "kind": "estimate",
@@ -1132,6 +1523,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Freelance editing",
+        "5 hour × 65",
+        "325.00"
+      ],
+      [
+        "Approved expense",
+        "1 unit × 20",
+        "20.00"
+      ]
+    ],
     "id": "invoice-freelance",
     "title": "Freelance invoice",
     "kind": "invoice",
@@ -1208,6 +1611,18 @@
     ]
   },
   {
+    "charges": [
+      [
+        "Delivered directory sign layouts",
+        "2 concept × 150",
+        "300.00"
+      ],
+      [
+        "Approved directory update after the first review",
+        "1 round × 60",
+        "60.00"
+      ]
+    ],
     "id": "invoice-graphic-design",
     "title": "Graphic design invoice",
     "kind": "invoice",
@@ -1239,6 +1654,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Proposed exhibition poster directions",
+        "2 concept × 115",
+        "230.00"
+      ],
+      [
+        "Final-file package for one selected design",
+        "1 job × 130",
+        "130.00"
+      ]
+    ],
     "id": "quote-graphic-design",
     "title": "Graphic design quote",
     "kind": "quote",
@@ -1270,6 +1697,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Handyman labor",
+        "3 hour × 65",
+        "195.00"
+      ],
+      [
+        "Fixings",
+        "1 unit × 25",
+        "25.00"
+      ]
+    ],
     "id": "invoice-handyman",
     "title": "Handyman invoice",
     "kind": "invoice",
@@ -1301,6 +1740,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Room charge",
+        "6 room-night × 100",
+        "600.00"
+      ],
+      [
+        "Parking",
+        "3 night × 15",
+        "45.00"
+      ]
+    ],
     "id": "invoice-hotel",
     "title": "Hotel invoice",
     "kind": "invoice",
@@ -1332,6 +1783,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Regular hours",
+        "8 hour × 60",
+        "480.00"
+      ],
+      [
+        "Agreed overtime",
+        "2 hour × 90",
+        "180.00"
+      ]
+    ],
     "id": "invoice-hourly",
     "title": "Hourly invoice",
     "kind": "invoice",
@@ -1363,6 +1826,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Proposed blower control repair labor",
+        "2 hour × 120",
+        "240.00"
+      ],
+      [
+        "Proposed replacement blower control board",
+        "1 unit × 184",
+        "184.00"
+      ]
+    ],
     "id": "estimate-hvac",
     "title": "HVAC estimate",
     "kind": "estimate",
@@ -1402,6 +1877,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Completed drain repair and flow check",
+        "2.5 hour × 120",
+        "300.00"
+      ],
+      [
+        "Installed replacement float switch",
+        "1 unit × 124",
+        "124.00"
+      ]
+    ],
     "id": "invoice-hvac",
     "title": "HVAC invoice",
     "kind": "invoice",
@@ -1441,6 +1928,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Reading room concept",
+        "1 phase × 500",
+        "500.00"
+      ],
+      [
+        "Sample boards SW-9",
+        "1 item × 120",
+        "120.00"
+      ],
+      [
+        "Additional sourcing",
+        "2 hour × 90",
+        "180.00"
+      ]
+    ],
     "id": "invoice-interior-design",
     "title": "Interior design invoice",
     "kind": "invoice",
@@ -1472,10 +1976,25 @@
     }
   },
   {
-    "id": "invoice-generator",
-    "title": "INVOICE",
+    "id": "style-itemized",
+    "title": "Itemized Invoice · Word design",
     "kind": "invoice",
-    "keywords": "INVOICE invoice generation online Printable PDF A4 Printable PDF US Letter Word",
+    "keywords": "Itemized invoice word docx Detailed charge table and reference information",
+    "example": "/invoice-templates/word/",
+    "editor": "/workspace/invoice-templates/word/",
+    "layout": true,
+    "downloads": [
+      {
+        "label": "Word",
+        "href": "/invoice-templates/word/invoice-itemized.docx"
+      }
+    ]
+  },
+  {
+    "id": "invoice-generator",
+    "title": "Itemized invoice generator",
+    "kind": "invoice",
+    "keywords": "Itemized invoice generator invoice generation online Printable PDF A4 Printable PDF US Letter Word",
     "example": "/invoice-generator/",
     "editor": "/workspace/invoice-generator/",
     "downloads": [
@@ -1511,52 +2030,23 @@
     }
   },
   {
-    "id": "invoice-templates",
-    "title": "INVOICE",
-    "kind": "invoice",
-    "keywords": "INVOICE invoicing templates Word",
-    "example": "/invoice-templates/",
-    "editor": "/workspace/invoice-templates/",
-    "downloads": [
-      {
-        "label": "Word",
-        "href": "/invoice-templates/blank-template.docx"
-      }
-    ],
-    "sample": {
-      "rows": [
-        [
-          "Business",
-          "Example Studio (fictional)"
-        ],
-        [
-          "Bill to",
-          "Example Client (fictional)"
-        ],
-        [
-          "Invoice number",
-          "EXAMPLE-001"
-        ]
+    "charges": [
+      [
+        "Four installed shade shrubs",
+        "4 unit × 48",
+        "192.00"
       ],
-      "total": "USD 125.00"
-    }
-  },
-  {
-    "id": "style-itemized",
-    "title": "Itemized Invoice",
-    "kind": "invoice",
-    "keywords": "Itemized invoice word docx Detailed charge table and reference information",
-    "example": "/invoice-templates/word/",
-    "editor": "/workspace/invoice-templates/word/",
-    "layout": true,
-    "downloads": [
-      {
-        "label": "Word",
-        "href": "/invoice-templates/word/invoice-itemized.docx"
-      }
-    ]
-  },
-  {
+      [
+        "Completed courtyard bed preparation",
+        "260 sq ft × 2.55",
+        "663.00"
+      ],
+      [
+        "Authorized debris haul",
+        "1 load × 63",
+        "63.00"
+      ]
+    ],
     "id": "invoice-landscaping",
     "title": "Landscaping invoice",
     "kind": "invoice",
@@ -1596,6 +2086,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Eight proposed compact shrubs",
+        "8 unit × 32",
+        "256.00"
+      ],
+      [
+        "Proposed entrance-bed preparation",
+        "220 sq ft × 2.80",
+        "616.00"
+      ],
+      [
+        "Proposed installation debris haul",
+        "1 load × 46",
+        "46.00"
+      ]
+    ],
     "id": "quote-landscaping",
     "title": "Landscaping quote",
     "kind": "quote",
@@ -1627,6 +2134,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "M-108 document review",
+        "2.5 hour × 160",
+        "400.00"
+      ],
+      [
+        "Copy service RC-15",
+        "1 item × 30",
+        "30.00"
+      ]
+    ],
     "id": "invoice-law-firm",
     "title": "Law firm invoice",
     "kind": "invoice",
@@ -1658,6 +2177,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Fixed April front-lawn package (up to three visits)",
+        "1 unit × 185",
+        "185.00"
+      ],
+      [
+        "One-time entrance-path cleanup",
+        "1 unit × 30",
+        "30.00"
+      ]
+    ],
     "id": "estimate-lawn-care",
     "title": "Lawn care estimate",
     "kind": "estimate",
@@ -1689,6 +2220,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Completed courtyard mowing visits",
+        "4 visit × 45",
+        "180.00"
+      ],
+      [
+        "Approved branch collection",
+        "1 unit × 35",
+        "35.00"
+      ]
+    ],
     "id": "invoice-lawn-care",
     "title": "Lawn care invoice",
     "kind": "invoice",
@@ -1729,7 +2272,7 @@
   },
   {
     "id": "style-letterhead",
-    "title": "Letterhead Invoice",
+    "title": "Letterhead Invoice · Word design",
     "kind": "invoice",
     "keywords": "Letterhead invoice word docx Business identity emphasized at top",
     "example": "/invoice-templates/word/",
@@ -1744,7 +2287,7 @@
   },
   {
     "id": "style-minimal",
-    "title": "Minimal Invoice",
+    "title": "Minimal Invoice · Word design",
     "kind": "invoice",
     "keywords": "Minimal invoice word docx Simple typography and quiet table",
     "example": "/invoice-templates/word/",
@@ -1759,7 +2302,7 @@
   },
   {
     "id": "style-modern",
-    "title": "Modern Invoice",
+    "title": "Modern Invoice · Word design",
     "kind": "invoice",
     "keywords": "Modern invoice word docx Strong title and contemporary teal accents",
     "example": "/invoice-templates/word/",
@@ -1773,6 +2316,23 @@
     ]
   },
   {
+    "charges": [
+      [
+        "Moving labor",
+        "6 hour × 90",
+        "540.00"
+      ],
+      [
+        "Mileage",
+        "30 mile × 1.50",
+        "45.00"
+      ],
+      [
+        "Packing supplies",
+        "1 unit × 40",
+        "40.00"
+      ]
+    ],
     "id": "invoice-moving-company",
     "title": "Moving company invoice",
     "kind": "invoice",
@@ -1804,6 +2364,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Performance sets",
+        "2 set × 200",
+        "400.00"
+      ],
+      [
+        "Rehearsal",
+        "3 hour × 40",
+        "120.00"
+      ],
+      [
+        "Travel",
+        "1 trip × 30",
+        "30.00"
+      ]
+    ],
     "id": "invoice-musician",
     "title": "Musician invoice",
     "kind": "invoice",
@@ -1843,6 +2420,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Proposed two-coat wall finish",
+        "480 sq ft × 2.10",
+        "1008.00"
+      ],
+      [
+        "Light preparation of paintable walls",
+        "480 sq ft × 0.40",
+        "192.00"
+      ]
+    ],
     "id": "estimate-painting",
     "title": "Painting estimate",
     "kind": "estimate",
@@ -1874,6 +2463,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Completed wall repaint, two coats included",
+        "320 sq ft × 3.50",
+        "1120.00"
+      ],
+      [
+        "Approved repair of anchor holes",
+        "1 hour × 80",
+        "80.00"
+      ]
+    ],
     "id": "invoice-painting",
     "title": "Painting invoice",
     "kind": "invoice",
@@ -1944,6 +2545,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Treatment visits",
+        "3 visit × 75",
+        "225.00"
+      ],
+      [
+        "Initial inspection",
+        "1 visit × 50",
+        "50.00"
+      ]
+    ],
     "id": "invoice-pest-control",
     "title": "Pest control invoice",
     "kind": "invoice",
@@ -1975,6 +2588,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Proposed kitchen photography",
+        "2 hour × 150",
+        "300.00"
+      ],
+      [
+        "Proposed 15 finished menu edits",
+        "15 image × 15",
+        "225.00"
+      ],
+      [
+        "Proposed location travel",
+        "1 trip × 40",
+        "40.00"
+      ]
+    ],
     "id": "quote-photography",
     "title": "Photography quote",
     "kind": "quote",
@@ -2006,6 +2636,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Agreed scheduled service visit",
+        "1 visit × 50",
+        "50.00"
+      ],
+      [
+        "Installed supply fittings",
+        "2 unit × 30",
+        "60.00"
+      ],
+      [
+        "Completed fitting replacement and check",
+        "2 hour × 65",
+        "130.00"
+      ]
+    ],
     "id": "invoice-plumbing",
     "title": "Plumbing invoice",
     "kind": "invoice",
@@ -2037,6 +2684,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Pressure washing",
+        "800 sq ft × 0.35",
+        "280.00"
+      ],
+      [
+        "Spot treatment",
+        "1 unit × 45",
+        "45.00"
+      ]
+    ],
     "id": "estimate-pressure-washing",
     "title": "Pressure washing estimate",
     "kind": "estimate",
@@ -2068,6 +2727,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Completed concrete wash",
+        "500 sq ft × 0.30",
+        "150.00"
+      ],
+      [
+        "Surface cleaner rental",
+        "1 job × 50",
+        "50.00"
+      ]
+    ],
     "id": "invoice-pressure-washing",
     "title": "Pressure washing invoice",
     "kind": "invoice",
@@ -2100,7 +2771,7 @@
   },
   {
     "id": "style-print-friendly",
-    "title": "Print-friendly Invoice",
+    "title": "Print-friendly Invoice · Word design",
     "kind": "invoice",
     "keywords": "Print-friendly invoice word docx Monochrome low-ink layout",
     "example": "/invoice-templates/word/",
@@ -2141,7 +2812,7 @@
   },
   {
     "id": "style-professional",
-    "title": "Professional Invoice",
+    "title": "Professional Invoice · Word design",
     "kind": "invoice",
     "keywords": "Professional invoice word docx Detailed business and customer information",
     "example": "/invoice-templates/word/",
@@ -2190,6 +2861,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "November management",
+        "1 month × 300",
+        "300.00"
+      ],
+      [
+        "Door adjustment WO-19",
+        "1 job × 150",
+        "150.00"
+      ],
+      [
+        "Replacement hardware R-31",
+        "1 receipt × 40",
+        "40.00"
+      ]
+    ],
     "id": "invoice-property-management",
     "title": "Property management invoice",
     "kind": "invoice",
@@ -2252,10 +2940,22 @@
     }
   },
   {
+    "charges": [
+      [
+        "Equipment rental",
+        "6 asset-day × 45",
+        "270.00"
+      ],
+      [
+        "Delivery",
+        "1 trip × 55",
+        "55.00"
+      ]
+    ],
     "id": "invoice-rental",
     "title": "Rental invoice",
     "kind": "invoice",
-    "keywords": "Rental invoice rent invoice template Printable PDF A4 Printable PDF US Letter Word",
+    "keywords": "Rental invoice rent invoice template equipment rental monthly rent lease Printable PDF A4 Printable PDF US Letter Word",
     "example": "/invoice/rental/",
     "editor": "/workspace/invoice/rental/",
     "downloads": [
@@ -2291,6 +2991,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Budgeted shingles including cutting allowance",
+        "990 sq ft × 3",
+        "2970.00"
+      ],
+      [
+        "Budgeted installation",
+        "900 sq ft × 1.70",
+        "1530.00"
+      ],
+      [
+        "Estimated one-load disposal",
+        "1 load × 180",
+        "180.00"
+      ]
+    ],
     "id": "estimate-roofing",
     "title": "Roofing estimate",
     "kind": "estimate",
@@ -2322,6 +3039,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Agreed shingle supply with cutting allowance",
+        "1100 sq ft × 2.50",
+        "2750.00"
+      ],
+      [
+        "Completed roof installation",
+        "1000 sq ft × 1.75",
+        "1750.00"
+      ],
+      [
+        "Completed haul-away",
+        "1 load × 180",
+        "180.00"
+      ]
+    ],
     "id": "invoice-roofing",
     "title": "Roofing invoice",
     "kind": "invoice",
@@ -2385,7 +3119,7 @@
   },
   {
     "id": "style-service",
-    "title": "Service Invoice",
+    "title": "Service Invoice · Word design",
     "kind": "invoice",
     "keywords": "Service invoice word docx Service period and work description",
     "example": "/invoice-templates/word/",
@@ -2399,6 +3133,23 @@
     ]
   },
   {
+    "charges": [
+      [
+        "W17 regular shift",
+        "8 hour × 25",
+        "200.00"
+      ],
+      [
+        "W23 regular shift",
+        "8 hour × 25",
+        "200.00"
+      ],
+      [
+        "Placement coordination",
+        "1 assignment × 100",
+        "100.00"
+      ]
+    ],
     "id": "invoice-staffing-agency",
     "title": "Staffing agency invoice",
     "kind": "invoice",
@@ -2430,6 +3181,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Hook-up",
+        "1 job × 85",
+        "85.00"
+      ],
+      [
+        "Towing mileage",
+        "18 mile × 4",
+        "72.00"
+      ],
+      [
+        "Storage",
+        "2 day × 25",
+        "50.00"
+      ]
+    ],
     "id": "invoice-towing",
     "title": "Towing invoice",
     "kind": "invoice",
@@ -2469,6 +3237,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Tree work",
+        "3 tree × 120",
+        "360.00"
+      ],
+      [
+        "Stump grinding",
+        "2 stump × 75",
+        "150.00"
+      ],
+      [
+        "Debris hauling",
+        "1 load × 90",
+        "90.00"
+      ]
+    ],
     "id": "invoice-tree-service",
     "title": "Tree service invoice",
     "kind": "invoice",
@@ -2500,6 +3285,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Freight mileage",
+        "250 mile × 2.20",
+        "550.00"
+      ],
+      [
+        "Detention",
+        "2 hour × 50",
+        "100.00"
+      ],
+      [
+        "Agreed toll",
+        "1 unit × 25",
+        "25.00"
+      ]
+    ],
     "id": "invoice-trucking",
     "title": "Trucking invoice",
     "kind": "invoice",
@@ -2539,6 +3341,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Completed visit V-09",
+        "1 visit × 80",
+        "80.00"
+      ],
+      [
+        "Care supplies PK-2",
+        "2 unit × 30",
+        "60.00"
+      ]
+    ],
     "id": "invoice-veterinarian",
     "title": "Veterinary invoice",
     "kind": "invoice",
@@ -2570,6 +3384,23 @@
     }
   },
   {
+    "charges": [
+      [
+        "Video production",
+        "4 hour × 110",
+        "440.00"
+      ],
+      [
+        "Video editing",
+        "6 hour × 75",
+        "450.00"
+      ],
+      [
+        "Equipment hire",
+        "1 day × 80",
+        "80.00"
+      ]
+    ],
     "id": "invoice-videography",
     "title": "Videography invoice",
     "kind": "invoice",
@@ -2601,6 +3432,18 @@
     }
   },
   {
+    "charges": [
+      [
+        "Development time",
+        "8 hour × 95",
+        "760.00"
+      ],
+      [
+        "Approved expense",
+        "1 unit × 25",
+        "25.00"
+      ]
+    ],
     "id": "invoice-web-development",
     "title": "Web development invoice",
     "kind": "invoice",

@@ -30,15 +30,22 @@ function formatIds(file: Download): Format[] {
 const aliases = new Map<string, Format>([
   ['word','docx'], ['docx','docx'], ['excel','xlsx'], ['xlsx','xlsx'], ['pdf','pdf'],
 ])
-const words = (text: string) => text.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? []
+const synonyms = new Map([
+  ['invoices','invoice'], ['invoicing','invoice'], ['estimates','estimate'], ['quotes','quote'],
+  ['quotation','quote'], ['quotations','quote'], ['receipts','receipt'], ['templates','template'],
+  ['videographer','videography'], ['photographer','photography'], ['electrician','electrical'],
+  ['plumber','plumbing'], ['roofer','roofing'], ['bookkeeping','bookkeeper'],
+])
+const words = (text: string) => (text.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? [])
+  .map(word => synonyms.get(word) ?? word)
 const industryLabel = (slug: string) => slug.split('-').map(word =>
   ['hvac','dj'].includes(word) ? word.toUpperCase() : word.charAt(0).toUpperCase()+word.slice(1)
 ).join(' ')
 const searchable = entries.map(doc => ({
   doc,
-  industry: doc.example.match(/^\/(?:invoice|estimate)\/([^/]+)\/$/)?.[1],
+  industry: doc.example.match(/^\/(?:invoice|estimate|quote)\/([^/]+)\/$/)?.[1],
   formats: new Set(doc.downloads.flatMap(formatIds)),
-  keywords: words(doc.keywords),
+  keywords: words([doc.keywords,doc.kind,'template',...(doc.charges ?? []).map(row=>row[0])].join(' ')),
 }))
 const industries = [...new Set(searchable.flatMap(entry => entry.industry ? [entry.industry] : []))].sort()
 const availableFormats = formats.filter(format => format.id === 'all' || searchable.some(entry => entry.formats.has(format.id)))
@@ -172,7 +179,12 @@ export function LibraryDesk() {
                 <img src={`/a7s-ui/template-preview/${active.id}.png`} alt={`Fictional example of ${active.title}`} />
               </a> : active.sample ? <div className="bds-compact-sample" aria-label={`Fictional example of ${active.title}`}>
                 <p>FICTIONAL EXAMPLE</p>
-                <dl>{active.sample.rows.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                {active.charges?.length ? <ul className="catalog-charges">
+                  {active.charges.map(([description,quantity,gross],index)=><li key={index}>
+                    <strong>{description}</strong><span>{quantity}</span><b>{gross}</b>
+                  </li>)}
+                </ul> : null}
+                <dl>{!active.charges?.length && active.sample.rows.map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
                 {active.sample.total && <div><dt>Example total</dt><dd>{active.sample.total}</dd></div>}</dl>
               </div> : <p className="bds-compact-sample">{active.layout ? 'Edit this style with your own invoice details, or download its blank Word file.' : 'Open the template page for its example and format details.'}</p>}
               <figcaption><a href={active.example} aria-label={active.featured ? undefined : `Preview ${active.title} example`}>{active.layout?'Open Word template page':'Open full example'} ↗</a></figcaption>
