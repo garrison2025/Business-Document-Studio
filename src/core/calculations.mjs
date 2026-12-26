@@ -86,4 +86,4 @@ function markup({cost,markup_percent,margin_percent,dp=2}){
   if(sale*100n>MAX*factor(dp))throw new RangeError("Amount limit exceeded");
   return {sale:format(sale,dp),margin_percent:sale===0n?null:format(halfUp((sale-c)*10000n,sale),2)};
 }
-export {invoice,balance,progress,dueDate,markup};
+export {format as formatMinor,invoice,balance,progress,dueDate,markup};

@@ -23,3 +23,26 @@ test("a work invoice draft never claims issuance in the editor or Word export",(
  assert.throws(()=>workStatusLabel(quote,{...invoice,id:"other"}),/do not match/);
  assert.throws(()=>status({...invoice,status:"unknown"}),/Unknown invoice/);
 });
+
+test("change orders retain their own contract totals after later approvals",()=>{
+ const second={...change,number:"C2",line:{...change.line,taxRate:"10"}};
+ const later={...q1,workOrder:updateWork(q1,1,"change",second,"c2",day)};
+ assert.deepEqual(workRows(later,"c").totals,[
+  ["Contract before change","USD 100.00"],["Change in contract total","USD 20.00"],["Contract after change","USD 120.00"]
+ ]);
+ assert.deepEqual(workRows(later,"c2").totals.map(r=>r[1]),["USD 120.00","USD 22.00","USD 142.00"]);
+ assert.throws(()=>workRows(later,"missing"),/Choose an approved change/);
+});
+
+test("change amount reflects redistributed discounts, shipping, tax method and currency precision",()=>{
+ for(const [currency,inclusive,expected] of [
+  ["USD",false,["93.00","21.83","114.83"]],
+  ["JPY",true,["93","20","113"]],
+  ["KWD",false,["93.000","21.833","114.833"]]
+ ]){
+  const source={...q,document:{...q.document,currency,inclusive,discount:"10",shipping:"3"}};
+  const addition={...change,line:{...change.line,taxRate:"10"}};
+  const changed={...source,workOrder:updateWork(source,0,"change",addition,"c",day)};
+  assert.deepEqual(workRows(changed,"c").totals.map(r=>r[1]),expected.map(n=>currency+" "+n));
+ }
+});

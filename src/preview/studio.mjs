@@ -679,6 +679,16 @@ $("docQuoteConfirm").onclick=()=>documentAction(async()=>{
  const r=await changeQuoteState(activeDocument,next,{date:$("docQuoteDate").value,by:$("docQuoteBy").value,reference:$("docQuoteReference").value},today());openDocument(r);await refreshDocuments();docMessage("Quote status recorded: "+next+".");
 });
 
+const changeSummary=document.createElement("p");
+changeSummary.id="workChangeSummary";
+changeSummary.setAttribute("role","status");
+$("workChanges").after(changeSummary);
+$("workChangeExport").onchange=()=>{
+ const id=$("workChangeExport").value;
+ changeSummary.textContent=id?workRows(activeDocument,id).totals.map(row=>row.join(": ")).join(" · "):"";
+ changeSummary.hidden=!id;
+ $("workExportChange").disabled=documentBusy||!id;
+};
 function updateWorkControls(){
  const q=activeDocument,w=q?.workOrder,visible=q?.kind==="quote"&&quoteState(q)==="accepted";
  $("docWorkPanel").hidden=!visible;
@@ -688,6 +698,7 @@ function updateWorkControls(){
   $("docWorkPanel").dataset.key=key;
   for(const id of ["workNumber","workScope","workAssignee","workBy","workReference","changeDescription"])$(id).value="";
   $("workDate").value=today();$("changeQty").value="1";$("changeRate").value="0";$("changeTax").value="0";
+  changeSummary.hidden=true;changeSummary.textContent="";
   $("workChangeExport").replaceChildren(new Option("Select approved change",""),...(w?.changes||[]).map(x=>new Option(x.number,x.id)));
  }
  $("workStartFields").hidden=!["new","open"].includes(mode);$("workAssigneeWrap").hidden=mode!=="new";$("workChangeFields").hidden=mode!=="open";$("workEvidence").hidden=!["new","open"].includes(mode);
@@ -698,6 +709,7 @@ function updateWorkControls(){
  const label=w?workStatusLabel(q,invoice):"";
  const existingDirectInvoice=mode==="new"&&knownWorkflowTarget(q,"invoice");
  for(const id of ["workStart","workAddChange","workComplete","workInvoice","workExport","workExportChange"])$(id).disabled=documentBusy||id==="workStart"&&existingDirectInvoice;
+ $("workExportChange").disabled=documentBusy||!$("workChangeExport").value;
  $("workInfo").textContent=existingDirectInvoice?"An invoice already exists for this workflow. Open the saved invoice; only an eligible unissued direct draft can be discarded before starting work.":w?("Work order "+w.number+" · "+label+" · "+w.changes.length+" approved changes · "+q.document.currency+" "+calc(workProjection(q,w)).total):"No work order created.";
  $("workChanges").replaceChildren(...(w?.changes||[]).map(c=>{const p=document.createElement("li");p.textContent=c.number+" · "+c.scope+" · "+c.approval.date+" · "+c.approval.by;return p}));
 }

@@ -1,6 +1,6 @@
 import {detailRows} from "./document-details.mjs";
 import {cleanDocument,calculate,newDocument} from "./documents.mjs";
-import {dueDate} from "./calculations.mjs";
+import {dueDate,formatMinor} from "./calculations.mjs";
 import {assertQuoteConversion} from "./quote-lifecycle.mjs";
 const id=v=>{if(typeof v!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(v))throw Error("Invalid work identity");return v};
 const text=(v,n)=>{if(typeof v!=="string"||!v.trim()||v.length>n)throw Error("Complete required work details");return v.trim()};
@@ -75,12 +75,24 @@ function workStatusLabel(q,invoice){
  if(!["draft","issued"].includes(invoice.status))throw Error("Unknown invoice status");
  return (invoice.voidInfo?"Invoice void":invoice.status==="issued"?"Invoice issued":"Invoice draft")+(invoice.document.number?" · "+invoice.document.number:"");
 }
+// Replay only the approvals through this change. Later approvals must never
+// alter an earlier change order, even when discount allocations move cents.
+function changeTotals(q,c){
+ const w=q.workOrder,index=w.changes.indexOf(c);
+ const through=count=>calculate(workProjection(q,{...w,changes:w.changes.slice(0,count)})).total;
+ const before=through(index),after=through(index+1);
+ const units=value=>BigInt(value.replace(".",""));
+ const dp=after.split(".")[1]?.length??0;
+ const delta=formatMinor(units(after)-units(before),dp);
+ const money=value=>q.document.currency+" "+value;
+ return [["Contract before change",money(before)],["Change in contract total",money(delta)],["Contract after change",money(after)]];
+}
 function workRows(q,changeId=null,invoice=null){
  const w=q.workOrder,d=q.document,c=changeId?w.changes.find(x=>x.id===changeId):null;if(changeId&&!c)throw Error("Choose an approved change");
  const base=calculate(d),total=calculate(workProjection(q,w));
  const rows=[["Document",c?"Approved change order":"Work order"],["Number",c?c.number:w.number],["Source quote",d.number],["From",d.business],["To",d.customer],...detailRows(d),["Assignee",w.assignee],["Status",c?"Approved":workStatusLabel(q,invoice)],["Scope",c?c.scope:w.scope],["Confirmation date",c?c.approval.date:w.started.date],["Confirmed by",c?c.approval.by:w.started.by],["Reference",c?c.approval.reference:w.started.reference]];
  if(!c){for(const x of w.changes)rows.push(["Approved change "+x.number,x.scope]);if(w.completed)rows.push(["Completed",w.completed.date+" · "+w.completed.by+" · "+w.completed.reference]);}
  const lines=c?[c.line]:workProjection(q,w).lines;
- return {rows,items:[["Description","Qty","Unit price","Tax %"],...lines.map(l=>[l.description+(l.discountPercent!==undefined?" [Discount "+l.discountPercent+"%]":l.lineDiscount!==undefined?" [Discount "+d.currency+" "+l.lineDiscount+"]":""),l.quantity,l.price,l.taxRate])],totals:c?[]:[["Original quote",d.currency+" "+base.total],["Revised contract total",d.currency+" "+total.total]],notes:"Additional charges are recalculated with the original quote discount, shipping and tax method.",notice:"Local work confirmation; not a tax invoice, payment receipt or electronic signature."};
+ return {rows,items:[["Description","Qty","Unit price","Tax %"],...lines.map(l=>[l.description+(l.discountPercent!==undefined?" [Discount "+l.discountPercent+"%]":l.lineDiscount!==undefined?" [Discount "+d.currency+" "+l.lineDiscount+"]":""),l.quantity,l.price,l.taxRate])],totals:c?changeTotals(q,c):[["Original quote",d.currency+" "+base.total],["Revised contract total",d.currency+" "+total.total]],notes:c?"Totals reflect this approval only, including the effect of discounts and tax. Later changes are excluded.":"Additional charges are recalculated with the original quote discount, shipping and tax method.",notice:"Local work confirmation; not a tax invoice, payment receipt or electronic signature."};
 }
 export {startWorkOrder,validateWorkOrder,updateWork,convertWork,checkWorkInvoice,workProjection,workRows,workStatusLabel};

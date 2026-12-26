@@ -270,6 +270,13 @@ try{
  await qp.locator("#workStart").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Work order created"));assert.equal(await qp.locator("#convertDocument").isDisabled(),true);
  for(const [id,v] of [["workNumber","C-1"],["workScope","Extra work"],["changeDescription","Additional labor"],["changeQty","2"],["changeRate","10"],["workBy","Customer"],["workReference","Approved change"]])await qp.locator("#"+id).fill(v);
  await qp.locator("#workAddChange").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Approved change order recorded"));assert.match(await qp.locator("#workInfo").textContent(),/USD 120.00/);
+ assert.ok(await qp.locator("#workExportChange").isDisabled());
+ await qp.locator("#workChangeExport").selectOption({label:"C-1"});
+ assert.match(await qp.locator("#workChangeSummary").textContent(),/USD 100\.00.*USD 20\.00.*USD 120\.00/);
+ const [changeDownload]=await Promise.all([qp.waitForEvent("download"),qp.locator("#workExportChange").click()]);
+ assert.equal(changeDownload.suggestedFilename(),"C-1.docx");
+ await qp.locator("#workChangeExport").selectOption("");
+ assert.ok(await qp.locator("#workChangeSummary").isHidden());
  const [workDownload]=await Promise.all([qp.waitForEvent("download"),qp.locator("#workExport").click()]);assert.equal(workDownload.suggestedFilename(),"W-1.docx");
  await qp.locator("#workBy").fill("Manager");await qp.locator("#workReference").fill("Completion report");await qp.locator("#workComplete").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Work completion recorded"));
  await qp.locator("#workInvoice").click();await qp.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Work-linked invoice draft created"));assert.equal(await qp.locator("#kind").inputValue(),"invoice");assert.equal(await qp.locator("#number").inputValue(),"");assert.equal(await qp.locator("#totals dd").last().textContent(),"USD 120.00");assert.equal(await qp.locator('[data-key="price"]').first().isDisabled(),true);
