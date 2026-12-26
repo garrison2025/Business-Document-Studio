@@ -56,8 +56,8 @@ test("actual studio chooser checks file size before read, and permits preview of
  assert.ok(start>=0&&end>start);
  let reads=0, previews=0, confirms=0, commits=0,running,last;
  const node={files:[],value:""};
- const boot=new Function("$","documentAction","assertDocumentBackupSize","previewDocumentImport","today","describeReadOrPreviewError","confirm","backupImportMessage","importDocumentBackup",s.slice(start,end));
- boot(()=>node,action=>{running=action();},assertDocumentBackupSize,async(raw,date)=>{previews++;return {documents:parseDocumentBackup(raw,date).documents.length};},()=>day,e=>e,()=>{confirms++;return false;},msg=>{last=msg;},()=>{commits++;});
+ const boot=new Function("$","documentAction","assertDocumentBackupSize","previewDocumentImport","today","describeReadOrPreviewError","confirm","backupImportMessage","importDocumentBackup","reviewBalances",s.slice(start,end));
+ boot(()=>node,action=>{running=action();},assertDocumentBackupSize,async(raw,date)=>{previews++;return {documents:parseDocumentBackup(raw,date).documents.length};},()=>day,e=>e,()=>{confirms++;return false;},msg=>{last=msg;},()=>{commits++;},()=>"No posted balances");
  node.files=[{size:limit+1,text:async()=>{reads++;return large;}}];node.onchange();
  await assert.rejects(running,tooLarge);
  assert.deepEqual([reads,previews,confirms,commits],[0,0,0,0]);

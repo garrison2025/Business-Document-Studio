@@ -15,6 +15,9 @@ function canonicalIndustry(input){
  for(const [k,n] of Object.entries({number:64,business:160,customer:160,date:10,target:10,currency:3,scope:5000,notes:5000,discount:25,progressTax:25}))d[k]=val(input[k],n);
  d.fields=Object.fromEntries(p.fields.map(([k])=>[k,val(input.fields?.[k]??"",500)]));
  d.progress=Object.fromEntries(progressKeys.map(k=>[k,val(input.progress?.[k]??"0",25)]));
+ if(d.mode==="progress"&&input.progress?.rounding){
+  for(const k of ["rounding","carry","align"])d.progress[k]=val(input.progress[k]??"0",25);
+ }
  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.length>500)throw Error("Invalid industry lines");
  d.lines=input.lines.map(x=>{
   const line=Object.fromEntries(Object.entries({category:64,description:500,quantity:25,price:25,taxRate:25}).map(([k,n])=>[k,val(x?.[k],n)]));
@@ -82,13 +85,13 @@ function progressContinuation(prior,id,date){
  if(prior?.status!=="issued"||prior.voidInfo||d?.path!=="/invoice/construction/"||d.mode!=="progress")throw Error("Select an active issued construction progress invoice.");
  if(date<d.date)throw Error("The next billing date cannot precede the prior invoice.");
  const {progress:p}=canonicalIndustry(d).compiled;
- return {...newIndustry({...d,number:"",date,target:dueDate({date,net_days:30}),progress:{...d.progress,prior_gross:p.cumulative_gross,prior_held:p.held,release:"0"}},id),priorProgressId:prior.id};
+ return {...newIndustry({...d,number:"",date,target:dueDate({date,net_days:30}),progress:{...d.progress,prior_gross:p.cumulative_gross,prior_held:p.held,release:"0",...(p.rounding?{carry:p.carry,align:"0"}:{})}},id),priorProgressId:prior.id};
 }
 function checkProgressContinuation(prior,next){
  const d=next.industryInput;
  if(!d||prior?.id!==next.priorProgressId||prior.id===next.id)throw Error("Missing prior progress invoice.");
  const expected=progressContinuation(prior,next.id,d.date).industryInput;
- if(["path","mode","business","customer","currency"].some(key=>d[key]!==expected[key])||["site","contract"].some(key=>d.fields[key]!==expected.fields[key])||["contract","prior_gross","prior_held"].some(key=>d.progress[key]!==expected.progress[key]))throw Error("Linked progress invoices must retain the project and prior billed balances.");
+ if(["path","mode","business","customer","currency"].some(key=>d[key]!==expected[key])||["site","contract"].some(key=>d.fields[key]!==expected.fields[key])||["contract","prior_gross","prior_held","rounding","carry"].some(key=>d.progress[key]!==expected.progress[key]))throw Error("Linked progress invoices must retain the project and prior billed balances.");
 }
 export function linkedStableReviewLogic({canonicalIndustry,quoteLocked,makeId}){
  const pending=new WeakMap(),confirmed=new WeakSet();

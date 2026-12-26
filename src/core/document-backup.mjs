@@ -1,3 +1,4 @@
+import {hasBilling,validateBilling} from "./billing.mjs";
 import {party,catalog} from "./library.mjs";
 import {depositConflictCheck,validateDeposit,depositEvent,depositKey} from "./advance-payment.mjs";
 import {validateVoidInfo} from "./tracker.mjs";
@@ -11,6 +12,7 @@ import {parseBackup,mergeBackup} from "./backup.mjs";
 // Keep browser-local parsing bounded; tracker-only and paired-memo limits are separate.
 const DOCUMENT_BACKUP_MAX_BYTES=12*1024*1024,MAX_RECORDS=5000;
 const CLEANING_QUOTE_BACKUP_VERSION=5, STABLE_ROWS_VERSION=6;
+const needsSeven=r=>r&&(hasBilling(r)||!!r.industryInput?.progress?.rounding||Array.isArray(r.industryHistory)&&r.industryHistory.some(h=>h?.input?.progress?.rounding));
 const stable=d=>d?.allocationMode!==undefined;
 const hasStable=(docs,quick)=>stable(quick)||docs.some(r=>stable(r?.document)||(Array.isArray(r?.history)&&r.history.some(v=>stable(v?.document))));
 function assertDocumentBackupSize(bytes){
@@ -26,8 +28,10 @@ function canonical(v,asOf){
  const sourceDocumentId=v.sourceDocumentId===null?null:id(v.sourceDocumentId),sourceRevision=sourceDocumentId===null?null:rev(v.sourceRevision),revision=rev(v.revision);
  if(sourceDocumentId===null&&(rootId!==recordId||v.sourceRevision!==null)||sourceDocumentId!==null&&(rootId===recordId||sourceDocumentId===recordId))throw Error("Invalid conversion identity");
  const r={id:recordId,rootId,kind:document.kind,workflowKey:JSON.stringify([rootId,document.kind]),sourceDocumentId,sourceRevision,status:v.status,revision,document};
+ for(const k of ["billing","fund","cancellations"])if(v[k]!==undefined)r[k]=v[k];
  if(v.history!==undefined)r.history=cleanHistory({...r,history:v.history});
  if(v.industryInput!==undefined){const x=canonicalIndustry(v.industryInput);if(JSON.stringify(x.projection)!==JSON.stringify(r.document)||r.history?.length)throw Error("Industry input and calculated document do not match");r.industryInput=x.input}
+ if(v.industryInput?.progress?.rounding&&!v.priorProgressId&&(v.industryInput.progress.carry!=="0"||Number(v.industryInput.progress.prior_gross)!==0))throw Error("A rounding carry needs its prior progress invoice.");
  if(v.priorProgressId!==undefined)r.priorProgressId=id(v.priorProgressId);
  if(v.industryHistory!==undefined){if(!r.industryInput)throw Error("Industry history requires industry input");r.industryHistory=cleanIndustryHistory({...r,industryHistory:v.industryHistory})}
  if(v.quoteLifecycle!==undefined)r.quoteLifecycle=validateQuoteLifecycle({...r,quoteLifecycle:v.quoteLifecycle},asOf);
@@ -104,18 +108,20 @@ function parseDocumentBackup(raw,asOf){
  assertDocumentBackupSize(raw.length);
  assertDocumentBackupSize(new TextEncoder().encode(raw).byteLength);
  const data=obj(JSON.parse(raw));
- if(![1,2,3,4,CLEANING_QUOTE_BACKUP_VERSION,STABLE_ROWS_VERSION].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
+ if(![1,2,3,4,CLEANING_QUOTE_BACKUP_VERSION,STABLE_ROWS_VERSION,7].includes(data.schemaVersion)||data.type!=="bds-document-library"||!Array.isArray(data.documents)||data.documents.length>MAX_RECORDS||!Array.isArray(data.invoices)||data.invoices.length>MAX_RECORDS)throw Error("Unsupported document backup format or record count");
  rejectBackupAttachments(data);
- if((data.schemaVersion===STABLE_ROWS_VERSION)!==hasStable(data.documents,data.quickDraft))throw Error("Stable line allocations require version 6.");
+ if((data.schemaVersion===7)!==data.documents.some(needsSeven))throw Error("Split billing requires backup version 7.");
+ if(data.schemaVersion!==7&&(data.schemaVersion===STABLE_ROWS_VERSION)!==hasStable(data.documents,data.quickDraft))throw Error("Stable line allocations require version 6.");
  const hasCleaningQuote=data.documents.some(requiresCleaningQuoteBackup);
  if(data.schemaVersion===CLEANING_QUOTE_BACKUP_VERSION&&!hasCleaningQuote)throw Error("Unsupported document backup format or record count");
  if(data.schemaVersion<CLEANING_QUOTE_BACKUP_VERSION&&hasCleaningQuote)throw Error("Linked cleaning quotes require the newer backup format. No saved data changed.");
  const documents=data.documents.map(v=>canonical(v,asOf)),invoices=parseBackup(JSON.stringify({schemaVersion:1,invoices:data.invoices}),asOf);
+ if(data.schemaVersion===7)validateBilling(documents,invoices,asOf);
  const operations=data.schemaVersion>=2?validateOperations(data.operations,asOf):[];
  if(data.schemaVersion===1&&data.operations!==undefined)throw Error("Operations require backup version 2");
  if(data.schemaVersion<3&&(data.library!==undefined||data.quickDraft!==undefined))throw Error("Workspace shortcuts require backup version 3 or later");
  if(data.schemaVersion<4&&data.settings!==undefined)throw Error("Workspace settings require backup version 4.");
- const extra=data.schemaVersion>=3?workspaceData(data.library,data.quickDraft):{library:[],quickDraft:null};
+ const extra=data.schemaVersion>=3&&!(data.schemaVersion===7&&data.library===undefined)?workspaceData(data.library,data.quickDraft):{library:[],quickDraft:null};
  if(data.schemaVersion===4||data.schemaVersion>=5&&data.settings!==undefined)extra.settings=workspaceSettings(data.settings);
  return {documents,invoices,operations,detached:validateGraph(documents,invoices),...extra};
 }
@@ -124,7 +130,7 @@ function makeDocumentBackup(documents,invoices,asOf,operations=[],workspace=null
  if(workspace?.settings!==undefined)extra.settings=workspaceSettings(workspace.settings);
  const hasCleaningQuote=documents.some(requiresCleaningQuoteBackup);
  if(hasCleaningQuote&&workspace===null)throw Error("Export the full workspace to back up a linked cleaning quote.");
- const raw=JSON.stringify({type:"bds-document-library",schemaVersion:hasStable(documents,extra.quickDraft)?STABLE_ROWS_VERSION:hasCleaningQuote?CLEANING_QUOTE_BACKUP_VERSION:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra});
+ const raw=JSON.stringify({type:"bds-document-library",schemaVersion:documents.some(needsSeven)?7:hasStable(documents,extra.quickDraft)?STABLE_ROWS_VERSION:hasCleaningQuote?CLEANING_QUOTE_BACKUP_VERSION:workspace===null?2:extra.settings?4:3,documents,invoices,operations,...extra});
  parseDocumentBackup(raw,asOf);return raw;
 }
 function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existingOperations=[],asOf,existingWorkspace=null){
@@ -135,6 +141,7 @@ function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existin
  const check=depositConflictCheck([...incoming.documents,...incoming.invoices]);
  if(check){existingDocuments.forEach(check);existingInvoices.forEach(check)}
  if(existingDocuments.length+incoming.documents.length>MAX_RECORDS||existingInvoices.length+incoming.invoices.length>MAX_RECORDS)throw Error("Combined record limit exceeded. No records imported.");
+ validateBilling([...existingDocuments,...incoming.documents],[...existingInvoices,...incoming.invoices],asOf);
  validateGraph([...existingDocuments,...incoming.documents],[...existingInvoices,...incoming.invoices]);
  if(existingOperations.length||incoming.operations?.length){const ids=new Set(existingOperations.map(r=>r.id)),incomingIds=new Set((incoming.operations||[]).map(r=>r.id));if((incoming.operations||[]).some(r=>ids.has(r.id)||r.sourceId&&!incomingIds.has(r.sourceId)))throw Error("Operation backup conflicts with existing records");validateOperations([...existingOperations,...(incoming.operations||[])],asOf)}
  if(existingWorkspace!==null){
@@ -150,3 +157,17 @@ function mergeDocumentBackup(existingDocuments,existingInvoices,incoming,existin
  return incoming;
 }
 export {assertDocumentBackupSize,parseDocumentBackup,makeDocumentBackup,mergeDocumentBackup,workspaceData,workspaceSettings};
+
+// Recovery is deliberately a separate, explicit operation. Only isolated
+// unissued drafts can be copied without re-creating an accounting workflow.
+export function recoverDraftCopies(incoming,makeId){
+ const referenced=new Set([...incoming.documents.flatMap(r=>[r.sourceDocumentId,r.priorProgressId]),...incoming.invoices.map(t=>t.sourceDocumentId)]);
+ const drafts=incoming.documents.filter(r=>r.status==="draft"&&r.id===r.rootId&&!referenced.has(r.id)&&
+  !r.quoteLifecycle&&!r.workOrder&&!r.advancePayment&&!r.priorProgressId&&!hasBilling(r)&&!r.industryInput?.progress?.rounding);
+ if(!drafts.length)throw Error("This backup contains no independent drafts. Use the full restore on an empty workspace.");
+ return drafts.map(r=>{
+  const next=id(makeId());
+  return {...r,id:next,rootId:next,workflowKey:JSON.stringify([next,r.kind]),document:{...r.document,number:""},
+   ...(r.industryInput?{industryInput:{...r.industryInput,number:""}}:{})};
+ });
+}

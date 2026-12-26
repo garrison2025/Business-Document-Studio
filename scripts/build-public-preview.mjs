@@ -1,3 +1,4 @@
+import {billingGuidance} from "../src/config/billing-guidance.mjs";
 import {buildFinalFour,finalFour} from "../src/public/final-four-pages.mjs";
 import {featuredTemplates} from "../src/public/template-catalog-html.mjs";
 import {intentContent,specialistExample} from "../src/config/intent-content.mjs";
@@ -89,7 +90,7 @@ for(const p of pages){
   const compactTowing=p.path==="/invoice/towing/";
   for(const paper of ["letter","a4"]){
    const coreLetter=paper==="letter"&&(generalOffer||p.path==="/invoice-generator/");
-   await writeFile(out+"/blank-"+paper+".pdf",makeStructuredBlankPdf(blank,{paper,compactFields:p.group.startsWith("Industry ")||coreLetter||compactTowing,compactFieldGap:coreLetter||compactTowing?15:7}));
+   await writeFile(out+"/blank-"+paper+".pdf",makeStructuredBlankPdf(blank,{paper,roomyFields:compactTowing,compactFields:p.group.startsWith("Industry ")||coreLetter||compactTowing,compactFieldGap:coreLetter||compactTowing?15:7}));
   }
   const fieldsCopy=generalOffer?"Printable with fields for validity, scope, terms and blank item rows.":"Printable, industry-specific fields and blank item rows.";
   extraHTML+='<section class="group"><h2>Download a blank '+esc(p.name)+' PDF template</h2><p>'+fieldsCopy+' Amounts are manual; this is not a fillable form. Use the editor to calculate and print a completed document.</p><div class="tools">'+["letter","a4"].map(paper=>'<a class="tool" download href="'+esc(p.path+"blank-"+paper+".pdf")+'"><strong>Download blank '+(paper==="letter"?"US Letter":"A4")+' PDF</strong><span>Print and complete by hand</span></a>').join("")+'</div></section>';
@@ -158,8 +159,9 @@ for(const p of pages){
    :p.path==="/invoice-templates/google-sheets/"
   ?'<div class="receipt-actions"><a class="primary" id="formula-workbook-download" download href="/invoice-templates/google-sheets/invoice-template.xlsx">Download formula XLSX</a>'+privateLink+'</div>'
   :privateLink+receiptActions;
- const pageDescription=extra?.pageDescription??intentContent[p.path]?.pageDescription??p.description;
- const body=breadcrumb(p)+'<section class="hero'+(catalogHTML?' bds-catalog-intro':'')+'"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(pageDescription)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section>'+catalogHTML+'<div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
+ const [intro,check]=billingGuidance[p.path]??[];
+ const pageDescription=intro??extra?.pageDescription??intentContent[p.path]?.pageDescription??p.description;
+ const body=breadcrumb(p)+'<section class="hero'+(catalogHTML?' bds-catalog-intro':'')+'"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(pageDescription)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section>'+catalogHTML+'<div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p>'+(check?'<p><strong>Before you send</strong> '+esc(check)+'</p>':'')+'<p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
  await writeFile(out+"/index.html",shell(extra?.title||task?.title||title,pageDescription,body));
  if(p.source){
   const dir=priv+p.path;await mkdir(dir,{recursive:true});let h=await readFile(priv+"/"+p.source,"utf8");

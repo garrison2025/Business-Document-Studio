@@ -36,8 +36,8 @@ test("ordinary workspace restore describes only known earlier issued quote links
  const first=text.indexOf('$("documentBackupFile").onchange=()=>{'),last=text.indexOf("\n};",first)+3;
  assert.ok(first>=0&&last>first);
  let commits=0,running,prompt,feedback;const input={files:[],value:""};
- new Function("$","documentAction","assertDocumentBackupSize","previewDocumentImport","today","describeReadOrPreviewError","confirm","backupImportMessage","importDocumentBackup",text.slice(first,last))(
-   ()=>input,work=>{running=work()},assertDocumentBackupSize,preview,()=>day,e=>e,msg=>{prompt=msg;return false;},msg=>{feedback=msg;},()=>{commits++});
+ new Function("$","documentAction","assertDocumentBackupSize","previewDocumentImport","today","describeReadOrPreviewError","confirm","backupImportMessage","importDocumentBackup","reviewBalances",text.slice(first,last))(
+   ()=>input,work=>{running=work()},assertDocumentBackupSize,preview,()=>day,e=>e,msg=>{prompt=msg;return false;},msg=>{feedback=msg;},()=>{commits++},()=>"No posted balances");
  for(const [docs,warns] of [[[accepted,historical],true],[[accepted,acceptedInvoice],false],[[accepted,legacyDraft],false],[[draft,legacyDraft],false],[[issued,historical],false]]){
   const raw=makeDocumentBackup(docs,[],day,[],workspace);
   const summary=await preview(raw,day);

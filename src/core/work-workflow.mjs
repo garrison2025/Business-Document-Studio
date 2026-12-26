@@ -6,7 +6,7 @@ const id=v=>{if(typeof v!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(v))throw Err
 const text=(v,n)=>{if(typeof v!=="string"||!v.trim()||v.length>n)throw Error("Complete required work details");return v.trim()};
 const date=v=>dueDate({date:v,net_days:0});
 const event=(v,min,asOf)=>{const when=date(v.date);if(when<min||when>asOf)throw Error("Invalid work confirmation date");return {date:when,by:text(v.by,160),reference:text(v.reference,500)}};
-function sourceOK(q){if(q?.kind!=="quote"||q.industryInput||q.quoteLifecycle?.state!=="accepted"||q.status!=="draft")throw Error("An accepted Quick Create quote is required.")}
+function sourceOK(q){if(q?.kind!=="quote"||q.quoteLifecycle?.state!=="accepted"||q.status!=="draft")throw Error("an accepted quote is required.")}
 function workProjection(q,w){
  const d=q.document,lines=[...d.lines,...w.changes.map(c=>c.line)];
  if(lines.length>1000)throw Error("Work order exceeds 1000 billing lines.");

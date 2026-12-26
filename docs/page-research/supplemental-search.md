@@ -1,0 +1,72 @@
+# Supplemental search review · 2026-12-26
+
+These 58 routes lacked historical samples. Each query below returned ten web results. US and Estados Unidos are query terms. The provider does not certify Google US location, device, personalization, or rank. Keep these observations distinct from the original 26 samples. No results here grant indexing approval.
+
+Counts are simple overlapping matches in the first 95 characters of each title. File covers template, sample, example, plantilla, ejemplo, modelo, XLSX, DOCX or PDF. Tool covers generator, maker, create, calculator, calculate, generador, crear or online. Software covers software, platform, management or dispatch. Price covers cost, pricing, price, how much, buy or print form. Domains are deduplicated in order of appearance.
+
+- P45 prioritizes an editable towing bill and print options. Check demand for physical preprinted forms separately.
+- P49 keeps the web developer and milestone invoice task. The broader software contractor phrase often returns software vendors.
+- P64 keeps a quotation builder for a contractor with known costs. Do not present the sample as a regional price estimator.
+- P81–P83 keep US Spanish output. Check jurisdiction and distinguish payment receipts from pay stubs before promotion.
+- P84 checks that the result is a bill of lading with cargo details, independently of shipment tracking or dispatch services.
+
+ID | Path | Query | File | Tool | Software | Price | Result domains
+---|---|---|---|---|---|---|---
+P01 | /cash-receipt/ | cash payment receipt template US | 8 | 0 | 0 | 0 | eforms.com, hcr.ny.gov, xero.com, invoicemaker.com, images.sampletemplates.com, billforms.net
+P02 | /credit-note/ | credit memo template US | 8 | 1 | 0 | 0 | smartsheet.com, draivix.com, i24app.com, abusinessresource.com, aequoap.com, dartmouth.edu, invoiceowl.com, invoiceonline.com, myinvoicetemplate.com
+P03 | /delivery-note/ | delivery note template US | 7 | 1 | 0 | 0 | draivix.com, zoinvoice.com, invoxa.com, billforms.net, conta.com, eclipsecorp.us, orderbookapp.com, i24app.com, draftyes.com, dueneo.com
+P06 | /proforma-invoice/ | proforma invoice generator US | 4 | 9 | 0 | 0 | refrens.com, waffleinvoice.com, invoicegenerators.net, snaptoolsuite.com, ohillo.com, snappyinvoice.com, invoicemakr.net, draftroom.works, rinda.ai, invoicenook.com
+P09 | /receipt-generator/ | receipt maker US | 2 | 9 | 0 | 0 | expressexpense.com, waveapps.com, receiptmaker.co, i24app.com, docrove.com, docmak.com, makereceipt.com
+P10 | /rent-receipt/ | rent receipt template US | 8 | 1 | 0 | 0 | xero.com, makemyestimate.com, i24app.com, instanttools.org, invoxa.com, biggerpockets.com, turbotenant.com, rentchime.com, madizhu.com
+P11 | /sales-receipt/ | sales receipt template US | 9 | 0 | 0 | 0 | eforms.com, xero.com, makemyestimate.com, conta.com, smartsheet.com, zoinvoice.com, shoeboxed.com, billforms.net, avoinvoice.com, invoxa.com
+P12 | /invoice-templates/ | invoicing templates US | 10 | 0 | 0 | 0 | squareup.com, waveapps.com, freshbooks.com, xero.com, refrens.com, instabooks.co, quickbooks.intuit.com
+P18 | /invoice/appliance-repair/ | appliance repair invoice template US | 10 | 1 | 0 | 0 | trytradesman.com, fieldservicehq.com, invoixy.com, myinvoice.us, invoala.com, arrivy.com, zarla.com, invoicesimple.com, getjobber.com, jiffy-invoice.com
+P19 | /invoice/auto-repair/ | auto repair invoice template US | 10 | 1 | 0 | 0 | xero.com, i24app.com, waveapps.com, fieldservicehq.com, billingotter.com, uniqinvoice.com, invoicenative.com, jiffy-invoice.com, avoinvoice.com
+P20 | /invoice/car-rental/ | car rental invoice template US | 9 | 0 | 1 | 0 | besttemplates.com, uniformsoftware.com, bookipi.com, billsato.com, saldoinvoice.com, invoicesimple.com, invoity.com, lexio.rent, someka.net
+P21 | /invoice/catering/ | catering invoice template US | 8 | 0 | 0 | 1 | i24app.com, quickbooks.intuit.com, catercamp.com, billingotter.com, invoicepenguin.com, freshbooks.com, conta.com, quotesixty.com, billsato.com
+P22 | /invoice/cleaning/ | cleaning invoice template US | 8 | 0 | 0 | 0 | xero.com, i24app.com, invoicesonic.com, invoixy.com, invoicegeneratorusa.com, avoinvoice.com, billsato.com, broombook.com, uniqinvoice.com, zoinvoice.com
+P24 | /invoice/consulting/ | consulting invoice template US | 9 | 0 | 0 | 0 | xero.com, freshbooks.com, i24app.com, getharvest.com, avoinvoice.com, waveapps.com, simpleinvoicepdf.com, invoxa.com, zoinvoice.com, quickbooks.intuit.com
+P28 | /invoice/electrical/ | electrical invoice template US | 9 | 0 | 0 | 0 | invoicepenguin.com, xero.com, i24app.com, quotesixty.com, fieldservicehq.com, buildwellapp.com, billingotter.com, getomniops.com, invoicesonic.com, avoinvoice.com
+P29 | /invoice/freelance/ | sample freelance invoice US | 6 | 0 | 0 | 0 | zoinvoice.com, clevertools.in, generalblue.com, invoicepenguin.com, reflowpdf.com, invoicing.respiresoft.com, jupiterinvoice.com, billyra.com, templateblank.com
+P30 | /invoice/graphic-design/ | graphic design invoice US | 9 | 3 | 0 | 0 | getharvest.com, freshbooks.com, hellobooks.ai, xero.com, skynova.com, avoinvoice.com, invoicenative.com, trevidia.com, ohillo.com, jiffy-invoice.com
+P31 | /invoice/handyman/ | handyman invoice template US | 10 | 1 | 0 | 0 | freshbooks.com, xero.com, housecallpro.com, mobillify.com, uniqinvoice.com, waveapps.com, quotesixty.com, invoicefyapp.com, invoixy.com, billsato.com
+P33 | /invoice/hourly/ | hourly invoice template US | 9 | 0 | 0 | 0 | invoicing.respiresoft.com, waveapps.com, billsato.com, freshbooks.com, docrove.com, allscale.io, docsiv.com, revise.io, conta.com, invoicemaker.com
+P34 | /invoice/hvac/ | hvac invoice template US | 9 | 1 | 0 | 0 | freshbooks.com, xero.com, i24app.com, invoicepenguin.com, billingotter.com, billsato.com, mobillify.com, avoinvoice.com, fieldservicehq.com, billbooks.com
+P37 | /invoice/moving-company/ | moving company invoice template US | 9 | 1 | 0 | 0 | xero.com, freshbooks.com, invoicepenguin.com, billingotter.com, waveapps.com, invoity.com, billbooks.com, quickbooks.intuit.com, uniqinvoice.com, zoinvoice.com
+P39 | /invoice/painting/ | painting invoice template US | 9 | 1 | 0 | 0 | xero.com, trytradesman.com, getjobber.com, freshbooks.com, invoixy.com, billsato.com, fieldservicehq.com, quotesixty.com, avoinvoice.com, zoinvoice.com
+P40 | /invoice/pest-control/ | pest control invoice template US | 9 | 1 | 0 | 0 | housecallpro.com, fieldservicehq.com, usesam.com, invoicepenguin.com, waveapps.com, zoinvoice.com, invoicelinkapp.com, billingotter.com, uniqinvoice.com, billbooks.com
+P41 | /invoice/photography/ | photography invoice template US | 10 | 1 | 0 | 0 | xero.com, i24app.com, freshbooks.com, avoinvoice.com, uniqinvoice.com, quotesixty.com, create.onlineinvoices.com, billbooks.com, myonlineinvoices.com, waveapps.com
+P42 | /invoice/plumbing/ | plumbing invoice template US | 8 | 0 | 0 | 0 | xero.com, usesam.com, billingotter.com, mobillify.com, i24app.com, fieldservicehq.com, invoicepenguin.com, invoicesonic.com, invoxa.com, ampdiq.com
+P43 | /invoice/rental/ | rent invoice template US | 10 | 0 | 0 | 0 | freshbooks.com, smallpdf.com, waveapps.com, opendocs.com, makemyestimate.com, landlordstudio.com, xero.com, invoxa.com, eforms.com, i24app.com
+P44 | /invoice/roofing/ | roofing invoice template US | 9 | 2 | 0 | 0 | xero.com, getjobber.com, i24app.com, billingotter.com, invoicepenguin.com, waveapps.com, invoicemama.com, fieldservicehq.com, quotesixty.com, bidpaper.com
+P45 | /invoice/towing/ | towing invoice US | 1 | 0 | 0 | 0 | printit4less.com, windycityforms.com, freshbooks.com
+P46 | /invoice/tree-service/ | tree service invoice template US | 9 | 2 | 0 | 0 | trytradesman.com, receiptlab.co, getjobber.com, billsato.com, bellafsm.com, avoinvoice.com, fieldformtemplates.com, invoity.com, getomniops.com, betheleaddog.com
+P47 | /invoice/trucking/ | trucking invoice template US | 8 | 1 | 0 | 0 | i24app.com, xero.com, invoicegeneratorusa.com, invoity.com, zoinvoice.com, carrierinvoice.com, cognitoforms.com, invoicenative.com, charminginvoices.com, billbooks.com
+P48 | /invoice/videography/ | videographer invoice template US | 10 | 2 | 0 | 0 | freshbooks.com, etsy.com, rivitpay.com, i24app.com, realprofits.com, invoicestracker.com, gloinvoice.com, invoicequick.com, uniqinvoice.com, mooninvoice.com
+P49 | /invoice/web-development/ | software contractor invoice US | 3 | 1 | 8 | 0 | arcsite.com, cinderblock.com, xero.com, invoice.2go.com, handoff.ai, squareup.com, worksuite.com, invoicemaker.com, invosmith.com, freshbooks.com
+P50 | /estimate/auto-repair/ | auto repair estimate template US | 9 | 3 | 0 | 1 | repairpal.com, wrenchnode.com, tekmetric.com, billsato.com, mechaniczen.com, billbooks.com, shopgrowapp.com, invoicer.ai, autoleap.com, avoinvoice.com
+P51 | /estimate/cleaning/ | carpet cleaning estimate template US | 10 | 0 | 0 | 0 | getjobber.com, housecallpro.com, quotesixty.com, jotform.com, getomniops.com, invoicemaker.com, invoicer.ai, mooninvoice.com
+P53 | /estimate/fence/ | fence estimate template US | 9 | 0 | 0 | 0 | getjobber.com, trytradesman.com, quotesixty.com, tryinteract.com, billsato.com, quotebill.com, makemyestimate.com, invoicelinkapp.com, simplywise.com
+P56 | /estimate/painting/ | painting estimate template US | 10 | 2 | 0 | 0 | trytradesman.com, getjobber.com, paintdeck.co, paintsolo.com, billbooks.com, billsato.com, paintpriced.com, bidpaper.com, constructionjobestimator.com, diegobuilds.com
+P58 | /estimate/pressure-washing/ | pressure washing estimate template US | 8 | 1 | 0 | 0 | getjobber.com, quotesixty.com, ampdiq.com, skynova.com, koira.ai, makemyestimate.com, invoicemaker.com, getomniops.com, billsato.com
+P60 | /quote/catering/ | catering quote template US | 8 | 1 | 0 | 0 | invoicepenguin.com, invoicegenerator.com, startinteract.com, billsato.com, skynova.com, zotview.com, legalzoom.com, create.onlineinvoices.com, flashcater.com, pandadoc.com
+P61 | /quote/construction/ | construction quote template US | 10 | 1 | 0 | 1 | billsato.com, veracityestimating.com, create.onlineinvoices.com, legaltemplates.app, quotapp.com, buildmaterialplanner.com, pandadoc.com, adobe.legalzoom.com, invoicegenerator.com, docelf.com
+P64 | /quote/landscaping/ | landscaping quotation US | 1 | 0 | 1 | 5 | taskrabbit.com, quotello.io, quovance.ai, crewbutton.com, tasker-mobile.taskrabbit.com, quotapp.com, corkd.com, invoiceowl.com, itshavn.com
+P65 | /quote/photography/ | photography quote template US | 10 | 1 | 0 | 0 | wise.com, billsato.com, billbooks.com, sessionsavvy.com, pandadoc.com, legalzoom.com, quotesixty.com, pelli.io
+P67 | /invoice-calculator/ | invoice calculator US | 1 | 9 | 0 | 0 | civilable.com, wolfpack-labs.com, invoicekits.com, invoicetools.com, invoicewand.com, tools.devmatrix.us.com, toolselite.com, alltoolsglobal.com, invoqk.com, vertiqa.io
+P68 | /invoice-due-date-calculator/ | net 30 calculator US | 0 | 9 | 0 | 0 | dueontime.com, nexusap.com, nexfield.pro, make-a-calendar.com, payterms.net, forminta.com, tools.equaglobal.com, en.wikipedia.org, docrove.com, arworkflow.com
+P69 | /markup-calculator/ | mark up calculator US | 0 | 10 | 0 | 4 | jim.com, clearcalculation.com, xero.com, anthonymcgrath.co, earncalculator.com, calculatorsoup.com, webwork-tracker.com, calculator.info, tootangy.com, calkoo.com
+P71 | /invoice/staffing-agency/ | staffing agency invoice template US | 9 | 1 | 0 | 0 | advancepartners.com, invoicesimple.com, joinhanko.com, invoicegenerator.com, scissorsapp.com, altline.sobanco.com, gottagrow.io, taptalent.ai, invoicequick.com
+P72 | /invoice/property-management/ | property management invoice template US | 10 | 1 | 10 | 0 | antbill.com, hellobonsai.com, quickbooks.intuit.com, porchyard.com, invoxa.com, bokeping.com, create.onlineinvoices.com, receiptedit.com, invoicefly.com, invoala.com
+P73 | /invoice/bookkeeper/ | bookkeeping invoice template US | 10 | 1 | 0 | 0 | createinvoicepdf.com, invoicequick.com, freshbooks.com, invoala.com, avoinvoice.com, invoicesimple.com, invoicestracker.com, quotebill.com, billbooks.com
+P74 | /invoice/law-firm/ | law firm invoice template US | 10 | 0 | 0 | 0 | waveapps.com, freshbooks.com, hellobonsai.com, xero.com, mycase.com, invoicesimple.com, i24app.com, invoicegenerator.com, invoala.com
+P75 | /invoice/commercial-invoice/ | commercial invoice template US | 9 | 1 | 0 | 0 | xero.com, freshbooks.com, flexport.com, i24app.com, firstprintable.com, nipponexpress.com, refrens.com, invoicetariff.com, invoicecow.com
+P76 | /invoice/veterinarian/ | veterinary invoice template US | 7 | 2 | 0 | 0 | i24app.com, waveapps.com, invoicegenerator.com, zoinvoice.com, invoicemaker.com, billbooks.com, mountainairevet.com
+P77 | /invoice/computer-repair/ | computer repair invoice template US | 9 | 1 | 0 | 0 | createinvoicepdf.com, zoinvoice.com, invoicesimple.com, uniformsoftware.com, template.net, weareindy.com, invoicemaker.com, saldoinvoice.com, smartsheet.com, billbooks.com
+P78 | /invoice/event-planner/ | event planning invoice template US | 10 | 0 | 0 | 0 | freshbooks.com, paidnow.com, waveapps.com, uniqinvoice.com, invoala.com, zoinvoice.com, quoteformpro.com, invoicemakerhq.com, cleverinvo.com, clientary.com
+P79 | /invoice/pressure-washing/ | pressure washing invoice template US | 8 | 1 | 0 | 0 | invoicepenguin.com, printit4less.com, fieldservicehq.com, invoixy.com, billsato.com, getomniops.com, billbooks.com, invoala.com, invoity.com, getstaxen.com
+P80 | /invoice/interior-design/ | interior design invoice template US | 10 | 0 | 0 | 0 | honeybook.com, freshbooks.com, waveapps.com, avoinvoice.com, zoinvoice.com, uniqinvoice.com, invoala.com, invoicegenerator.com, invoity.com
+P81 | /es/generador-de-facturas/ | generador de facturas gratis Estados Unidos | 2 | 10 | 0 | 0 | invoicegenerator.com, zenn.com, xe.com, holded.com, free-invoice-generator.co, billbench.com, fixtet.com, invoicewall.com, aiazh.com
+P82 | /es/plantillas-de-facturas/ | plantillas de facturas Estados Unidos | 7 | 2 | 0 | 0 | signnow.com, help.globalfy.com, guiaenusa.com, everhour.com, ojopublico.com.co, getharvest.com, squareup.com, holded.com
+P83 | /es/generador-de-recibos/ | generador de recibos de pago Estados Unidos | 0 | 9 | 0 | 0 | signnow.com, invoicegenerator.com, everhour.com, quickstub.app, invoice-generator.com
+P84 | /bill-of-lading-generator/ | bill of lading generator US | 2 | 8 | 0 | 0 | jetdelivery.com, dieseltms.com, route89logistics.com, help.docklify.com, truckta.com, dtsone.com, averstonelogistics.com, transportli.com, dockbol.com, bolgenerator.com
