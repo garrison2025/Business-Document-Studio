@@ -1,10 +1,12 @@
+import {assertQuoteConversion} from "./core/quote-lifecycle.mjs";
+import {financialSummary,hasBilling,usesQuote,validateBilling,buildInvoice,allocationEvents} from "./core/billing.mjs";
 import {freightKey,freightRecoveryKey,parseFullBackup,makeFullBackup,mergeFullBackup} from './core/freight-workspace-backup.mjs';
 import {recordDeposit,depositEvent,depositKey} from "./core/advance-payment.mjs";
 import {addTrackedEvent} from "./core/tracker.mjs";
 import {startWorkOrder,updateWork,convertWork,checkWorkInvoice} from "./core/work-workflow.mjs";
 import {quoteLocked,transitionQuote} from "./core/quote-lifecycle.mjs";
 import {progressContinuation,checkProgressContinuation,canonicalIndustry,newIndustry,reviseIndustry,deriveIndustry,linkedStableReviewLogic} from "./core/industry-workflow.mjs";
-import {workspaceSettings} from "./core/document-backup.mjs";
+import {recoverDraftCopies,workspaceSettings} from "./core/document-backup.mjs";
 import {open} from "./tracker-store.mjs";
 import {cleaningLinkedQuotePath,isCleaningLinkedQuote} from "./core/industry-config.mjs";
 import {requireCleaningQuoteGeneration,gateR51CompatibleTransaction,requireStableRowGeneration} from "./core/r51-storage-compat.mjs";
@@ -58,11 +60,18 @@ function requireCurrentAcceptedQuoteDay(record,asOf){
  const d=new Date(),local=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
  if(local!==asOf)throw Error("The business date changed while confirming this quote. Review the saved quote and try again.");
 }
+function guardDirect(s,q,old,add){
+ q(s.getAll(),docs=>{
+  const source=docs.find(x=>x.rootId===old.rootId&&x.kind==="quote");
+  if(source&&(source.workOrder||hasBilling(source)||docs.some(x=>usesQuote(x,source.id))))throw Error("Open the split billing panel for this quote or completed work order.");
+  add();
+ });
+}
 function deriveDocument(active,target,date,review){return tx(["documents"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
   if(old.industryInput)throw Error("Use industry workspace.");const add=()=>{if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);const r=target==="copy"?duplicateDocument(old,crypto.randomUUID(),date):convertDocument(old,target,crypto.randomUUID(),date,review);requireSavedRows(t,r);q(s.add(r),()=>done(r))};
-  if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");add()});else add();
+  if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");guardDirect(s,q,old,add)});else add();
  });
 })}
 function deleteDocument(active){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
@@ -99,6 +108,14 @@ function issueDocument(active,input,asOf,industryInput=null){return tx(["documen
    if(records.some(d=>d.id!==old.id&&d.priorProgressId===old.priorProgressId&&d.status==="issued"))throw Error("A successor has already been issued for this progress invoice.");
    commit();
   })};
+  if(old.billing){
+   q(s.getAll(),docs=>q(invoices.getAll(),ledger=>{
+    for(const e of allocationEvents(old,docs))r=addTrackedEvent(r,e,asOf);
+    validateBilling(docs.map(x=>x.id===issued.id?issued:x),[...ledger,r],asOf);
+    persist();
+   }));
+   return;
+  }
   if(old.advancePayment){const e=depositEvent(old,asOf);q(invoices.getAll(),rows=>{if(rows.some(x=>x.events.some(p=>p.id===e.id||p.kind==="payment"&&p.reference&&depositKey({...p,business:x.business,currency:x.currency})===depositKey(old.advancePayment))))throw Error("Deposit ID or payment reference already recorded on an issued invoice.");r=addTrackedEvent(r,e,asOf,{allowAdvance:true});write()})}else write();
  });
 })}
@@ -178,7 +195,11 @@ function importDocumentBackup(review,asOf){
   for(const r of rows.library)q(t.objectStore("entries").add(r),()=>{});
   if(rows.quickDraft!==null)q(w.add(rows.quickDraft,"current"),()=>{});
   if(rows.settings&&workspace.settings===undefined)q(w.add(rows.settings.theme,themeKey),()=>{});
-  done(review);
+  const expected=financialSummary([...documents,...rows.documents],[...invoices,...rows.invoices],asOf);
+  q(t.objectStore("documents").getAll(),saved=>q(t.objectStore("invoices").getAll(),posted=>{
+   if(saved.length!==documents.length+rows.documents.length||posted.length!==invoices.length+rows.invoices.length||financialSummary(saved,posted,asOf)!==expected)throw Error("Balance verification failed. Nothing was imported.");
+   done(review);
+  }));
   });
  });
 }
@@ -235,7 +256,7 @@ function deriveIndustryDocument(active,target,date,review){return tx(["documents
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
   if(target!=="copy")requireCurrentAcceptedQuoteDay(old,date);
-  const r=deriveIndustry(old,target,crypto.randomUUID(),date,review);requireSavedRows(t,r);q(s.add(r),()=>done(r));
+  const r=deriveIndustry(old,target,crypto.randomUUID(),date,review);requireSavedRows(t,r);const add=()=>q(s.add(r),()=>done(r));if(target!=="copy"&&r.kind==="invoice")guardDirect(s,q,old,add);else add();
  });
 })}
 function issueIndustry(active,input,asOf){const x=canonicalIndustry(input);return issueDocument(active,x.projection,asOf,x.input)}
@@ -269,6 +290,11 @@ function changeWork(active,action,input,asOf,review){
     if(existing)throw Error("A linked invoice already exists.");
     q(t.objectStore("invoices").index("sourceRoot").get(old.rootId),issued=>{
      if(issued)throw Error("An issued invoice already exists.");
+     if(action==="invoice"||action==="start"||action==="change"){
+      q(s.getAll(),docs=>{
+       if(action!=="start"&&(old.cancellations||action==="invoice"&&old.fund||docs.some(r=>usesQuote(r,old.id))))throw Error("Use split billing for this quote. Its existing allocations are protected.");
+      });
+     }
      if(action==="invoice"){
       const n=convertWork(old,expected,crypto.randomUUID(),asOf),result={...old,workOrder:n.workOrder};
       q(s.add(n.invoice),()=>q(s.put(result),()=>done({quote:result,invoice:n.invoice})));
@@ -288,10 +314,68 @@ function saveContractorDeposit(active,details,asOf){
  return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
   const s=t.objectStore("documents");q(s.get(active.id),old=>{
    const next=recordDeposit(old,active.revision,details,crypto.randomUUID(),asOf),key=depositKey(next.advancePayment);
-   q(s.getAll(),docs=>{if(docs.some(x=>x.advancePayment&&depositKey(x.advancePayment)===key))throw Error("Deposit reference already recorded.");
+   q(s.getAll(),docs=>{if(docs.some(x=>x.advancePayment&&depositKey(x.advancePayment)===key||x.fund&&depositKey({...x.document,reference:x.fund.reference})===key))throw Error("Deposit reference already recorded.");
     q(t.objectStore("invoices").getAll(),invoices=>{if(invoices.some(x=>x.events.some(e=>e.kind==="payment"&&e.reference&&depositKey({...e,business:x.business,currency:x.currency})===key)))throw Error("Payment reference already recorded in the tracker.");q(s.put(next),()=>done(next))});
    });
   });
  });
 }
 export {saveContractorDeposit};
+
+// The same read/write transaction sees both reservations and posted payments,
+// including another tab's last successful write. No saved counters to reconcile.
+export function postBilling(request,day){
+ return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+  const store=t.objectStore("documents");
+  q(store.getAll(),docs=>q(t.objectStore("invoices").getAll(),ledger=>{
+   const {action,id,links,reviews}=request;
+   if(action==="reserve"){
+    const previous=docs.find(r=>r.id===id);
+    if(previous){
+     if(JSON.stringify(previous.billing)!==JSON.stringify(links))throw Error("Operation already used.");
+     return done(previous);
+    }
+    const draft=buildInvoice(docs,links,id,day);
+    for(const b of links){
+     const source=docs.find(r=>r.id===b.source);
+     if(source.workOrder&&(source.workOrder.status!=="completed"||source.workOrder.revision!==b.workRevision))throw Error("Refresh the completed work order first.");
+     requireCurrentAcceptedQuoteDay(source,day);
+     assertQuoteConversion(source,day,reviews?.get(b.source));
+    }
+    validateBilling([...docs,draft],ledger,day);
+    return q(store.add(draft),()=>done(draft));
+   }
+   const source=docs.find(r=>r.id===id);
+   if(!source||source.revision!==request.revision||source.workOrder?.revision!==request.workRevision)throw Error("Quote changed. Refresh before continuing.");
+   requireCurrentAcceptedQuoteDay(source,day);
+   if(action==="fund"){
+    if(source.fund)throw Error("Deposit already recorded.");
+    source.fund={...request.fund,id:crypto.randomUUID()};
+   }else if(action==="refund"){
+    if(!source.fund||source.fund.id!==request.fundId)throw Error("Reopen the deposit.");
+    source.fund.refunds=[...(source.fund.refunds||[]),{value:request.value,reference:request.reference,date:day}];
+   }else if(action==="cancel"){
+    if(source.workOrder?.status==="open"||!request.entries?.length)throw Error("Choose available amounts after work completion.");
+    source.cancellations=[...(source.cancellations||[]),...request.entries.map(e=>({...e,date:day,reason:request.reason}))];
+   }else throw Error("Unknown billing action.");
+   validateBilling(docs,ledger,day);
+   q(store.put(source),()=>done(source));
+  }));
+ });
+}
+
+export function reviewBalances(review){
+ const data=importPreviews.get(review);
+ if(!data)throw Error("Review this backup again.");
+ const {incoming,state,asOf}=data;
+ const summary=r=>financialSummary(r.documents,r.invoices,asOf);
+ return "Saved here ("+state.documents.length+" documents)\n"+summary(state)+"\nIncoming file\n"+summary(incoming)+"\nAfter import\n"+
+  financialSummary([...state.documents,...incoming.documents],[...state.invoices,...incoming.invoices],asOf);
+}
+
+export async function previewDraftRecovery(raw,day){
+ const original=parseFullBackup(raw,day);
+ const drafts=recoverDraftCopies(original,()=>crypto.randomUUID());
+ const converted=makeFullBackup(drafts,[],day,[],{library:[],quickDraft:null,freight:[]});
+ return previewDocumentImport(converted,day);
+}

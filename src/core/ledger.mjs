@@ -39,4 +39,4 @@ function makeReceipt(invoice,events,paymentId,receiptId,asOf){
  const dp=precision(invoice.currency),refunded=events.filter(e=>e.kind==="refund"&&e.reversesId===paymentId).reduce((a,e)=>a+amount(e.amount,dp),0n);
  return {kind:"receipt",id:identifier(receiptId),invoiceId:invoice.id,paymentId:p.id,currency:p.currency,receivedAmount:format(amount(p.amount,dp),dp),paymentDate:p.date,refundedAmount:format(refunded,dp),method:p.method||"",reference:p.reference||""};
 }
-export {projectLedger,appendEvent,makeReceipt};
+export {amount,format,precision,projectLedger,appendEvent,makeReceipt};

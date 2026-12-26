@@ -58,13 +58,13 @@ function reviseDocument(record,revision,input){
  checkRevision(record,revision);const d=cleanDocument(input);
  if(d.kind!==record.kind)throw Error("Use conversion or a new document to change type.");
  if(d.allocationMode!==record.document.allocationMode)throw Error("Allocation mode cannot change after creation.");
- if(record.workOrderId){const fixed=x=>{const {number,issueDate,dueDate,style,...rest}=x;return JSON.stringify(rest)};if(fixed(d)!==fixed(record.document))throw Error("Work-linked invoice scope and financial details are locked.")}
+ if(record.workOrderId||record.billing){const fixed=x=>{const {number,issueDate,dueDate,style,...rest}=x;return JSON.stringify(rest)};if(fixed(d)!==fixed(record.document))throw Error("Work-linked invoice scope and financial details are locked.")}
  if(JSON.stringify(d)===JSON.stringify(record.document))return record;
  return nextRevision(record,d);
 }
 function restoreDocumentRevision(record,revision,oldRevision){
  checkRevision(record,revision);
- if(record.workOrderId)throw Error("Work-linked invoice history cannot be restored.");
+ if(record.workOrderId||record.billing)throw Error("Work-linked invoice history cannot be restored.");
  const old=cleanHistory(record).find(v=>v.revision===oldRevision);
  if(!old)throw Error("Historical version is no longer available.");
  return nextRevision(record,old.document);
@@ -75,7 +75,7 @@ function duplicateDocument(source,newId,date){const d=cleanDocument(source.docum
 // The current single-invoice workflow still needs the accepted quote ceiling at
 // the final write boundary. Compare exact net line amounts and net shipping
 // independently; tax is not part of the allocation allowance.
-function quoteBillingBasis(d){
+export function quoteBillingBasis(d){
  const totals=invoice({lines:d.lines,discount:d.discount,shipping:d.shipping,shipping_rate:d.shippingRate,inclusive:d.inclusive,dp:prec[d.currency],details:true});
  const minor=v=>BigInt(v.replace(".",""));
  const lineNet=totals.line_net.map((v,i)=>minor(v)-(d.inclusive?minor(totals.line_tax[i]):0n));

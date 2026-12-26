@@ -1,3 +1,4 @@
+import {checkBilling,checkRetention} from "./check-billing.mjs";
 import {industryRoutes} from "../src/core/industry-config.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -650,6 +651,7 @@ try{
  await u.locator("#savedDocument").selectOption(invoiceId);await u.locator("#openDocument").click();await u.waitForFunction(()=>document.querySelector("#documentStatus").textContent.includes("Saved document opened"));assert.equal(await u.locator("#number").inputValue(),"I-1");assert.equal(await u.locator("#number").isDisabled(),true);
  await u.goto(base+"/tracker.html");assert.equal(await u.getByRole("button",{name:"View ledger"}).count(),1);await u.getByRole("button",{name:"View ledger"}).click();assert.match(await u.locator("#detailBalance").textContent(),/80\.00/);
  assert.deepEqual(we,[]);await recovered.close();await workflow.close();
+ await checkBilling(browser,base);await checkRetention(browser,base);
  console.log("Browser smoke tests passed: blank/sample, exact totals, persistence, 4 downloads, invalid input, theme, 390/320px and no external requests.");
  await ctx.close();
 }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}

@@ -39,6 +39,7 @@ export {recordDeposit,validateDeposit,checkDepositEdit,depositEvent,depositKey,d
 // A draft holds its deposit. After issuance the ledger event represents the
 // same money, so never count the issued document a second time.
 function visitPaymentReferences(row,visit){
+ if(row.fund)visit(depositKey({...row.document,reference:row.fund.reference}),true);
  if(row.status==="draft"&&row.advancePayment)visit(depositKey(row.advancePayment),true);
  for(const event of row.events??[]){
   if(event.kind!=="payment"||!event.reference?.trim())continue;

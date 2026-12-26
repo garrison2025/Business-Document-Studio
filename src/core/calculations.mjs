@@ -57,7 +57,7 @@ function balance({total,credit="0",paid="0",refund="0",dp=2}){
   return {due:format(due>0n?due:0n,dp),overpayment:format(due<0n?-due:0n,dp)};
 }
 
-function progress({contract,approved_change="0",completion_percent,prior_gross="0",retainage_percent="0",prior_held="0",release="0",dp=2,details=false}){
+function progress({contract,approved_change="0",completion_percent,prior_gross="0",retainage_percent="0",prior_held="0",release="0",rounding="",carry="0",align="0",dp=2,details=false}){
   const f=factor(dp);const c=minor(contract,dp);const change=parse(approved_change,true);
   const ch=change<0n?-halfUp(-change*f,SCALE):halfUp(change*f,SCALE);
   const adjusted=c+ch;
@@ -66,9 +66,23 @@ function progress({contract,approved_change="0",completion_percent,prior_gross="
   if(prior>cumulative)throw new RangeError("Cumulative billing cannot decrease");
   const gross=cumulative-prior, heldBefore=minor(prior_held,dp);
   if(heldBefore>prior)throw new RangeError("Invalid prior retention");
-  const retained=halfUp(gross*pct(retainage_percent),PERCENT), released=minor(release,dp);
+  const raw=gross*pct(retainage_percent),period=halfUp(raw,PERCENT),released=minor(release,dp);
+  let retained=period,roundingInfo={};
+  if(rounding){
+   if(!["period","cumulative"].includes(rounding)||!/^[-]?[0-9]{1,16}$/.test(carry)||!["0","1"].includes(align))throw Error("Invalid retention method.");
+   const remainder=BigInt(carry);
+   if(rounding==="cumulative"&&(remainder< -PERCENT/2n||remainder>=PERCENT/2n))throw Error("Invalid rounding carry.");
+   if(align==="1"&&(rounding!=="period"||cumulative!==adjusted))throw Error("Only the last per-period bill can include a rounding adjustment.");
+   // Remainder is measured in hundred-millionths of a currency minor unit.
+   // Releases affect the outstanding balance only, never this accumulator.
+   const exact=remainder+raw,aligned=exact>=0n?halfUp(exact,PERCENT):-((-exact+PERCENT/2n-1n)/PERCENT);
+   const delta=aligned-period;
+   retained=rounding==="cumulative"||align==="1"?aligned:period;
+   if(heldBefore+retained<0n||retained>gross+released)throw Error("Review the final retainage adjustment.");
+   roundingInfo={rounding,carry:String(exact-retained*PERCENT),period_amount:format(period,dp),alignment_difference:format(delta,dp),adjustment:format(align==="1"?delta:0n,dp)};
+  }
   if(released>heldBefore+retained)throw new RangeError("Excess retention release");
-  return {gross:format(gross,dp),new_retainage:format(retained,dp),net:format(gross-retained+released,dp),held:format(heldBefore+retained-released,dp),...(details?{prior_gross:format(prior,dp),cumulative_gross:format(cumulative,dp),prior_held:format(heldBefore,dp),retention_released:format(released,dp)}:{})};
+  return {...roundingInfo,gross:format(gross,dp),new_retainage:format(retained,dp),net:format(gross-retained+released,dp),held:format(heldBefore+retained-released,dp),...(details?{prior_gross:format(prior,dp),cumulative_gross:format(cumulative,dp),prior_held:format(heldBefore,dp),retention_released:format(released,dp)}:{})};
 }
 
 function dueDate({date,net_days}){

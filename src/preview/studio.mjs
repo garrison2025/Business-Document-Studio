@@ -1,3 +1,7 @@
+import {previewDraftRecovery,reviewBalances} from "./document-store.mjs";
+import {financialSummary} from "./core/billing.mjs";
+import {mountBilling} from "./billing-panel.mjs";
+import {accepted,usesQuote,hasBilling} from "./core/billing.mjs";
 import {mountQuoteReview} from "./quote-review.mjs";
 import {parseFullBackup} from './core/freight-workspace-backup.mjs';
 import {requireStableRowGeneration,openExistingCompatibleWorkspace,R51_INCOMPATIBLE_WORKSPACE,workspaceDatabase} from "./core/r51-storage-compat.mjs";
@@ -54,6 +58,7 @@ function makeLibraryHint(buttonId,id){
  hint.id=id;hint.className="tiny wide";hint.hidden=true;hint.setAttribute("role","status");
  button.setAttribute("aria-describedby",id);button.parentElement.after(hint);return hint;
 }
+const updateBilling=mountBilling($("docWorkPanel"),{today,run:documentAction,refresh:refreshDocuments,open:openDocument,go:openSavedById,message:v=>docMessage(v)});
 const updateQuoteReview=mountQuoteReview($("documentInfo"),$("savedDocument"),$("openDocument"),openSavedById);
 const deleteSourceHint=makeLibraryHint("deleteDocument","deleteSourceHint");
 const conversionHint=makeLibraryHint("convertDocument","conversionAvailabilityHint");
@@ -440,11 +445,11 @@ function updateNoteProposal(){
 }
 function updateDocumentControls(){
  const issued=activeDocument?.status==="issued"||quoteLocked(activeDocument),dirty=docDirty(),locked=issued||(documentBusy&&!autoSaving);
- $("documentLogo").disabled=locked||example||!!activeDocument?.workOrderId;$("clearLogo").disabled=$("documentLogo").disabled||!logo;
+ $("documentLogo").disabled=locked||example||!!(activeDocument?.workOrderId||activeDocument?.billing);$("clearLogo").disabled=$("documentLogo").disabled||!logo;
  $("kind").disabled=!!activeDocument||documentBusy||freshStableChosen;
- for(const id of ids.filter(x=>x!=="kind"))$(id).disabled=locked||!!activeDocument?.workOrderId&&!["number","issueDate","dueDate","style"].includes(id);
- $("inclusive").disabled=locked||!!activeDocument?.workOrderId;$("add").disabled=locked||!!activeDocument?.workOrderId;
- for(const e of $("items").querySelectorAll("input,button,select"))e.disabled=locked||!!activeDocument?.workOrderId||e.hasAttribute("data-discount-value")&&e.parentElement.parentElement.querySelector("[data-discount-mode]").value==="none";
+ for(const id of ids.filter(x=>x!=="kind"))$(id).disabled=locked||!!(activeDocument?.workOrderId||activeDocument?.billing)&&!["number","issueDate","dueDate","style"].includes(id);
+ $("inclusive").disabled=locked||!!(activeDocument?.workOrderId||activeDocument?.billing);$("add").disabled=locked||!!(activeDocument?.workOrderId||activeDocument?.billing);
+ for(const e of $("items").querySelectorAll("input,button,select"))e.disabled=locked||!!(activeDocument?.workOrderId||activeDocument?.billing)||e.hasAttribute("data-discount-value")&&e.parentElement.parentElement.querySelector("[data-discount-mode]").value==="none";
  $("sample").disabled=!!activeDocument||documentBusy||freshStableChosen;$("save").disabled=!!activeDocument||documentBusy||freshStableChosen;$("restore").disabled=!!activeDocument||documentBusy||freshStableChosen;
  $("newDocument").disabled=documentBusy;$("openDocument").disabled=documentBusy;$("savedDocument").disabled=documentBusy;
  $("exportDocumentBackup").disabled=documentBusy;$("importDocumentBackup").disabled=documentBusy;$("downloadPreImport").disabled=documentBusy;$("downloadFreightRecovery").disabled=documentBusy;
@@ -467,15 +472,23 @@ function updateDocumentControls(){
  $("convertDocument").disabled=!targets.length||dirty||documentBusy||targetAlreadyExists;
  setLibraryHint(conversionHint,targetAlreadyExists?(chosenTarget==="invoice"?"An ":"A ")+chosenTarget+" already exists for this workflow. Open the saved document instead.":"");
  $("documentInfo").textContent=activeDocument?(quoteLocked(activeDocument)?("Quote · "+quoteState(activeDocument)+" · Read-only"):activeDocument.voidInfo?"Void · Read-only · "+activeDocument.voidInfo.reason:activeDocument.status==="issued"?"Issued · Read-only":("Draft · Revision "+activeDocument.revision+(dirty?" · Unsaved changes":"")))+(activeDocument.sourceDocumentId?" · Converted from saved document":""):"No saved document open";
- for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=locked||!!activeDocument?.workOrderId;
+ for(const id of ["useBusiness","useCustomer","useService"])$(id).disabled=locked||!!(activeDocument?.workOrderId||activeDocument?.billing);
  $("autoSave").disabled=!activeDocument||issued||documentBusy;
  if(issued&&$("autoSave").checked){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off for issued documents."}
- updateQuoteReview(activeDocument,documents,dirty);
+ updateBilling(activeDocument,documents,dirty,documentBusy);
+ const allocated=activeDocument&&accepted(activeDocument)&&(hasBilling(activeDocument)||documents.some(r=>usesQuote(r,activeDocument.id)));
+ updateQuoteReview(allocated?null:activeDocument,documents,dirty);
+ if(allocated||activeDocument?.industryInput){
+  $("convertDocument").disabled=true;
+  setLibraryHint(conversionHint,"Use split billing below, or open the original industry tool for its standard workflow.");
+ }
+ if(activeDocument?.industryInput)$("copyDocument").disabled=true;
+ if(activeDocument?.billing)$("deleteDocument").textContent="Discard reserved draft";
  updateNoteProposal();
  updateHistory(dirty);updateQuoteControls();updateWorkControls();refreshStableRail();
 }
 async function refreshDocuments(){
- documents=(await listDocuments()).filter(r=>!r.industryInput);const select=$("savedDocument"),previous=activeDocument?.id||select.value;
+ documents=(await listDocuments()).filter(r=>!r.industryInput||accepted(r));const select=$("savedDocument"),previous=activeDocument?.id||select.value;
  select.replaceChildren(new Option("Choose a saved document",""));
  for(const r of documents)select.append(new Option(r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.document.customer||"No customer")+" · "+r.status,r.id));
  if(documents.some(r=>r.id===previous))select.value=previous;
@@ -500,7 +513,7 @@ $("openDocument").onclick=()=>openSavedById($("savedDocument").value);
 $("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."+proposedNoteWarning()))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"},true);docMessage("New unsaved document.")};
 $("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");const copiesIssuedInvoice=activeDocument.kind==="invoice"&&(activeDocument.status==="issued"||Boolean(activeDocument.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance."+($("suggestedNote")&&proposalSource&&$("suggestedNote").value!==proposalSource.document.notes?" Any proposed note will be left out. Download it before switching.":""):"Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent copy created. Assign a new number.")});
 $("convertDocument").onclick=()=>{if($("convertDocument").disabled||knownWorkflowTarget(activeDocument,$("convertTarget").value))return;return documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const source=activeDocument,kind=$("convertTarget").value,selection=quoteUseSelection(source,"direct-invoice","Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded.",confirm,today);if(!selection)return;const r=await deriveDocument(source,kind,selection.asOf,selection.review);await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")})};
-$("deleteDocument").onclick=()=>{if($("deleteDocument").disabled||knownDependent(activeDocument))return;return documentAction(async()=>{if(!activeDocument||!confirm(activeDocument.sourceDocumentId?"Permanently discard this linked invoice draft and any unsaved edits? The original source stays saved; no issued invoice or payment is removed.":"Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")})};
+$("deleteDocument").onclick=()=>{if($("deleteDocument").disabled||knownDependent(activeDocument))return;return documentAction(async()=>{if(!activeDocument||!confirm(activeDocument.billing?"Discard this draft and release all reserved amounts and deposits?":activeDocument.sourceDocumentId?"Permanently discard this linked invoice draft and any unsaved edits? The original source stays saved; no issued invoice or payment is removed.":"Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")})};
 
 function showNoteFeedback(text){
  const message=$("noteFeedback");message.textContent=text;
@@ -541,10 +554,42 @@ function linkedCleaningQuoteBackup(raw){return raw.startsWith('{"type":"bds-docu
 function downloadWorkspaceBackup(raw,filename){
  const blob=new Blob([raw],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
- return (raw.startsWith('{"type":"bds-workspace-with-freight"')?" Includes freight drafts and history. Older BDS readers cannot restore this combined file.":"")+(linkedCleaningQuoteBackup(raw)?" This version 5 file needs a workspace with linked cleaning quotes enabled. Keep your earlier backups.":"")+(blob.size>10*1024*1024?" This file needs a BDS version that supports workspace backups larger than 10 MiB. Keep any earlier backups.":"");
+ return (raw.includes('"schemaVersion":7,')?" Split billing requires a version 7 compatible workspace. Keep the original backup.":"")+(raw.startsWith('{"type":"bds-workspace-with-freight"')?" Includes freight drafts and history. Older BDS readers cannot restore this combined file.":"")+(linkedCleaningQuoteBackup(raw)?" This version 5 file needs a workspace with linked cleaning quotes enabled. Keep your earlier backups.":"")+(blob.size>10*1024*1024?" This file needs a BDS version that supports workspace backups larger than 10 MiB. Keep any earlier backups.":"");
 }
+const backupTools=document.createElement("details");
+$("exportDocumentBackup").parentElement.before(backupTools);
+const backupNode=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;backupTools.append(n);return n};
+backupNode("summary","Move to another device & check balances");
+backupNode("p","Generate a backup here, move it privately, then import it in the same workspace on the other device. Keep the original until the totals match. A file includes sensitive client and billing details.");
+const backupInfo=backupNode("p","");
+backupInfo.id="backupInventory";
+const backupTime=backupNode("p","");
+const remind=backupNode("button","");remind.type="button";
+const stamp="bds:backup-generated",silence="bds:backup-muted";
+function backupReminder(){
+ try{
+  const saved=Number(localStorage.getItem(stamp)),muted=localStorage.getItem(silence)==="1";
+  backupTime.textContent=saved?"Last generated "+new Date(saved).toLocaleString()+". Check that you still have the file.":"No backup generation recorded here.";
+  remind.textContent=muted?"Enable weekly reminder":"Disable weekly reminder";
+  backupTools.firstChild.textContent="Move to another device & check balances"+(!muted&&(!saved||Date.now()-saved>604800000)?" · Backup due":"");
+ }catch{remind.disabled=true;remind.textContent="Local reminder unavailable"}
+}
+remind.onclick=()=>{try{localStorage.setItem(silence,localStorage.getItem(silence)==="1"?"0":"1")}catch{}backupReminder()};
+backupReminder();
+function inventory(raw,parsed){
+ const count=kind=>parsed.documents.filter(r=>r.kind===kind).length;
+ const shortcuts=kind=>parsed.library.filter(r=>r.kind===kind).length;
+ return [new TextEncoder().encode(raw).length+" bytes",shortcuts("business")+" businesses",shortcuts("customer")+" customers",count("quote")+" quotes",count("invoice")+" invoices",
+ parsed.invoices.reduce((n,t)=>n+t.events.filter(e=>e.kind==="payment").length,0)+" payment entries",parsed.documents.filter(r=>r.document.logo).length+" document logos",
+ parsed.settings?.theme||"default theme",financialSummary(parsed.documents,parsed.invoices,today())].join(" · ");
+}
+backupTools.ontoggle=()=>{if(backupTools.open)documentAction(async()=>{
+ const raw=await exportDocumentBackup(today());backupInfo.textContent=inventory(raw,parseFullBackup(raw,today()));
+},e=>backupInfo.textContent=e)};
 $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
  const raw=await exportDocumentBackup(today()),parsed=parseFullBackup(raw,today()),compatibility=downloadWorkspaceBackup(raw,"document-library-backup.json");
+ try{localStorage.setItem(stamp,String(Date.now()))}catch{}
+ backupReminder();backupInfo.textContent=inventory(raw,parsed);
  docMessage("Backup exported: "+(parsed.freight.length?parsed.freight.length+" freight drafts with history, ":"")+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version "+String(JSON.parse(raw).payload?.business.schemaVersion??JSON.parse(raw).schemaVersion)+")":"")+". Store it securely."+compatibility+(parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
 $("downloadFreightRecovery").onclick=()=>documentAction(async()=>{const raw=await previousFreightWorkspaceBackup();if(!raw)throw Error("No last freight-inclusive pre-import snapshot is saved yet.");downloadWorkspaceBackup(raw,"workspace-before-freight-import.json");docMessage("Last freight-inclusive pre-import snapshot exported. An older client may have made a newer, financial-only snapshot. Keep this file securely.");});
@@ -577,7 +622,7 @@ $("documentBackupFile").onchange=()=>{
   }
   if(!review.freight&&!review.documents&&!review.invoices&&!review.operations&&!review.library&&!review.quickDraft&&!review.theme)throw Error("Backup is empty.");
   const quoteHistoryNotice=review.earlierIssuedQuoteLinks?"\n\nQuote history: "+review.earlierIssuedQuoteLinks+(review.earlierIssuedQuoteLinks===1?" invoice record links":" invoice records link")+" to earlier issued quote versions rather than their later accepted versions. This can happen in older backups. Import keeps the original links, amounts, and payments.\n\n":" ";
-  if(!confirm("Import "+(review.freight?review.freight+" freight drafts with history, ":"")+review.documents+" saved documents and "+review.invoices+" tracker invoices and "+review.operations+" operations, "+review.library+" shortcuts, "+(review.quickDraft?"one quick draft":"no quick draft")+(review.theme?", and the "+review.theme+" theme":"")+"?"+quoteHistoryNotice+"Conflict preflight passed. If the saved workspace changes before import, review the file again. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(review.detached?" "+review.detached+" tracker invoices have no source document in this backup.":""))){backupImportMessage("Import canceled. No saved data changed.");return;}
+  if(!confirm("Import "+(review.freight?review.freight+" freight drafts with history, ":"")+review.documents+" saved documents and "+review.invoices+" tracker invoices and "+review.operations+" operations, "+review.library+" shortcuts, "+(review.quickDraft?"one quick draft":"no quick draft")+(review.theme?", and the "+review.theme+" theme":"")+"?"+quoteHistoryNotice+"\n"+reviewBalances(review)+"\n\nConflict preflight passed. If the saved workspace changes before import, review the file again. Existing data and unsaved editor contents are not overwritten. The previous recovery snapshot will be replaced by a snapshot of the current saved workspace."+(review.detached?" "+review.detached+" tracker invoices have no source document in this backup.":""))){backupImportMessage("Import canceled. No saved data changed.");return;}
   let result;try{result=await importDocumentBackup(review,today())}catch(e){throw restoreStorageError(e)}
   if(result.theme)applyTheme(result.theme);
   try{await refreshDocuments();await refreshLibrary()}catch(e){backupImportMessage("Backup imported; list refresh failed: "+e.message);return}
@@ -594,7 +639,7 @@ function updateHistory(dirty){
   showHistory();
  }
  select.disabled=!history.length||documentBusy;
- $("restoreRevision").disabled=!activeDocument||activeDocument.status!=="draft"||quoteLocked(activeDocument)||!!activeDocument.workOrderId||dirty||documentBusy||select.value==="";
+ $("restoreRevision").disabled=!activeDocument||activeDocument.status!=="draft"||quoteLocked(activeDocument)||!!(activeDocument.workOrderId||activeDocument.billing)||dirty||documentBusy||select.value==="";
 }
 function showHistory(){
  const selected=$("historyVersion").value;
@@ -708,6 +753,9 @@ function updateWorkControls(){
  openWorkInvoice.disabled=documentBusy||!invoice;
  const label=w?workStatusLabel(q,invoice):"";
  const existingDirectInvoice=mode==="new"&&knownWorkflowTarget(q,"invoice");
+ const split=q.cancellations||documents.some(x=>usesQuote(x,q.id));
+ if(split)$("workAddChange").hidden=true;
+ if(split||q.fund||q.industryInput)$("workInvoice").hidden=true;
  for(const id of ["workStart","workAddChange","workComplete","workInvoice","workExport","workExportChange"])$(id).disabled=documentBusy||id==="workStart"&&existingDirectInvoice;
  $("workExportChange").disabled=documentBusy||!$("workChangeExport").value;
  $("workInfo").textContent=existingDirectInvoice?"An invoice already exists for this workflow. Open the saved invoice; only an eligible unissued direct draft can be discarded before starting work.":w?("Work order "+w.number+" · "+label+" · "+w.changes.length+" approved changes · "+q.document.currency+" "+calc(workProjection(q,w)).total):"No work order created.";
@@ -807,4 +855,23 @@ mountCompanyBrands($("libraryPanel"),{
   $("logoStatus").textContent="Saved company logo applied.";render();
  }
 });
+
+const recoverDraftFile=backupNode("input","");
+recoverDraftFile.type="file";recoverDraftFile.hidden=true;recoverDraftFile.accept=".json,application/json";
+const recoverDraftButton=backupNode("button","Recover independent drafts as copies");
+recoverDraftButton.type="button";
+recoverDraftButton.onclick=()=>recoverDraftFile.click();
+recoverDraftFile.onchange=()=>{
+ const file=recoverDraftFile.files[0];recoverDraftFile.value="";
+ if(!file)return;
+ documentAction(async()=>{
+  assertDocumentBackupSize(file.size);
+  const review=await previewDraftRecovery(await file.text(),today());
+  if(!confirm("Create "+review.documents+" independent draft copies with new identities and blank numbers? Linked workflows, accepted quotes, payments and posted documents will be skipped. Existing data stays in place. The current recovery snapshot will be replaced."))return;
+  await importDocumentBackup(review,today());
+  await refreshDocuments();
+  backupImportMessage("Recovered "+review.documents+" independent drafts. Original records were kept.");
+ },backupImportMessage);
+};
+
 const workspace=$("main-content");workspace.removeAttribute("aria-busy");workspace.inert=false;
