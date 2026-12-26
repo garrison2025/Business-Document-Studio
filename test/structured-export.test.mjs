@@ -18,7 +18,7 @@ test("a full precision delivery quantity widens only its Word column and preserv
 });
 test("structured Excel wraps long and multiline text while preserving values",()=>{
  const desc="Current progress billing (net of retainage and releases)";
- const data={head:[["Document","Invoice"],["Number","=1+2"]],items:[["Description","Qty","Unit price"],[desc,"1","280"],["x".repeat(1000),"2","3"]],totals:[["Total","USD 308.00"]],notes:"first\nsecond"};
+ const data={rows:[["Document","Invoice"],["Number","=1+2"]],items:[["Description","Qty","Unit price"],[desc,"1","280"],["x".repeat(1000),"2","3"]],totals:[["Total","USD 308.00"]],notes:"first\nsecond"};
  const p=inspect(structuredXlsx(data)),sheet=p["xl/worksheets/sheet1.xml"];
  assert.ok(p["[Content_Types].xml"].includes('PartName="/xl/styles.xml"'));
  assert.ok(p["xl/_rels/workbook.xml.rels"].includes('Target="styles.xml"'));
