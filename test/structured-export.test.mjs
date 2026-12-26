@@ -31,3 +31,5 @@ test("structured Excel wraps long and multiline text while preserving values",()
  assert.ok(sheet.includes('<c r="B2" t="inlineStr" s="1"><is><t xml:space="preserve">=1+2</t></is></c>'));
  assert.ok(!sheet.includes("<f>"));
 });
+
+test("structured Excel row heights account for hyphenated long words",()=>{const word="ABCDEFGHIJKLMNOPQRSTUVWXYZ".repeat(3),desc="QA-"+word+"-END",data={rows:[["Document","Purchase order"],["Number","QA-WRAP-4"]],items:[["Description","Qty","Unit price"],[desc,"1","12.5"],[word,"2","3"]],totals:[],notes:""};const sheet=inspect(structuredXlsx(data))["xl/worksheets/sheet1.xml"];assert.ok(sheet.includes('<row r="4" ht="60" customHeight="1">'));assert.ok(sheet.includes('<row r="5" ht="45" customHeight="1">'));assert.ok(sheet.includes(desc));assert.ok(sheet.includes('<c r="C4"><v>12.5</v></c>'));});
