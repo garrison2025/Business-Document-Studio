@@ -13,6 +13,24 @@ test("a full precision delivery quantity widens only its Word column and preserv
  assert.match(large,/<w:gridCol w:w="3338"\/><w:gridCol w:w="2090"\/><w:gridCol w:w="1670"\/>/);
  for(const value of wide.rows[1])assert.ok(large.includes('>'+value+'</w:t>'));
  const sheet=inspect(structuredXlsx(wide))["xl/worksheets/sheet1.xml"];
- assert.match(sheet,/<c r="B3" t="inlineStr"><is><t xml:space="preserve">1234567890\.123456<\/t>/);
- assert.match(sheet,/<c r="D3"><v>0\.000001<\/v><\/c>/);
+ assert.match(sheet,/<c r="B3" t="inlineStr" s="1"><is><t xml:space="preserve">1234567890\.123456<\/t>/);
+ assert.match(sheet,/<c r="D3" s="1"><v>0\.000001<\/v><\/c>/);
 });
+test("structured Excel wraps long and multiline text while preserving values",()=>{
+ const desc="Current progress billing (net of retainage and releases)";
+ const data={rows:[["Document","Invoice"],["Number","=1+2"]],items:[["Description","Qty","Unit price"],[desc,"1","280"],["x".repeat(1000),"2","3"]],totals:[["Total","USD 308.00"]],notes:"first\nsecond"};
+ const p=inspect(structuredXlsx(data)),sheet=p["xl/worksheets/sheet1.xml"];
+ assert.ok(p["[Content_Types].xml"].includes('PartName="/xl/styles.xml"'));
+ assert.ok(p["xl/_rels/workbook.xml.rels"].includes('Target="styles.xml"'));
+ assert.ok(p["xl/styles.xml"].includes('wrapText="1"'));
+   assert.ok(p["xl/styles.xml"].includes('wrapText="1" vertical="top"'));
+ assert.ok(sheet.includes('<row r="4" ht="30" customHeight="1">'));
+ assert.ok(sheet.includes('<row r="5" ht="409" customHeight="1">'));
+ assert.ok(sheet.includes('<row r="7" ht="30" customHeight="1">'));
+ assert.ok(sheet.includes('<c r="A4" t="inlineStr" s="1"><is><t xml:space="preserve">'+desc+'</t></is></c>'));
+ assert.ok(sheet.includes('<c r="B4" s="1"><v>1</v></c>'));
+ assert.ok(sheet.includes('<c r="B2" t="inlineStr" s="1"><is><t xml:space="preserve">=1+2</t></is></c>'));
+ assert.ok(!sheet.includes("<f>"));
+});
+
+test("structured Excel row heights account for hyphenated long words",()=>{const word="ABCDEFGHIJKLMNOPQRSTUVWXYZ".repeat(3),desc="QA-"+word+"-END",data={rows:[["Document","Purchase order"],["Number","QA-WRAP-4"]],items:[["Description","Qty","Unit price"],[desc,"1","12.5"],[word,"2","3"]],totals:[],notes:""};const sheet=inspect(structuredXlsx(data))["xl/worksheets/sheet1.xml"];assert.ok(sheet.includes('<row r="4" ht="60" customHeight="1">'));assert.ok(sheet.includes('<row r="5" ht="45" customHeight="1">'));assert.ok(sheet.includes(desc));assert.ok(sheet.includes('<c r="C4" s="1"><v>12.5</v></c>'));});
