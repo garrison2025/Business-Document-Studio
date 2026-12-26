@@ -303,6 +303,7 @@ function addCateringGuestCountHint(){
  const hint=el("p");hint.id="indGuestCountHint";hint.className="tiny wide";hint.hidden=true;hint.setAttribute("role","status");
  field.parentElement.after(hint);
 }
+const movingHoursLabel="Billable labor hours";
 const paintingBasisId="indPaintingRateBasis";
 function addPaintingRateHint(){
  if(route().industry!=="painting")return;
@@ -314,33 +315,46 @@ function addPaintingRateHint(){
  hint.id=paintingBasisId;hint.className="tiny wide";
  coats.parentElement.after(hint);
 }
-function syncPaintingRates(input){
- if(route().industry!=="painting")return;
+// The same source map drives the quantity menu and the document calculation.
+// Hotel and rental have dedicated date-based hints. Daycare also handles
+// unresolved historical selections in its own validation step.
+function syncProfileQuantities(input){
+ const spec=profile(),industry=route().industry;
+ if(!spec.sources||industry==="daycare")return;
+ const dateBased=industry==="hotel"||industry==="rental";
  for(const [index,row] of [...$("indLines").children].entries()){
-  const rate=row.querySelector('[data-key="price"]'),label=rate.parentElement.firstChild;
   const {category,source}=input.lines[index];
   const selector=row.querySelector('[data-key="source"]'),qty=row.querySelector('[data-key="quantity"]');
   const option=selector.querySelector('option[value="profile"]');
-  const supportsArea=profile().sources[category]==="area",automatic=source==="profile";
-  // Keep an incompatible saved selection visible until the user switches to Manual.
-  if(!supportsArea&&!automatic)option?.remove();
+  const supported=Object.hasOwn(spec.sources,category),automatic=source==="profile";
+  // Do not silently change a saved selection into a manual charge.
+  if(!supported&&!automatic)option?.remove();
   else{
-   const choice=option||new Option("Use paintable area","profile");
+   const choice=option||new Option("","profile");
    if(!option)selector.add(choice);
-   choice.disabled=!supportsArea;
-   let caption="Use paintable area";
-   if(!supportsArea)caption="Unavailable — select Manual";
-   else if(automatic){
-    try{
-     const area=derivedQuantity(profile(),category,input.fields);
-     caption=area==="0"?"Enter a positive area":"Area: "+area+" sq ft";
-    }catch{caption="Check paintable area"}
+   choice.disabled=!supported;
+   let caption="Use matching industry details";
+   if(!supported)caption="Unavailable — select Manual";
+   else if(!dateBased){
+    const key=spec.sources[category];
+    const field=industry==="moving-company"&&key==="hours"?movingHoursLabel:spec.fields.find(([id])=>id===key)[1];
+    caption=industry==="painting"?"Use paintable area":"Use "+field;
+    if(automatic){
+     try{
+      const value=derivedQuantity(spec,category,input.fields);
+      if(value==="0")throw Error("Missing quantity");
+      caption=industry==="painting"?"Area: "+value+" sq ft":value+" · "+field;
+     }catch{caption="Check "+field}
+    }
    }
    if(choice.textContent!==caption)choice.textContent=caption;
   }
+  if(dateBased)continue;
   qty.readOnly=automatic;
   const quantityLabel=qty.parentElement.firstChild,quantityCaption=automatic?"Saved manual quantity":"Quantity";
   if(quantityLabel.nodeValue!==quantityCaption)quantityLabel.nodeValue=quantityCaption;
+  if(industry!=="painting")continue;
+  const rate=row.querySelector('[data-key="price"]'),label=rate.parentElement.firstChild;
   const paints=category==="painting",caption=paints?"Unit price (all coats)":"Unit price";
   if(label.nodeValue!==caption)label.nodeValue=caption;
   if(paints)rate.setAttribute("aria-describedby",paintingBasisId);else rate.removeAttribute("aria-describedby");
@@ -369,9 +383,9 @@ function movingPersonHours(workers,elapsed){
 function addMovingHoursHelper(){
  if(route().industry!=="moving-company")return;
  const hours=$("indFields").querySelector('[data-key="hours"]');
- hours.parentElement.firstChild.nodeValue="Billable labor hours";
+ hours.parentElement.firstChild.nodeValue=movingHoursLabel;
  hours.setAttribute("aria-describedby","indMovingBasis");
- const basis=el("p","For a per-worker rate, enter the total hours for all workers. For a whole-crew rate, enter the elapsed crew hours once. Only Moving labor set to Use matching industry details uses this field.");
+ const basis=el("p","For a per-worker rate, enter the total hours for all workers. For a whole-crew rate, enter the elapsed crew hours once. For Moving labor, choose Use Billable labor hours as the quantity source to apply this value.");
  basis.id="indMovingBasis";basis.className="tiny wide";
  const helper=el("details");helper.id="indMovingHoursHelper";helper.className="wide";
  const summary=el("summary","Calculate hours for a per-worker rate");
@@ -411,7 +425,7 @@ function requireScope(input){
  if(kind!=="invoice"&&!input.scope.trim())throw Error("Enter a scope for this "+kind+".");
  return input;
 }
-function render(){const box=$("indPaper");box.replaceChildren();box.classList.remove("preview-empty");try{const input=read();syncRoofQuantities(input);syncHotelQuantities(input);syncPaintingRates(input);syncDaycareQuantities();current=compileIndustry(requireScope(requireCateringGuests(input,true)));if(active?.status==="issued"){current={...current,status:active.voidInfo?"void":"issued",notice:active.voidInfo?"Voided invoice. Original record retained.":"Issued invoice snapshot. Payment status is tracked separately."}}if(quoteLocked(active)){current={...current,status:quoteState(active),notice:"Quote status recorded locally. No payment is implied."}}const d=rowsForCurrent();logo.attach(box);box.append(el("h2",current.title.toUpperCase()));for(const r of d.rows.slice(1))box.append(el("p",r.join(": ")));const t=el("table"),head=el("thead"),tr=el("tr");for(const cell of d.items[0])tr.append(el("th",cell));head.append(tr);t.append(head);const body=el("tbody");for(const row of d.items.slice(1)){const r=el("tr");for(const cell of row)r.append(el("td",cell));body.append(r)}t.append(body);box.append(t);for(const row of d.totals){const p=el("p",row.join(": "));if(row[0]==="Total")p.className="op-total";box.append(p)}if(d.notes)box.append(el("p","Notes: "+d.notes));box.append(el("p",d.notice));$("indError").textContent=""}catch(e){current=null;box.classList.add("preview-empty");box.append(el("h2","Your document preview"),el("p","Enter the document number, business, customer and applicable industry details. Review quantities, rates and taxes."),el("p","No document is generated until the required details are valid."));$("indError").textContent=e.message}syncRentalQuantities();for(const id of ["indWord","indPrint","indExcel"])$(id).disabled=!current||!!active?.voidInfo;syncLandscapeFormula();controls()}
+function render(){const box=$("indPaper");box.replaceChildren();box.classList.remove("preview-empty");try{const input=read();syncRoofQuantities(input);syncHotelQuantities(input);syncProfileQuantities(input);syncDaycareQuantities();current=compileIndustry(requireScope(requireCateringGuests(input,true)));if(active?.status==="issued"){current={...current,status:active.voidInfo?"void":"issued",notice:active.voidInfo?"Voided invoice. Original record retained.":"Issued invoice snapshot. Payment status is tracked separately."}}if(quoteLocked(active)){current={...current,status:quoteState(active),notice:"Quote status recorded locally. No payment is implied."}}const d=rowsForCurrent();logo.attach(box);box.append(el("h2",current.title.toUpperCase()));for(const r of d.rows.slice(1))box.append(el("p",r.join(": ")));const t=el("table"),head=el("thead"),tr=el("tr");for(const cell of d.items[0])tr.append(el("th",cell));head.append(tr);t.append(head);const body=el("tbody");for(const row of d.items.slice(1)){const r=el("tr");for(const cell of row)r.append(el("td",cell));body.append(r)}t.append(body);box.append(t);for(const row of d.totals){const p=el("p",row.join(": "));if(row[0]==="Total")p.className="op-total";box.append(p)}if(d.notes)box.append(el("p","Notes: "+d.notes));box.append(el("p",d.notice));$("indError").textContent=""}catch(e){current=null;box.classList.add("preview-empty");box.append(el("h2","Your document preview"),el("p","Enter the document number, business, customer and applicable industry details. Review quantities, rates and taxes."),el("p","No document is generated until the required details are valid."));$("indError").textContent=e.message}syncRentalQuantities();for(const id of ["indWord","indPrint","indExcel"])$(id).disabled=!current||!!active?.voidInfo;syncLandscapeFormula();controls()}
 function syncMode(){const p=v("indMode")==="progress";$("indProgress").hidden=!p;$("indItems").hidden=p;render()}
 function syncTruckingNotesHint(r){
  const id="indTruckingWeightNote",notes=$("indNotes"),existing=$(id);
