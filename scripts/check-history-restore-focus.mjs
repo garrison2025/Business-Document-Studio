@@ -56,8 +56,15 @@ export async function checkHistoryRestoreFocus(browser,base){
    assert.deepEqual(history.map(h=>h.revision).sort(),[0,1]);
    assert.deepEqual(await ledger(),[]);
    assert.ok(await overflow()<=beforeOverflow, f.route+" history restore must not add horizontal overflow at "+width+"px");
-   if(f.route.includes("/hvac/")){
-    await byId("indAutoSave").check();
+   const industry=f.route.includes("/hvac/");
+   const auto=byId(industry?"indAutoSave":"autoSave"),notice=byId(industry?"indAutoStatus":"autoSaveStatus");
+   await auto.check();
+   await byId(f.notes).fill("Temporary edit");
+   assert.equal(await notice.textContent(),"Unsaved changes; automatic save pending.");
+   await byId(f.notes).fill("Original revision notes");
+   assert.equal(await notice.textContent(),industry?"Automatic saving enabled for this draft.":"Automatic saving enabled for this open draft.");
+   assert.deepEqual(await stored(),after);
+   if(industry){
     await byId(f.notes).fill("Automatic status check");
     await page.waitForFunction(()=>document.getElementById("indAutoStatus").textContent==="Automatically saved revision 3.");
     await byId(f.history).selectOption("2");

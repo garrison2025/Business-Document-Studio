@@ -113,7 +113,10 @@ export async function checkCateringGuestCount(browser,base){
   await at("indAutoSave").check();await guest.fill("20.5");
   await at("indAutoStatus").getByText("Automatic save paused: correct invalid fields.",{exact:true}).waitFor();
   assert.deepEqual(await records(),normal);
-  await at("indAutoSave").uncheck();await guest.fill("20");await total("380.00");
+  await guest.fill("20");await total("380.00");
+  assert.equal(await at("indAutoStatus").textContent(),"Automatic saving enabled for this draft.");
+  assert.deepEqual(await records(),normal);
+  await at("indAutoSave").uncheck();
 
   // The previous product accepted 20.5. Keep an existing, exact V4 record readable/exportable.
   const legacy=newIndustry({path:"/quote/catering/",mode:"items",inclusive:false,number:"SYNTH-R60-LEGACY",business:"Synthetic caterer",customer:"Synthetic organizer",date:day,target:valid,currency:"USD",scope:"Older synthetic quote",notes:"Original evidence",discount:"0",progressTax:"0",fields:{guests:"20.5"},progress:{},
@@ -228,6 +231,23 @@ export async function checkIndustryPassiveLibraryRefresh(browser,base){
   const [restored]=await records();assert.equal(restored.id,first.id);assert.equal(restored.revision,3);
   assert.equal(restored.status,"draft");assert.equal(restored.industryInput.notes,originalNotes);
   assert.equal(await at("indNotes").inputValue(),originalNotes);await assertTotal();
+  // Interrupt a pending autosave with an explicit Open whose read fails.
+  // Only the unchanged active identity may receive the pending revision.
+  await at("indAutoSave").check();
+  await at("indNotes").fill("Keep this edit through a failed open");
+  assert.equal(await at("indAutoStatus").textContent(),"Unsaved changes; automatic save pending.");
+  await page.evaluate(()=>{window.__qaIndustryLibraryRead.next="reject"});
+  page.once("dialog",d=>d.accept());
+  await at("indOpen").click();
+  await libraryStatus("Could not open document: Fictional library read rejected");
+  await at("indAutoStatus").getByText("Automatically saved revision 4.",{exact:true}).waitFor({timeout:8000});
+  const recovered=await records();
+  assert.equal(recovered.length,1);
+  assert.equal(recovered[0].id,restored.id);
+  assert.equal(recovered[0].revision,4);
+  assert.equal(recovered[0].industryInput.notes,"Keep this edit through a failed open");
+  assert.equal(await at("indNotes").inputValue(),recovered[0].industryInput.notes);
+  await assertTotal();
   assert.deepEqual(await page.evaluate(async()=>await (await import("/workspace/tracker-store.mjs")).allInvoices()),[]);
   assert.deepEqual({errors,outside},{errors:[],outside:[]});
   console.log("Industry library: typing and autosave stay available during a read; stale or rejected reads preserve the draft/list, and explicit open/restore still require confirmation.");
