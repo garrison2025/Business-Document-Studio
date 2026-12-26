@@ -12,7 +12,10 @@ export async function assembleA7s(stage){
  await cp(join(ui,'public'),root,{recursive:true})
  await cp(join(ui,'LICENSE'),join(root,'A7s-LICENSE.txt'))
  await cp(join(native,'framework.css'),join(root,'framework.css'))
- await cp(join(native,'library-island.mjs'),join(root,'library-island.mjs'))
+ const island=await readFile(join(native,'library-island.mjs'),'utf8')
+ const catalog=JSON.parse(await readFile(join(ui,'src/bds/library-index.json'),'utf8'))
+ const shortcuts=catalog.map(({id,title,example,editor,layout})=>({id,title,example,editor:layout?'/workspace/invoice-generator/?design='+encodeURIComponent(id.slice(6)):editor}))
+ await writeFile(join(root,'library-island.mjs'),island+'\nimport {mountShelf} from "./shelf.mjs";\nmountShelf('+JSON.stringify(shortcuts)+');\n')
  const paths=['','invoice-templates','workspace','workspace/invoice-generator','workspace/estimate-generator','workspace/quote-generator']
  for(const path of paths){
    const file=join(stage,path,'index.html'), before=await readFile(file,'utf8')
@@ -58,7 +61,7 @@ export async function assembleA7s(stage){
  // Final HTML uses one Stationer shell. Existing tool content, engines
  // and print styles remain underlying sources.
  const fallback='<link rel="stylesheet" href="/a7s-ui/a7s-editorial-detail.css"><link rel="stylesheet" href="/a7s-ui/a7s-editorial.css">';
- const brand='<link rel="stylesheet" href="/a7s-ui/brand/stationery.css"><link rel="stylesheet" href="/a7s-ui/brand/stationer-tools.css">';
+ const brand='<link rel="stylesheet" href="/a7s-ui/brand/stationery.css"><link rel="stylesheet" href="/a7s-ui/brand/stationer-tools.css"><link rel="stylesheet" href="/a7s-ui/brand/finish.css">';
  async function shells(directory){
   for(const e of await readdir(directory,{withFileTypes:true})){
    const f=join(directory,e.name);

@@ -22,6 +22,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node scripts/release-readiness.mjs
+      - run: node scripts/audit-deployed-pages.mjs
+      - run: node scripts/plan-index.mjs
       - run: npm run build:site-preview
       - run: node scripts/audit-page-routing.mjs
       - run: node scripts/capture-keyword-evidence.mjs
@@ -37,6 +39,8 @@ jobs:
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: node scripts/browser-single-preview.mjs
+      - run: node scripts/browser-invoice-es.mjs
+      - run: node scripts/browser-bol.mjs
       - run: node scripts/browser-smoke.mjs
       - run: node scripts/browser-route-smoke.mjs
       - run: node scripts/browser-matrix.mjs

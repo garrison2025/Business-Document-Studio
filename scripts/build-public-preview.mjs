@@ -89,7 +89,7 @@ for(const p of pages){
   const compactTowing=p.path==="/invoice/towing/";
   for(const paper of ["letter","a4"]){
    const coreLetter=paper==="letter"&&(generalOffer||p.path==="/invoice-generator/");
-   await writeFile(out+"/blank-"+paper+".pdf",makeStructuredBlankPdf(blank,{paper,compactFields:p.path==="/invoice/hvac/"||coreLetter||compactTowing,compactFieldGap:coreLetter||compactTowing?15:7}));
+   await writeFile(out+"/blank-"+paper+".pdf",makeStructuredBlankPdf(blank,{paper,compactFields:p.group.startsWith("Industry ")||coreLetter||compactTowing,compactFieldGap:coreLetter||compactTowing?15:7}));
   }
   const fieldsCopy=generalOffer?"Printable with fields for validity, scope, terms and blank item rows.":"Printable, industry-specific fields and blank item rows.";
   extraHTML+='<section class="group"><h2>Download a blank '+esc(p.name)+' PDF template</h2><p>'+fieldsCopy+' Amounts are manual; this is not a fillable form. Use the editor to calculate and print a completed document.</p><div class="tools">'+["letter","a4"].map(paper=>'<a class="tool" download href="'+esc(p.path+"blank-"+paper+".pdf")+'"><strong>Download blank '+(paper==="letter"?"US Letter":"A4")+' PDF</strong><span>Print and complete by hand</span></a>').join("")+'</div></section>';
@@ -128,7 +128,7 @@ for(const p of pages){
   if(["/invoice-templates/excel/","/invoice-templates/google-sheets/"].includes(p.path)){
    await writeFile(out+"/invoice-template.xlsx",makeFormulaXlsx(blankInvoice(),blankSnapshot()));
    if(p.path==="/invoice-templates/google-sheets/")extraHTML+='<section class="group"><h2>Blank workbook specifications</h2><p>Five item rows, USD, fixed formula layout. No account required. Verify formulas and print layout in your spreadsheet application.</p><a href="#formula-workbook-download">Back to the formula workbook download</a></section>';
-   else extraHTML+='<section class="group"><h2>Download a blank calculation workbook</h2><p>Five item rows, USD, fixed formula layout. No account required. Verify formulas and print layout in your spreadsheet application.</p><a class="primary" download href="'+esc(p.path+"invoice-template.xlsx")+'">Download blank XLSX</a></section>';
+   else extraHTML+='<section class="group"><h2>Download a blank calculation workbook</h2><p>This Excel invoice template uses .xlsx. Legacy .xls files are unavailable. Five item rows, USD, fixed formula layout. No account required. Verify formulas and print layout in your spreadsheet application.</p><a class="primary" download href="'+esc(p.path+"invoice-template.xlsx")+'">Download blank XLSX</a></section>';
   }
   extraHTML+='<section class="priority"><div class="sample"><p class="eyebrow">ILLUSTRATIVE EXAMPLE / FORMAT DETAILS</p><h2>'+esc(task.title)+'</h2><dl>'+taskExample(p.path).map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join("")+'</dl><p class="small">Illustrative information only; no real transaction is created.</p></div><div class="sample"><h2>How to use it</h2><ol>'+task.steps.map(v=>'<li>'+esc(v)+'</li>').join("")+'</ol></div></section><section class="questions"><h2>Common questions</h2>'+task.faq.map(([q,a])=>'<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>').join("")+'<p>'+task.links.map(([n,url])=>'<a href="'+esc(url)+'">'+esc(n)+'</a>').join(" · ")+'</p></section>';
  }

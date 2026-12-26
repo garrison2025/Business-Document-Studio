@@ -15,7 +15,15 @@ export function stationerInnerPage(html,mode){
   if(!links)throw Error("Missing authoritative public navigation markup");
   return after.replace(old,stationerMasthead(false,links));
  }
- const skip=/<a class="skip-link" href="#main-content">Skip to main content<\/a>/;
- const inner=after.replace(skip,"");
- return inner.replace(/<body[^>]*>/,body=>body+(inner.includes('id="main-content"')?'<a class="skip-link" href="#main-content">Skip to main content</a>':'')+stationerMasthead());
+ const es=after.includes('lang="es-US"');
+ const inner=after.replace('<header class="brandbar"><a class="brand" href="/">Business Document Studio</a></header>',"").replace(/<a (?=[^>]*class="skip-link")(?=[^>]*href="#main-content")[^>]*>[^<]*<\/a>/g,"");
+ const skip=inner.includes('id="main-content"')?'<a class="skip-link" href="#main-content">'+(es?'Saltar al contenido':'Skip to main content')+'</a>':'';
+ const header=es?stationerMasthead()
+  .replace("Business Document Studio home","Inicio de Business Document Studio")
+  .replace("Main navigation","Navegación principal")
+  .replace('/#tool-directory">Document makers','/es/generador-de-recibos/">Recibos')
+  .replace('/invoice-templates/">Templates','/es/plantillas-de-facturas/">Plantillas')
+  .replace("My documents","Mis documentos")
+  .replace('/workspace/">Create document','/workspace/es/generador-de-facturas/">Crear factura'):stationerMasthead();
+ return inner.replace(/<body[^>]*>/,body=>body+skip+header);
 }

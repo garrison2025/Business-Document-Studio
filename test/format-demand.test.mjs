@@ -14,3 +14,13 @@ test("HVAC invoice compact blank has one page in both paper sizes",()=>{
   assert.match(pdf,/\(Notes \/ terms\)/);
  }
 });
+test("Industry printable forms fit both paper sizes with a complete summary",()=>{
+ for(const path of pdfPaths.filter(path=>/^\/(invoice|estimate|quote)\//.test(path))){
+  const blank=priorityDocument(path);
+  for(const paper of ["a4","letter"]){
+   const pdf=Buffer.from(makeStructuredBlankPdf(blank,{paper,compactFields:true,compactFieldGap:path==="/invoice/towing/"?15:7})).toString("latin1");
+   assert.match(pdf,/\/Type \/Pages \/Count 1\b/,path+paper);
+   for(const [key] of blank.totals)assert.ok(pdf.includes("("+key+")"),key);
+  }
+ }
+});

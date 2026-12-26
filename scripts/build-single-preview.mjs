@@ -1,3 +1,4 @@
+import {illustrate} from "./industry-sheets.mjs";
 import {linkFinalFour,finalFour} from "../src/public/final-four-pages.mjs";
 import {readStableRecoveryAssets,stageStableRecoveryBridge} from "./build-stable-recovery-bridge.mjs";
 import {supportFooter,supportPage,supportPaths} from "../src/public/support-pages.mjs";
@@ -92,11 +93,16 @@ try{
  await verifyLibraryIndex(stage);
  await assembleA7s(stage);
  await linkFinalFour(stage);
+ await illustrate(stage);
  // Public support links are local, not injected into exported documents.
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html")&&!f.startsWith(privateStage+"/"))){
   let h=await read(f);
   h=h.replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/i,"");
-  await writeFile(f,h.replace("</body>",supportFooter()+"</body>"));
+  const footer=h.includes('lang="es-US"')?supportFooter()
+   .replace("Browser-local tools","Herramientas locales").replace("Site information","Información del sitio")
+   .replace(">About<",">Acerca de<").replace(">Privacy<",">Privacidad<").replace(">Terms of use<",">Condiciones<")
+   .replace(">Help<",">Ayuda<").replace(">Contact<",">Contacto<"):supportFooter();
+  await writeFile(f,h.replace("</body>",footer+"</body>"));
  }
  for(const path of supportPaths){
   const dest=join(stage,path);await mkdir(dest,{recursive:true});

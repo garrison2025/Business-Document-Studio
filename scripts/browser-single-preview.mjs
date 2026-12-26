@@ -903,6 +903,7 @@ try{
   assert.deepEqual(await tab.evaluate(()=>import("/workspace/tracker-store.mjs").then(m=>m.allInvoices())),[]);
   console.log("Canceled switch and library refresh preserve pending writes; reload and DOCX/XLSX keep the correct HVAC draft and leave the ledger untouched.");
  }finally{await libraryDrafts.close()}
+ await (await import("./check-shelf.mjs")).checkShelf(browser,base);
  await checkWorkspaceBackupSafety(browser,base);
  await checkFreightFullRestore(browser,base);
  await checkManualSaveProtection(browser,base);

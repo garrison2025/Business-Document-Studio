@@ -15,15 +15,16 @@ function makeStructuredBlankPdf(data,{paper="letter",compactFields=false,compact
  function ensure(h){if(y-h<55){finish();start()}}
  start();
  if(compactFields){
-  const fields=data.rows.slice(1),gap=16,col=(C-gap)/2;
-  for(let i=0;i<fields.length;i+=2){
-   const pair=fields.slice(i,i+2).map(([label])=>wrap(label,Math.floor(col/(10*.6))));
+  const fields=data.rows.slice(1),gap=12,columns=fields.length>18?3:2,col=(C-gap*(columns-1))/columns;
+  if(columns===3)compactFieldGap=3;
+  for(let i=0;i<fields.length;i+=columns){
+   const pair=fields.slice(i,i+columns).map(([label])=>wrap(label,Math.floor(col/(10*.6))));
    const labelHeight=Math.max(...pair.map(lines=>lines.length))*13;
    ensure(labelHeight+22+compactFieldGap);
    for(const [j,lines] of pair.entries()){
     const x=M+j*(col+gap);
     lines.forEach((line,k)=>txt(line,x,y-k*13));
-    rect(x,y-labelHeight-20,col,20);
+    rect(x,y-labelHeight-15,col,18);
    }
    y-=labelHeight+20+compactFieldGap;
   }
@@ -36,11 +37,15 @@ function makeStructuredBlankPdf(data,{paper="letter",compactFields=false,compact
   const labels=data.items[0].map((h,i)=>wrap(h,Math.max(1,Math.floor((widths[i]-8)/(8*.6)))));
   const headH=Math.max(...labels.map(x=>x.length))*10+10;
   const head=()=>{let x=M;for(let i=0;i<n;i++){rect(x,y-headH,widths[i],headH);labels[i].forEach((v,j)=>txt(v,x+4,y-10-j*10,8,true));x+=widths[i]}y-=headH};
-  ensure(headH+28);head();
-  for(const row of data.items.slice(1)){if(y-28<55){finish();start();head()}let x=M;for(const w of widths){rect(x,y-28,w,28);x+=w}y-=28}
+  const rowHeight=data.rows.length>18?24:28;
+  ensure(headH+rowHeight);head();
+  for(const row of data.items.slice(1)){if(y-rowHeight<55){finish();start();head()}let x=M;for(const w of widths){rect(x,y-rowHeight,w,rowHeight);x+=w}y-=rowHeight}
   y-=12;
  }
+ const summaryHeight=data.totals.reduce((sum,[label])=>sum+Math.max(23,wrap(label,Math.floor((C-160)/6)).length*13+6),0);
+ ensure(summaryHeight);
  for(const [label] of data.totals){const labels=wrap(label,Math.floor((C-160)/6));const h=Math.max(23,labels.length*13+6);ensure(h);labels.forEach((v,i)=>txt(v,M,y-13-i*13,10,label==="Total"));rect(W-M-150,y-h+2,150,h-4);y-=h}
+ if(data.totals.length)y-=6;
  ensure(82);txt(language==="es-US"?"Notas y condiciones":"Notes / terms",M,y,10,true);rect(M,y-61,C,46);y-=71;
  for(const v of wrap(footer,Math.floor(C/(9*.6)))){ensure(14);txt(v,M,y,9);y-=14}
  finish();

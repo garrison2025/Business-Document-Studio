@@ -2,7 +2,7 @@
 
 **A static site with browser-local document tools. Search indexing is disabled.**
 
-Browser-local business document tools for small businesses, contractors and freelancers. The approved V2.2 engineering scope comprises 69 functional pages plus one template directory. Public pages must have real original resources and distinct search intent; the private workspace must not load ads, telemetry, remote fonts or other third-party scripts. No paid business API, cloud database, online payment processing or recurring backend jobs.
+Browser-local business document tools for small businesses, contractors and freelancers. The V15 build contains 84 public tools and directories with matching workspace routes. See [index review](docs/INDEX_REVIEW.md) for release evidence. Public pages must have real original resources and distinct search intent; the private workspace must not load ads, telemetry, remote fonts or other third-party scripts. No paid business API, cloud database, online payment processing or recurring backend jobs.
 
 ## Release gate
 

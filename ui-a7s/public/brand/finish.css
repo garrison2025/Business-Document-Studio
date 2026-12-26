@@ -1,0 +1,31 @@
+.sheet-pair {margin:30px auto;padding:22px;border:1px solid #dfd6ca;background:#f7f0e7}
+.sheet-pair>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.sheet-pair>div a {color:#920d13;display:block;font-weight:600;overflow-wrap:anywhere}
+.sheet-pair img {width:100%;height:auto;display:block;border:1px solid #ded4c7;margin-bottom:12px;cursor:zoom-in;box-sizing:border-box}
+.sheet-pair a:hover img {border-color:#990e15}
+@media screen and (max-width:720px){
+ body .stationery-header.stationery-shell {display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:9px 14px}
+ body .stationery-header.stationery-shell>.stationery-brand strong {display:none}
+ body .stationery-header.stationery-shell>nav {display:flex;width:100%;gap:4px 12px;flex-wrap:wrap;align-items:center;font-size:14px}
+ body .stationery-header.stationery-shell>nav>a {display:inline-flex;align-items:center;min-height:36px;font-size:14px}
+ body .stationery-header.stationery-shell>nav>a.stationery-button {padding:5px 10px;font-size:14px;box-sizing:border-box}
+ html[lang=en] body .stationery-header.stationery-shell:not(:has(details)) {position:relative;padding-top:12px}
+ html[lang=en] body .stationery-header.stationery-shell:not(:has(details))>nav>.stationery-button {position:absolute;right:14px;top:8px}
+ body .bds-composer .document-desk .heading {margin:0 0 6px;padding:0;gap:6px}
+ body .bds-composer .document-desk .heading h1 {font-size:26px;line-height:1.15}
+ body .bds-composer .document-desk .heading .eyebrow {display:none}
+ body .bds-composer .document-desk .notice {margin:5px 0 8px}
+ body .bds-composer .document-desk .desk-save-state {margin:2px 0;min-height:16px}
+ .sheet-pair {padding:12px}
+ .sheet-pair>div {gap:10px}
+ .sheet-pair a {font-size:14px}
+}
+@media print{.sheet-pair,.library-shelf{display:none}}
+.library-shelf{width:min(1100px,92%);margin:10px auto;background:#fcf8f2;color:#292521;font:15px/1.45 system-ui;border-bottom:1px solid #ded6cc;padding:8px 12px;box-sizing:border-box}
+.library-shelf summary{color:#910e16;font-weight:600;cursor:pointer;padding:5px 0}
+.library-shelf strong{display:block;margin:12px 0 4px}
+.library-shelf div>div{display:flex;gap:12px;justify-content:space-between;align-items:center;padding:6px 0}
+.library-shelf a{color:#710e12;text-decoration:underline}
+.library-shelf button,.bds-file-toolbar button.save-template{cursor:pointer;background:#fffaf4;border:1px solid #c8bcb0;border-radius:5px;padding:7px 10px;color:#870f14;margin-top:6px;font:600 14px/1.4 system-ui}
+.library-shelf button+button{margin-left:8px}
+.library-shelf button:disabled{opacity:.65;cursor:default}
