@@ -41,3 +41,17 @@ test("consulting invoice labels reimbursable expenses only in the delivered docu
  const other=compileIndustry({...base,path:"/invoice/appliance-repair/",lines:[{category:profiles["appliance-repair"].charges[0][0],description,quantity:"1",price:"40",taxRate:"0"}]});
  assert.equal(industryRows(other).items[1][0],description);
 });
+
+test("painting estimate applies the combined rate to net area once and keeps preparation separate",()=>{
+ const lines=[["painting","2.10"],["prep","0.40"]].map(([category,price])=>({
+  category,description:category,price,quantity:"7",taxRate:"0",source:"profile"
+ }));
+ const input={...base,path:"/estimate/painting/",fields:{area:"480",coats:"2"},lines};
+ const doc=compileIndustry(input);
+ assert.deepEqual(doc.lines.map(l=>[l.quantity,l.gross]),[["480","1008.00"],["480","192.00"]]);
+ assert.equal(doc.totals.total,"1200.00");
+ assert.equal(compileIndustry({...input,fields:{area:"480",coats:"3"}}).totals.total,"1200.00");
+ for(const category of ["labor","materials"]){
+  assert.throws(()=>compileIndustry({...input,lines:[{...lines[0],category}]}),/no automatic quantity source/);
+ }
+});

@@ -451,6 +451,44 @@ try{
   await p.keyboard.insertText("Additional QA text");
   assert.equal((await descriptions.first().inputValue()).includes("Additional QA text"),true,path+" keyboard can continue typing");
  }
+ // A derived painting quantity must never overwrite the user's manual amount.
+ await p.setViewportSize({width:360,height:800});
+ await gotoReady(p,base+"/workspace/estimate/painting/");
+ {
+  const rows=p.locator("#indLines .industry-line"),first=rows.first();
+  const field=(row,key)=>row.locator('[data-key="'+key+'"]');
+  const area=p.locator("#indFields [data-key=area]"),qty=field(first,"quantity"),source=field(first,"source");
+  const total=p.locator("#indPaper .op-total");
+  for(const [selector,value] of [["#indNumber","SYNTHQA-PAINT"],["#indBusiness","Synthetic Painter"],["#indCustomer","Synthetic Gallery"],["#indScope","Two coats and light prep"],["#indFields [data-key=coats]","2"]])await p.locator(selector).fill(value);
+  await area.fill("480");
+  await qty.fill("7");
+  await field(first,"price").fill("2.10");
+  await source.selectOption("profile");
+  assert.equal(await qty.isEditable(),false);
+  assert.equal(await source.locator("option:checked").innerText(),"Area: 480 sq ft");
+  assert.equal(await field(first,"price").getAttribute("aria-describedby"),"indPaintingRateBasis");
+  assert.equal(await total.innerText(),"Total: USD 1008.00");
+  await area.fill("400");
+  assert.equal(await total.innerText(),"Total: USD 840.00");
+  await source.selectOption("manual");
+  assert.equal(await qty.inputValue(),"7");
+  assert.equal(await qty.isEditable(),true);
+  assert.equal(await total.innerText(),"Total: USD 14.70");
+  await area.fill("480");
+  await source.selectOption("profile");
+  await p.locator("#indAdd").click();
+  const last=rows.last();
+  for(const category of ["labor","materials"]){
+   await field(last,"category").selectOption(category);
+   assert.deepEqual(await field(last,"source").locator("option").evaluateAll(opts=>opts.map(o=>o.value)),["manual"]);
+  }
+  await field(last,"category").selectOption("prep");
+  await field(last,"source").selectOption("profile");
+  await field(last,"price").fill("0.40");
+  assert.equal(await field(last,"price").getAttribute("aria-describedby"),null);
+  assert.equal(await total.innerText(),"Total: USD 1200.00");
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
  // Keyboard users start the newly appended charge at Charge type, not past the row.
  await p.setViewportSize({width:320,height:800});
  await gotoReady(p,base+"/workspace/estimate/pressure-washing/");
