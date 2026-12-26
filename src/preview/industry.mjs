@@ -322,18 +322,22 @@ function syncPaintingRates(input){
   const selector=row.querySelector('[data-key="source"]'),qty=row.querySelector('[data-key="quantity"]');
   const option=selector.querySelector('option[value="profile"]');
   const supportsArea=profile().sources[category]==="area",automatic=source==="profile";
-  // Preserve the stored manual input when using the area or reopening a draft.
-  option.disabled=!supportsArea;
-  option.hidden=!supportsArea&&!automatic;
-  let choice="Use paintable area";
-  if(!supportsArea)choice="Unavailable — select Manual";
-  else if(automatic){
-   try{
-    const area=derivedQuantity(profile(),category,input.fields);
-    choice=area==="0"?"Enter a positive area":"Area: "+area+" sq ft";
-   }catch{choice="Check paintable area"}
+  // Keep an incompatible saved selection visible until the user switches to Manual.
+  if(!supportsArea&&!automatic)option?.remove();
+  else{
+   const choice=option||new Option("Use paintable area","profile");
+   if(!option)selector.add(choice);
+   choice.disabled=!supportsArea;
+   let caption="Use paintable area";
+   if(!supportsArea)caption="Unavailable — select Manual";
+   else if(automatic){
+    try{
+     const area=derivedQuantity(profile(),category,input.fields);
+     caption=area==="0"?"Enter a positive area":"Area: "+area+" sq ft";
+    }catch{caption="Check paintable area"}
+   }
+   if(choice.textContent!==caption)choice.textContent=caption;
   }
-  if(option.textContent!==choice)option.textContent=choice;
   qty.readOnly=automatic;
   const quantityLabel=qty.parentElement.firstChild,quantityCaption=automatic?"Saved manual quantity":"Quantity";
   if(quantityLabel.nodeValue!==quantityCaption)quantityLabel.nodeValue=quantityCaption;

@@ -480,7 +480,7 @@ try{
   const last=rows.last();
   for(const category of ["labor","materials"]){
    await field(last,"category").selectOption(category);
-   assert.ok(await field(last,"source").locator("option[value=profile]").isDisabled());
+   assert.deepEqual(await field(last,"source").locator("option").evaluateAll(opts=>opts.map(o=>o.value)),["manual"]);
   }
   await field(last,"category").selectOption("prep");
   await field(last,"source").selectOption("profile");
