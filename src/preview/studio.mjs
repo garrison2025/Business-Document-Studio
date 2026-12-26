@@ -299,7 +299,7 @@ function mutateQuickDraft(expected,value){
   });
  });
 }
-const rememberQuickDraft=value=>{seenQuickDraft=Promise.resolve({value})};
+const rememberQuickDraft=value=>{seenQuickDraft=Promise.resolve({value});document.dispatchEvent(new Event("quick-slot-change"))};
 const quickFixedType=()=>["invoice","estimate","quote"].includes(document.body.dataset.preset);
 const quickLabel=d=>["invoice","estimate","quote"].includes(d?.kind)?d.kind+(d.number?" "+d.number:""):"quick draft";
 async function withQuickAction(label,fn){
@@ -341,7 +341,7 @@ $("restore").onclick=()=>withQuickAction("Restore",async()=>{
  if(quickFixedType()&&saved.kind!==kind){status("Saved draft type: "+saved.kind+". Current document type: "+kind+". Open Quick Create or the "+saved.kind+" generator to restore it. The current form was not changed.");const target=$("status");target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:"center"});return}
  if(!confirm("Replace the current form with the saved draft?"))return;
  if(!sameQuickDraft(await store("readonly",s=>s.get("current")),d))throw Error(quickRaceMessage);
- rememberQuickDraft(d);apply(saved);status("Draft restored.");
+ rememberQuickDraft(d);apply(saved);status("Draft restored.");if(location.hash==="#my-documents")$("business").focus();
 });
 $("clear").onclick=()=>withQuickAction("Delete",async()=>{
  const expected=await currentQuickBaseline(),actual=await store("readonly",s=>s.get("current"));
@@ -479,6 +479,7 @@ async function refreshDocuments(){
  select.replaceChildren(new Option("Choose a saved document",""));
  for(const r of documents)select.append(new Option(r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.document.customer||"No customer")+" · "+r.status,r.id));
  if(documents.some(r=>r.id===previous))select.value=previous;
+ if($("documentSearch"))$("documentSearch").dispatchEvent(new Event("input"));
 }
 function openDocument(r){if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;autoSaveInterruptedId=null;apply(r.document);$("savedDocument").value=r.id}
 const docMessage=v=>$("documentStatus").textContent=v;
@@ -808,3 +809,49 @@ mountCompanyBrands($("libraryPanel"),{
  }
 });
 const workspace=$("main-content");workspace.removeAttribute("aria-busy");workspace.inert=false;
+
+// Read the shared slot without changing the cross-tab conflict baseline.
+if($("my-documents")){
+ const button=$("quickOpen"),summary=$("quickSummary"),search=$("documentSearch");
+ let revision=0;
+ async function showQuick(){
+  const request=++revision;
+  const {value,error}=await readQuickDraft();
+  if(request!==revision)return;
+  const other=value&&quickFixedType()&&value.kind!==$("kind").value;
+  summary.textContent=error?"Cannot read browser storage.":value?
+   [quickLabel(value),value.customer].filter(Boolean).join(" · "):"No quick draft on this device.";
+  button.hidden=!value;
+  button.disabled=!value;
+  button.textContent=other?"Open Quick Create to restore": "Restore quick draft";
+  button.onclick=()=>{
+   if(other){
+    if(confirm("Go to Quick Create? Unsaved changes will be lost."))location.assign("/workspace/#my-documents");
+   }else if($("restore").disabled){
+    summary.textContent="Start a new document before restoring a quick draft.";
+   }else $("restore").click();
+  };
+ }
+ $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)showQuick()});
+ window.addEventListener("focus",()=>{if($("documentPanel").open)showQuick()});
+ document.addEventListener("quick-slot-change",showQuick);
+ search.addEventListener("input",()=>{
+  const query=search.value.trim().toLowerCase(),select=$("savedDocument");
+  let count=0;
+  for(const option of select.options){
+   if(!option.value)continue;
+   option.hidden=!option.text.toLowerCase().includes(query);
+   if(!option.hidden)count++;
+   else if(option.selected)select.value="";
+  }
+  $("matchCount").textContent=query?count+" matching documents":"";
+ });
+ function revealLibrary(){
+  if(location.hash!=="#my-documents")return;
+  $("documentPanel").open=true;
+  $("my-documents").scrollIntoView();
+  showQuick();
+ }
+ window.addEventListener("hashchange",revealLibrary);
+ revealLibrary();
+}

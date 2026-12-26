@@ -1,7 +1,7 @@
 import {stationerInnerPage} from "../src/public/stationer-shell.mjs"
 import assert from 'node:assert/strict'
 import { cp, mkdir, readFile, writeFile, readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { brandHome } from '../src/public/brand-home.mjs'
 
 // The source triplet (A7s routes, reproducible generated fragments, assets) is
@@ -71,7 +71,8 @@ export async function assembleA7s(stage){
    assert(html.includes('</head>'),f);
    const mode=f===join(stage,'invoice-templates/index.html')?'library':paths.slice(2).some(path=>f===join(stage,path,'index.html'))?'editor':f.startsWith(join(stage,'workspace')+'/')?'workspace':'tool';
    const css=(html.includes('/a7s-ui/a7s-editorial.css')?'':fallback)+brand;
-   const result=stationerInnerPage(html,mode).replace('</head>',css+'</head>');
+   const route='/'+relative(stage,f).replaceAll('\\','/').replace(/index\.html$/,'');
+   const result=stationerInnerPage(html,mode,route).replace('</head>',css+'</head>');
    assert.equal(result.split('class="stationery-brand"').length,2,'one Stationer masthead '+f);
    await writeFile(f,result);
   }

@@ -34,3 +34,16 @@
 .catalog-charges strong{grid-column:1/-1;line-height:1.35}
 .catalog-charges span{color:#595148;font:14px/1.5 system-ui}
 .catalog-charges b{color:#84121a}
+#my-documents {scroll-margin-top:16px;overflow-wrap:anywhere}
+#my-documents nav {display:flex;flex-wrap:wrap;gap:8px 16px;margin:14px 0}
+#my-documents nav a {color:inherit;text-decoration:underline;padding:6px 0}
+#my-documents input {width:100%;min-width:0;box-sizing:border-box}
+#my-documents #quickOpen[hidden]{display:none}
+#indSaved,#records,#savedDrafts {scroll-margin-top:120px}
+@media screen and (max-width:720px){
+ html body .stationery-header.stationery-shell {position:relative;min-height:0}
+ html body .stationery-header.stationery-shell>nav>.stationery-button {position:absolute;top:9px;right:14px}
+ html body .stationery-header.stationery-shell>.stationer-tools-menu {margin-right:142px}
+ html body .stationery-header.stationery-shell>nav {justify-content:space-between;gap:4px}
+ html body .stationery-header.stationery-shell>nav>a:not(.stationery-button){font-size:clamp(12px,3.8vw,15px)}
+}

@@ -1,6 +1,6 @@
 import {safePdfText,escapePdfText,installPdfFonts} from "./pdf-fonts.mjs";
 // Printable, unfilled structured document. Manual totals. No form actions or private data.
-function makeStructuredBlankPdf(data,{paper="letter",compactFields=false,compactFieldGap=7,language="en-US",caption="BLANK PRINTABLE TEMPLATE - MANUAL AMOUNTS",footer="Blank template only. Complete and verify before issuing. No transaction is recorded."}={}){
+function makeStructuredBlankPdf(data,{paper="letter",compactFields=false,compactFieldGap=7,towingForm=false,language="en-US",caption="BLANK PRINTABLE TEMPLATE - MANUAL AMOUNTS",footer="Blank template only. Complete and verify before issuing. No transaction is recorded."}={}){
  if(!["letter","a4"].includes(paper)||!Array.isArray(data?.rows)||!data.rows.length||!Array.isArray(data.items)||!Array.isArray(data.totals))throw Error("Invalid blank document");
  if(data.rows.slice(1).some(r=>r[1]!=="")||data.items.slice(1).some(r=>r.some(v=>v!==""))||data.totals.some(r=>r[1]!==""))throw Error("Only unfilled templates are allowed");
  const [W,H]=paper==="letter"?[612,792]:[595,842],M=40,C=W-2*M,ops=[],pages=[];
@@ -15,7 +15,7 @@ function makeStructuredBlankPdf(data,{paper="letter",compactFields=false,compact
  function ensure(h){if(y-h<55){finish();start()}}
  start();
  if(compactFields){
-  const fields=data.rows.slice(1),gap=12,columns=fields.length>18?3:2,col=(C-gap*(columns-1))/columns;
+  const fields=data.rows.slice(1),gap=towingForm?16:12,columns=fields.length>18?3:2,col=(C-gap*(columns-1))/columns;
   if(columns===3)compactFieldGap=3;
   for(let i=0;i<fields.length;i+=columns){
    const pair=fields.slice(i,i+columns).map(([label])=>wrap(label,Math.floor(col/(10*.6))));
@@ -24,7 +24,9 @@ function makeStructuredBlankPdf(data,{paper="letter",compactFields=false,compact
    for(const [j,lines] of pair.entries()){
     const x=M+j*(col+gap);
     lines.forEach((line,k)=>txt(line,x,y-k*13));
-    rect(x,y-labelHeight-15,col,18);
+    // Extend the writing area downward inside the existing row pitch.
+    const height=towingForm?20:18;
+    rect(x,y-labelHeight+3-height,col,height);
    }
    y-=labelHeight+20+compactFieldGap;
   }
