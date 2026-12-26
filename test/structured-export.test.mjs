@@ -14,7 +14,7 @@ test("a full precision delivery quantity widens only its Word column and preserv
  for(const value of wide.rows[1])assert.ok(large.includes('>'+value+'</w:t>'));
  const sheet=inspect(structuredXlsx(wide))["xl/worksheets/sheet1.xml"];
  assert.match(sheet,/<c r="B3" t="inlineStr" s="1"><is><t xml:space="preserve">1234567890\.123456<\/t>/);
- assert.match(sheet,/<c r="D3"><v>0\.000001<\/v><\/c>/);
+ assert.match(sheet,/<c r="D3" s="1"><v>0\.000001<\/v><\/c>/);
 });
 test("structured Excel wraps long and multiline text while preserving values",()=>{
  const desc="Current progress billing (net of retainage and releases)";
@@ -23,11 +23,12 @@ test("structured Excel wraps long and multiline text while preserving values",()
  assert.ok(p["[Content_Types].xml"].includes('PartName="/xl/styles.xml"'));
  assert.ok(p["xl/_rels/workbook.xml.rels"].includes('Target="styles.xml"'));
  assert.ok(p["xl/styles.xml"].includes('wrapText="1"'));
+   assert.ok(p["xl/styles.xml"].includes('wrapText="1" vertical="top"'));
  assert.ok(sheet.includes('<row r="4" ht="30" customHeight="1">'));
  assert.ok(sheet.includes('<row r="5" ht="409" customHeight="1">'));
  assert.ok(sheet.includes('<row r="7" ht="30" customHeight="1">'));
  assert.ok(sheet.includes('<c r="A4" t="inlineStr" s="1"><is><t xml:space="preserve">'+desc+'</t></is></c>'));
- assert.ok(sheet.includes('<c r="B4"><v>1</v></c>'));
+ assert.ok(sheet.includes('<c r="B4" s="1"><v>1</v></c>'));
  assert.ok(sheet.includes('<c r="B2" t="inlineStr" s="1"><is><t xml:space="preserve">=1+2</t></is></c>'));
  assert.ok(!sheet.includes("<f>"));
 });
