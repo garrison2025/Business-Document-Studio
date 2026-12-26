@@ -55,3 +55,5 @@ test("painting estimate applies the combined rate to net area once and keeps pre
   assert.throws(()=>compileIndustry({...input,lines:[{...lines[0],category}]}),/no automatic quantity source/);
  }
 });
+
+test("two taxed progress periods carry and release retention",()=>{const run=progress=>compileIndustry({...base,path:"/invoice/construction/",mode:"progress",progress,progressTax:"10"});const p={contract:"1200",completion_percent:"25",retainage_percent:"10",prior_gross:"0",prior_held:"0",release:"0"};const first=run(p);assert.equal(first.totals.total,"297.00");const second=run({...p,completion_percent:"50",prior_gross:first.progress.cumulative_gross,prior_held:first.progress.held,release:"10"});assert.equal(second.progress.prior_gross,"300.00");assert.equal(second.progress.prior_held,"30.00");assert.equal(second.progress.retention_released,"10.00");assert.equal(second.progress.held,"50.00");assert.equal(second.totals.total,"308.00");});
