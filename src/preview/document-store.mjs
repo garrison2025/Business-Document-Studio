@@ -297,20 +297,44 @@ function saveContractorDeposit(active,details,asOf){
 export {saveContractorDeposit};
 
 // A bounded, local-only sort hint. Failure cannot invalidate a committed save.
-const recentKey="recent-saves:v1";
-export function recentSaves(){
- return tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get(recentKey),v=>done(Array.isArray(v)?v:[])));
+// Keep optional recency data outside the sealed workspace schema so older
+// recovery readers can still enumerate every business record.
+function recentIndex(change){
+ return new Promise((resolve,reject)=>{
+  const open=indexedDB.open("bds-local-recency",1);
+  open.onupgradeneeded=()=>open.result.createObjectStore("hints");
+  open.onerror=open.onblocked=()=>reject(Error("Recent order unavailable."));
+  open.onsuccess=()=>{
+   const db=open.result;
+   try{
+    const transaction=db.transaction("hints",change?"readwrite":"readonly");
+    const store=transaction.objectStore("hints"),get=store.get("recent");
+    let rows=[];
+    transaction.onabort=()=>reject(transaction.error);
+    transaction.oncomplete=()=>resolve(rows);
+    get.onsuccess=()=>{
+     if(Array.isArray(get.result))rows=get.result;
+     if(change)store.put(change(rows),"recent");
+    };
+   }catch(e){reject(e)}finally{db.close()}
+  };
+ });
+}
+export async function recentSaves(){
+ const [now,legacy]=await Promise.all([
+  recentIndex().catch(()=>[]),
+  tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get("recent-saves:v1"),done)).catch(()=>[])
+ ]);
+ const keys=new Set(now.map(r=>r.key));
+ return now.concat(Array.isArray(legacy)?legacy.filter(r=>!keys.has(r.key)):[]).slice(0,100);
 }
 export async function noteSave(record,prefix="doc"){
- const key=prefix+":"+record.id,time=Date.now();
+ const key=prefix==="quick"?"quick":prefix+":"+record.id,time=Date.now();
  try{
-  await tx(["workspace"],"readwrite",(t,q,done)=>{
-   const s=t.objectStore("workspace");
-   q(s.get(recentKey),v=>{
-    const previous=Array.isArray(v)?v.filter(x=>x?.key!==key):[];
-    q(s.put([{key,time},...previous.slice(0,99)],recentKey),()=>done(true));
-   });
+  await recentIndex(rows=>{
+   const rest=rows.filter(r=>r?.key!==key);
+   return record?[{key,time},...rest.slice(0,99)]:rest;
   });
- }catch{ /* Optional metadata only. */ }
+ }catch{ /* Optional metadata must never invalidate a committed save. */ }
  return record;
 }

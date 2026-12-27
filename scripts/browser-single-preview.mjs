@@ -1,3 +1,4 @@
+import {checkQuickReplacement} from "./check-quick-replacement.mjs";
 import {checkDocumentLibrary} from "./check-document-library.mjs";
 import {checkFreightFullRestore} from './check-freight-full-restore.mjs';
 import {checkIndustryManualSaveProtection} from "./check-industry-manual-save-protection.mjs";
@@ -908,6 +909,7 @@ try{
  await (await import("./check-shelf.mjs")).checkShelf(browser,base);
  await checkWorkspaceBackupSafety(browser,base);
  await checkFreightFullRestore(browser,base);
+  await checkQuickReplacement(browser,base);
  await checkManualSaveProtection(browser,base);
  await checkIndustryManualSaveProtection(browser,base);
  assert.deepEqual({bad,errors,external,post,leaked},{bad:[],errors:[],external:[],post:[],leaked:[]});

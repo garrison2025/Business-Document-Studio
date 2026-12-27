@@ -21,7 +21,7 @@ import {quoteLocked,quoteState,quoteTargets,quoteUseSelection} from "./core/quot
 import {changeQuoteState} from "./document-store.mjs";
 import {assertDocumentBackupSize} from "./core/document-backup.mjs";
 import {createManualSaveGuard,tx as workspaceTx,listDocuments,saveDocument,deriveDocument,deleteDocument,issueDocument,exportDocumentBackup,readWorkspaceTheme,saveWorkspaceTheme,previewDocumentImport,importDocumentBackup,previousWorkspaceBackup,previousFreightWorkspaceBackup,restoreRevision} from "./document-store.mjs";
-import {cleanDocument,conversionTargets,canDiscardLinkedInvoiceDraft,assertLinkedQuoteIssue} from "./core/documents.mjs";
+import {newDocument,cleanDocument,conversionTargets,canDiscardLinkedInvoiceDraft,assertLinkedQuoteIssue} from "./core/documents.mjs";
 import {listLibrary,addParty,addCatalog,deleteEntry} from "./library-store.mjs";
 import {saveIssued} from "./tracker-store.mjs";
 import {invoice,dueDate} from "./core/calculations.mjs";
@@ -201,7 +201,7 @@ stableApplyButton.onclick=async()=>{
  }catch(e){stableQuoteReview=null;stableNotice.textContent=e.message}
  finally{allocationReviewBusy=false;render();if(canMoveStableQuote())stableRowChoice.focus({preventScroll:true});else if(!stableReviewButton.hidden)stableReviewButton.focus({preventScroll:true});}
 };
-const status=s=>$("status").textContent=s, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
+const status=s=>{delete $("status").dataset.initial;$("status").textContent=s}, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
 function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
 function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
  if($("items").children.length>=1000)return;const r=document.createElement("div");r.className="item";
@@ -293,13 +293,15 @@ async function currentQuickBaseline(){
  if(observation.error){seenQuickDraft=readQuickDraft();throw observation.error}
  return observation.value;
 }
-function mutateQuickDraft(expected,value){
- return workspaceTx(["workspace"],"readwrite",(t,q,done)=>{
+function mutateQuickDraft(expected,value,archive=false){
+ return workspaceTx(archive?["workspace","documents"]:["workspace"],"readwrite",(t,q,done)=>{
   const s=t.objectStore("workspace");
   q(s.get("current"),actual=>{
    if(!sameQuickDraft(actual,expected))throw Error(quickRaceMessage);
    if(differs(actual,value))throw switchMode();
    if(stableLineMode(actual)||stableLineMode(value))requireStableRowGeneration(t);
+   // Archive and replace in one transaction. An aborted save must leave both stores untouched.
+   if(archive)q(t.objectStore("documents").add(newDocument(actual,crypto.randomUUID())),()=>{});
    q(value===undefined?s.delete("current"):s.put(value,"current"),()=>done(value));
   });
  });
@@ -335,12 +337,15 @@ $("save").onclick=()=>withQuickAction("Save",async()=>{
  await manualSave.run(async()=>{
   const expected=await currentQuickBaseline();
   if(differs(expected,d))throw switchMode();
-  if(expected!==undefined&&expected?.kind!==d.kind){
+  const archive=expected!==undefined&&["kind","number","customer","business"].some(k=>expected[k]!==d[k]);
+  if(archive){
    // Ensure the warning names the current shared draft, not a stale tab's observation.
    if(!sameQuickDraft(await store("readonly",s=>s.get("current")),expected))throw Error(quickRaceMessage);
-   if(!confirm("Replace the shared "+quickLabel(expected)+" with this "+d.kind+"? To keep both documents, cancel and use Save in the document library."))return;
+   if(!confirm("Replace the shared "+quickLabel(expected)+" with "+quickLabel(d)+"? The previous draft will be kept in the local document library. Cancel to keep editing."))return;
   }
-  const saved=await mutateQuickDraft(expected,d);
+  if(activeDocument||documentBusy||JSON.stringify(read())!==JSON.stringify(form))throw Error("The editor changed. Review it and save again.");
+  const saved=await mutateQuickDraft(expected,d,archive);
+  await noteSave(saved,"quick");
   formBaseline=JSON.stringify(form);
   rememberQuickDraft(saved);freshAllocationDraft=false;stableQuoteReview=null;refreshStableRail();status("Draft saved on this device.");return saved;
  });
@@ -364,13 +369,51 @@ function restoreQuickDraft(expected){return withQuickAction("Restore",async()=>{
  rememberQuickDraft(d);apply(saved);status("Draft restored.");if(location.hash==="#my-documents")$("business").focus();
 })}
 $("restore").onclick=()=>restoreQuickDraft();
+// Keep the saved slot separate from the blank editor and from transient operation messages.
+const quickPanel=document.createElement("section");
+quickPanel.id="quickResume";quickPanel.className="panel";
+quickPanel.setAttribute("aria-label","Saved quick draft");
+quickPanel.hidden=true;
+quickPanel.innerHTML='<p class="tiny" id="quickResumeLabel"></p><button type="button" id="resumeSaved">Restore draft</button> <button type="button" id="startBlank">New document</button> <button type="button" id="separateDraft">Save as separate document</button>';
+const toolbar=$("status").closest(".desk-save-state");
+if(toolbar)toolbar.parentElement.parentElement.after(quickPanel);
+else $("business").closest(".panel").before(quickPanel);
+$("separateDraft").title="Save the current form in the document library without changing the quick draft";
+$("separateDraft").onclick=()=>{
+ if(activeDocument||documentBusy||example)return status("Start a new blank document first.");
+ $("saveDocument").click();
+};
+$("startBlank").onclick=()=>$("newDocument").click();
+let resumeVersion=0;
+async function refreshResume(){
+ const request=++resumeVersion;
+ const [{value,error},recent]=await Promise.all([readQuickDraft(),recentSaves().catch(()=>[])]);
+ if(request!==resumeVersion)return;
+ const stamp=recent.find(r=>r?.key==="quick")?.time;
+ const other=value&&quickFixedType()&&value.kind!==$("kind").value;
+ quickPanel.hidden=!value;
+ if($("status").textContent==="No draft saved."||$("status").dataset.initial==="true"){
+  $("status").dataset.initial="true";
+  $("status").textContent=error?"Cannot check local drafts.":value?"A quick draft is saved on this device.":"No draft saved.";
+ }
+ if(!value)return;
+ $("quickResumeLabel").textContent=["Saved "+quickLabel(value),value.customer,stamp?new Date(stamp).toLocaleString():null].filter(Boolean).join(" · ");
+ $("resumeSaved").textContent=other?"Open "+value.kind+" editor":"Restore draft";
+ $("resumeSaved").onclick=()=>{
+  if(!other)return restoreQuickDraft(value);
+  if(["invoice","estimate","quote"].includes(value.kind)&&confirm("Open the saved draft’s editor? Unsaved changes will be lost."))location.assign("/workspace/"+value.kind+"-generator/");
+ };
+}
+document.addEventListener("quick-slot-change",refreshResume);
+window.addEventListener("pageshow",refreshResume);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshResume()});
 $("clear").onclick=()=>withQuickAction("Delete",async()=>{
  const expected=await currentQuickBaseline(),actual=await store("readonly",s=>s.get("current"));
  if(!sameQuickDraft(actual,expected))throw Error(quickRaceMessage);
  if(actual===undefined){status("No saved draft.");return}
  if(quickFixedType()&&["invoice","estimate","quote"].includes(actual?.kind)&&actual.kind!==$("kind").value)throw Error("The shared quick draft belongs to "+quickLabel(actual)+". Use Quick Create or its own generator to delete it. The current form was not changed.");
  if(!confirm("Delete the saved "+quickLabel(actual)+"? Current form stays open."))return;
- await mutateQuickDraft(expected,undefined);rememberQuickDraft(undefined);status("Saved draft deleted.");
+ await mutateQuickDraft(expected,undefined);await noteSave(null,"quick");rememberQuickDraft(undefined);status("Saved draft deleted.");
 });
 $("docx").onclick=()=>{if(ready())try{download(makeDocx(current,snapshot),"application/vnd.openxmlformats-officedocument.wordprocessingml.document","docx")}catch(e){status("Export failed: "+e.message)}};
 $("xlsx").onclick=()=>{if(ready())try{download(makeXlsx(current,snapshot),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx")}catch(e){status("Export failed: "+e.message)}};
@@ -393,6 +436,9 @@ async function downloadBundle(kind){
  }catch(e){
   if(e?.code==="PDF_UNSUPPORTED_TEXT"){
    status(kind==="zip"?"No ZIP was downloaded because direct PDF cannot render some of this text. Download Word and Excel separately. Use Print / Save PDF for the PDF.":"No direct PDF was downloaded because it cannot render some of this text. Use Print / Save PDF for this document.");
+   const fallback=$("print");
+   fallback.title="In the print dialog, choose Save as PDF and check the preview for missing characters.";
+   fallback.scrollIntoView({block:"center"});
    if(document.activeElement===$(kind==="zip"?"documentZip":"pdf")||document.activeElement===document.body)$("print").focus();
   }else status((kind==="zip"?"ZIP":"PDF")+" export failed: "+e.message);
  }
@@ -403,6 +449,7 @@ $("documentZip").onclick=()=>downloadBundle("zip");
 $("issue").onclick=async()=>{if(!ready()||current.kind!=="invoice"||$("issue").disabled)return;if(!confirm("Confirm that this invoice has actually been issued. This stores a local tracker record; it does not send the invoice."))return;const b=$("issue");b.disabled=true;try{if(activeDocument){documentBusy=true;render();activeDocument=await issueDocument(activeDocument,current,today());apply(activeDocument.document);try{await refreshDocuments()}catch(e){docMessage("Issued; library list refresh failed: "+e.message)}}else await saveIssued({...current,total:snapshot.total,confirmed:true},today());status("Issued invoice added to tracker.")}catch(e){status("Tracker save failed: "+e.message)}finally{documentBusy=false;render()}};
 $("print").onclick=()=>{if(ready())window.print()};const initialKind=["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice";
 const requestedStyle=new URLSearchParams(location.search).get("design");
+refreshResume();
 apply({...blank(),kind:initialKind,style:isDocumentStyle(initialKind,requestedStyle)?requestedStyle:"classic"},true);
 let library=[];
 const libStatus=v=>$("libraryStatus").textContent=v;
@@ -529,7 +576,7 @@ $("saveDocument").onclick=()=>documentAction(async()=>{
  const saved=await manualSave.run(()=>saveDocument(read(),activeDocument));
  openDocument(saved);
  try{await refreshDocuments()}catch{docMessage("Document saved on this device, but the library list could not refresh.");return}
- docMessage("Document saved on this device.");
+ docMessage("Document saved on this device.");status("Document saved in the local library.");
 });
 function openSavedById(id){return documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."+proposedNoteWarning()))return;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.");return true});}
 $("openDocument").onclick=()=>openSavedById($("savedDocument").value);
@@ -853,7 +900,7 @@ for(const field of workspace.querySelectorAll("textarea")){
 
 // Read the shared slot without changing the cross-tab conflict baseline.
 import {matches,makeIndex,goToRecord,savedStatus} from "./saved-index.mjs";
-import {recentSaves} from "./document-store.mjs";
+import {noteSave,recentSaves} from "./document-store.mjs";
 import {industryRoutes} from "./core/industry-config.mjs";
 if($("my-documents")){
  const button=$("quickOpen"),summary=$("quickSummary"),search=$("documentSearch");

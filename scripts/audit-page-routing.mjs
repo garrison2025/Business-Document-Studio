@@ -4,7 +4,7 @@ import {pdfPaths,xlsxPaths} from "../src/config/format-demand.mjs";
 import {templates} from "../src/core/templates.mjs";
 import {readFile,stat} from "node:fs/promises";
 import assert from "node:assert/strict";
-const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
+const routes=JSON.parse(await readFile("src/config/routes.json","utf8")).filter(r=>r.renderer!=="specialized");
 const a=JSON.parse(await readFile("dist/page-routing-audit.json","utf8"));
 assert.equal(a.length,84);assert.equal(routes.length,80);const legacy=a.slice(0,80);assert.deepEqual(legacy.map(x=>x.path),routes.map(x=>x.path));assert.ok(a.every(x=>!x.indexable));assert.equal(a.filter(x=>x.indexPlan==="conditional").length,14);
 const titles=new Set();

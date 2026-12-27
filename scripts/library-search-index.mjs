@@ -29,7 +29,7 @@ const kindFor=path=> path.startsWith('/estimate')?'estimate':path.startsWith('/q
 export async function makeLibraryIndex(site, workspaceRoot=resolve(site,"workspace")) {
  const parse=async path=>JSON.parse(await readFile(path,'utf8'))
  const curated=await parse(curatedPath), byRoute=new Map(curated.map(e=>[e.example,e]))
- const routes=await parse('src/config/routes.json'), entries=[]
+ const routes=(await parse('src/config/routes.json')).filter(r=>r.renderer!=='specialized'), entries=[]
  const siteFile=path=>resolve(site,'.'+path)
  for(const {path,primaryIntent} of routes){
   const shipped=await readdir(siteFile(path))

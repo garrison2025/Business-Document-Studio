@@ -90,3 +90,10 @@ main{padding-bottom:40px}
 .quote-amount-row>:nth-child(even){text-align:right}
 .quote-amount-review .quote-over{font-weight:700;text-decoration:underline;text-underline-offset:3px}
 @media print{.quote-amount-review{display:none!important}}
+
+#quickResume:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;max-width:100%;min-width:0}
+#quickResumeLabel{flex:1 1 240px;margin:0;overflow-wrap:anywhere;line-height:1.5}
+#quickResume button{min-height:44px;white-space:normal;padding:7px 10px}
+#resumeSaved{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:560px){#quickResume button{flex:1 1 110px;font-size:14px}#quickResume #separateDraft{flex-basis:100%}}
+@media print{#quickResume:not([hidden]){display:none}}

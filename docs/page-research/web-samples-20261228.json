@@ -1,0 +1,1266 @@
+{
+  "date": "2026-12-28",
+  "source": "Public web search with US query qualifiers. Ten distinct result paths per query, in retrieval order. Tracking parameters, query strings, fragments and trailing slashes removed for comparison. Neither geo-locked Google desktop rankings nor domain metrics. No indexing approval.",
+  "samples": {
+    "P01": {
+      "query": "cash payment receipt template USA",
+      "urls": [
+        "https://eforms.com/receipt/cash",
+        "https://hcr.ny.gov/cash-payment-receipt-template",
+        "https://eforms.com/receipt",
+        "https://images.sampletemplates.com/wp-content/uploads/2017/02/Cash-Payment-Receipt.pdf",
+        "https://www.vertex42.com/ExcelTemplates/cash-receipt-template.html",
+        "https://invoicemaker.com/_next/data/YYFPN4thtO9daeGSUUgzk/uploads/2022/11/Cash-Payment-Receipt-Template.pdf.json",
+        "https://billforms.net/cash-receipt",
+        "https://instanttools.org/templates/receipt-template.pdf",
+        "https://www.xero.com/us/templates/receipt-template/cash-receipt-template",
+        "https://invoicemaker.com/uploads/2023/01/13123904/SAMPLE-Cash-Payment-Receipt-Template.pdf"
+      ]
+    },
+    "P02": {
+      "query": "credit memo template USA",
+      "urls": [
+        "https://www.smartsheet.com/credit-debit-memos-notes",
+        "https://www.i24app.com/us/credit-note-template",
+        "https://draivix.com/letoltes/credit-memo-template.pdf",
+        "https://www.abusinessresource.com/free-business-templates/invoice-and-accounting-templates/credit-memo.html",
+        "https://www.aequoap.com/tools/credit-memo-template",
+        "https://www.invoiceowl.com/templates/pdf/invoiceowl-credit-memo.pdf",
+        "https://www.dartmouth.edu/finance/documents/financial_management_tab_documents/credit_memo_template.pdf",
+        "https://myinvoicetemplate.com/invoice-templates/credit-memo",
+        "https://www.invoiceonline.com/invoice-templates/template-of-the-credit-memo",
+        "https://images.template.net/wp-content/uploads/2016/04/25131804/Credit-Memo-Template-Free-Example-Download.pdf"
+      ]
+    },
+    "P03": {
+      "query": "delivery note template USA",
+      "urls": [
+        "https://zoinvoice.com/templates/files/delivery-note-template.pdf",
+        "https://draivix.com/letoltes/delivery-note-template.pdf",
+        "https://www.invoxa.com/templates/delivery-note-template.pdf",
+        "https://www.langpdf.com/templates/delivery-note",
+        "https://conta.com/us/delivery-note-template",
+        "https://www.i24app.com/us/delivery-note-template",
+        "https://billforms.net/delivery-note",
+        "https://dueneo.com/delivery-note-generator",
+        "https://eclipsecorp.us/wp-content/uploads/Standard_Delivery_Note_Sample.pdf",
+        "https://www.officeprintable.com/delivery-note-template"
+      ]
+    },
+    "P04": {
+      "query": "estimate maker USA",
+      "urls": [
+        "https://finrunway.com/quote-maker",
+        "https://holidaytousa.com/tools/free-estimate-maker",
+        "https://www.expressbiztools.com",
+        "https://zoinvoice.com/estimate-generator",
+        "https://www.expressbiztools.com/tools/estimate-generator",
+        "https://constructionjobestimator.com/construction-estimate-maker",
+        "https://billca.com/estimate-generator",
+        "https://www.invoiceza.com/estimate-maker",
+        "https://www.trackyoursolutions.com/tools/estimate-invoice-maker",
+        "https://www.portant.co/estimate-generator"
+      ]
+    },
+    "P05": {
+      "query": "invoice generation online USA",
+      "urls": [
+        "https://www.docusign.com/invoice-generator",
+        "https://www.freshbooks.com/tools/invoice-generator",
+        "https://quickbooks.intuit.com/invoice-generator",
+        "https://invoicemaker.com",
+        "https://sainigroupltd.com/invoice-generator",
+        "https://billsato.com",
+        "https://www.getharvest.com/invoices/receipt-generator-for-united-states",
+        "https://www.waveapps.com/tools/invoice-generator",
+        "https://innvoic.com/us-invoice-generator",
+        "https://enbtechnologies.com/software/tools/invoice-generator-usd"
+      ]
+    },
+    "P06": {
+      "query": "proforma invoice generator USA",
+      "urls": [
+        "https://www.waffleinvoice.com/tools/proforma-invoice-generator",
+        "https://snaptoolsuite.com/proforma-invoice-generator",
+        "https://ohillo.com/invoice-generator/proforma",
+        "https://invoicegenerators.net/proforma-invoice-generator",
+        "https://www.snappyinvoice.com/us/proforma-invoice-generator",
+        "https://declareflow.com/proforma-invoice-generator",
+        "https://smoothledger.com/invoice-generator/proforma-invoice",
+        "https://www.invoicewisely.com/proforma-invoice-generator",
+        "https://invoicegeneratorusa.com/tools/proforma-invoice-generator",
+        "https://neattrim.com/tools/proforma-invoice-generator"
+      ]
+    },
+    "P07": {
+      "query": "purchase order creator USA",
+      "urls": [
+        "https://www.docscreator.com/purchase-order/s2",
+        "https://www.zoho.com/creator/usecases/purchase-order.html",
+        "https://www.docscreator.com/purchase-order/s1",
+        "https://www.docscreator.com/purchase-order/s4",
+        "https://www.docscreator.com/purchase-order/s5",
+        "https://calcthis.net/business/purchase-order-creator",
+        "https://www.refrens.com/en-us/online-purchase-order-form",
+        "https://thompson-solutions.com/po-creator.html",
+        "https://usbc.practicalbusinessskills.com/content/dam/financial-literacy/practical-business-skills/templates/en/purchase-order-template.pdf",
+        "https://www.zoho.com/us/inventory/purchaseorder-generator"
+      ]
+    },
+    "P08": {
+      "query": "quotation maker USA",
+      "urls": [
+        "https://www.jellykit.tech/quote-generator",
+        "https://www.designhill.com/tools/quotation-generator",
+        "https://www.onlineinvoicemaker.com/quotation-maker",
+        "https://billdu.com/generators/quote",
+        "https://jellykit.tech/quote-generator",
+        "https://zoinvoice.com/templates/files/quotation-template.pdf",
+        "https://toolshedhub.com/quotation-maker",
+        "https://papertern.com/quote",
+        "https://docmak.com/us/en/quotation-maker",
+        "https://inderps.github.io/quotation-maker"
+      ]
+    },
+    "P09": {
+      "query": "receipt maker USA",
+      "urls": [
+        "https://www.receiptgen.com",
+        "https://expressexpense.com",
+        "https://www.expressexpense.com",
+        "https://www.i24app.com/us/receipt-generator",
+        "https://expressexpense.com/Receipt.php",
+        "https://conta.com/us/free-receipt-maker",
+        "https://receiptmaker.co",
+        "https://cloud2convert.com/bussiness-tools/receipt-generator",
+        "https://receiptmaker.us.com",
+        "https://www.makereceipt.com"
+      ]
+    },
+    "P10": {
+      "query": "rent receipt template USA",
+      "urls": [
+        "https://www.xero.com/us/templates/receipt-template/rent-receipt-template",
+        "https://makemyestimate.com/templates/rent-receipt-template.pdf",
+        "https://www.turbotenant.com/rent-collection/rent-receipt",
+        "https://www.i24app.com/us/rental-invoice-template",
+        "https://www.lawdistrict.com/rent-receipt",
+        "https://www.invoxa.com/templates/rent-receipt-template.pdf",
+        "https://www.rentchime.com/rent-receipt-template",
+        "https://getreceiptmaker.com/rent-receipt-template",
+        "https://www.turbotenant.com/wp-content/uploads/2025/11/Rent-Receipt-Template.pdf",
+        "https://zoinvoice.com/templates/files/rent-receipt-template.pdf"
+      ]
+    },
+    "P11": {
+      "query": "sales receipt template USA",
+      "urls": [
+        "https://www.hubspot.com//resources/templates/sales-receipt",
+        "https://eforms.com/receipt/sales",
+        "https://www.prontoinvoice.com/receipt-templates/sales-receipt-template",
+        "https://www.smartsheet.com/content/simple-receipt-template",
+        "https://www.generalblue.com/sales-receipt-template/p/ttj9g8k31",
+        "https://www.generalblue.com/sales-receipt-template/p/tcc43mj73",
+        "https://conta.com/us/receipt-template",
+        "https://www.generalblue.com/sales-receipt-template/p/tqq6p1y6c",
+        "https://www.generalblue.com/sales-receipt-template/p/tv4b4t8v2",
+        "https://www.designstub.com/business/receipt-maker/sales/sales-receipt"
+      ]
+    },
+    "P12": {
+      "query": "invoicing templates USA",
+      "urls": [
+        "https://squareup.com/us/en/invoices/invoice-templates",
+        "https://invoicehome.com",
+        "https://www.waveapps.com/invoice-templates",
+        "https://www.freshbooks.com/invoice-templates",
+        "https://www.xero.com/us/templates/invoice-template",
+        "https://instabooks.co/business-invoice-templates",
+        "https://www.paypal.com/us/invoice/invoice-template-generator",
+        "https://www.xero.com/us/templates/invoice-generator",
+        "https://www.freshbooks.com/invoice-templates/professional",
+        "https://i24app.com/us/invoice-template"
+      ]
+    },
+    "P13": {
+      "query": "invoice templates excel USA",
+      "urls": [
+        "https://www.zoho.com/us/invoice/templates/excel-invoice-template",
+        "https://wise.com/us/invoice-templates/excel",
+        "https://squareup.com/us/en/invoices/invoice-templates",
+        "https://www.waveapps.com/invoice-templates/excel",
+        "https://www.vertex42.com/ExcelTemplates/invoice-templates.html",
+        "https://www.generalblue.com/us-invoice-templates/p/tj5p91y6k",
+        "https://www.waffleinvoice.com/invoice-template/excel",
+        "https://www.freshbooks.com/invoice-templates/excel",
+        "https://www.invoicesimple.com/invoice-template/excel-invoice-template",
+        "https://www.freshbooks.com/invoice-templates"
+      ]
+    },
+    "P14": {
+      "query": "invoice template google docs USA",
+      "urls": [
+        "https://www.hellobonsai.com/invoice-template/google-docs",
+        "https://billsato.com/invoice-template/google-docs",
+        "https://trevidia.com/templates/google-docs-invoice-template",
+        "https://wise.com/us/invoice-templates/google-docs",
+        "https://www.waveapps.com/invoice-templates/google-docs",
+        "https://invoicefly.com/free-resources/free-templates/free-invoice-templates/google-docs-invoice-template",
+        "https://www.freshbooks.com/invoice-templates/google-docs",
+        "https://rivitpay.com/templates/google-docs-invoice-template",
+        "https://www.freshbooks.com/hub/invoicing/make-an-invoice-google-docs",
+        "https://invoicestudio.co/invoice-template/google-docs"
+      ]
+    },
+    "P15": {
+      "query": "invoice template google sheets USA",
+      "urls": [
+        "https://wise.com/us/invoice-templates/google-sheets",
+        "https://www.freshbooks.com/invoice-templates/google-sheets",
+        "https://www.someka.net/products/invoice-google-sheets-template",
+        "https://instabooks.co/google-sheets-invoice-template",
+        "https://i24app.com/us/invoice-template",
+        "https://www.waveapps.com/invoice-templates/google-sheets",
+        "https://www.freshbooks.com/invoice-templates",
+        "https://www.waffleinvoice.com/invoice-template/google-sheets",
+        "https://ctrlsheet.com/templates/invoice",
+        "https://bookipi.com/invoice-template/google-sheets-invoice-template"
+      ]
+    },
+    "P16": {
+      "query": "sample invoice pdf USA",
+      "urls": [
+        "https://www.fieldpromax.com/free-tools-samples/invoice-template.pdf",
+        "https://mn.gov/deed/assets/sample-invoice_tcm1045-292515.pdf",
+        "https://www.generaterealdata.com/doc-samples/invoice.pdf",
+        "https://georgia.org/sites/default/files/2021-04/sample_invoice.pdf",
+        "https://dese.ade.arkansas.gov/Files/2._Presentation_Contracting_with_Food_Service_Management_Companies_SY_2026-2027_CNU.pdf",
+        "https://www.cmpco.com/documents/40117/115961986/CMP%2BGetting%2BConnected%2BBooklet.pdf/13ca7cb4-561f-2946-341c-766495456655",
+        "https://www.zoho.com/invoice/invoice-templates/sample/zoho-invoice-lite-template.pdf",
+        "https://www.freshbooks.com/invoice-templates/pdf",
+        "https://www.dexform.com/download/sample-invoice",
+        "https://www.generalblue.com/us-invoice-templates/p/td1t7r9r5"
+      ]
+    },
+    "P17": {
+      "query": "free download invoice template word USA",
+      "urls": [
+        "https://www.generalblue.com/us-invoice-templates/p/tc5b7pf69",
+        "https://www.generalblue.com/us-invoice-templates/p/tcv51gw71",
+        "https://www.freshbooks.com/invoice-templates",
+        "https://www.freshbooks.com/invoice-templates/word",
+        "https://quickbooks.intuit.com/global/invoice-template",
+        "https://theinvoicemakers.com/invoice-template-word",
+        "https://instabooks.co/word-invoice-template",
+        "https://invoicingstudio.com/word-invoice-template",
+        "https://www.i24app.com/us/invoice-template",
+        "https://invoicesonic.com/invoice-template/word"
+      ]
+    },
+    "P18": {
+      "query": "appliance repair invoice template USA",
+      "urls": [
+        "https://www.trytradesman.com/templates/appliance-repair/invoice",
+        "https://www.fieldservicehq.com/invoice-templates/appliance-repair-invoice",
+        "https://www.invoixy.com/templates/appliance-repair-invoice",
+        "https://uniformsoftware.com/template/appliance-repair",
+        "https://www.invoala.com/templates/appliance-repair-invoice",
+        "https://myinvoice.us/appliance-repair-invoice-template",
+        "https://www.arrivy.com/free-templates/invoice/appliance-repair",
+        "https://www.getjobber.com/free-tools/invoice-generator/appliance-repair",
+        "https://invoicemama.com/invoice-template/appliance-repair",
+        "https://www.getjobber.com/free-tools/estimate-template/appliance-repair"
+      ]
+    },
+    "P19": {
+      "query": "auto repair invoice template USA",
+      "urls": [
+        "https://www.xero.com/us/templates/invoice-template/auto-repair-template",
+        "https://www.i24app.com/us/auto-repair-invoice-template",
+        "https://www.waveapps.com/invoice-templates/auto-repair",
+        "https://www.fieldservicehq.com/invoice-templates/auto-repair-invoice",
+        "https://www.billingotter.com/templates/auto-repair-invoice-template",
+        "https://www.xero.com/us/templates/invoice-template/mechanic-template",
+        "https://www.tekmetric.com/shop-tools/auto-repair-shop-invoice-generator",
+        "https://www.freshbooks.com/invoice-templates/auto-repair",
+        "https://ownerstart.com/invoice-template/auto-repair",
+        "https://www.uniqinvoice.com/invoice-templates/auto-repair"
+      ]
+    },
+    "P20": {
+      "query": "car rental invoice template USA",
+      "urls": [
+        "https://www.besttemplates.com/design/2354/car-rental-invoice",
+        "https://uniformsoftware.com/template/car-rental",
+        "https://bookipi.com/invoice-template/car-rental-invoice-template",
+        "https://billsato.com/invoice-template/car-rental",
+        "https://www.hertz.com/byr/whyhertz/SampleInvoice.pdf",
+        "https://www.invoicesimple.com/invoice-template/car-rental-invoice",
+        "https://invoicegenerator.com/templates/car-rental",
+        "https://createinvoices.net/car-rental-invoice-template",
+        "https://saldoinvoice.com/car-rental-invoice-template",
+        "https://lexio.rent/en/tools/car-rental-invoice-template"
+      ]
+    },
+    "P21": {
+      "query": "catering invoice template USA",
+      "urls": [
+        "https://www.waveapps.com/invoice-templates/catering",
+        "https://www.i24app.com/us/catering-invoice-template",
+        "https://quickbooks.intuit.com/r/invoicing/catering-invoice-template",
+        "https://catercamp.com/templates/invoice/catering-invoice-template.pdf",
+        "https://www.billingotter.com/templates/catering-invoice-template",
+        "https://www.invoicepenguin.com/templates/files/catering-invoice-template.pdf",
+        "https://www.restops.co/tools/catering-invoice-template",
+        "https://catercamp.com/templates/invoice/catering-invoice-sample.pdf",
+        "https://www.freshbooks.com/invoice-templates/catering",
+        "https://conta.com/us/catering-invoice-template"
+      ]
+    },
+    "P22": {
+      "query": "cleaning invoice template USA",
+      "urls": [
+        "https://www.xero.com/us/templates/invoice-template/cleaning-template",
+        "https://www.i24app.com/us/cleaning-invoice-template",
+        "https://invoicesonic.com/us/cleaning-invoice-template",
+        "https://www.invoixy.com/templates/cleaning-invoice",
+        "https://usesam.com/us/templates/invoice/cleaning-companies",
+        "https://www.housecallpro.com/home-cleaning/templates-calculators/home-cleaning-invoice-template",
+        "https://invoicegeneratorusa.com/assets/templates/cleaning-service-invoice-template.pdf",
+        "https://billsato.com/invoice-template/cleaning",
+        "https://avoinvoice.com/templates/cleaning",
+        "https://zoinvoice.com/invoice-templates/cleaning"
+      ]
+    },
+    "P23": {
+      "query": "sample invoice for construction USA",
+      "urls": [
+        "https://www.akronohio.gov/Documents/Departments/Service/Engineering%20Bureau/Plans%20And%20Permits/commerical_invoice_example.pdf",
+        "https://www.fieldpromax.com/free-tools-samples/invoice-template-construction.pdf",
+        "https://www.bart.gov/sites/default/files/docs/Construction_Invoice_Sample.pdf",
+        "https://zoinvoice.com/templates/files/construction-invoice-template.pdf",
+        "https://www.cmpco.com/documents/40117/115961986/CMP%2BGetting%2BConnected%2BBooklet.pdf/13ca7cb4-561f-2946-341c-766495456655",
+        "https://commerce.mt.gov/_shared/comdev/Historic-Preservation/docs/2027-biennium-mhpg-draw-training.pdf",
+        "https://invoicelinkapp.com/templates/files/concrete-invoice-template.pdf",
+        "https://www.xero.com/us/templates/invoice-template/construction-template",
+        "https://www.invoicestudio.co/invoice-template/construction",
+        "https://www.crmp.org/sites/crmp/files/documents/2024/invoice-sample_updated-12-4-2024-with-acc.pdf"
+      ]
+    },
+    "P24": {
+      "query": "consulting invoice template USA",
+      "urls": [
+        "https://www.xero.com/us/templates/invoice-template/consulting-template",
+        "https://www.freshbooks.com/invoice-templates/consulting",
+        "https://www.i24app.com/us/consulting-invoice-template",
+        "https://www.getharvest.com/consulting-invoice-template",
+        "https://avoinvoice.com/templates/consulting",
+        "https://www.waveapps.com/invoice-templates/consulting",
+        "https://simpleinvoicepdf.com/invoice-templates/consulting",
+        "https://billsato.com/invoice-template/consulting",
+        "https://zoinvoice.com/templates/files/consulting-invoice-template.pdf",
+        "https://conta.com/us/invoice-templates/consulting"
+      ]
+    },
+    "P25": {
+      "query": "contractor invoice template USA",
+      "urls": [
+        "https://www.i24app.com/us/contractor-invoice-template",
+        "https://invoicesonic.com/us/contractor-invoice-template",
+        "https://www.fieldservicehq.com/invoice-templates/contractor-invoice",
+        "https://www.allscale.io/templates/contractor-invoice-template",
+        "https://www.waveapps.com/invoice-templates/contractor",
+        "https://usesam.com/us/templates/invoice/general-contractors",
+        "https://clockaroo.com/templates/contractor-invoice-template",
+        "https://www.ashdocs.com/blog/contractor-invoice-template",
+        "https://echops.com/invoice-template",
+        "https://quotesixty.com/templates/contractor-invoice-template.pdf"
+      ]
+    },
+    "P26": {
+      "query": "daycare invoice template USA",
+      "urls": [
+        "https://uniformsoftware.com/template/daycare",
+        "https://www.printableinvoicetemplates.net/preview/Child_Care_Invoice",
+        "https://weareindy.com/invoice-templates/day-care-invoice-template",
+        "https://www.freshbooks.com/invoice-templates/daycare",
+        "https://avoinvoice.com/templates/daycare",
+        "https://www.invoxa.com/invoice-templates/daycare-invoice-template",
+        "https://www.billbooks.com/invoice-templates/daycare-invoice-template",
+        "https://www.waveapps.com/invoice-templates/daycare",
+        "https://www.invoala.com/templates/childcare-invoice",
+        "https://zoinvoice.com/invoice-templates/daycare"
+      ]
+    },
+    "P27": {
+      "query": "dj invoice template USA",
+      "urls": [
+        "https://www.freshbooks.com/invoice-templates/dj",
+        "https://www.invoicepenguin.com/templates/files/dj-invoice-template.pdf",
+        "https://weareindy.com/invoice-templates/dj-invoice-template",
+        "https://www.waveapps.com/invoice-templates/dj",
+        "https://www.honeybook.com/templates/t/dj-invoice",
+        "https://avoinvoice.com/templates/dj",
+        "https://zoinvoice.com/templates/files/dj-invoice-template.pdf",
+        "https://www.billbooks.com/invoice-templates/dj-invoice-template",
+        "https://www.someka.net/examples/dj-invoice-template",
+        "https://create.onlineinvoices.com/us/templates/usa-dj-invoice"
+      ]
+    },
+    "P28": {
+      "query": "electrical invoice template USA",
+      "urls": [
+        "https://www.servicetitan.com/templates/electrician/invoicing",
+        "https://www.trytradesman.com/templates/electrical/invoice",
+        "https://www.fieldservicehq.com/invoice-templates/electrical-invoice-template",
+        "https://www.invoicepenguin.com/templates/files/electrical-invoice-template.pdf",
+        "https://www.i24app.com/us/electrician-invoice-template",
+        "https://www.xero.com/us/templates/invoice-template/electrician-template",
+        "https://www.getomniops.com/templates/electrical-invoice-template",
+        "https://quotesixty.com/templates/electrical-invoice-template.pdf",
+        "https://invoicesonic.com/us/electrician-invoice-template",
+        "https://www.billingotter.com/templates/electrician-invoice-template"
+      ]
+    },
+    "P29": {
+      "query": "sample freelance invoice USA",
+      "urls": [
+        "https://zoinvoice.com/templates/files/freelance-invoice-template.pdf",
+        "https://clevertools.in/templates/files/freelance-invoice.pdf",
+        "https://sendbilling.com/blog/freelance-invoice-example",
+        "https://www.generalblue.com/freelancers-invoice-usa/p/tg1m4tg8d",
+        "https://www.invoicepenguin.com/templates/files/freelance-writer-invoice-template.pdf",
+        "https://jupiterinvoice.com/invoice-template/freelancer",
+        "https://billyra.com/en/templates/us-freelance-invoice-template",
+        "https://scopeschool.com/wp-content/uploads/2026/11/The-ISS-Tax-Guide-for-Freelance-Scopists.pdf",
+        "https://invoicing.respiresoft.com/templates/freelance-invoice-template.pdf",
+        "https://www.generalblue.com/freelancers-invoice-usa/p/t3bh216fw"
+      ]
+    },
+    "P30": {
+      "query": "graphic design invoice USA",
+      "urls": [
+        "https://www.getharvest.com/invoices/invoice-generator-for-graphic-designers",
+        "https://www.honeybook.com/templates/t/graphic-design-invoice",
+        "https://www.waveapps.com/invoice-templates/graphic-design",
+        "https://www.payoneer.com/resources/tools/invoice/templates/graphic-design-invoice-template-online",
+        "https://www.xero.com/us/templates/invoice-template/graphic-design-template",
+        "https://invoicenative.com/templates/graphic-designer",
+        "https://ohillo.com/invoice-generator/graphic-design",
+        "https://trevidia.com/templates/graphic-design-invoice-template",
+        "https://www.realprofits.com/invoice-template/graphic-designer",
+        "https://invoita.com/invoice-generator/graphic-design"
+      ]
+    },
+    "P31": {
+      "query": "handyman invoice template USA",
+      "urls": [
+        "https://www.freshbooks.com/invoice-templates/handyman",
+        "https://www.xero.com/us/templates/invoice-template/handyman-template",
+        "https://www.housecallpro.com/handyman/templates-calculators/handyman-invoice-template-free-download",
+        "https://www.mobillify.com/invoice-templates/handyman",
+        "https://www.fieldservicehq.com/invoice-templates/handyman-invoice",
+        "https://www.waveapps.com/invoice-templates/handyman",
+        "https://fieldservicehq.com/invoice-templates/handyman-invoice",
+        "https://www.invoicefyapp.com/invoice-templates/handyman",
+        "https://www.billbooks.com/invoice-templates/handyman-invoice-template",
+        "https://quotesixty.com/templates/handyman-invoice-template.pdf"
+      ]
+    },
+    "P32": {
+      "query": "hotel invoice template USA",
+      "urls": [
+        "https://www.zoho.com/us/invoice/templates/hotel-invoice-template",
+        "https://www.cloudbeds.com/templates/hotel-invoice-template",
+        "https://www.roommaster.com/template/hotel-invoice-template",
+        "https://www.roomsy.com/templates/hotel-invoice-template",
+        "https://billsato.com/invoice-template/hotel",
+        "https://www.waveapps.com/invoice-templates/hotel",
+        "https://i24app.com/us/hotel-invoice-template",
+        "https://zoinvoice.com/invoice-templates/hotel",
+        "https://invoity.com/invoice-template/hotel",
+        "https://www.i24app.com/us/hotel-invoice-generator"
+      ]
+    },
+    "P33": {
+      "query": "hourly invoice template USA",
+      "urls": [
+        "https://www.bill.com/business-templates/hourly-invoice",
+        "https://weareindy.com/invoice-templates/hourly-invoice-template",
+        "https://invoicing.respiresoft.com/templates/hourly-invoice-template.pdf",
+        "https://www.freshbooks.com/invoice-templates/hourly",
+        "https://www.waveapps.com/invoice-templates/hourly",
+        "https://billsato.com/invoice-template/hourly",
+        "https://www.allscale.io/templates/hourly-invoice-template",
+        "https://docrove.com/downloads/hourly-invoice.pdf",
+        "https://invoice.2go.com/invoice-template/hourly",
+        "https://jupiterinvoice.com/invoice-template/hourly"
+      ]
+    },
+    "P34": {
+      "query": "hvac invoice template USA",
+      "urls": [
+        "https://www.freshbooks.com/invoice-templates/hvac",
+        "https://www.xero.com/us/templates/invoice-template/hvac-template",
+        "https://www.trytradesman.com/templates/hvac/invoice",
+        "https://www.i24app.com/us/hvac-invoice-template",
+        "https://www.invoicepenguin.com/templates/files/hvac-invoice-template.pdf",
+        "https://www.getjobber.com/free-tools/invoice-generator/hvac",
+        "https://billsato.com/invoice-template/hvac",
+        "https://avoinvoice.com/templates/hvac",
+        "https://www.fieldservicehq.com/invoice-templates/hvac-invoice",
+        "https://www.waveapps.com/invoice-templates/hvac"
+      ]
+    },
+    "P35": {
+      "query": "landscaping invoice template USA",
+      "urls": [
+        "https://www.xero.com/us/templates/invoice-template/landscaping-template",
+        "https://www.trytradesman.com/templates/landscaping/invoice",
+        "https://www.freshbooks.com/invoice-templates/landscaping",
+        "https://www.fieldservicehq.com/invoice-templates/landscaping-invoice",
+        "https://invoicegeneratorusa.com/assets/templates/landscaping-invoice-template.pdf",
+        "https://www.i24app.com/us/landscaping-invoice-template",
+        "https://buildayard.ai/landscaping-invoice-template",
+        "https://www.invoixy.com/templates/landscaping-invoice",
+        "https://www.invoicepenguin.com/templates/files/landscaping-invoice-template.pdf",
+        "https://jupid.com/invoice-template/landscaping"
+      ]
+    },
+    "P36": {
+      "query": "lawn care invoice template USA",
+      "urls": [
+        "https://www.xero.com/us/templates/invoice-template/lawn-care-template",
+        "https://www.signnow.com/template/lawn-care-invoice-template",
+        "https://billsato.com/invoice-template/lawn-care",
+        "https://www.billingotter.com/templates/lawn-care-invoice-template",
+        "https://lawnly.com/downloads/templates/invoice.pdf",
+        "https://www.fieldservicehq.com/invoice-templates/lawn-care-invoice",
+        "https://www.windycityforms.com/lawn-maintenance-invoice",
+        "https://www.skynova.com/template/invoice/lawn-care",
+        "https://www.freshbooks.com/invoice-templates/lawn-care",
+        "https://quotesixty.com/templates/lawn-care-invoice-template.pdf"
+      ]
+    },
+    "P37": {
+      "query": "moving company invoice template USA",
+      "urls": [
+        "https://www.xero.com/us/templates/invoice-template/moving-company-template",
+        "https://www.freshbooks.com/invoice-templates/moving-company",
+        "https://www.billingotter.com/templates/moving-invoice-template",
+        "https://www.invoicepenguin.com/templates/files/moving-company-invoice-template.pdf",
+        "https://www.billbooks.com/invoice-templates/moving-company-invoice-template",
+        "https://www.waveapps.com/invoice-templates/moving-company",
+        "https://quickbooks.intuit.com/r/invoicing/moving-company-invoice-template",
+        "https://zoinvoice.com/invoice-templates/moving",
+        "https://www.uniqinvoice.com/invoice-templates/moving-company",
+        "https://invoity.com/invoice-template/moving-company"
+      ]
+    },
+    "P38": {
+      "query": "musician invoice template USA",
+      "urls": [
+        "https://www.hellobonsai.com/invoice-template/musician",
+        "https://www.freshbooks.com/invoice-templates/musician",
+        "https://billsato.com/invoice-template/musician",
+        "https://create.onlineinvoices.com/us/templates/usa-musician-invoice",
+        "https://www.waveapps.com/invoice-templates/artist",
+        "https://www.skynova.com/template/invoice/musician",
+        "https://createcollect.com/invoice-template/musicians",
+        "https://jupiterinvoice.com/invoice-template/musician",
+        "https://www.billbooks.com/invoice-templates/musician-invoice-template",
+        "https://www.invoicesimple.com/invoice-template/musician-invoice"
+      ]
+    },
+    "P39": {
+      "query": "painting invoice template USA",
+      "urls": [
+        "https://www.xero.com/us/templates/invoice-template/painting-template",
+        "https://www.trytradesman.com/templates/painting/invoice",
+        "https://www.getjobber.com/free-tools/invoice-generator/painting",
+        "https://www.freshbooks.com/invoice-templates/painting",
+        "https://www.invoixy.com/templates/painting-invoice",
+        "https://billsato.com/invoice-template/painting",
+        "https://www.fieldservicehq.com/invoice-templates/painting-invoice",
+        "https://invoicer.ai/painting-invoice-templates",
+        "https://avoinvoice.com/templates/painting",
+        "https://www.invoicesimple.com/invoice-template/painting-invoice"
+      ]
+    },
+    "P40": {
+      "query": "pest control invoice template USA",
+      "urls": [
+        "https://www.housecallpro.com/pest-control/templates-calculators/invoice-template",
+        "https://www.fieldservicehq.com/invoice-templates/pest-control-invoice",
+        "https://usesam.com/us/templates/invoice/pest-control",
+        "https://www.waveapps.com/invoice-templates/pest-control",
+        "https://www.invoicepenguin.com/templates/files/pest-control-invoice-template.pdf",
+        "https://www.billingotter.com/templates/pest-control-invoice-template",
+        "https://www.uniqinvoice.com/invoice-templates/pest-control",
+        "https://zoinvoice.com/invoice-templates/pest-control",
+        "https://www.getjobber.com/free-tools/invoice-generator/pest-control",
+        "https://invoicelinkapp.com/templates/files/pest-control-invoice-template.pdf"
+      ]
+    },
+    "P41": {
+      "query": "photography invoice template USA",
+      "urls": [
+        "https://www.xero.com/us/templates/invoice-template/photography-template",
+        "https://www.freshbooks.com/invoice-templates/photography",
+        "https://www.i24app.com/us/photography-invoice-template",
+        "https://avoinvoice.com/templates/photography",
+        "https://create.onlineinvoices.com/us/templates/usa-photography-template",
+        "https://www.uniqinvoice.com/invoice-templates/photography",
+        "https://myonlineinvoices.com/us/templates/usa-photography-template",
+        "https://www.billingotter.com/templates/photography-invoice-template",
+        "https://www.prontoinvoice.com/invoice-generator/photography",
+        "https://www.billbooks.com/invoice-templates/photography-invoice-template"
+      ]
+    },
+    "P42": {
+      "query": "plumbing invoice template USA",
+      "urls": [
+        "https://usesam.com/us/templates/invoice/plumbers",
+        "https://www.xero.com/us/templates/invoice-template/plumbing-template",
+        "https://www.fieldservicehq.com/invoice-templates/plumbing",
+        "https://www.billingotter.com/templates/plumbing-invoice-template",
+        "https://www.i24app.com/us/plumbing-invoice-template",
+        "https://www.ampdiq.com/downloads/templates/plumbing/invoice.pdf",
+        "https://www.invoxa.com/invoice-templates/plumbing-invoice-template",
+        "https://www.invoicepenguin.com/templates/files/plumbing-invoice-template.pdf",
+        "https://invoicesonic.com/us/plumbing-invoice-template",
+        "https://www.mobillify.com/invoice-templates/plumbing"
+      ]
+    },
+    "P43": {
+      "query": "rent invoice template USA",
+      "urls": [
+        "https://www.waveapps.com/invoice-templates/rent",
+        "https://www.freshbooks.com/invoice-templates/rent",
+        "https://smallpdf.com/templates/invoices/standard-invoices/business-invoices/rent-invoice",
+        "https://opendocs.com/invoice-templates/rent",
+        "https://www.landlordstudio.com/resource/rent-invoice-template",
+        "https://eforms.com/invoice-template/monthly-rent",
+        "https://www.keyringpm.com/templates/rental-invoice",
+        "https://www.i24app.com/us/rental-invoice-template",
+        "https://billsato.com/invoice-template/rent",
+        "https://www.invoxa.com/invoice-templates/rent-invoice-template"
+      ]
+    },
+    "P44": {
+      "query": "roofing invoice template USA",
+      "urls": [
+        "https://www.xero.com/us/templates/invoice-template/roofing-template",
+        "https://www.getjobber.com/free-tools/invoice-generator/roofing",
+        "https://www.trytradesman.com/templates/roofing/invoice",
+        "https://www.i24app.com/us/roofing-invoice-template",
+        "https://invoicemama.com/invoice-template/roofing",
+        "https://www.billingotter.com/templates/roofing-invoice-template",
+        "https://www.waveapps.com/invoice-templates/roofing",
+        "https://www.arrivy.com/free-templates/invoice/roofing",
+        "https://www.fieldservicehq.com/invoice-templates/roofing-invoice",
+        "https://bidpaper.com/templates/roofing/invoice"
+      ]
+    },
+    "P45": {
+      "query": "towing invoice USA",
+      "urls": [
+        "https://www.printit4less.com/product/road-service-towing-invoice",
+        "https://www.printit4less.com/product/custom-road-service-towing-invoice",
+        "https://www.printit4less.com/product/roadside-service-towing-invoice",
+        "https://www.printit4less.com/product/wrecker-and-roadside-towing-invoices",
+        "https://www.printit4less.com/product/towing-invoice",
+        "https://www.printit4less.com/product/towing-company-invoice",
+        "https://www.printit4less.com/product/towing-form",
+        "https://www.printit4less.com/product/road-service-towing-invoice-form",
+        "https://www.windycityforms.com/road-service-towing-work-order-invoice",
+        "https://www.printit4less.com/product/towing-invoice-form"
+      ]
+    },
+    "P46": {
+      "query": "tree service invoice template USA",
+      "urls": [
+        "https://www.trytradesman.com/templates/tree-service/invoice",
+        "https://www.getjobber.com/free-tools/invoice-generator/tree-service",
+        "https://receiptlab.co/template-assets/tree-service.pdf",
+        "https://www.printableinvoicetemplates.net/preview/Tree_Care_Invoice",
+        "https://billsato.com/invoice-template/tree-service",
+        "https://www.bellafsm.com/tree-service-invoice-template",
+        "https://avoinvoice.com/templates/tree-service",
+        "https://www.invoicesimple.com/invoice-template/tree-service-invoice",
+        "https://invoity.com/invoice-template/tree-service",
+        "https://fieldformtemplates.com/templates/tree-service-invoice-template"
+      ]
+    },
+    "P47": {
+      "query": "trucking invoice template USA",
+      "urls": [
+        "https://www.i24app.com/us/trucking-invoice-template",
+        "https://www.xero.com/us/templates/invoice-template/trucking-template",
+        "https://zoinvoice.com/invoice-templates/trucking",
+        "https://invoicegeneratorusa.com/assets/templates/trucking-invoice-template.pdf",
+        "https://invoity.com/invoice-template/trucking",
+        "https://avoinvoice.com/templates/trucking",
+        "https://carrierinvoice.com/tools/trucking-invoice-template",
+        "https://www.billbooks.com/invoice-templates/trucking-invoice-template",
+        "https://ownerstart.com/invoice-template/trucking",
+        "https://invoicenative.com/templates/trucking"
+      ]
+    },
+    "P48": {
+      "query": "videographer invoice template USA",
+      "urls": [
+        "https://www.freshbooks.com/invoice-templates/video-production",
+        "https://invoicestracker.com/templates/videography-invoice-template",
+        "https://www.realprofits.com/invoice-template/videographer",
+        "https://www.uniqinvoice.com/invoice-templates/videography",
+        "https://weareindy.com/invoice-templates/videography-invoice-template",
+        "https://www.i24app.com/us/photography-invoice-template",
+        "https://www.billingbee.co/invoice-templates/professional-invoice/for/videographers",
+        "https://rivitpay.com/templates/videographer-invoice-template",
+        "https://www.invoicesimple.com/invoice-template/videography-invoice",
+        "https://www.invoicekoi.com/us/templates/videographers-invoice-template"
+      ]
+    },
+    "P49": {
+      "query": "software contractor invoice USA",
+      "urls": [
+        "https://www.arcsite.com/features/invoicing",
+        "https://www.tradifyhq.com/contractor-invoicing-software-app",
+        "https://cinderblock.com/features/invoices",
+        "https://invoice.2go.com/construction",
+        "https://www.handoff.ai/invoicing",
+        "https://worksuite.com/platform/invoice-management",
+        "https://myquoteiq.com/features/invoicing",
+        "https://squareup.com/us/en/services/contractors",
+        "https://invoicemaker.com/templates/contractor/software",
+        "https://isal.app/en/us-invoice-generator"
+      ]
+    },
+    "P50": {
+      "query": "auto repair estimate template USA",
+      "urls": [
+        "https://repairpal.com/estimator",
+        "https://www.tekmetric.com/shop-tools/auto-repair-estimate-template-generator",
+        "https://www.wrenchnode.com/downloads/templates/auto-repair-estimate-template.pdf",
+        "https://billsato.com/estimate-template/auto-repair",
+        "https://www.mechaniczen.com/en/auto-repair-estimate-template",
+        "https://invoicer.ai/auto-repair-estimate-templates",
+        "https://avoinvoice.com/estimates/auto-repair",
+        "https://shopgrowapp.com/downloads/auto-repair-estimate-template.pdf",
+        "https://theinvoicemakers.com/auto-repair-estimate-template",
+        "https://autoleap.com/tools/estimate-generator"
+      ]
+    },
+    "P51": {
+      "query": "carpet cleaning estimate template USA",
+      "urls": [
+        "https://www.getjobber.com/free-tools/estimate-template/carpet-cleaning",
+        "https://www.housecallpro.com/carpet-cleaning/templates-calculators/Carpet-Cleaning-Estimate-Template",
+        "https://www.housecallpro.com/carpet-cleaning/templates-calculators/carpet-cleaning-estimate-template",
+        "https://quotesixty.com/templates/carpet-cleaning-estimate-template.pdf",
+        "https://www.jotform.com/table-templates/carpet-cleaning-estimate-template",
+        "https://www.getomniops.com/templates/carpet-cleaning-estimate-template.pdf",
+        "https://quotesixty.com/templates/carpet-cleaning-estimate-template",
+        "https://www.mooninvoice.com/estimate-template/carpet-cleaning",
+        "https://invoicemaker.com/uploads/2022/09/15225658/Carpet-Cleaning-Estimate-Template.pdf",
+        "https://invoicer.ai/carpet-cleaning-estimate-templates"
+      ]
+    },
+    "P52": {
+      "query": "electrical estimate template USA",
+      "urls": [
+        "https://www.servicetitan.com/templates/electrician/estimating",
+        "https://www.trytradesman.com/templates/electrical/estimate",
+        "https://www.getstaxen.com/estimate-template/electrical",
+        "https://www.ampdiq.com/downloads/templates/electrical/estimate.pdf",
+        "https://www.housecallpro.com/electrical/templates-calculators/electrician-estimate-template",
+        "https://ampcount.com/templates/electrical-estimate.pdf",
+        "https://www.getjobber.com/free-tools/estimate-template/electrical",
+        "https://quotesixty.com/templates/electrical-estimate-template.pdf",
+        "https://www.empacer.com/blog/electrical-estimate-template",
+        "https://www.nex-job.com/downloads/electrical-estimate-template.pdf"
+      ]
+    },
+    "P53": {
+      "query": "fence estimate template USA",
+      "urls": [
+        "https://www.getjobber.com/free-tools/estimate-template/fencing",
+        "https://www.trytradesman.com/templates/fencing/estimate",
+        "https://quotesixty.com/templates/fencing-estimate-template.pdf",
+        "https://www.jotform.com/form-templates/fence-estimation-form",
+        "https://www.arcsite.com/utility/fence-estimate-template",
+        "https://www.mooninvoice.com/estimate-template/fence",
+        "https://measurefence.com/fence-estimate-template",
+        "https://quotesixty.com/templates/fencing-estimate-template",
+        "https://www.zarla.com/guides/fence-estimate-template",
+        "https://www.koira.ai/templates/estimate/fencing"
+      ]
+    },
+    "P54": {
+      "query": "hvac estimate template USA",
+      "urls": [
+        "https://www.ampdiq.com/downloads/templates/hvac/estimate.pdf",
+        "https://www.getjobber.com/free-tools/estimate-template/hvac",
+        "https://www.housecallpro.com/hvac/templates-calculators/estimate-template",
+        "https://www.trytradesman.com/templates/hvac/estimate",
+        "https://makemyestimate.com/templates/hvac-estimate-template.pdf",
+        "https://invoicemaker.com/_next/data/YYFPN4thtO9daeGSUUgzk/uploads/2022/10/16004234/HVAC-Estimate-Template.pdf.json",
+        "https://www.nex-job.com/downloads/hvac-estimate-template.pdf",
+        "https://www.craftoperator.com/tools/estimate-template",
+        "https://invoicemaker.com/uploads/2022/10/16004234/HVAC-Estimate-Template.pdf",
+        "https://www.getstaxen.com/estimate-template/hvac"
+      ]
+    },
+    "P55": {
+      "query": "lawn care estimate template USA",
+      "urls": [
+        "https://www.getjobber.com/free-tools/estimate-template/lawn-care",
+        "https://lawnly.com/downloads/templates/estimate.pdf",
+        "https://lawnly.com/templates/estimate",
+        "https://quotesixty.com/templates/lawn-care-estimate-template.pdf",
+        "https://www.billbooks.com/estimate-templates/lawn-care-estimate-template",
+        "https://www.freshbooks.com/estimate-templates/lawn-care",
+        "https://surfacemeasure.io/lawn-care-estimate-template",
+        "https://billsato.com/estimate-template/lawn-care",
+        "https://www.koira.ai/templates/estimate/lawn-care",
+        "https://invoicer.ai/lawn-care-estimate-templates"
+      ]
+    },
+    "P56": {
+      "query": "painting estimate template USA",
+      "urls": [
+        "https://www.getjobber.com/free-tools/estimate-template/painting",
+        "https://www.trytradesman.com/templates/painting/estimate",
+        "https://www.paintdeck.co/tools/painting-estimate-template",
+        "https://paintsolo.com/painting-estimate-template",
+        "https://constructionjobestimator.com/templates/painting-estimate",
+        "https://billsato.com/estimate-template/painting",
+        "https://www.billbooks.com/estimate-templates/painting-estimate-template",
+        "https://bidpaper.com/templates/painting/estimate",
+        "https://jupiterinvoice.com/estimate-template/painting",
+        "https://diegobuilds.com/tools/painting-estimate-template"
+      ]
+    },
+    "P57": {
+      "query": "plumbing estimate template USA",
+      "urls": [
+        "https://www.getjobber.com/free-tools/estimate-template/plumbing",
+        "https://www.trytradesman.com/templates/plumbing/estimate",
+        "https://quotesixty.com/templates/plumbing-estimate-template.pdf",
+        "https://www.housecallpro.com/plumbing/templates-calculators/plumbing-estimate-template-free-download",
+        "https://www.billbooks.com/estimate-templates/plumbing-estimate-template",
+        "https://www.craftoperator.com/tools/estimate-template",
+        "https://makemyestimate.com/templates/plumbing-estimate-template.pdf",
+        "https://www.getomniops.com/templates/plumbing-estimate-template.pdf",
+        "https://www.invoicesimple.com/estimate-template/plumbing-estimate",
+        "https://www.nex-job.com/downloads/plumbing-estimate-template.pdf"
+      ]
+    },
+    "P58": {
+      "query": "pressure washing estimate template USA",
+      "urls": [
+        "https://www.getjobber.com/free-tools/estimate-template/pressure-washing",
+        "https://theinvoicemakers.com/pressure-washing-estimate-template",
+        "https://www.freshbooks.com/estimate-templates/pressure-washing",
+        "https://quotesixty.com/templates/pressure-washing-estimate-template.pdf",
+        "https://ampdiq.com/downloads/templates/pressure-washing/estimate.pdf",
+        "https://www.getomniops.com/templates/pressure-washing-estimate-template.pdf",
+        "https://www.invoicesimple.com/estimate-template/pressure-washing-estimate",
+        "https://www.skynova.com/template/estimate/pressure-washing",
+        "https://invoicemaker.com/uploads/2022/10/16010027/Pressure-Washing-Estimate-Template.pdf",
+        "https://www.getstaxen.com/estimate-template/pressure-washing"
+      ]
+    },
+    "P59": {
+      "query": "roofing estimate template USA",
+      "urls": [
+        "https://www.getjobber.com/free-tools/estimate-template/roofing",
+        "https://www.trytradesman.com/templates/roofing/estimate",
+        "https://makemyestimate.com/templates/roofing-estimate-template.pdf",
+        "https://tryhomeforce.com/tools/templates/roofing/estimate",
+        "https://bidpaper.com/templates/roofing/estimate",
+        "https://www.getstaxen.com/estimate-template/roofing",
+        "https://diegobuilds.com/tools/roofing-estimate-template",
+        "https://www.getomniops.com/templates/roofing-estimate-template.pdf",
+        "https://echops.com/roofing-estimate-template",
+        "https://www.billbooks.com/estimate-templates/roofing-estimate-template"
+      ]
+    },
+    "P60": {
+      "query": "catering quote template USA",
+      "urls": [
+        "https://www.invoicepenguin.com/templates/files/catering-quote-template.pdf",
+        "https://startinteract.com/templates/catering-quote-form",
+        "https://www.flashcater.com/blog/catering-proposal-quote-template",
+        "https://www.legalzoom.com/templates/t/catering-quote",
+        "https://invoicegenerator.com/templates/quote/catering",
+        "https://www.skynova.com/template/quote/catering",
+        "https://www.pandadoc.com/templates/quotes/catering-quote",
+        "https://billsato.com/quote-template/catering",
+        "https://www.tryinteract.com/templates/catering-quote-form",
+        "https://www.zotview.com/form-templates/catering-quote-request-form"
+      ]
+    },
+    "P61": {
+      "query": "construction quote template USA",
+      "urls": [
+        "https://billsato.com/quote-template/construction",
+        "https://www.proposify.com/quote-templates/construction-quote-template",
+        "https://www.portant.co/quote-template/construction-quote-template",
+        "https://create.onlineinvoices.com/templates/construction-quote-template",
+        "https://veracityestimating.com/wp-content/uploads/2024/10/Construction-Quote-Template-PDF.pdf",
+        "https://www.projectmanager.com/templates/construction-quote-template",
+        "https://www.getjobber.com/free-tools/estimate-template/construction",
+        "https://quotapp.com/quote-template/construction",
+        "https://www.pandadoc.com/construction-quote-template",
+        "https://docelf.com/quote-template/industry-templates/construction-quotes"
+      ]
+    },
+    "P62": {
+      "query": "electrical quote template USA",
+      "urls": [
+        "https://fergus.com/us/electrical-quote-template",
+        "https://billsato.com/quote-template/electrical",
+        "https://www.getjobber.com/free-tools/estimate-template/electrical",
+        "https://www.housecallpro.com/electrical/templates-calculators/electrician-quote-template",
+        "https://fieldduck.com/for/electrical/quote-template",
+        "https://buildwellapp.com/templates/electrical-quote-template.pdf",
+        "https://invoicegenerator.com/templates/electrical",
+        "https://app.quotewren.com/templates/electrical-quote-template",
+        "https://www.leveragency.ai/tools/electrical-quote-template",
+        "https://closecrew.ai/templates/electrical/quote-template"
+      ]
+    },
+    "P63": {
+      "query": "graphic design quote sample USA",
+      "urls": [
+        "https://www.legalzoom.com/templates/t/graphic-design-quote",
+        "https://www.hellobonsai.com/quote-template/graphic-design",
+        "https://i-quote.app/quote-template/graphic-designer",
+        "https://billkit.app/quote-template/graphic-design",
+        "https://invoicegenerator.com/wp-content/uploads/Graphic-Design-Quote-Template.pdf",
+        "https://www.pandadoc.com/graphic-design-quote-template",
+        "https://www.michigan.gov/dmva/-/media/Project/Websites/dmva/Grants/Veterans-Nonprofit-Improvement-Grants-Presentation--March-25-2026.pdf",
+        "https://floradigitizing.com/graphic-designing-quote",
+        "https://viznerve.com/templates/graphic-design-quote-template",
+        "https://www.scribd.com/document/683866139/Sample-Editable-Quotation-Template"
+      ]
+    },
+    "P64": {
+      "query": "landscaping quotation USA",
+      "urls": [
+        "https://quovance.ai/us/trades/landscaper",
+        "https://www.taskrabbit.com/cost-guides/landscaping",
+        "https://www.corkd.com/landscaping.php",
+        "https://www.crewbutton.com/prices/landscaping",
+        "https://opportunitylandscaping.us/price-list",
+        "https://www.quotello.io/services/landscaping",
+        "https://royaltakeoffs.com/landscaping-estimating-services",
+        "https://danielestimating.com/csi-trades/landscaping-estimating-services",
+        "https://eliteestimatingsolutions.com/landscaping-estimating",
+        "https://www.lawnstarter.com/landscaping"
+      ]
+    },
+    "P65": {
+      "query": "photography quote template USA",
+      "urls": [
+        "https://wise.com/us/quote-templates/photography",
+        "https://billsato.com/quote-template/photography",
+        "https://pelli.io/tools/photography-quote-template",
+        "https://www.billbooks.com/quote-templates/photography-quote-template",
+        "https://sessionsavvy.com/templates/photography-quote-template",
+        "https://www.pandadoc.com/photography-quote-template",
+        "https://www.legalzoom.com/templates/t/photography-quote",
+        "https://gottagrow.io/template/photography-quote",
+        "https://www.pandadoc.com/templates/quotes/photography-quote",
+        "https://quotesixty.com/templates/photography-quote-template.pdf"
+      ]
+    },
+    "P66": {
+      "query": "roofing quote template USA",
+      "urls": [
+        "https://billsato.com/quote-template/roofing",
+        "https://www.billbooks.com/quote-templates/roofing-quote-template",
+        "https://www.fieldpromax.com/free-tools-samples/roof-quote-template.pdf",
+        "https://bidpaper.com/templates/roofing/quote",
+        "https://www.fieldpromax.com/free-tools/roof-quote-template",
+        "https://app.quotewren.com/templates/roofing-quote-template",
+        "https://quotapp.com/quote-template/roofing",
+        "https://invoicegenerator.com/wp-content/uploads/Roofing-Quote-Template.pdf",
+        "https://www.getjobber.com/free-tools/estimate-template/roofing",
+        "https://createinvoicepdf.com/templates/roofing-quotation-template"
+      ]
+    },
+    "P67": {
+      "query": "invoice calculator USA",
+      "urls": [
+        "https://civilable.com/calculators/invoice",
+        "https://in-calculator.com/calculator/invoice-calculator",
+        "https://www.inveqi.com/tools/invoice-calculator",
+        "https://www.invoicekits.com/tools/invoice-calculator",
+        "https://invoicewand.com/invoice-template/invoice-calculator",
+        "https://wolfpack-labs.com/resources/downloads/invoice-worksheet.pdf",
+        "https://invoicetools.com/invoice-calculator",
+        "https://www.cleverence.com/downloads/invoice_contractor.pdf",
+        "https://www.invoqk.com/invoice-calculator",
+        "https://tools.devmatrix.us.com/tax/invoice-calculator"
+      ]
+    },
+    "P68": {
+      "query": "net 30 calculator USA",
+      "urls": [
+        "https://www.dueontime.com/tools/net-30-calculator",
+        "https://www.nexusap.com/tools/net-30-calculator",
+        "https://en.wikipedia.org/wiki/Net_D",
+        "https://make-a-calendar.com/net-30-calculator",
+        "https://docrove.com/tools/net-terms-calculator/net-30",
+        "https://tools.equaglobal.com/due-date",
+        "https://businessdeskdaily.com/tools/invoice-due-date-calculator",
+        "https://www.forminta.com/tools/net-30-calculator",
+        "https://www.payterms.net",
+        "https://nexfield.pro/free-tools/net-30-calculator"
+      ]
+    },
+    "P69": {
+      "query": "mark up calculator USA",
+      "urls": [
+        "https://leocalculator.com/finance/markup-calculator",
+        "https://clearcalculation.com/markup-calculator",
+        "https://miniwebtool.com/markup-calculator",
+        "https://boneyardtools.com/business/markup-calculator",
+        "https://calcaholic.com/markup-calculator",
+        "https://www.anthonymcgrath.co/us/tools/markup-calculator",
+        "https://www.percent-off.com/markup-calculator",
+        "https://tootangy.com/tools/markup-calculator",
+        "https://www.calculatorsoup.com/calculators/financial/price-calculator.php",
+        "https://calculator.mycalculatortools.com/mark-up-calculation"
+      ]
+    },
+    "P70": {
+      "query": "invoice tracker template USA",
+      "urls": [
+        "https://www.vertex42.com/ExcelTemplates/invoice-tracker.html",
+        "https://www.jotform.com/table-templates/invoice-tracker-template",
+        "https://www.dripcapital.com/en-us/resources/blog/invoice-tracker-template",
+        "https://www.someka.net/products/invoice-tracker-excel-template",
+        "https://www.jotform.com/table-templates/demo/invoice-tracker-template",
+        "https://bizdocs.paplead.com/templates/invoice-payment-tracker",
+        "https://elecart.us/templates/invoice-tracker",
+        "https://orafiles.com/spreadsheets/invoice-tracker-template",
+        "https://ledgerbites.com/p/invoice-tracker",
+        "https://sheetsmithstudio.com/templates/invoice-payment-tracker"
+      ]
+    },
+    "P71": {
+      "query": "staffing agency invoice template USA",
+      "urls": [
+        "https://www.advancepartners.com/tools-templates/staffing-agency-invoice-template",
+        "https://www.billbooks.com/invoice-templates/staffing-agency-invoice-template",
+        "https://www.joinhanko.com/templates/staffing-invoice",
+        "https://invoicegenerator.com/templates/recruitment-staffing-agency",
+        "https://www.invoicesimple.com/invoice-template/staffing-agency-invoice",
+        "https://www.scissorsapp.com/invoice-generator",
+        "https://altline.sobanco.com/staffing-agency-invoice-template",
+        "https://gottagrow.io/template/staffing-invoice",
+        "https://www.signnow.com/features/staffing-agency-invoice-template",
+        "https://taptalent.ai/hr-forms-templates/staffing-invoice-template"
+      ]
+    },
+    "P72": {
+      "query": "property management invoice template USA",
+      "urls": [
+        "https://antbill.com/invoice-templates/property-management",
+        "https://www.hellobonsai.com/invoice-template/property-management",
+        "https://quickbooks.intuit.com/r/invoicing/property-management-invoice-template",
+        "https://www.invoxa.com/invoice-templates/property-management-invoice-template",
+        "https://www.porchyard.com/tools/property-management-invoice-template",
+        "https://bokeping.com/templates/property-management-invoice-template",
+        "https://create.onlineinvoices.com/templates/property-management-invoice-template",
+        "https://invoicefly.com/free-resources/free-templates/free-invoice-templates/property-management-invoice-template",
+        "https://digitalasset.intuit.com/render/content/dam/intuit/sbseg/en_us/quickbooks-online/web/content/editable-PDF-property-management-invoice-template.pdf",
+        "https://receiptedit.com/templates/home-services/property-management"
+      ]
+    },
+    "P73": {
+      "query": "bookkeeping invoice template USA",
+      "urls": [
+        "https://weareindy.com/invoice-templates/bookkeeper-invoice-template",
+        "https://createinvoicepdf.com/templates/accounting-bookkeeping-invoice-template",
+        "https://www.freshbooks.com/invoice-templates",
+        "https://invoicequick.com/invoice-templates/bookkeeper-invoice-template",
+        "https://www.adobe.com/express/templates/invoice/bookkeeping",
+        "https://www.invoicesimple.com/invoice-template/bookkeeping-invoice",
+        "https://avoinvoice.com/templates/accounting",
+        "https://quotebill.com/en/templates/bookkeeping-invoice-template",
+        "https://www.freshbooks.com/invoice-templates/accounting",
+        "https://invoicestracker.com/templates/bookkeeping-invoice-template"
+      ]
+    },
+    "P74": {
+      "query": "law firm invoice template USA",
+      "urls": [
+        "https://www.waveapps.com/invoice-templates/law-firm",
+        "https://www.freshbooks.com/invoice-templates/law-firm",
+        "https://www.hellobonsai.com/invoice-template/law-firm",
+        "https://www.xero.com/us/templates/invoice-template/legal-template",
+        "https://www.leanlaw.co/invoice-template",
+        "https://www.mycase.com/wp-content/uploads/2024/11/flat-fee-legal-invoice-template.pdf%20",
+        "https://invoicegenerator.com/templates/law-firm",
+        "https://www.freshbooks.com/invoice-templates/attorney",
+        "https://www.invoicesimple.com/invoice-template/law-firm-invoice",
+        "https://bookipi.com/invoice-template/legal-invoice-template"
+      ]
+    },
+    "P75": {
+      "query": "commercial invoice template USA",
+      "urls": [
+        "https://www.xero.com/us/templates/invoice-template/commercial-template",
+        "https://www.freshbooks.com/invoice-templates/commercial",
+        "https://www.bill.com/business-templates/commercial-invoice",
+        "https://www.flexport.com/help/73-commercial-invoice-template",
+        "https://www.hellobonsai.com/invoice-template/commercial",
+        "https://firstprintable.com/commercial-invoice-template",
+        "https://www.i24app.com/us/commercial-invoice-template",
+        "https://www.formsbank.com/template/446/commercial-invoice-template.html",
+        "https://invoicecow.com/commercial-invoice",
+        "https://www.invoicetariff.com/en/commercial-invoice-template"
+      ]
+    },
+    "P76": {
+      "query": "veterinary invoice template USA",
+      "urls": [
+        "https://www.freshbooks.com/invoice-templates/veterinary",
+        "https://www.i24app.com/us/veterinary-invoice-generator",
+        "https://invoicegenerator.com/templates/veterinary",
+        "https://i24app.com/us/veterinary-invoice-template",
+        "https://www.billbooks.com/invoice-templates/veterinary-invoice-template",
+        "https://zoinvoice.com/templates/files/veterinary-invoice-template.pdf",
+        "https://www.waveapps.com/invoice-templates/veterinary",
+        "https://invoicemaker.com/uploads/2022/11/Veterinary-Invoice-Template.pdf",
+        "https://mountainairevet.com/wp-content/uploads/2024/12/Invoicing-Mountain-Aire-Veterinary-Hospital-Inc.pdf",
+        "https://zoinvoice.com/invoice-templates/veterinary"
+      ]
+    },
+    "P77": {
+      "query": "computer repair invoice template USA",
+      "urls": [
+        "https://www.invoicesimple.com/invoice-template/computer-repair-invoice",
+        "https://zoinvoice.com/invoice-templates/computer-repair",
+        "https://weareindy.com/invoice-templates/computer-repair-invoice-template",
+        "https://uniformsoftware.com/template/bill-format-computer-repair-service",
+        "https://createinvoicepdf.com/templates/computer-repair-invoice-template",
+        "https://saldoinvoice.com/computer-repair-invoice-template",
+        "https://invoicemaker.com/uploads/2022/11/Computer-Repair-Invoice-Template.pdf",
+        "https://www.smartsheet.com/sites/default/files/IC-Computer-Repair-Invoice-9173-PDF.pdf",
+        "https://www.template.net/business/invoice-templates/modern-computer-repair-invoice-template",
+        "https://www.invoicesimple.com/invoice-template/computer-shop-invoice"
+      ]
+    },
+    "P78": {
+      "query": "event planning invoice template USA",
+      "urls": [
+        "https://www.freshbooks.com/invoice-templates/event-planner",
+        "https://www.honeybook.com/templates/t/event-planner-invoice",
+        "https://zoinvoice.com/invoice-templates/event-planning",
+        "https://www.uniqinvoice.com/invoice-templates/event-planner",
+        "https://paidnow.com/templates/event-planner-invoice",
+        "https://www.waveapps.com/invoice-templates/event-planner",
+        "https://www.invoala.com/templates/event-planning-invoice",
+        "https://invoicemakerhq.com/invoice-templates/event-planning",
+        "https://clientary.com/templates/event-planners/event-planning-invoice",
+        "https://www.billbooks.com/invoice-templates/event-planner-invoice-template"
+      ]
+    },
+    "P79": {
+      "query": "pressure washing invoice template USA",
+      "urls": [
+        "https://www.invoicepenguin.com/templates/files/pressure-washing-invoice-template.pdf",
+        "https://billsato.com/invoice-template/pressure-washing",
+        "https://www.fieldservicehq.com/invoice-templates/pressure-washing-invoice",
+        "https://www.printit4less.com/product/pressure-washing-custom-invoice-forms",
+        "https://www.invoixy.com/templates/pressure-washing-invoice",
+        "https://www.getjobber.com/free-tools/receipt-template/pressure-washing",
+        "https://www.getstaxen.com/invoice-template/pressure-washing",
+        "https://www.invoala.com/templates/pressure-washing-invoice",
+        "https://www.getomniops.com/templates/pressure-washing-invoice-template.pdf",
+        "https://orafiles.com/templates/invoice-template/pressure-washing"
+      ]
+    },
+    "P80": {
+      "query": "interior design invoice template USA",
+      "urls": [
+        "https://www.freshbooks.com/invoice-templates/interior-design",
+        "https://www.honeybook.com/templates/t/interior-design-invoice",
+        "https://www.waveapps.com/invoice-templates/interior-design",
+        "https://avoinvoice.com/templates/interior-design",
+        "https://www.uniqinvoice.com/invoice-templates/interior-design",
+        "https://zoinvoice.com/invoice-templates/interior-design",
+        "https://invoicegenerator.com/templates/contractor/interior-design",
+        "https://www.invoala.com/templates/interior-design-invoice",
+        "https://myusa.clientary.com/templates/interior-designers/interior-design-invoice",
+        "https://invoity.com/invoice-template/interior-designer"
+      ]
+    },
+    "P81": {
+      "query": "generador de facturas gratis Estados Unidos",
+      "urls": [
+        "https://invoicegenerator.com/us-es",
+        "https://www.xe.com/es-us/invoice-generator",
+        "https://zenn.com/es/herramientas/generador-de-facturas",
+        "https://www.holded.com/es-us/crea-tu-factura",
+        "https://www.novo.co/es/recursos-para-pequenas-empresas/generador-de-facturas",
+        "https://www.xe.com/es-es/invoice-generator",
+        "https://free-invoice-generator.co/es/generador-de-facturas-impuesto-sobre-ventas-eeuu",
+        "https://www.billbench.com/es/generador-de-facturas/estados-unidos",
+        "https://mantuno.com/es/tools/invoice-generator",
+        "https://fixtet.com/es/invoice-generator"
+      ]
+    },
+    "P82": {
+      "query": "plantillas de facturas Estados Unidos",
+      "urls": [
+        "https://www.signnow.com/es/features/sign-legal-invoice-template",
+        "https://help.globalfy.com/es/help-center/c%C3%B3mo-puedo-emitir-una-factura-en-estados-unidos",
+        "https://guiaenusa.com/dinero/negocios/como-hacer-un-invoice-en-usa",
+        "https://www.everhour.com/es/invoices/plantilla-de-recibo-para-estados-unidos",
+        "https://www.signnow.com/es/features/invoice-template",
+        "https://invoicegenerator.com/us-es",
+        "https://ojopublico.com.co/invoice.html",
+        "https://billkit.app/es/invoice-template/united-states",
+        "https://www.holded.com/es-us/crea-tu-factura",
+        "https://www.signnow.com/es/features/legal-invoice-templates"
+      ]
+    },
+    "P83": {
+      "query": "generador de recibos de pago Estados Unidos",
+      "urls": [
+        "https://www.signnow.com/es/features/e-receipt-generator",
+        "https://invoicegenerator.com/us-es",
+        "https://tabkiwi.com/es/tools/receipt-generator",
+        "https://www.signnow.com/es/features/esign-cash-app-web-receipt-generator",
+        "https://www.signnow.com/es/features/sign-paypal-receipt-generator",
+        "https://www.signnow.com/es/features/bank-transfer-receipt-generator",
+        "https://www.everhour.com/es/invoices/generador-de-recibos-para-estados-unidos",
+        "https://www.everhour.com/es/invoices/generador-de-recibos-de-pago",
+        "https://www.signnow.com/es/features/online-invoice-receipt-generator",
+        "https://tervix.net/es/oficina/generador-recibos"
+      ]
+    },
+    "P84": {
+      "query": "bill of lading generator USA",
+      "urls": [
+        "https://www.jetdelivery.com/services/tools/bol-generator",
+        "https://www.dieseltms.com/bol_generator",
+        "https://www.route89logistics.com/tools/bol-generator",
+        "https://help.docklify.com/en/help/manual/bol-generator-guide",
+        "https://www.shiportrade.com/documents/shipping-documents/bill-of-lading",
+        "https://www.dtsone.com/tools/bill-of-lading",
+        "https://www.truckta.com/resources/templates/bill-of-lading-generator",
+        "https://www.bolgenerator.com",
+        "https://averstonelogistics.com/tools/bol-generator",
+        "https://www.truckdispatchingusa.com/bill-of-lading-generator.html"
+      ]
+    }
+  }
+}

@@ -12,7 +12,7 @@ import {chromium} from "playwright";
 import {corePages} from "../src/config/page-content.mjs";
 import {industryRoutes,profiles} from "../src/core/industry-config.mjs";
 import {priorityContent} from "../src/config/priority-content.mjs";
-const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
+const routes=JSON.parse(await readFile("src/config/routes.json","utf8")).filter(r=>r.renderer!=="specialized");
 const mime={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".txt":"text/plain; charset=utf-8",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".pdf":"application/pdf"};
 function start(dir,port){
  const root=resolve(dir),server=createServer(async(req,res)=>{try{

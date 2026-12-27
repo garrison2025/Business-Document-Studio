@@ -33,7 +33,7 @@ function sparseSnapshot(docs,generation=4){
 test("R51 derives only a workspace-linked cleaning quote with real preserved items and no new published route",()=>{
  const {estimate,invoice,quote}=linked();
  const routeInventory=JSON.parse(readFileSync(new URL("../src/config/routes.json",import.meta.url)));
- assert.equal(routeInventory.length,80);
+ assert.equal(routeInventory.length,84);
  assert.equal(industryRoutes.length,59);
  assert.ok(!routeInventory.some(r=>r.path===cleaningLinkedQuotePath));
  assert.ok(!industryRoutes.some(r=>r.path===cleaningLinkedQuotePath));
@@ -88,6 +88,16 @@ test("R51 complete snapshot includes original recovery, logo and memo raw data a
  const raw=formatR51RecoverySnapshot(s),parsed=JSON.parse(raw),checked=await validateR51RecoverySnapshot(raw,date);
  assert.deepEqual(parsed.stores,s.stores);
  assert.equal(checked.storeCount,5);assert.equal(checked.documents,3);assert.equal(checked.invoices,1);
+ const recent=structuredClone(s);
+ const row={key:"doc:one",time:123};
+ recent.stores.workspace.push(["recent-saves:v1",[row,{key:"bol:two",time:234},{key:"quick",time:345}]]);
+ const snapshot=formatR51RecoverySnapshot(recent);
+ await validateR51RecoverySnapshot(snapshot,date);
+ assert.deepEqual(JSON.parse(snapshot).stores.workspace,recent.stores.workspace);
+ for(const invalid of [[row,row],[{...row,time:-1}],[{...row,key:"other:3"}],[{...row,note:"x"}],{},Array(101).fill(row)]){
+  recent.stores.workspace.at(-1)[1]=invalid;
+  assert.throws(()=>formatR51RecoverySnapshot(recent),/Invalid recent save/);
+ }
  const unknown=structuredClone(s);unknown.stores.workspace.push(["unknown",3]);
  assert.throws(()=>formatR51RecoverySnapshot(unknown),/unrecognized workspace entry/);
  const missing=structuredClone(s);missing.stores.documents=missing.stores.documents.filter(([k])=>k!==original.id);

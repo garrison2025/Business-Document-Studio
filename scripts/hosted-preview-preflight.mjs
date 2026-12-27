@@ -30,7 +30,7 @@ export async function verifyHostedPreview({pub,priv},base="dist") {
   assert.match(h,/^\/\*\n(?:^[ \t]+[^\n]+\n)*?^[ \t]*X-Robots-Tag: noindex, nofollow[ \t]*$/m,d+" missing preview-wide noindex");
  }
  assert.match(await readFile(join(dirs[1],"_headers"),"utf8"),/\bscript-src 'self';/,"Private preview must constrain scripts to its origin");
- const routes=JSON.parse(await readFile(new URL("../src/config/routes.json",import.meta.url),"utf8"));
+ const routes=JSON.parse(await readFile(new URL("../src/config/routes.json",import.meta.url),"utf8")).filter(r=>r.renderer!=="specialized");
  assert.equal(new Set(routes.map(r=>r.path)).size,80,"Frozen private entry count changed");
  for(const {path} of routes){
   const html=await readFile(join(dirs[0],path,"index.html"),"utf8");

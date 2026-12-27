@@ -19,7 +19,7 @@ async function files(dir){
 }
 await mkdir("dist",{recursive:true});
 const scratch=await mkdtemp("dist/.single-preview-"),stage=join(scratch,"site"),privateStage=join(stage,workspace);
-const routesForBuild=new Set(JSON.parse(await readFile("src/config/routes.json","utf8")).map(r=>r.path));
+const routesForBuild=new Set(JSON.parse(await readFile("src/config/routes.json","utf8")).filter(r=>r.renderer!=="specialized").map(r=>r.path));
 const read=f=>readFile(f,"utf8");
 try{
  await symlink(resolve("src"),join(scratch,"src"),"dir");
@@ -129,7 +129,7 @@ try{
   }
   for(const m of html.matchAll(/\b(?:href|src|action)="([^"]+)"/g)){
    const u=new URL(m[1],origin+p);
-   if(p==="/contact/"&&m[1]==="https://github.com/garrison2025/Business-Document-Studio")continue;
+   if(p==="/contact/"&&["https://github.com/garrison2025/Business-Document-Studio","https://github.com/garrison2025/Business-Document-Studio/issues/new"].includes(m[1]))continue;
    assert.equal(u.origin,origin,p+" unsupported origin");
    const dest=resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));
    assert.ok(dest.startsWith(root+"/")&&(await stat(dest)).isFile(),p+" broken target "+u.pathname);

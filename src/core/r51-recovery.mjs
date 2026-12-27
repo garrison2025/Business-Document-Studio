@@ -47,6 +47,15 @@ function shape(envelope){
    assert(Array.isArray(pair)&&pair.length===2&&id(pair[0])&&!dst.has(pair[0]),"Invalid or duplicate recovery record key.");
    const [key,value]=pair;
    if(name!=="workspace")assert(plain(value)&&value[name==="entries"?"key":"id"]===key,"Recovery key does not match the stored record.");
+   else if(key==="recent-saves:v1"){
+    const unique=new Set();
+    assert(Array.isArray(value)&&value.length<=100&&value.every(row=>{
+     if(!plain(row)||Object.keys(row).length!==2||typeof row.key!=="string"||
+        !/^(?:quick|(?:doc|bol):[a-zA-Z0-9_-]{1,100})$/.test(row.key)||unique.has(row.key)||
+        !Number.isSafeInteger(row.time)||row.time<0||row.time>8640000000000000)return false;
+     unique.add(row.key);return true;
+    }),"Invalid recent save metadata.");
+   }
    else assert(known.has(key)||(envelope.schemaVersion===3&&[freightKey,freightRecoveryKey].includes(key))||(envelope.generation===6&&key===stableKey)||memoKey.test(key),"Recovery snapshot contains an unrecognized workspace entry.");
    dst.set(key,value);
   }

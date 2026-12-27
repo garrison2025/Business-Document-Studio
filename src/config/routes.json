@@ -5,7 +5,7 @@
     "primaryIntent": "cash payment receipt template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -14,7 +14,7 @@
     "primaryIntent": "credit memo template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -23,7 +23,7 @@
     "primaryIntent": "delivery note template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -32,7 +32,7 @@
     "primaryIntent": "estimate maker",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -41,7 +41,7 @@
     "primaryIntent": "invoice generation online",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -50,7 +50,7 @@
     "primaryIntent": "proforma invoice generator",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -59,7 +59,7 @@
     "primaryIntent": "purchase order creator",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -68,7 +68,7 @@
     "primaryIntent": "quotation maker",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -77,7 +77,7 @@
     "primaryIntent": "receipt maker",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -86,7 +86,7 @@
     "primaryIntent": "rent receipt template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -95,7 +95,7 @@
     "primaryIntent": "sales receipt template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -104,7 +104,7 @@
     "primaryIntent": "invoicing templates",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -113,7 +113,7 @@
     "primaryIntent": "invoice templates excel",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -122,7 +122,7 @@
     "primaryIntent": "invoice template google docs",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -131,7 +131,7 @@
     "primaryIntent": "invoice template google sheets",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -140,7 +140,7 @@
     "primaryIntent": "sample invoice pdf",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -149,7 +149,7 @@
     "primaryIntent": "free download invoice template word",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -158,7 +158,7 @@
     "primaryIntent": "appliance repair invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -167,7 +167,7 @@
     "primaryIntent": "auto repair invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -176,7 +176,7 @@
     "primaryIntent": "car rental invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -185,7 +185,7 @@
     "primaryIntent": "catering invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -194,7 +194,7 @@
     "primaryIntent": "cleaning invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -203,7 +203,7 @@
     "primaryIntent": "sample invoice for construction",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -212,7 +212,7 @@
     "primaryIntent": "consulting invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -221,7 +221,7 @@
     "primaryIntent": "contractor invoice template",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -230,7 +230,7 @@
     "primaryIntent": "daycare invoice template",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -239,7 +239,7 @@
     "primaryIntent": "dj invoice template",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -248,7 +248,7 @@
     "primaryIntent": "electrical invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -257,7 +257,7 @@
     "primaryIntent": "sample freelance invoice",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -266,7 +266,7 @@
     "primaryIntent": "graphic design invoice",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -275,7 +275,7 @@
     "primaryIntent": "handyman invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -284,7 +284,7 @@
     "primaryIntent": "hotel invoice template",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -293,7 +293,7 @@
     "primaryIntent": "hourly invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -302,7 +302,7 @@
     "primaryIntent": "hvac invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -311,7 +311,7 @@
     "primaryIntent": "landscaping invoice template",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -320,7 +320,7 @@
     "primaryIntent": "lawn care invoice template",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -329,7 +329,7 @@
     "primaryIntent": "moving company invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -338,7 +338,7 @@
     "primaryIntent": "musician invoice template",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -347,7 +347,7 @@
     "primaryIntent": "painting invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -356,7 +356,7 @@
     "primaryIntent": "pest control invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -365,7 +365,7 @@
     "primaryIntent": "photography invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -374,7 +374,7 @@
     "primaryIntent": "plumbing invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -383,7 +383,7 @@
     "primaryIntent": "rent invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -392,7 +392,7 @@
     "primaryIntent": "roofing invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -401,7 +401,7 @@
     "primaryIntent": "towing invoice",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -410,7 +410,7 @@
     "primaryIntent": "tree service invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -419,7 +419,7 @@
     "primaryIntent": "trucking invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -428,7 +428,7 @@
     "primaryIntent": "videographer invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -437,7 +437,7 @@
     "primaryIntent": "software contractor invoice",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -446,7 +446,7 @@
     "primaryIntent": "auto repair estimate template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -455,7 +455,7 @@
     "primaryIntent": "carpet cleaning estimate template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -464,7 +464,7 @@
     "primaryIntent": "electrical estimate template",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -473,7 +473,7 @@
     "primaryIntent": "fence estimate template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -482,7 +482,7 @@
     "primaryIntent": "hvac estimate template",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -491,7 +491,7 @@
     "primaryIntent": "lawn care estimate template",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -500,7 +500,7 @@
     "primaryIntent": "painting estimate template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -509,7 +509,7 @@
     "primaryIntent": "plumbing estimate template",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -518,7 +518,7 @@
     "primaryIntent": "pressure washing estimate template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -527,7 +527,7 @@
     "primaryIntent": "roofing estimate template",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -536,7 +536,7 @@
     "primaryIntent": "catering quote template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -545,7 +545,7 @@
     "primaryIntent": "construction quote template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -554,7 +554,7 @@
     "primaryIntent": "electrical quote template",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -563,7 +563,7 @@
     "primaryIntent": "graphic design quote sample",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -572,7 +572,7 @@
     "primaryIntent": "landscaping quotation",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -581,7 +581,7 @@
     "primaryIntent": "photography quote template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -590,7 +590,7 @@
     "primaryIntent": "roofing quote template",
     "indexPlan": "conditional",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -599,7 +599,7 @@
     "primaryIntent": "invoice calculator",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -608,7 +608,7 @@
     "primaryIntent": "net 30 calculator",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -617,7 +617,7 @@
     "primaryIntent": "mark up calculator",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -626,7 +626,7 @@
     "primaryIntent": "invoice tracker template",
     "indexPlan": "planned",
     "serpSample": true,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -635,7 +635,7 @@
     "primaryIntent": "staffing agency invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -644,7 +644,7 @@
     "primaryIntent": "property management invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -653,7 +653,7 @@
     "primaryIntent": "bookkeeping invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -662,7 +662,7 @@
     "primaryIntent": "law firm invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -671,7 +671,7 @@
     "primaryIntent": "commercial invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -680,7 +680,7 @@
     "primaryIntent": "veterinary invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -689,7 +689,7 @@
     "primaryIntent": "computer repair invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -698,7 +698,7 @@
     "primaryIntent": "event planning invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -707,7 +707,7 @@
     "primaryIntent": "pressure washing invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
   },
   {
@@ -716,7 +716,47 @@
     "primaryIntent": "interior design invoice template",
     "indexPlan": "planned",
     "serpSample": false,
-    "implemented": false,
+    "implemented": true,
     "indexable": false
+  },
+  {
+    "id": "P81",
+    "path": "/es/generador-de-facturas/",
+    "primaryIntent": "generador de facturas gratis",
+    "indexPlan": "hold",
+    "indexable": false,
+    "serpSample": false,
+    "implemented": true,
+    "renderer": "specialized"
+  },
+  {
+    "id": "P82",
+    "path": "/es/plantillas-de-facturas/",
+    "primaryIntent": "plantillas de facturas",
+    "indexPlan": "hold",
+    "indexable": false,
+    "serpSample": false,
+    "implemented": true,
+    "renderer": "specialized"
+  },
+  {
+    "id": "P83",
+    "path": "/es/generador-de-recibos/",
+    "primaryIntent": "generador de recibos de pago",
+    "indexPlan": "hold",
+    "indexable": false,
+    "serpSample": false,
+    "implemented": true,
+    "renderer": "specialized"
+  },
+  {
+    "id": "P84",
+    "path": "/bill-of-lading-generator/",
+    "primaryIntent": "bill of lading generator",
+    "indexPlan": "hold",
+    "indexable": false,
+    "serpSample": false,
+    "implemented": true,
+    "renderer": "specialized"
   }
 ]

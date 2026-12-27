@@ -111,6 +111,7 @@ export async function checkDocumentLibrary(browser,base){
   await reader.locator("#quickSummary").filter({hasText:"QUICK-1"}).waitFor();
   await reader.fill("#notes","Local notes");
   // Update the shared slot without focusing the writer or refreshing the reader.
+  writer.once("dialog",d=>d.accept());
   await writer.evaluate(()=>{
    document.getElementById("number").value="QUICK-2";
    document.getElementById("save").click();

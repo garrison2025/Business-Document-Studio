@@ -21,7 +21,7 @@ import {scopedIndustryGuidance} from "../src/config/industry-content.mjs";
 import {structuredDocx} from "../src/preview/structured-export.mjs";
 import {makeBlankInvoicePdf} from "../src/preview/pdf.mjs";
 import {corePages,industryGuidance} from "../src/config/page-content.mjs";
-const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));
+const routes=JSON.parse(await readFile("src/config/routes.json","utf8")).filter(r=>r.renderer!=="specialized");
 const root="dist/public-preview",priv="dist/private-preview";
 const privateURL=new URL(process.env.BDS_PRIVATE_PREVIEW_ORIGIN||"http://localhost:4174");
 if(privateURL.username||privateURL.password||privateURL.pathname!=="/"||privateURL.search||privateURL.hash||!["http:","https:"].includes(privateURL.protocol)||privateURL.protocol==="http:"&&!["localhost","127.0.0.1"].includes(privateURL.hostname))throw Error("Invalid separate private preview origin");
