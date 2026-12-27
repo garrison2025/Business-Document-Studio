@@ -20,6 +20,12 @@ export function selectRequested(select){
  }catch{ /* The native chooser remains usable without tab storage. */ }
 }
 
+// Lifecycle events do not change the base storage status of a quote or void invoice.
+export function savedStatus(record){
+ if(record.voidInfo)return "void";
+ return record.kind==="quote" ? record.quoteLifecycle?.state||record.status : record.status;
+}
+
 export function makeIndex(rows,freight,recent,industryRoutes,canUseSpanish){
  const times=new Map(recent.map(entry=>[entry.key,entry.time]));
  const list=rows.map(r=>{
@@ -27,21 +33,23 @@ export function makeIndex(rows,freight,recent,industryRoutes,canUseSpanish){
   const spanish=d.language==="es-US"&&canUseSpanish(r);
   const path=industryRoutes.find(route=>route.path===industry)?.path;
   const group=industry?"Industry":spanish?"Español":"Standard";
-  return {group,id:r.id,time:times.get("doc:"+r.id)||0,
+  const status=savedStatus(r);
+  return {group,status,id:r.id,time:times.get("doc:"+r.id)||0,
    path:industry?(path||"/invoice/cleaning/"):spanish?"/es/generador-de-facturas/":null,
    target:industry?"indSaved":spanish?"records":null,
-   label:[group,d.kind,d.number||"Unnumbered",d.customer,r.status].filter(Boolean).join(" · "),
+   label:[group,d.kind,d.number||"Unnumbered",d.customer,status].filter(Boolean).join(" · "),
    terms:[d.business,industry?.split("/").join(" ").replaceAll("-"," "),spanish?"factura spanish":""].join(" ")};
  });
  for(const r of freight){
   const d=r.input;
-  list.push({id:r.id,time:times.get("bol:"+r.id)||0,group:"Freight",path:"/bill-of-lading-generator/",target:"savedDrafts",
+  list.push({id:r.id,time:times.get("bol:"+r.id)||0,group:"Freight",status:"draft",path:"/bill-of-lading-generator/",target:"savedDrafts",
    label:["Freight",d.number||"Unnumbered",d.shipperSnapshot.name,d.consigneeSnapshot.name,"draft"].filter(Boolean).join(" · "),
    terms:["BOL bill of lading",d.carrierSnapshot.name,d.reference].join(" ")});
  }
  return list.sort((a,b)=>b.time-a.time||a.label.localeCompare(b.label));
 }
-export function matches(item,query,group){
+export function matches(item,query,group,status=""){
+ if(status&&item.status!==status)return false;
  const norm=s=>s.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"");
  const text=norm(item.label+" "+item.terms);
  return (!group||item.group===group)&&norm(query).trim().split(/\s+/).every(t=>text.includes(t));

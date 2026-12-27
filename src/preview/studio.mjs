@@ -478,7 +478,7 @@ let refreshIndex;
 async function refreshDocuments(){
  const rows=await listDocuments();documents=rows.filter(r=>!r.industryInput);const select=$("savedDocument"),previous=activeDocument?.id||select.value;
  select.replaceChildren(new Option("Choose a saved document",""));
- for(const r of documents)select.append(new Option(r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.document.customer||"No customer")+" · "+r.status,r.id));
+ for(const r of documents)select.append(new Option(r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.document.customer||"No customer")+" · "+savedStatus(r),r.id));
  if(documents.some(r=>r.id===previous))select.value=previous;
  refreshIndex?.(rows);
 }
@@ -812,7 +812,7 @@ mountCompanyBrands($("libraryPanel"),{
 const workspace=$("main-content");workspace.removeAttribute("aria-busy");workspace.inert=false;
 
 // Read the shared slot without changing the cross-tab conflict baseline.
-import {matches,makeIndex,goToRecord} from "./saved-index.mjs";
+import {matches,makeIndex,goToRecord,savedStatus} from "./saved-index.mjs";
 import {recentSaves} from "./document-store.mjs";
 import {industryRoutes} from "./core/industry-config.mjs";
 if($("my-documents")){
@@ -842,12 +842,12 @@ if($("my-documents")){
  window.addEventListener("focus",()=>{if($("documentPanel").open)showQuick()});
  document.addEventListener("quick-slot-change",showQuick);
  let entries=[],limit=5,readVersion=0,warning="";
- const group=$("indexGroup"),more=$("showMore"),results=$("savedResults");
+ const group=$("indexGroup"),stateFilter=$("indexStatus"),more=$("showMore"),results=$("savedResults");
  function display(){
-  const filtered=entries.filter(item=>matches(item,search.value,group.value));
-  const quickMatch=!group.value&&quickValue&&matches({label:quickLabel(quickValue),terms:[quickValue.customer,quickValue.business,"quick draft"].join(" ")},search.value,"");
-  summary.parentElement.querySelector("strong").hidden=!!(group.value||search.value)&&!quickMatch;
-  summary.hidden=button.hidden=!!(group.value||search.value)&&!quickMatch;
+  const filtered=entries.filter(item=>matches(item,search.value,group.value,stateFilter.value));
+  const quickMatch=!group.value&&quickValue&&matches({status:"draft",label:quickLabel(quickValue),terms:[quickValue.customer,quickValue.business,"quick draft"].join(" ")},search.value,"",stateFilter.value);
+  summary.parentElement.querySelector("strong").hidden=!!(group.value||stateFilter.value||search.value)&&!quickMatch;
+  summary.hidden=button.hidden=!!(group.value||stateFilter.value||search.value)&&!quickMatch;
   button.hidden=button.hidden||!quickValue;
   results.replaceChildren();
   for(const item of filtered.slice(0,limit)){
@@ -871,7 +871,7 @@ if($("my-documents")){
   more.hidden=filtered.length<=limit;
  }
  more.onclick=()=>{limit+=10;display()};
- group.onchange=search.oninput=()=>{limit=5;display()};
+ stateFilter.onchange=group.onchange=search.oninput=()=>{limit=5;display()};
  async function updateIndex(rows){
   const version=++readVersion;
   const [freight,times,spanish]=await Promise.allSettled([import("./bol-store.mjs").then(m=>m.listBolDrafts()),recentSaves(),import("./core/invoice-es.mjs")]);

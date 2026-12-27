@@ -1,4 +1,4 @@
-import {selectRequested} from "./saved-index.mjs";
+import {selectRequested,savedStatus} from "./saved-index.mjs";
 import {mountQuoteReview} from "./quote-review.mjs";
 import {logoEditor} from "./logo-editor.mjs";
 import {presetFor} from "./core/industry-presets.mjs";
@@ -522,7 +522,7 @@ function controls(){
  if($("indConvertTarget").dataset.path!==key){$("indConvertTarget").dataset.path=key;$("indConvertTarget").replaceChildren(...targets.map(r=>new Option(r.path===cleaningLinkedQuotePath?"Cleaning quote":r.kind,r.path)))}
  $("indConvertTarget").disabled=busy||changed||!targets.length||legacyFraction;
  $("indConvert").disabled=busy||changed||!targets.length||legacyFraction||!active?.document.number.trim();
- $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();updateLinkedAllocationControls(changed);updateLinkedEstimateHint();
+ $("indRecord").textContent=active?(quoteLocked(active)?("Quote · "+quoteState(active)+" · Read-only"):active.voidInfo?"Void · Read-only":active.status==="issued"?"Issued · Read-only":"Draft · Revision "+active.revision+(changed?" · Unsaved changes":""))+(active.sourceDocumentId?" · Linked conversion":""):"No saved industry document open";updateQuoteControls();updateDepositControls();updateLinkedAllocationControls(changed);updateLinkedEstimateHint();
 }
 async function refresh({background=false}={}){
  const request=++libraryReadRevision;
@@ -533,7 +533,7 @@ async function refresh({background=false}={}){
   const select=$("indSaved"),id=active?.id||select.value;
   const options=document.createDocumentFragment();
   options.append(new Option("Choose a saved industry document",""));
-  for(const r of rows)options.append(new Option(profiles[industryDocumentRoute(r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));
+  for(const r of rows)options.append(new Option(profiles[industryDocumentRoute(r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+savedStatus(r),r.id));
   select.replaceChildren(options);
   saved=rows;updateQuoteReview(active,saved,dirty());updateLinkedEstimateHint();updateIndustryDeleteControl();
   if(saved.some(r=>r.id===id))select.value=id;selectRequested(select);

@@ -49,6 +49,7 @@ export function stationerInnerPage(html,mode,route="/"){
   '<a href="/workspace/es/generador-de-facturas/#records" lang="es">Facturas en español</a></nav>'+
   '<label>Find a saved document<input id="documentSearch" type="search" placeholder="Number, customer or status" autocomplete="off"></label>'+
   '<label>Library<select id="indexGroup"><option value="">All libraries</option><option>Standard</option><option>Industry</option><option>Español</option><option>Freight</option></select></label>'+
+  '<label>Document status<select id="indexStatus"><option value="">All statuses</option><option value="draft">Draft</option><option value="issued">Issued</option><option value="accepted">Accepted</option><option value="declined">Declined</option><option value="expired">Expired</option><option value="void">Void</option></select></label>'+
   '<button id="refreshIndex" type="button">Refresh list</button><p class="tiny" id="matchCount" role="status"></p><div id="savedResults"></div><button type="button" id="showMore" hidden>Show more</button>'+
   '<p class="tiny">Recent saves on this browser appear first. Older files have no timestamp. For other editors, confirm the selection with Open.</p></section>';
  return inner.replace('<summary>Local document library</summary>',m=>m+library).replace(/<body[^>]*>/,body=>body+skip+header);

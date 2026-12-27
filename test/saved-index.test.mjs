@@ -21,3 +21,17 @@ test("industry path is allowlisted, and issued invoices cannot enter draft-only 
  assert.equal(items.find(x=>x.id==="issued").path,null);
  assert.ok(items.every(x=>!x.path?.includes("invalid.test")));
 });
+test("status filtering uses recorded quote events and voids, independent of customer text",()=>{
+ const quote={...invoice,kind:"quote",document:{kind:"quote",customer:"Draft Services"}};
+ for(const state of ["issued","accepted","declined","expired"]){
+  const [item]=list([{...quote,quoteLifecycle:{state},industryInput:{path:routes[0].path}}]);
+  assert.ok(item.label.endsWith(" · "+state));
+  assert.ok(matches(item,"services auto","Industry",state));
+  assert.ok(!matches(item,"draft","","draft"));
+ }
+ const [voided]=list([{...invoice,status:"issued",voidInfo:{reason:"private"}}]);
+ assert.ok(matches(voided,"void garcia","","void"));
+ assert.ok(!matches(voided,"","","issued"));
+ assert.ok(!matches(voided,"private",""));
+ assert.ok(list([invoice,quote],[road]).every(item=>matches(item,"","","draft")));
+});
