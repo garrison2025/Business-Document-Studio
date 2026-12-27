@@ -333,16 +333,22 @@ $("save").onclick=()=>withQuickAction("Save",async()=>{
   rememberQuickDraft(saved);freshAllocationDraft=false;stableQuoteReview=null;refreshStableRail();status("Draft saved on this device.");return saved;
  });
 });
-$("restore").onclick=()=>withQuickAction("Restore",async()=>{
+function restoreQuickDraft(expected){return withQuickAction("Restore",async()=>{
  if(activeDocument)throw Error("Start a new document before restoring the quick draft.");
  const d=await store("readonly",s=>s.get("current"));
+ if(expected!==undefined&&!sameQuickDraft(expected,d)){
+  $("libraryChange").textContent="The quick draft changed elsewhere. Review the refreshed list before restoring. Your form is unchanged.";
+  document.dispatchEvent(new Event("quick-slot-change"));
+  return;
+ }
  if(!d){rememberQuickDraft(undefined);status("No saved draft.");return}
  const saved=validate(d),kind=$("kind").value;
  if(quickFixedType()&&saved.kind!==kind){status("Saved draft type: "+saved.kind+". Current document type: "+kind+". Open Quick Create or the "+saved.kind+" generator to restore it. The current form was not changed.");const target=$("status");target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:"center"});return}
  if(!confirm("Replace the current form with the saved draft?"))return;
  if(!sameQuickDraft(await store("readonly",s=>s.get("current")),d))throw Error(quickRaceMessage);
  rememberQuickDraft(d);apply(saved);status("Draft restored.");if(location.hash==="#my-documents")$("business").focus();
-});
+})}
+$("restore").onclick=()=>restoreQuickDraft();
 $("clear").onclick=()=>withQuickAction("Delete",async()=>{
  const expected=await currentQuickBaseline(),actual=await store("readonly",s=>s.get("current"));
  if(!sameQuickDraft(actual,expected))throw Error(quickRaceMessage);
@@ -839,8 +845,7 @@ if($("my-documents")){
   const other=value&&quickFixedType()&&value.kind!==$("kind").value;
   summary.textContent=error?"Cannot read browser storage.":value?
    [quickLabel(value),value.customer].filter(Boolean).join(" · "):"No quick draft on this device.";
-  button.hidden=!value;
-  button.disabled=!value;
+
   button.textContent=other?"Open Quick Create to restore": "Restore quick draft";
   display();
   button.onclick=()=>{
@@ -848,7 +853,7 @@ if($("my-documents")){
     if(confirm("Go to Quick Create? Unsaved changes will be lost."))location.assign("/workspace/#my-documents");
    }else if($("restore").disabled){
     summary.textContent="Start a new document before restoring a quick draft.";
-   }else $("restore").click();
+   }else restoreQuickDraft(value);
   };
  }
  $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)showQuick()});
@@ -866,18 +871,25 @@ if($("my-documents")){
  let entries=[],limit=5,readVersion=0,warning="";
  const group=$("indexGroup"),stateFilter=$("indexStatus"),more=$("showMore"),results=$("savedResults");
  function display(){
+  const active=document.activeElement;
   const filtered=entries.filter(item=>matches(item,search.value,group.value,stateFilter.value));
   const quickMatch=quickValue&&matches({group:"Quick",status:"draft",label:quickLabel(quickValue),terms:[quickValue.customer,quickValue.business,"quick draft"].join(" ")},search.value,group.value,stateFilter.value);
   const filtering=!!(group.value||stateFilter.value||search.value.trim());
   $("clearFilters").hidden=!filtering;
   $("quickResult").hidden=filtering&&!quickMatch;
-  button.hidden=!quickValue;
-  const focused=results.contains(document.activeElement)?document.activeElement.recordKey:null;
+  button.hidden=button.disabled=!quickValue;
+  const key=item=>item.group+":"+item.id;
+  const focused=results.contains(active)?active.recordKey:null;
+  const position=focused?filtered.findIndex(item=>key(item)===focused):-1;
+  // A new save in another tab can push the selected row beyond the visible page.
+  if(position>=limit)limit=position+1;
+  const lostRow=focused&&position<0;
+  const wasVisible=focused&&active.getBoundingClientRect().bottom>0&&active.getBoundingClientRect().top<innerHeight;
   results.replaceChildren();
   for(const item of filtered.slice(0,limit)){
    const b=document.createElement("button");
    b.type="button";b.textContent=item.label;
-   b.recordKey=item.group+":"+item.id;
+   b.recordKey=key(item);
    if(item.time){
     const stamp=document.createElement("small");
     stamp.textContent=new Date(item.time).toLocaleString();
@@ -890,11 +902,17 @@ if($("my-documents")){
     if(confirm("Switch editors to select this document? Unsaved edits in this tab will be lost."))goToRecord(item.path,item.target,item.id);
    };
    results.append(b);
-   if(focused===b.recordKey)b.focus({preventScroll:true});
+  }
+  if(position>=0){
+   const row=results.children[position];
+   row.focus({preventScroll:true});
+   if(wasVisible&&row.matches(":focus-visible"))row.scrollIntoView({block:"nearest"});
   }
   const total=filtered.length+(quickMatch?1:0);
   $("matchCount").textContent=warning+(total?total+" matching document"+(total===1?"":"s"):filtering?"No matches. Clear filters to see all saved documents.":"No saved documents in this browser.");
   more.hidden=filtered.length<=limit;
+  // Avoid transferring Enter to a different document after removal.
+  if(lostRow||(active===more&&more.hidden)||(active===button&&($("quickResult").hidden||button.hidden)))search.focus();
  }
  more.onclick=()=>{
   const firstNew=results.childElementCount;

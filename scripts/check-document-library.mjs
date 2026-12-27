@@ -47,5 +47,27 @@ export async function checkDocumentLibrary(browser,base){
   assert.equal(await first.inputValue("#notes"),"Keep this local edit");
   assert.ok(await newer.evaluate(b=>b===document.activeElement&&b.getBoundingClientRect().top<innerHeight));
   assert.ok(await first.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  // Keep focus on the same record when another tab pushes it past row five.
+  for(let n=1;n<=5;n++){
+   second.once("dialog",d=>d.accept());
+   await second.click("#newDocument");
+   await second.fill("#number","EXTRA-"+n);
+   await second.fill("#customer","Synthetic customer");
+   await second.click("#saveDocument");
+   await second.locator("#savedResults button").filter({hasText:"EXTRA-"+n}).waitFor();
+  }
+  await resume(first);
+  await first.locator("#savedResults button").filter({hasText:"EXTRA-5"}).waitFor();
+  assert.ok(await newer.evaluate(b=>b===document.activeElement));
+  // Removing the focused draft must never select its neighbor.
+  const latest=first.locator("#savedResults button").filter({hasText:"EXTRA-5"});
+  await latest.focus();
+  second.once("dialog",d=>d.accept());
+  await second.click("#deleteDocument");
+  await second.locator("#savedResults button").filter({hasText:"EXTRA-5"}).waitFor({state:"detached"});
+  await resume(first);
+  await latest.waitFor({state:"detached"});
+  assert.ok(await first.locator("#documentSearch").evaluate(e=>document.activeElement===e));
+  assert.equal(await first.inputValue("#notes"),"Keep this local edit");
  }finally{await context.close()}
 }
