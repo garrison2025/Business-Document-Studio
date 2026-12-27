@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import {reloadAndKeepEdits} from "./check-manual-save-protection.mjs";
+
+const warnsOnLeave=page=>page.evaluate(()=>!window.dispatchEvent(new Event("beforeunload",{cancelable:true})));
 
 export async function checkDocumentLibrary(browser,base){
  const context=await browser.newContext({viewport:{width:360,height:780}});
@@ -10,6 +13,22 @@ export async function checkDocumentLibrary(browser,base){
    return page;
   };
   const first=await open();
+  assert.equal(await warnsOnLeave(first),false);
+  await first.fill("#notes","Notes only");
+  first.once("dialog",d=>d.dismiss());
+  await first.click("#sample");
+  assert.equal(await first.inputValue("#notes"),"Notes only");
+  await reloadAndKeepEdits(first);
+  assert.equal(await first.inputValue("#notes"),"Notes only");
+  await first.fill("#notes","");
+  assert.equal(await warnsOnLeave(first),false,"undoing the edit clears the warning");
+  const price=first.locator('#items [data-key="price"]').first();
+  const initialPrice=await price.inputValue();
+  await price.fill("19.95");
+  first.once("dialog",d=>d.dismiss());
+  await first.click("#sample");
+  assert.equal(await price.inputValue(),"19.95","a price alone must not be silently replaced");
+  await price.fill(initialPrice);
   await first.fill("#customer","Keep this input");
   const second=await open();
   await second.fill("#number","TEST-606");
@@ -31,7 +50,9 @@ export async function checkDocumentLibrary(browser,base){
   first.once("dialog",d=>d.accept());
   await result.click();
   await first.locator("#documentStatus").getByText("Saved document opened.").waitFor();
+  assert.equal(await warnsOnLeave(first),false);
   await first.fill("#notes","Keep this local edit");
+  assert.equal(await warnsOnLeave(first),true,"unsaved library edits need protection with autosave off");
   assert.equal(await first.inputValue("#notes"),"Keep this local edit","Notes must accept input after editor startup");
   await resume(second);
   await second.fill("#number","TEST-607");
@@ -85,6 +106,7 @@ export async function checkDocumentLibrary(browser,base){
   await writer.fill("#notes","First draft");
   await writer.click("#save");
   await writer.locator("#quickSummary").filter({hasText:"QUICK-1"}).waitFor();
+  assert.equal(await warnsOnLeave(writer),false,"a saved quick draft is clean");
   const reader=await openEditor();
   await reader.locator("#quickSummary").filter({hasText:"QUICK-1"}).waitFor();
   await reader.fill("#notes","Local notes");
@@ -103,5 +125,17 @@ export async function checkDocumentLibrary(browser,base){
   await reader.waitForFunction(()=>document.getElementById("number").value==="QUICK-2");
   assert.equal(await reader.inputValue("#notes"),"First draft");
   assert.equal(await reader.textContent("#libraryChange"),"");
+  assert.equal(await warnsOnLeave(reader),false);
+  await reader.fill("#notes","Toolbar changes");
+  await Promise.all([
+   reader.waitForEvent("dialog").then(d=>d.dismiss()),
+   reader.click("#restore")
+  ]);
+  assert.equal(await reader.inputValue("#notes"),"Toolbar changes");
+  assert.equal(await warnsOnLeave(reader),true);
+  reader.once("dialog",d=>d.accept());
+  await reader.click("#restore");
+  await reader.waitForFunction(()=>document.getElementById("notes").value==="First draft");
+  assert.equal(await warnsOnLeave(reader),false);
  }finally{await desktop.close()}
 }
