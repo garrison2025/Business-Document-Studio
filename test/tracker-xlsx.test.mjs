@@ -21,3 +21,13 @@ test("tracker rejects impossible Excel dates and sub-cent amounts before summari
   assert.ok(workbook.includes('IF(COUNTIF(N7:N106,&quot;CHECK INPUT&quot;)&gt;0,&quot;CHECK INPUT&quot;,SUM('+c+'7:'+c+'106))'));
  }
 });
+
+test("tracker prints the complete ledger across one page width with headings repeated",()=>{
+ const xml=Buffer.from(makeTrackerXlsx()).toString();
+ assert.ok(xml.includes('<pageSetUpPr fitToPage="1"/>'));
+ assert.ok(xml.includes('orientation="landscape" fitToWidth="1" fitToHeight="2"'));
+ assert.ok(xml.includes('_xlnm.Print_Titles')&&xml.includes('!$1:$6'));
+ assert.ok(xml.includes('_xlnm.Print_Area')&&xml.includes('!$A$1:$O$106'));
+ assert.ok(xml.includes('gridLines="1"'));
+ assert.ok(xml.includes('wrapText="1"'));
+});
