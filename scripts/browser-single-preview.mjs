@@ -1,3 +1,4 @@
+import {checkDocumentLibrary} from "./check-document-library.mjs";
 import {checkFreightFullRestore} from './check-freight-full-restore.mjs';
 import {checkIndustryManualSaveProtection} from "./check-industry-manual-save-protection.mjs";
 import {checkManualSaveProtection} from "./check-manual-save-protection.mjs";
@@ -752,6 +753,7 @@ try{
   assert.equal(await draftValue(current),undefined,"explicit observed Delete still works");
  }finally{await draftContext.close()}
 
+ await checkDocumentLibrary(browser,base);
  await checkHistoryRestoreFocus(browser,base);
  console.log("Invoice and HVAC history restore keep keyboard focus on cancel or accept at 320/390px; original revisions and ledger preserved.");
  await checkIndustryProgressConflict(browser,base);

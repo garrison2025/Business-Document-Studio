@@ -41,16 +41,16 @@ export function stationerInnerPage(html,mode,route="/"){
   .replace('/workspace/#my-documents','/workspace/es/generador-de-facturas/#records')
   .replace("My documents","Mis documentos")
   .replace('/workspace/">Create document',tool==="/es/generador-de-recibos/"?'/workspace/es/generador-de-recibos/">Crear recibo':'/workspace/es/generador-de-facturas/">Crear factura'):navigation();
- const library='<section id="my-documents" aria-label="My documents"><strong>Quick draft</strong>'+
+ const library='<section id="my-documents" aria-label="My documents"><div id="quickResult"><strong>Quick draft</strong>'+
   '<p id="quickSummary" role="status">Checking this browser…</p><button type="button" id="quickOpen" disabled>Restore quick draft</button>'+
-  '<p class="tiny">Save draft keeps one shared copy. Use Save in document library below to keep multiple documents.</p>'+
+  '<p class="tiny">Save draft keeps one shared copy. Use Save in document library below to keep multiple documents.</p></div>'+
   '<nav aria-label="Other saved documents"><a href="/workspace/invoice/construction/#indSaved">Industry documents</a>'+
   '<a href="/workspace/bill-of-lading-generator/#savedDrafts">Freight drafts</a>'+
   '<a href="/workspace/es/generador-de-facturas/#records" lang="es">Facturas en español</a></nav>'+
   '<label>Find a saved document<input id="documentSearch" type="search" placeholder="Number, customer or status" autocomplete="off"></label>'+
-  '<label>Library<select id="indexGroup"><option value="">All libraries</option><option>Standard</option><option>Industry</option><option>Español</option><option>Freight</option></select></label>'+
+  '<label>Library<select id="indexGroup"><option value="">All libraries</option><option value="Quick">Quick draft</option><option>Standard</option><option>Industry</option><option>Español</option><option>Freight</option></select></label>'+
   '<label>Document status<select id="indexStatus"><option value="">All statuses</option><option value="draft">Draft</option><option value="issued">Issued</option><option value="accepted">Accepted</option><option value="declined">Declined</option><option value="expired">Expired</option><option value="void">Void</option></select></label>'+
-  '<button id="refreshIndex" type="button">Refresh list</button><p class="tiny" id="matchCount" role="status"></p><div id="savedResults"></div><button type="button" id="showMore" hidden>Show more</button>'+
+  '<button id="clearFilters" type="button" hidden>Clear filters</button> <button id="refreshIndex" type="button">Refresh list</button><p class="tiny" id="libraryChange" role="status"></p><p class="tiny" id="matchCount" role="status"></p><div id="savedResults"></div><button type="button" id="showMore" hidden>Show more</button>'+
   '<p class="tiny">Recent saves on this browser appear first. Older files have no timestamp. For other editors, confirm the selection with Open.</p></section>';
  return inner.replace('<summary>Local document library</summary>',m=>m+library).replace(/<body[^>]*>/,body=>body+skip+header);
 }

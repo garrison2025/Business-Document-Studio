@@ -474,22 +474,35 @@ function updateDocumentControls(){
  updateNoteProposal();
  updateHistory(dirty);updateQuoteControls();updateWorkControls();refreshStableRail();
 }
-let refreshIndex;
-async function refreshDocuments(){
- const rows=await listDocuments();documents=rows.filter(r=>!r.industryInput);const select=$("savedDocument"),previous=activeDocument?.id||select.value;
+let refreshIndex,libraryRead=0;
+async function refreshDocuments({passive=false}={}){
+ const version=++libraryRead;
+ const rows=await listDocuments();
+ if(passive&&(version!==libraryRead||documentBusy))return;
+ documents=rows.filter(r=>!r.industryInput);
+ const select=$("savedDocument"),previous=passive?select.value:(activeDocument?.id||select.value);
+ const notice=$("libraryChange");
+ if(notice){
+  const current=activeDocument&&documents.find(r=>r.id===activeDocument.id);
+  notice.textContent=!activeDocument||current?.revision===activeDocument.revision?"":current?
+   "This saved document changed elsewhere. Your form is unchanged. Reopen the document to see the saved version.":
+   "This document is no longer in the library. Your form is unchanged. Keep a copy of your edits before leaving.";
+ }
+
  select.replaceChildren(new Option("Choose a saved document",""));
  for(const r of documents)select.append(new Option(r.kind+" · "+(r.document.number||"Unnumbered")+" · "+(r.document.customer||"No customer")+" · "+savedStatus(r),r.id));
  if(documents.some(r=>r.id===previous))select.value=previous;
  refreshIndex?.(rows);
+ if(passive)updateDocumentControls();
 }
-function openDocument(r){if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;autoSaveInterruptedId=null;apply(r.document);$("savedDocument").value=r.id}
+function openDocument(r){if($("libraryChange"))$("libraryChange").textContent="";if(activeDocument?.id!==r.id){$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off."}activeDocument=r;autoSaveInterruptedId=null;apply(r.document);$("savedDocument").value=r.id}
 const docMessage=v=>$("documentStatus").textContent=v;
 let themeBusy=true;
 function syncThemeButton(){$("theme").disabled=themeBusy||documentBusy}
 function applyTheme(theme){const dark=theme==="dark";document.body.classList.toggle("dark",dark);$("theme").setAttribute("aria-pressed",String(dark))}
 syncThemeButton();
 readWorkspaceTheme().then(applyTheme,e=>status("Theme preference was unavailable: "+e.message)).finally(()=>{themeBusy=false;syncThemeButton()});
-async function documentAction(fn,feedback=docMessage){if(documentBusy)return;documentBusy=true;syncThemeButton();feedback("");render();try{await fn()}catch(e){feedback(e.message)}finally{documentBusy=false;syncThemeButton();render()}}
+async function documentAction(fn,feedback=docMessage){if(documentBusy)return;documentBusy=true;syncThemeButton();feedback("");render();try{return await fn()}catch(e){feedback(e.message)}finally{documentBusy=false;syncThemeButton();render()}}
 $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)documentAction(refreshDocuments)});
 $("saveDocument").onclick=()=>documentAction(async()=>{
  const saved=await manualSave.run(()=>saveDocument(read(),activeDocument));
@@ -497,9 +510,9 @@ $("saveDocument").onclick=()=>documentAction(async()=>{
  try{await refreshDocuments()}catch{docMessage("Document saved on this device, but the library list could not refresh.");return}
  docMessage("Document saved on this device.");
 });
-function openSavedById(id){return documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."+proposedNoteWarning()))return;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.")});}
+function openSavedById(id){return documentAction(async()=>{if(!confirm("Replace the current editor contents? Unsaved changes will be lost."+proposedNoteWarning()))return;await refreshDocuments();const r=documents.find(x=>x.id===id);if(!r)throw Error("Choose a saved document.");openDocument(r);docMessage("Saved document opened.");return true});}
 $("openDocument").onclick=()=>openSavedById($("savedDocument").value);
-$("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."+proposedNoteWarning()))return;activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"},true);docMessage("New unsaved document.")};
+$("newDocument").onclick=()=>{if(!confirm("Start a new document? Unsaved changes will be lost."+proposedNoteWarning()))return;if($("libraryChange"))$("libraryChange").textContent="";activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply({...blank(),kind:["invoice","estimate","quote"].includes(document.body.dataset.preset)?document.body.dataset.preset:"invoice"},true);docMessage("New unsaved document.")};
 $("copyDocument").onclick=()=>documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save or reopen the document first.");const copiesIssuedInvoice=activeDocument.kind==="invoice"&&(activeDocument.status==="issued"||Boolean(activeDocument.trackerId));if(!confirm(copiesIssuedInvoice?"Create a separate draft with a new ID and a blank invoice number? This is not a correction. It will not change or void the original invoice or clear its outstanding balance."+($("suggestedNote")&&proposalSource&&$("suggestedNote").value!==proposalSource.document.notes?" Any proposed note will be left out. Download it before switching.":""):"Create an independent copy with a new ID and blank number? This is not a linked conversion."))return;const r=await deriveDocument(activeDocument,"copy",today());await refreshDocuments();openDocument(r);docMessage(copiesIssuedInvoice?"Separate draft created. The original invoice and its outstanding balance are unchanged. Assign a new number.":"Independent copy created. Assign a new number.")});
 $("convertDocument").onclick=()=>{if($("convertDocument").disabled||knownWorkflowTarget(activeDocument,$("convertTarget").value))return;return documentAction(async()=>{if(!activeDocument||docDirty())throw Error("Save changes before converting.");const source=activeDocument,kind=$("convertTarget").value,selection=quoteUseSelection(source,"direct-invoice","Create a linked "+kind+" draft? The source stays unchanged; no payment or acceptance is recorded.",confirm,today);if(!selection)return;const r=await deriveDocument(source,kind,selection.asOf,selection.review);await refreshDocuments();openDocument(r);docMessage("Linked "+kind+" created. Assign a new number and check dates.")})};
 $("deleteDocument").onclick=()=>{if($("deleteDocument").disabled||knownDependent(activeDocument))return;return documentAction(async()=>{if(!activeDocument||!confirm(activeDocument.sourceDocumentId?"Permanently discard this linked invoice draft and any unsaved edits? The original source stays saved; no issued invoice or payment is removed.":"Delete this unlinked saved draft?"))return;await deleteDocument(activeDocument);activeDocument=null;$("autoSave").checked=false;$("autoSaveStatus").textContent="Automatic saving is off.";apply(blank());await refreshDocuments();docMessage("Saved document deleted.")})};
@@ -839,38 +852,59 @@ if($("my-documents")){
   };
  }
  $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)showQuick()});
- window.addEventListener("focus",()=>{if($("documentPanel").open)showQuick()});
+ function refreshOnReturn(){
+  if(!$("documentPanel").open||document.hidden)return;
+  showQuick();
+  // Do not replace the editor or interrupt an in-flight manual or automatic save.
+  if(!documentBusy)refreshDocuments({passive:true}).catch(()=>{
+   $("libraryChange").textContent="Could not refresh this library. Use Refresh list to retry.";
+  });
+ }
+ window.addEventListener("focus",refreshOnReturn);
+ document.addEventListener("visibilitychange",refreshOnReturn);
  document.addEventListener("quick-slot-change",showQuick);
  let entries=[],limit=5,readVersion=0,warning="";
  const group=$("indexGroup"),stateFilter=$("indexStatus"),more=$("showMore"),results=$("savedResults");
  function display(){
   const filtered=entries.filter(item=>matches(item,search.value,group.value,stateFilter.value));
-  const quickMatch=!group.value&&quickValue&&matches({status:"draft",label:quickLabel(quickValue),terms:[quickValue.customer,quickValue.business,"quick draft"].join(" ")},search.value,"",stateFilter.value);
-  summary.parentElement.querySelector("strong").hidden=!!(group.value||stateFilter.value||search.value)&&!quickMatch;
-  summary.hidden=button.hidden=!!(group.value||stateFilter.value||search.value)&&!quickMatch;
-  button.hidden=button.hidden||!quickValue;
+  const quickMatch=quickValue&&matches({group:"Quick",status:"draft",label:quickLabel(quickValue),terms:[quickValue.customer,quickValue.business,"quick draft"].join(" ")},search.value,group.value,stateFilter.value);
+  const filtering=!!(group.value||stateFilter.value||search.value.trim());
+  $("clearFilters").hidden=!filtering;
+  $("quickResult").hidden=filtering&&!quickMatch;
+  button.hidden=!quickValue;
+  const focused=results.contains(document.activeElement)?document.activeElement.recordKey:null;
   results.replaceChildren();
   for(const item of filtered.slice(0,limit)){
    const b=document.createElement("button");
    b.type="button";b.textContent=item.label;
+   b.recordKey=item.group+":"+item.id;
    if(item.time){
     const stamp=document.createElement("small");
     stamp.textContent=new Date(item.time).toLocaleString();
     b.append(stamp);
    }
    b.onclick=()=>{
-    if(!item.path){openSavedById(item.id).then(()=>{
-     if(activeDocument?.id===item.id)$("main-content").scrollIntoView();
+    if(!item.path){openSavedById(item.id).then(opened=>{
+     if(opened&&activeDocument?.id===item.id)$("main-content").scrollIntoView();
     });return}
     if(confirm("Switch editors to select this document? Unsaved edits in this tab will be lost."))goToRecord(item.path,item.target,item.id);
    };
    results.append(b);
+   if(focused===b.recordKey)b.focus({preventScroll:true});
   }
   const total=filtered.length+(quickMatch?1:0);
-  $("matchCount").textContent=warning+(total?total+" matching document"+(total===1?"":"s"):"No matches in this browser.");
+  $("matchCount").textContent=warning+(total?total+" matching document"+(total===1?"":"s"):filtering?"No matches. Clear filters to see all saved documents.":"No saved documents in this browser.");
   more.hidden=filtered.length<=limit;
  }
- more.onclick=()=>{limit+=10;display()};
+ more.onclick=()=>{
+  const firstNew=results.childElementCount;
+  limit+=10;display();
+  results.children[firstNew]?.focus();
+ };
+ $("clearFilters").onclick=()=>{
+  search.value=group.value=stateFilter.value="";
+  limit=5;display();search.focus();
+ };
  stateFilter.onchange=group.onchange=search.oninput=()=>{limit=5;display()};
  async function updateIndex(rows){
   const version=++readVersion;
@@ -885,7 +919,7 @@ if($("my-documents")){
   entries=[];display();
  });
  window.addEventListener("pageshow",event=>{
-  if(event.persisted&&$("documentPanel").open){showQuick();documentAction(refreshDocuments)}
+  if(event.persisted)refreshOnReturn();
  });
  $("refreshIndex").onclick=()=>{showQuick();documentAction(refreshDocuments)};
  function revealLibrary(){

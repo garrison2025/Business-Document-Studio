@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+
+export async function checkDocumentLibrary(browser,base){
+ const context=await browser.newContext({viewport:{width:360,height:780}});
+ try{
+  const open=async()=>{
+   const page=await context.newPage();
+   await page.goto(base+"/workspace/#my-documents");
+   await page.locator("#indexStatus").waitFor();
+   return page;
+  };
+  const first=await open();
+  await first.fill("#customer","Keep this input");
+  const second=await open();
+  await second.fill("#number","TEST-606");
+  await second.fill("#customer","Synthetic customer");
+  await second.click("#saveDocument");
+  await second.locator("#savedResults button").waitFor();
+  const resume=async page=>{
+   await page.bringToFront();
+   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  };
+  await resume(first);
+  const result=first.locator("#savedResults button").filter({hasText:"TEST-606"});
+  await result.waitFor();
+  assert.equal(await first.inputValue("#customer"),"Keep this input");
+  await first.selectOption("#indexGroup","Quick");
+  assert.equal(await result.count(),0);
+  await first.click("#clearFilters");
+  assert.ok(await first.locator("#documentSearch").evaluate(e=>document.activeElement===e));
+  first.once("dialog",d=>d.accept());
+  await result.click();
+  await first.locator("#documentStatus").getByText("Saved document opened.").waitFor();
+  await first.fill("#notes","Keep this local edit");
+  await resume(second);
+  await second.fill("#number","TEST-607");
+  await second.click("#saveDocument");
+  await second.locator("#savedResults button").filter({hasText:"TEST-607"}).waitFor();
+  await resume(first);
+  await first.locator("#libraryChange").getByText(/changed elsewhere/).waitFor();
+  assert.equal(await first.inputValue("#notes"),"Keep this local edit");
+  assert.equal(await first.inputValue("#number"),"TEST-606");
+  const newer=first.locator("#savedResults button").filter({hasText:"TEST-607"});
+  await newer.scrollIntoViewIfNeeded();
+  first.once("dialog",d=>d.dismiss());
+  await newer.press("Enter");
+  assert.equal(await first.inputValue("#notes"),"Keep this local edit");
+  assert.ok(await newer.evaluate(b=>b===document.activeElement&&b.getBoundingClientRect().top<innerHeight));
+  assert.ok(await first.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }finally{await context.close()}
+}

@@ -52,3 +52,4 @@
 #savedResults small{display:block;font-weight:400}
 #my-documents #showMore[hidden]{display:none}
 #my-documents select{max-width:100%;min-width:0}
+#my-documents #quickResult[hidden],#my-documents #clearFilters[hidden],#libraryChange:empty{display:none}
