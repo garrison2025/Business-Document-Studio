@@ -1,3 +1,4 @@
+import {selectRequested} from "./saved-index.mjs";
 import {bolExample,bolDocument} from "./core/bill-of-lading.mjs";
 import {emptyBol,emptyCargo,packagingOptions,validateBolDraft,serializeBolBackup,parseBolBackup} from "./core/bol-drafts.mjs";
 import {bolPdf,bolDocx,bolXlsx} from "./bol-export.mjs";
@@ -91,7 +92,7 @@ function refreshHistory(){
 async function refresh(){
  records=await listBolDrafts();const select=$("savedDrafts");select.replaceChildren(option("","Choose a saved draft"));
  for(const r of [...records].reverse())select.append(option(r.id,(r.input.number||"Untitled freight draft")+" · revision "+r.revision));
- if(active)select.value=active.id;
+ if(active)select.value=active.id;selectRequested(select);
 }
 function mayDiscard(){return !dirty||confirm("Discard unsaved changes? Saved drafts are not deleted.")}
 function error(e){$("saveStatus").textContent=e.message+" Current edits remain in this tab."}

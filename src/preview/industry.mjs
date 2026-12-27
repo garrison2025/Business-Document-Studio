@@ -1,3 +1,4 @@
+import {selectRequested} from "./saved-index.mjs";
 import {mountQuoteReview} from "./quote-review.mjs";
 import {logoEditor} from "./logo-editor.mjs";
 import {presetFor} from "./core/industry-presets.mjs";
@@ -535,7 +536,7 @@ async function refresh({background=false}={}){
   for(const r of rows)options.append(new Option(profiles[industryDocumentRoute(r.industryInput.path).industry].name+" · "+r.kind+" · "+(r.document.number||"Unnumbered")+" · "+r.status,r.id));
   select.replaceChildren(options);
   saved=rows;updateQuoteReview(active,saved,dirty());updateLinkedEstimateHint();updateIndustryDeleteControl();
-  if(saved.some(r=>r.id===id))select.value=id;
+  if(saved.some(r=>r.id===id))select.value=id;selectRequested(select);
  }catch(e){
   if(!background)throw e;
   if(request===libraryReadRevision&&!busy)message("Saved industry documents could not load: "+e.message);

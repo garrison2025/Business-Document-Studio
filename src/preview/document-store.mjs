@@ -50,7 +50,7 @@ function saveDocument(input,active=null){return tx(["documents"],"readwrite",(t,
  const s=t.objectStore("documents");
  if(!active){const r=newDocument(input,crypto.randomUUID());requireSavedRows(t,r);q(s.add(r),()=>done(r));return}
  q(s.get(active.id),old=>{if(old?.industryInput)throw Error("Use industry workspace.");const r=reviseDocument(old,active.revision,input);requireSavedRows(t,r);q(s.put(r),()=>done(r))});
-})}
+}).then(record=>noteSave(record))}
 // Recheck the live business date after the persisted quote is read, not just when
 // the modal was displayed: a paused or delayed tab cannot backdate a new use.
 function requireCurrentAcceptedQuoteDay(record,asOf){
@@ -229,7 +229,7 @@ function saveIndustry(input,active=null){return tx(["documents"],"readwrite",(t,
  const s=t.objectStore("documents");
  if(!active){const r=newIndustry(input,crypto.randomUUID());requireSavedRows(t,r);q(s.add(r),()=>done(r));return}
  q(s.get(active.id),old=>{const r=reviseIndustry(old,active.revision,input);requireSavedRows(t,r);if(r.priorProgressId){q(s.get(r.priorProgressId),prior=>{checkProgressContinuation(prior,r);q(s.put(r),()=>done(r))});return}q(s.put(r),()=>done(r))});
-})}
+}).then(record=>noteSave(record))}
 function deriveIndustryDocument(active,target,date,review){return tx(["documents"],"readwrite",(t,q,done)=>{
  if(target===cleaningLinkedQuotePath)requireCleaningQuoteGeneration(t);
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
@@ -295,3 +295,22 @@ function saveContractorDeposit(active,details,asOf){
  });
 }
 export {saveContractorDeposit};
+
+// A bounded, local-only sort hint. Failure cannot invalidate a committed save.
+const recentKey="recent-saves:v1";
+export function recentSaves(){
+ return tx(["workspace"],"readonly",(t,q,done)=>q(t.objectStore("workspace").get(recentKey),v=>done(Array.isArray(v)?v:[])));
+}
+export async function noteSave(record,prefix="doc"){
+ const key=prefix+":"+record.id,time=Date.now();
+ try{
+  await tx(["workspace"],"readwrite",(t,q,done)=>{
+   const s=t.objectStore("workspace");
+   q(s.get(recentKey),v=>{
+    const previous=Array.isArray(v)?v.filter(x=>x?.key!==key):[];
+    q(s.put([{key,time},...previous.slice(0,99)],recentKey),()=>done(true));
+   });
+  });
+ }catch{ /* Optional metadata only. */ }
+ return record;
+}

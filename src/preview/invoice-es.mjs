@@ -1,3 +1,4 @@
+import {selectRequested} from "./saved-index.mjs";
 import {newSpanishInvoice,spanishInvoiceExample,invoiceSnapshot,localInvoiceRecord} from "./core/invoice-es.mjs";
 import {cleanDocument} from "./core/documents.mjs";
 import {label,documentLanguage,localDetails} from "./core/document-language.mjs";
@@ -71,7 +72,7 @@ function updateLocale(){
 }
 $("uiLanguage").onchange=()=>{ui=$("uiLanguage").value;updateLocale()};
 function refreshSelect(){const value=$("records").value;$("records").replaceChildren(new Option(tr("choose"),""),...records.map(r=>new Option((r.document.number||"—")+" · "+r.document.business+" · r"+r.revision,r.id)));$("records").value=active?.id??value}
-async function refresh(){records=(await listDocuments()).filter(localInvoiceRecord);refreshSelect()}
+async function refresh(){records=(await listDocuments()).filter(localInvoiceRecord);refreshSelect();selectRequested($("records"));}
 const discard=()=>!dirty||confirm(tr("discard"));
 async function run(fn){if(busy)return;busy=true;const locks=[...form.querySelectorAll("input,select,textarea,button"),...["new","open","sample","records","uiLanguage"].map($)].map(n=>[n,n.disabled]);for(const [n] of locks)n.disabled=true;try{await fn()}catch{say("conflict")}finally{busy=false;for(const [n,v] of locks)n.disabled=v||form.contains(n)&&active?.status==="issued";renumber();render()}}
 $("new").onclick=()=>{if(discard())load(newSpanishInvoice(today()))};
