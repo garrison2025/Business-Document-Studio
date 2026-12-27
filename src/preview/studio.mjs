@@ -299,7 +299,13 @@ function mutateQuickDraft(expected,value){
   });
  });
 }
-const rememberQuickDraft=value=>{seenQuickDraft=Promise.resolve({value});document.dispatchEvent(new Event("quick-slot-change"))};
+const quickChangeNotice="The quick draft changed elsewhere. Review the refreshed list before restoring. Your form is unchanged.";
+const rememberQuickDraft=value=>{
+ seenQuickDraft=Promise.resolve({value});
+ const notice=$("libraryChange");
+ if(notice?.textContent===quickChangeNotice)notice.textContent="";
+ document.dispatchEvent(new Event("quick-slot-change"));
+};
 const quickFixedType=()=>["invoice","estimate","quote"].includes(document.body.dataset.preset);
 const quickLabel=d=>["invoice","estimate","quote"].includes(d?.kind)?d.kind+(d.number?" "+d.number:""):"quick draft";
 async function withQuickAction(label,fn){
@@ -337,7 +343,7 @@ function restoreQuickDraft(expected){return withQuickAction("Restore",async()=>{
  if(activeDocument)throw Error("Start a new document before restoring the quick draft.");
  const d=await store("readonly",s=>s.get("current"));
  if(expected!==undefined&&!sameQuickDraft(expected,d)){
-  $("libraryChange").textContent="The quick draft changed elsewhere. Review the refreshed list before restoring. Your form is unchanged.";
+  $("libraryChange").textContent=quickChangeNotice;
   document.dispatchEvent(new Event("quick-slot-change"));
   return;
  }
@@ -829,6 +835,13 @@ mountCompanyBrands($("libraryPanel"),{
  }
 });
 const workspace=$("main-content");workspace.removeAttribute("aria-busy");workspace.inert=false;
+// Chromium can leave the inner textarea editor inert after the workspace unlocks.
+// Reattach the same controls once to preserve their values and event listeners.
+for(const field of workspace.querySelectorAll("textarea")){
+ const marker=document.createComment("");
+ field.replaceWith(marker);
+ marker.replaceWith(field);
+}
 
 // Read the shared slot without changing the cross-tab conflict baseline.
 import {matches,makeIndex,goToRecord,savedStatus} from "./saved-index.mjs";

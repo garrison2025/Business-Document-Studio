@@ -32,6 +32,7 @@ export async function checkDocumentLibrary(browser,base){
   await result.click();
   await first.locator("#documentStatus").getByText("Saved document opened.").waitFor();
   await first.fill("#notes","Keep this local edit");
+  assert.equal(await first.inputValue("#notes"),"Keep this local edit","Notes must accept input after editor startup");
   await resume(second);
   await second.fill("#number","TEST-607");
   await second.click("#saveDocument");
@@ -70,4 +71,37 @@ export async function checkDocumentLibrary(browser,base){
   assert.ok(await first.locator("#documentSearch").evaluate(e=>document.activeElement===e));
   assert.equal(await first.inputValue("#notes"),"Keep this local edit");
  }finally{await context.close()}
+
+ const desktop=await browser.newContext({viewport:{width:1280,height:850}});
+ try{
+  const openEditor=async()=>{
+   const page=await desktop.newPage();
+   await page.goto(base+"/workspace/#my-documents");
+   await page.locator("main:not([inert]) #save:enabled").waitFor();
+   return page;
+  };
+  const writer=await openEditor();
+  await writer.fill("#number","QUICK-1");
+  await writer.fill("#notes","First draft");
+  await writer.click("#save");
+  await writer.locator("#quickSummary").filter({hasText:"QUICK-1"}).waitFor();
+  const reader=await openEditor();
+  await reader.locator("#quickSummary").filter({hasText:"QUICK-1"}).waitFor();
+  await reader.fill("#notes","Local notes");
+  // Update the shared slot without focusing the writer or refreshing the reader.
+  await writer.evaluate(()=>{
+   document.getElementById("number").value="QUICK-2";
+   document.getElementById("save").click();
+  });
+  await writer.locator("#quickSummary").filter({hasText:"QUICK-2"}).waitFor();
+  await reader.click("#quickOpen");
+  await reader.locator("#libraryChange").filter({hasText:"quick draft changed"}).waitFor();
+  await reader.locator("#quickSummary").filter({hasText:"QUICK-2"}).waitFor();
+  assert.equal(await reader.inputValue("#notes"),"Local notes");
+  reader.once("dialog",d=>d.accept());
+  await reader.click("#quickOpen");
+  await reader.waitForFunction(()=>document.getElementById("number").value==="QUICK-2");
+  assert.equal(await reader.inputValue("#notes"),"First draft");
+  assert.equal(await reader.textContent("#libraryChange"),"");
+ }finally{await desktop.close()}
 }
