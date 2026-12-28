@@ -1,3 +1,4 @@
+import {destination,normalize as clean} from './document-search.mjs';
 const picker=document.getElementById('stationery-kind');
 const create=document.getElementById('stationery-create');
 function update(){
@@ -15,7 +16,6 @@ if(search){
  const groups=[...document.querySelectorAll('#tool-directory .directory-group')];
  const cards=groups.flatMap(group=>[...group.querySelectorAll('a.tool')]);
  const quick=[...document.querySelectorAll('#tool-directory > .group:not(.directory-group)')];
- const clean=value=>value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^a-z0-9]+/g,' ').trim();
  const index=new Map(cards.map(card=>[card,clean([
   card.querySelector('strong').textContent,card.querySelector('span').textContent,
   card.getAttribute('href'),card.dataset.search,card.lang?'español':''
@@ -25,12 +25,13 @@ if(search){
   const terms=clean(query.value).split(' ').filter(Boolean).map(term=>
    term.replace(/^(invoice|receipt|quote|quotation|estimate|template|calculator|document|factura|recibo)s$/, '$1')
   );
+  const target=destination(query.value);
   let count=0;
   for(const group of groups){
    let visible=0;
    for(const card of group.querySelectorAll('a.tool')){
     const haystack=index.get(card);
-    card.hidden=!terms.every(term=>haystack.includes(term));
+    card.hidden=target?card.getAttribute("href")!==target:!terms.every(term=>haystack.includes(term));
     if(!card.hidden)visible++;
    }
    group.hidden=visible===0;count+=visible;

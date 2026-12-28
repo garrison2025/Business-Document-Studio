@@ -17,6 +17,14 @@ import {chromium} from "playwright";
 const root=resolve("dist/site");
 import {routes as allRoutes} from "./evidence-routes.mjs";
 const routes=allRoutes.slice(0,80);
+const searchCases=[
+ ...allRoutes.map(r=>[r.primaryIntent,r.path]),
+ ["receipt maker","/receipt-generator/"],["quotation maker","/quote-generator/"],
+ ["hourly invoice template","/invoice/hourly/"],["mechanic invoice","/invoice/auto-repair/"],
+ ["subcontractor invoice","/invoice/contractor/"],["attorney billing template","/invoice/law-firm/"],
+ ["short form bill of lading","/bill-of-lading-generator/"],
+ ["invoice tracker excel template","/invoice-tracker/"]
+];
 const headers=Object.fromEntries((await readFile(root+"/_headers","utf8")).trim().split("\n").slice(1).map(s=>{
  const i=s.indexOf(":");return [s.slice(0,i).trim(),s.slice(i+1).trim()];
 }));
@@ -138,6 +146,10 @@ try{
    await query.fill(term+"s");
    assert.deepEqual(await matches.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href"))),singular,term+"s");
   }
+  if(width===390)for(const [term,path] of searchCases){
+   await query.fill(term);
+   assert.deepEqual(await matches.evaluateAll(nodes=>nodes.map(n=>n.getAttribute("href"))),[path],term);
+  }
   await query.fill("auto repair");
   assert.equal(await p.locator("#tool-directory .directory-group .tool:visible").count(),2);
   assert.equal(await p.getByRole("status").filter({hasText:"2 matching tools"}).count(),1);
@@ -252,6 +264,14 @@ try{
     const status=p.locator(".bds-file-filter [role=status]");
     const titles=()=>p.locator(".bds-file-list button strong").allTextContents();
     const links=()=>p.locator(".bds-file-actions [download]").evaluateAll(a=>a.map(x=>x.getAttribute("href")));
+    for(const [term,path] of searchCases){
+     await search.fill(term);
+     const expected=checkIndex.filter(item=>item.example===path).map(item=>item.title);
+     assert.deepEqual(await titles(),expected,term);
+     if(!expected.length)assert.equal(await p.locator(".bds-file-empty a").getAttribute("href"),path,term);
+    }
+    await reset.click();
+    await search.focus();
     for(const item of checkIndex)for(const file of item.downloads){
      assert.match(file.href,/\.(docx|xlsx|pdf)$/);
      assert.ok((await readFile(root+file.href)).length>0,file.href);

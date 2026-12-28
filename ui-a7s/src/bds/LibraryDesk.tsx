@@ -1,3 +1,4 @@
+import { destination, normalize } from './document-search.mjs'
 import { useRef, useState } from 'react'
 import entries from './library-index.json'
 import { LibraryDirectory } from './LibraryDirectory'
@@ -36,7 +37,7 @@ const synonyms = new Map([
   ['videographer','videography'], ['photographer','photography'], ['electrician','electrical'],
   ['plumber','plumbing'], ['roofer','roofing'], ['bookkeeping','bookkeeper'],
 ])
-const words = (text: string) => (text.normalize('NFKC').toLowerCase().match(/[a-z0-9]+/g) ?? [])
+const words = (text: string) => (normalize(text).match(/[a-z0-9]+/g) ?? [])
   .map(word => synonyms.get(word) ?? word)
 const industryLabel = (slug: string) => slug.split('-').map(word =>
   ['hvac','dj'].includes(word) ? word.toUpperCase() : word.charAt(0).toUpperCase()+word.slice(1)
@@ -61,16 +62,19 @@ export function LibraryDesk() {
   const input = useRef<HTMLInputElement>(null)
   const preview = useRef<HTMLElement>(null)
   const terms = words(query)
+  const target = destination(query)
+  const tool = target && !entries.some(doc => doc.example === target) &&
+    kind === 'all' && industry === 'all' && format === 'all' ? target : undefined
   const isFullList = showAll || kind !== 'all' || industry !== 'all' || format !== 'all' || terms.length > 0
   const matches = searchable.filter(entry =>
     (isFullList || entry.doc.featured) &&
     (kind === 'all' || entry.doc.kind === kind) &&
     (industry === 'all' || entry.industry === industry) &&
     (format === 'all' || entry.formats.has(format)) &&
-    terms.every(term => {
+    (target ? entry.doc.example === target : terms.every(term => {
       const fileFormat = aliases.get(term)
       return fileFormat ? entry.formats.has(fileFormat) : entry.keywords.some(keyword => keyword.startsWith(term))
-    })
+    }))
   ).map(entry => entry.doc)
   const active = matches.find(d => d.id === selected) ?? matches[0]
 
@@ -152,7 +156,7 @@ export function LibraryDesk() {
                 </select>
               </div>
             </div>
-            <p role="status">{matches.length} {isFullList ? (matches.length === 1 ? 'template' : 'templates') : 'featured templates'}</p>
+            {tool ? <p role="status">1 tool</p> : <p role="status">{matches.length} {isFullList ? (matches.length === 1 ? 'template' : 'templates') : 'featured templates'}</p>}
             {!isFullList && <button className="bds-show-all" type="button" onClick={() => {setShowAll(true); input.current?.focus()}}>Browse all {entries.length} templates</button>}
           </div>
           <ul className="bds-file-list" data-expanded={isFullList ? "true" : undefined}>
@@ -160,7 +164,7 @@ export function LibraryDesk() {
               <span><strong>{d.title}</strong><small>{d.kind} · {d.downloads.map(x => x.label.split(' ')[0]).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')}</small></span><b aria-hidden="true">›</b>
             </button>{active?.id === d.id && <a className="bds-file-preview-jump" href="#active-file-title" onClick={event => { event.preventDefault(); jumpToPreview() }}>Jump to selected preview</a>}</li>)}
           </ul>
-          {matches.length === 0 && <p className="bds-file-empty">No matching templates. Clear the filters or browse the full directory below.</p>}
+          {tool ? <p className="bds-file-empty"><a href={tool}>Open {tool.split('/').filter(Boolean).pop()?.replaceAll('-', ' ')} →</a></p> : matches.length === 0 && <p className="bds-file-empty">No matching templates. Clear the filters or browse the full directory below.</p>}
         </section>
         <section className="bds-file-stage" aria-labelledby="active-file-title" tabIndex={-1} ref={preview}>
           {active ? <>

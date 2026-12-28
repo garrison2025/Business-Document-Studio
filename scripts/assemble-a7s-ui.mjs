@@ -10,6 +10,7 @@ export async function assembleA7s(stage){
  const ui='ui-a7s', native=join(ui,'generated'), root=join(stage,'a7s-ui')
  await mkdir(root,{recursive:true})
  await cp(join(ui,'public'),root,{recursive:true})
+ for(const file of ['document-search.mjs','search-index.mjs']) await cp(join(ui,'src/bds',file),join(root,'brand',file))
  await cp(join(ui,'LICENSE'),join(root,'A7s-LICENSE.txt'))
  await cp(join(native,'framework.css'),join(root,'framework.css'))
  const island=await readFile(join(native,'library-island.mjs'),'utf8')
