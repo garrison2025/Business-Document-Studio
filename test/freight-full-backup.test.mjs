@@ -50,3 +50,30 @@ test('generation-aware full R51 recovery preserves freight; immutable prior V6 r
   const bad=structuredClone(e);bad.stores.workspace.push(['unknown-future-kind',[]]);await assert.rejects(validateR51RecoverySnapshot(JSON.stringify(bad),day),/unrecognized/);
  }
 });
+
+import {newDocument} from "../src/core/documents.mjs";
+const source=newDocument({kind:"invoice",business:"Test",customer:"Client",number:"A1",style:"classic",issueDate:"2025-01-31",dueDate:"2025-02-15",currency:"USD",shipping:"0",shippingRate:"0",discount:"0",notes:"",inclusive:false,lines:[{description:"Service",quantity:"1",price:"80",taxRate:"0"}]},"source");
+const schedule={id:source.id,anchor:"2025-01-31",period:2,frequency:"monthly"};
+test("active and paused schedules retain their next period with or without freight",()=>{
+ for(const freight of [[],r])for(const stopped of [true,false]){
+  const schedules=[{...schedule,stopped}];
+  const raw=makeFullBackup([source],[],day,[],{...w,freight,schedules});
+  const parsed=parseFullBackup(raw,day);
+  const merged=mergeFullBackup([],[],parsed,[],day,w);
+  assert.deepEqual(merged.schedules,schedules);assert.deepEqual(merged.freight,freight);
+  assert.equal(merged.addedSchedules,1);
+  assert.throws(()=>parseFullBackup(raw.replace('"period":2','"period":1'),day));
+  assert.throws(()=>mergeFullBackup([source],[],parsed,[],day,{...w,schedules}));
+ }
+});
+test("invalid schedules never silently change billing dates or attach to missing sources",()=>{
+ for(const bad of [{period:0},{period:1.5},{period:500000},{frequency:"yearly"},{anchor:"2025-02-31"},{id:"unknown"},{stopped:1},{unknown:true}]){
+  assert.throws(()=>makeFullBackup([source],[],day,[],{...w,schedules:[{...schedule,...bad}]}));
+ }
+ assert.throws(()=>makeFullBackup([source],[],day,[],{...w,schedules:[schedule,schedule]}));
+});
+test("legacy backup import keeps existing reminders",()=>{
+ const incoming=parseFullBackup(makeFullBackup([],[orig],day,[],w),day);
+ const result=mergeFullBackup([source],[],incoming,[],day,{...w,schedules:[schedule]});
+ assert.deepEqual(result.schedules,[schedule]);assert.equal(result.addedSchedules,0);
+});

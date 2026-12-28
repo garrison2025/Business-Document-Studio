@@ -1,3 +1,4 @@
+import {checkBillingPortability} from "./check-billing-portability.mjs";
 import {checkQuickReplacement} from "./check-quick-replacement.mjs";
 import {checkDocumentLibrary} from "./check-document-library.mjs";
 import {checkFreightFullRestore} from './check-freight-full-restore.mjs';
@@ -50,6 +51,7 @@ async function gotoReady(page,url){
 let browser;
 try{
  browser=await chromium.launch(process.env.BDS_CHROMIUM_PATH?{executablePath:process.env.BDS_CHROMIUM_PATH}:{});
+ await checkBillingPortability(browser,base);
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"}),p=await ctx.newPage();
  const bad=[],errors=[],external=[],post=[],leaked=[];
  p.on("pageerror",e=>errors.push(e.message));

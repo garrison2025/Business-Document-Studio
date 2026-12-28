@@ -72,5 +72,19 @@
     "free bill of lading form",
     "straight bill of lading",
     "free bill of lading form, template & generator"
+  ],
+  "/invoice-tracker/": [
+    "customer statement generator",
+    "statement of account template",
+    "accounts receivable aging report",
+    "invoice aging calculator",
+    "overdue invoice reminder generator",
+    "payment reminder email generator",
+    "client payment tracker",
+    "bulk invoice generator"
+  ],
+  "/invoice-generator/": [
+    "recurring invoice generator",
+    "invoice checklist"
   ]
 }

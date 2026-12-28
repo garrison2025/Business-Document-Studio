@@ -136,3 +136,17 @@ export function collections({$,el,today,render,message}){
  }
  return {reset,update,checkbox,reminder};
 }
+
+export function bulkInvoices(rows,description){
+ if(!description||!rows.length||rows.length>100)throw Error("Enter a description and preview 1–100 valid invoices.");
+ const files={};let size=0;
+ for(const [i,r] of rows.entries()){
+  if(!Number(r.total))throw Error("Review the zero amount for invoice "+r.number+".");
+  const lines=[{description,quantity:"1",price:r.total,taxRate:"0"}];
+  const doc={...r,lines,style:"classic",notes:"",shipping:"0",discount:"0",shippingRate:"0",inclusive:false};
+  const pdf=makePdf(doc,invoice({lines,dp:dp[r.currency],details:true}));
+  if((size+=pdf.length)>60*1024*1024)throw Error("Select a smaller batch.");
+  files["invoice-"+String(i+1).padStart(3,"0")+".pdf"]=pdf;
+ }
+ download(zip(files),"generated-invoices.zip","application/zip");
+}

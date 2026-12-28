@@ -1,4 +1,4 @@
-import {collections} from "./collections.mjs";
+import {collections,bulkInvoices} from "./collections.mjs";
 import {makeTrackerRegister,readTrackerRegister,MIME as XLSX_MIME} from "./tracker-register.mjs";
 import {parseTrackerCsv,guessedMapping,analyzeTrackerCsv,writeTrackerCsv,csvFields,maxBytes} from "./core/tracker-csv.mjs";
 import {downloadStructured} from "./structured-export.mjs";
@@ -133,7 +133,7 @@ for(const [id,format] of [["receiptWord","docx"],["receiptExcel","xlsx"]])$(id).
 
 let csvParsed,csvResult,csvGeneration=0,csvBusy=false;
 const csvMessage=s=>$("trackerCsvStatus").textContent=s;
-function invalidateCsv(){csvResult=null;$("trackerCsvCommit").disabled=true;$("trackerCsvIssues").replaceChildren();$("trackerCsvRows").replaceChildren()}
+function invalidateCsv(){$("batchCreate").disabled=true;csvResult=null;$("trackerCsvCommit").disabled=true;$("trackerCsvIssues").replaceChildren();$("trackerCsvRows").replaceChildren()}
 $("trackerCsvInput").onchange=async()=>{
  const file=$("trackerCsvInput").files[0],generation=++csvGeneration;csvParsed=null;invalidateCsv();
  $("trackerCsvPreview").disabled=true;$("trackerCsvMapping").replaceChildren();csvMessage("");
@@ -160,7 +160,21 @@ $("trackerCsvPreview").onclick=async()=>{
   if(valid.length){const preview=el("ul");for(const row of valid.slice(0,5))preview.append(el("li",row.number+" · "+row.business+" → "+row.customer+" · "+row.currency+" "+row.total+" · "+row.issueDate+" → "+row.dueDate));
    $("trackerCsvRows").append(el("p","First "+Math.min(5,valid.length)+" valid rows (review before importing):"),preview)}
   $("trackerCsvCommit").disabled=!valid.length;
+  $("batchCreate").disabled=!valid.length||valid.length>100||!!issues.length;
+  if(valid.length>100||issues.length)csvMessage($("trackerCsvStatus").textContent+" For PDF generation, fix all rejected rows and limit the batch to 100.");
  }catch(e){if(generation===csvGeneration)csvMessage(e.message)}
+};
+$("batchCreate").onclick=async()=>{
+ const preview=csvResult;
+ if(!preview||csvBusy||$("batchCreate").disabled)return;
+ try{
+  const existing=await allInvoices();
+  if(preview!==csvResult||csvBusy)return;
+  const checked=analyzeTrackerCsv(csvParsed,Object.fromEntries(csvFields.map(([key])=>[key,Number($("trackerCsvMap-"+key).value)])),existing,today());
+  if(checked.issues.length||JSON.stringify(checked.valid)!==JSON.stringify(preview.valid))throw Error("Invoices changed. Preview again.");
+  bulkInvoices(checked.valid,$("batchDescription").value.trim());
+  csvMessage(checked.valid.length+" PDFs generated. No ledger entries created.");
+ }catch(e){csvMessage(e.message)}
 };
 $("trackerCsvCommit").onclick=async()=>{
  if(!csvResult?.valid.length||csvBusy)return;

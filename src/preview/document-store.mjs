@@ -1,4 +1,4 @@
-import {freightKey,freightRecoveryKey,parseFullBackup,makeFullBackup,mergeFullBackup} from './core/freight-workspace-backup.mjs';
+import {scheduleKey,freightKey,freightRecoveryKey,parseFullBackup,makeFullBackup,mergeFullBackup} from './core/freight-workspace-backup.mjs';
 import {recordDeposit,depositEvent,depositKey} from "./core/advance-payment.mjs";
 import {addTrackedEvent} from "./core/tracker.mjs";
 import {startWorkOrder,updateWork,convertWork,checkWorkInvoice} from "./core/work-workflow.mjs";
@@ -65,11 +65,17 @@ function deriveDocument(active,target,date,review){return tx(["documents"],"read
   if(target==="invoice")q(s.index("workflowKey").get(JSON.stringify([old.rootId,"quote"])),quote=>{if(quote?.workOrder)throw Error("Convert the completed work order instead.");add()});else add();
  });
 })}
-function deleteDocument(active){return tx(["documents","invoices"],"readwrite",(t,q,done)=>{
+function deleteDocument(active){return tx(["documents","invoices","workspace"],"readwrite",(t,q,done)=>{
  const s=t.objectStore("documents");q(s.get(active.id),old=>{
   if(!old||old.revision!==active.revision)throw Error("Document changed in another tab. Reopen it first.");
   if(old.status!=="draft"||quoteLocked(old)||old.advancePayment)throw Error("Issued or linked documents cannot be deleted.");
-  const remove=()=>q(s.delete(old.id),()=>done(true));
+  const remove=()=>{
+   const store=t.objectStore("workspace");
+   q(store.get(scheduleKey),(rules=[])=>{
+    if(rules.some(x=>x.id===old.id))q(store.put(rules.filter(x=>x.id!==old.id),scheduleKey),()=>{});
+    q(s.delete(old.id),()=>done(true));
+   });
+  };
   if(old.sourceDocumentId){
    // Serialize with issuance and all document changes, so an issue racing a
    // discard cannot create a dangling ledger entry or release a used workflow.
@@ -114,10 +120,14 @@ function saveWorkspaceTheme(theme){
 }
 function snapshotStores(t,q,done){
  const w=t.objectStore("workspace");
- q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>q(w.get(freightKey),freight=>done({documents,invoices,operations,library,draft,theme,freight}))))))));
+ q(t.objectStore("documents").getAll(),documents=>q(t.objectStore("invoices").getAll(),invoices=>q(t.objectStore("operations").getAll(),operations=>q(t.objectStore("entries").getAll(),library=>q(w.get("current"),draft=>q(w.get(themeKey),theme=>q(w.get(freightKey),freight=>q(w.get(scheduleKey),schedules=>{
+  const sources=new Set(documents.map(r=>r.id));
+  done({documents,invoices,operations,library,draft,theme,freight,schedules:schedules?.filter(x=>sources.has(x.id))});
+ }))))))));
 }
-function backupWorkspace({library,draft,theme,freight}){
- return {library,freight,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})};
+function backupWorkspace({library,draft,theme,freight,schedules}){
+ // Earlier versions could delete a draft without removing its reminder.
+ return {library,freight,schedules,quickDraft:draft??null,...(theme!==undefined?{settings:workspaceSettings({theme})}:{})};
 }
 function exportDocumentBackup(asOf){return tx(workspaceStores,"readonly",(t,q,done)=>snapshotStores(t,q,state=>done(makeFullBackup(state.documents,state.invoices,asOf,state.operations,backupWorkspace(state)))));}
 function snapshotForImport(t,q,done){
@@ -150,7 +160,7 @@ function previewDocumentImport(raw,asOf){
   const rows=mergeFullBackup(state.documents,state.invoices,incoming,state.operations,asOf,backupWorkspace(state));
   // The preview handle identifies both the parsed file and the reviewed state. Only
   // its counts are exposed to the confirmation UI; the full snapshot stays private.
-  const review=Object.freeze({freight:rows.addedFreight,documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,...(rows.settings?{theme:rows.settings.theme}:{}),...(earlierIssuedQuoteLinks?{earlierIssuedQuoteLinks}:{})});
+  const review=Object.freeze({...(rows.addedSchedules?{schedules:rows.addedSchedules}:{}),freight:rows.addedFreight,documents:rows.documents.length,invoices:rows.invoices.length,detached:rows.detached,operations:rows.operations.length,library:rows.library.length,quickDraft:rows.quickDraft!==null,...(rows.settings?{theme:rows.settings.theme}:{}),...(earlierIssuedQuoteLinks?{earlierIssuedQuoteLinks}:{})});
   importPreviews.set(review,{incoming,asOf,state,previous});
   done(review);
   });
@@ -171,6 +181,7 @@ function importDocumentBackup(review,asOf){
   q(w.put(before,"preImport"),()=>{});
   // Older supported clients may update preImport but cannot replace this last freight-inclusive copy.
   if(state.freight?.length)q(w.put(before,freightRecoveryKey),()=>{});
+  if(rows.addedSchedules)q(w.put(rows.schedules,scheduleKey),()=>{});
   if(rows.addedFreight)q(w.put(rows.freight,freightKey),()=>{});
   for(const r of rows.documents)q(t.objectStore("documents").add(r),()=>{});
   for(const r of rows.invoices)q(t.objectStore("invoices").add(r),()=>{});

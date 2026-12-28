@@ -6,7 +6,7 @@ import {listLibrary} from "./library-store.mjs";
 import {parseFullBackup} from "./core/freight-workspace-backup.mjs";
 import {requireStableRowGeneration} from "./core/r51-storage-compat.mjs";
 const $=id=>document.getElementById(id);
-const key="billing-schedules:v1";
+import {scheduleKey as key} from "./core/freight-workspace-backup.mjs";
 function schedules(mode,work){
  return tx(["workspace","documents"],mode,(t,q,done)=>{
   const store=t.objectStore("workspace"),docs=t.objectStore("documents");
@@ -23,7 +23,7 @@ async function digest(raw){
 export function returning({today,read,active,dirty,append,openDraft,saveLine,render,refresh}){
  const section=document.createElement("section");
  section.className="panel repeat-tools";
- section.innerHTML='<details id="checks"><summary id="checkCount">Before sending</summary><ul id="issues"></ul></details><details id="recurring"><summary id="repeatCount">Recurring invoices</summary><p>Open a saved invoice to schedule drafts. Review each one before issuing. This device only.</p><label>Repeat from issue date<select id="frequency"><option value="weekly">Weekly</option><option selected value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></label><button type="button" id="plan">Schedule invoice</button><div id="plans"></div><p id="planStatus" role="status"></p></details><details id="backupHealth"><summary id="health">Local backup</summary><p id="inventory"></p><button type="button" id="backupNow">Export library backup</button><p>Moving computers? Save edits first. Store the JSON file securely. On the new device open Local document library → Import library backup, review the counts, then verify your documents and balances before clearing this device. Recreate schedule reminders separately. Keep separate company profile backups.</p></details><a id="customersLink">Customer accounts &amp; statements</a>';
+ section.innerHTML='<details id="checks"><summary id="checkCount">Before sending</summary><ul id="issues"></ul></details><details id="recurring"><summary id="repeatCount">Recurring invoices</summary><p>Open a saved invoice to schedule drafts. Review each one before issuing. This device only.</p><label>Repeat from issue date<select id="frequency"><option value="weekly">Weekly</option><option selected value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></label><button type="button" id="plan">Schedule invoice</button><div id="plans"></div><p id="planStatus" role="status"></p></details><details id="backupHealth"><summary id="health">Local backup</summary><p id="inventory"></p><button type="button" id="backupNow">Export library backup</button><p>Moving computers? Save edits first. Store the JSON file securely. On the new device open Local document library → Import library backup, review the counts, then verify your documents and balances before clearing this device. Recurring reminders move with this backup. Stop the schedule on the old device to avoid duplicate drafts. Keep separate company profile backups.</p></details><a id="customersLink">Customer accounts &amp; statements</a>';
  $("documentPanel").parentElement.before(section);
  $("customersLink").href=new URL("./tracker.html#clients",import.meta.url);
  if(location.hash==="#backupHealth"){$("backupHealth").open=true;section.scrollIntoView()}
@@ -97,7 +97,7 @@ export function returning({today,read,active,dirty,append,openDraft,saveLine,ren
    const line=document.createElement("p"),create=document.createElement("button"),remove=document.createElement("button");
    line.textContent=(r?.document.customer||"Source missing")+" · "+rule.frequency+" · "+date+" ";
    create.type=remove.type="button";create.textContent="Create draft";remove.textContent="Stop";
-   create.disabled=!r||date>today();if(!create.disabled)due++;
+   create.disabled=!r||!!r.voidInfo||date>today();if(!create.disabled)due++;
    create.onclick=()=>run(async()=>{
     if(dirty())throw Error("Save your edits first.");
     const draft=await schedules("readwrite",(rules,docs,t,q,save)=>{
@@ -134,12 +134,15 @@ export function returning({today,read,active,dirty,append,openDraft,saveLine,ren
     while(next(prior)<=last)prior.period++;
     save();return;
    }
-   rules.push({id:r.id,anchor:r.document.issueDate,frequency,period:1});save();
+   q(docs.get(r.id),source=>{
+    if(!source||source.revision!==r.revision||source.voidInfo)throw Error("Reopen the saved invoice to schedule it.");
+    rules.push({id:r.id,anchor:r.document.issueDate,frequency,period:1});save();
+   });
   });return "Scheduled. Generate a draft when it becomes due.";
  });
  async function health(raw,marked=false){
   const parsed=parseFullBackup(raw,today()),hash=await digest(raw);
-  const info=[parsed.documents.length+" documents",parsed.invoices.length+" invoices",parsed.operations.length+" operations",parsed.library.length+" saved entries",parsed.freight.length+" freight drafts",Number(!!parsed.quickDraft)+" quick draft",size(raw)].join(" · ");
+  const info=[parsed.documents.length+" documents",(parsed.schedules?.length||0)+" schedules",parsed.invoices.length+" invoices",parsed.operations.length+" operations",parsed.library.length+" saved entries",parsed.freight.length+" freight drafts",Number(!!parsed.quickDraft)+" quick draft",size(raw)].join(" · ");
   $("inventory").textContent=preview.textContent=info;
   if(marked)localStorage.setItem("bds:backup-status",JSON.stringify({time:Date.now(),hash}));
   const last=JSON.parse(localStorage.getItem("bds:backup-status")||"null");
