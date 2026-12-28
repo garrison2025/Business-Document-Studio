@@ -1,0 +1,69 @@
+[
+  {
+    "label": "Construction & trades",
+    "slugs": [
+      "contractor",
+      "construction",
+      "electrical",
+      "handyman",
+      "hvac",
+      "painting",
+      "plumbing",
+      "roofing"
+    ]
+  },
+  {
+    "label": "Home & property services",
+    "slugs": [
+      "appliance-repair",
+      "cleaning",
+      "landscaping",
+      "lawn-care",
+      "moving-company",
+      "pest-control",
+      "tree-service",
+      "pressure-washing",
+      "property-management"
+    ]
+  },
+  {
+    "label": "Vehicles, freight & trade",
+    "slugs": [
+      "auto-repair",
+      "car-rental",
+      "towing",
+      "trucking",
+      "commercial-invoice"
+    ]
+  },
+  {
+    "label": "Professional, technical & creative services",
+    "slugs": [
+      "consulting",
+      "freelance",
+      "graphic-design",
+      "hourly",
+      "photography",
+      "videography",
+      "web-development",
+      "staffing-agency",
+      "bookkeeper",
+      "law-firm",
+      "computer-repair",
+      "interior-design"
+    ]
+  },
+  {
+    "label": "Care, hospitality, events & rentals",
+    "slugs": [
+      "catering",
+      "daycare",
+      "dj",
+      "hotel",
+      "musician",
+      "rental",
+      "event-planner",
+      "veterinarian"
+    ]
+  }
+]

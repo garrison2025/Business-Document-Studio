@@ -8,9 +8,19 @@ import {industryRoutes} from '../src/core/industry-config.mjs';
 const run=promisify(execFile),root='dist/site',records=[],downloads=new Set();
 const paths=['/','/workspace/',...routes.flatMap(r=>[r.path,'/workspace'+r.path])];
 const read=p=>readFile(join(root,p,'index.html'),'utf8');
+const directory=(await read("/invoice-templates/")).match(/<section[^>]*id="by-industry"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+assert.ok(directory,"Missing deployed industry directory");
 const seen=new Set();
 for(const path of paths){
  const html=await read(path);
+ if(path.startsWith("/invoice/")){
+  assert.ok(directory.includes('href="'+path+'"'),path+" missing from final industry directory");
+  assert.ok(directory.includes('href="'+path+'blank-template.docx"'),path+" missing direct industry download");
+ }
+ if(/^\/(invoice|estimate|quote)\//.test(path)){
+  assert.doesNotMatch(html,/Create (?:invoice|estimate|quote) documents for /,path+" generic industry description");
+ }
+
  assert.match(html,/name="robots" content="noindex,nofollow"/,path);
  assert.ok((html.match(/class="skip-link"/g)||[]).length<=1,path);
  if(path.includes('/es/')){

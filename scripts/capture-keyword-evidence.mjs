@@ -2,7 +2,7 @@ import {readFile,writeFile,mkdir,readdir,stat} from "node:fs/promises";
 import {join} from "node:path";
 import assert from "node:assert/strict";
 import {routes} from "./evidence-routes.mjs";
-const root="dist/public-preview";
+const root="dist/site";
 const pages=[];
 for(const r of routes){
  const dir=root+r.path,html=await readFile(join(dir,"index.html"),"utf8");
@@ -12,5 +12,5 @@ for(const r of routes){
  pages.push({path:r.path,html,files,downloads});
 }
 await mkdir("artifacts/keyword-evidence",{recursive:true});
-await writeFile("artifacts/keyword-evidence/public-page-evidence.json",JSON.stringify({schema:1,commit:process.env.GITHUB_SHA||null,routes,pages}));
+await writeFile("artifacts/keyword-evidence/public-page-evidence.json",JSON.stringify({schema:1,root,commit:process.env.GITHUB_SHA||null,routes,pages}));
 console.log(routes.length+" actual built HTML pages and validated download paths captured; no private keyword source or user documents.");

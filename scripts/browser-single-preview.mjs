@@ -233,6 +233,19 @@ try{
      ["google-docs","Google Docs import",f=>f.startsWith("/invoice-templates/google-docs/")&&f.endsWith(".docx")],
      ["google-sheets","Google Sheets import",f=>f.startsWith("/invoice-templates/google-sheets/")&&f.endsWith(".xlsx")]
     ];
+    const checkIndustryDirectory=async tab=>{
+     const expected=allRoutes.filter(r=>r.path.startsWith("/invoice/")).map(r=>r.path).sort();
+     assert.equal(expected.length,42);
+     const rows=tab.locator("#by-industry .directory-list > div");
+     const actual=await rows.evaluateAll(items=>items.map(row=>{
+      const path=row.querySelector("a:not([download])")?.getAttribute("href");
+      const download=row.querySelector("a[download]")?.getAttribute("href");
+      return {path,download};
+     }));
+     assert.deepEqual(actual.map(x=>x.path).sort(),expected);
+     for(const item of actual)assert.equal(item.download,item.path+"blank-template.docx");
+    };
+    await checkIndustryDirectory(p);
     const search=p.getByRole("searchbox",{name:"Search templates"});
     const industry=p.getByRole("combobox",{name:"Industry"}),format=p.getByRole("combobox",{name:"File format"});
     const kind=p.getByRole("combobox",{name:"Type"}),reset=p.getByRole("button",{name:"Clear",exact:true});
@@ -297,6 +310,7 @@ try{
      assert.equal(await page.getByRole("link",{name:"Download formula XLSX",exact:true}).getAttribute("href"),"/invoice-templates/excel/invoice-template.xlsx");
      await page.getByRole("navigation",{name:"Full directory"}).getByRole("link",{name:/By industry/}).press("Enter");
      assert.equal(new URL(page.url()).hash,"#by-industry");
+     await checkIndustryDirectory(page);
      const autoRepair=page.locator('#by-industry a[href="/invoice/auto-repair/"]');
      assert.equal(await autoRepair.count(),1);
      assert.match(await autoRepair.textContent(),/auto repair invoice/i);

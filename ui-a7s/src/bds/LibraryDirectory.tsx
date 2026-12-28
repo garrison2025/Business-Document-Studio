@@ -1,3 +1,8 @@
+import groups from './industry-groups.json'
+import entries from './library-index.json'
+
+const byExample = new Map(entries.map(item => [item.example, item]))
+
 export function LibraryDirectory() {
   return <div className="bds-directory-rest">
     <div className={"details"}>
@@ -60,170 +65,21 @@ export function LibraryDirectory() {
     <section className={"group"} id={"by-industry"}>
       <h2>{"Browse invoice templates by industry"}</h2>
       <p>{"Choose the industry for its own blank Word file, original example, fields and local generator. Download the blank file without entering personal details."}</p>
-      <div className={"industry-directory"}>
-        <details>
-          <summary>{"Construction & trades "}
-            <span>{"8"}</span>
-          </summary>
-          <div className={"directory-list"}>
-            <div>
-              <a href={"/invoice/contractor/"}>{"Contractor invoice"}</a>
-              <a download={""} href={"/invoice/contractor/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/construction/"}>{"Construction invoice"}</a>
-              <a download={""} href={"/invoice/construction/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/electrical/"}>{"Electrical invoice"}</a>
-              <a download={""} href={"/invoice/electrical/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/handyman/"}>{"Handyman invoice"}</a>
-              <a download={""} href={"/invoice/handyman/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/hvac/"}>{"HVAC invoice"}</a>
-              <a download={""} href={"/invoice/hvac/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/painting/"}>{"Painting invoice"}</a>
-              <a download={""} href={"/invoice/painting/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/plumbing/"}>{"Plumbing invoice"}</a>
-              <a download={""} href={"/invoice/plumbing/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/roofing/"}>{"Roofing invoice"}</a>
-              <a download={""} href={"/invoice/roofing/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
+      <div className="industry-directory">
+        {groups.map(({label, slugs}) => <details key={label}>
+          <summary>{label} <span>{slugs.length}</span></summary>
+          <div className="directory-list">
+            {slugs.map(slug => {
+              const entry = byExample.get('/invoice/' + slug + '/')
+              const word = entry?.downloads.find(file => file.href.endsWith('/blank-template.docx'))
+              if (!entry || !word) throw new Error('Missing invoice template for ' + slug)
+              return <div key={slug}>
+                <a href={entry.example}>{entry.title}</a>
+                <a download="" href={word.href} aria-label={'Download ' + entry.title + ' as Word'}>Blank DOCX</a>
+              </div>
+            })}
           </div>
-        </details>
-        <details>
-          <summary>{"Home & property services "}
-            <span>{"7"}</span>
-          </summary>
-          <div className={"directory-list"}>
-            <div>
-              <a href={"/invoice/appliance-repair/"}>{"Appliance repair invoice"}</a>
-              <a download={""} href={"/invoice/appliance-repair/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/cleaning/"}>{"Cleaning invoice"}</a>
-              <a download={""} href={"/invoice/cleaning/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/landscaping/"}>{"Landscaping invoice"}</a>
-              <a download={""} href={"/invoice/landscaping/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/lawn-care/"}>{"Lawn care invoice"}</a>
-              <a download={""} href={"/invoice/lawn-care/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/moving-company/"}>{"Moving company invoice"}</a>
-              <a download={""} href={"/invoice/moving-company/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/pest-control/"}>{"Pest control invoice"}</a>
-              <a download={""} href={"/invoice/pest-control/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/tree-service/"}>{"Tree service invoice"}</a>
-              <a download={""} href={"/invoice/tree-service/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-          </div>
-        </details>
-        <details>
-          <summary>{"Vehicles & transport "}
-            <span>{"4"}</span>
-          </summary>
-          <div className={"directory-list"}>
-            <div>
-              <a href={"/invoice/auto-repair/"}>{"Auto repair invoice"}</a>
-              <a download={""} href={"/invoice/auto-repair/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/car-rental/"}>{"Car rental invoice"}</a>
-              <a download={""} href={"/invoice/car-rental/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/towing/"}>{"Towing invoice"}</a>
-              <a download={""} href={"/invoice/towing/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/trucking/"}>{"Trucking invoice"}</a>
-              <a download={""} href={"/invoice/trucking/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-          </div>
-        </details>
-        <details>
-          <summary>{"Professional & creative services "}
-            <span>{"7"}</span>
-          </summary>
-          <div className={"directory-list"}>
-            <div>
-              <a href={"/invoice/consulting/"}>{"Consulting invoice"}</a>
-              <a download={""} href={"/invoice/consulting/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/freelance/"}>{"Freelance invoice"}</a>
-              <a download={""} href={"/invoice/freelance/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/graphic-design/"}>{"Graphic design invoice"}</a>
-              <a download={""} href={"/invoice/graphic-design/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/hourly/"}>{"Hourly invoice"}</a>
-              <a download={""} href={"/invoice/hourly/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/photography/"}>{"Photography invoice"}</a>
-              <a download={""} href={"/invoice/photography/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/videography/"}>{"Videography invoice"}</a>
-              <a download={""} href={"/invoice/videography/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/web-development/"}>{"Web development invoice"}</a>
-              <a download={""} href={"/invoice/web-development/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-          </div>
-        </details>
-        <details>
-          <summary>{"Hospitality, events & rentals "}
-            <span>{"6"}</span>
-          </summary>
-          <div className={"directory-list"}>
-            <div>
-              <a href={"/invoice/catering/"}>{"Catering invoice"}</a>
-              <a download={""} href={"/invoice/catering/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/daycare/"}>{"Daycare invoice"}</a>
-              <a download={""} href={"/invoice/daycare/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/dj/"}>{"DJ invoice"}</a>
-              <a download={""} href={"/invoice/dj/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/hotel/"}>{"Hotel invoice"}</a>
-              <a download={""} href={"/invoice/hotel/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/musician/"}>{"Musician invoice"}</a>
-              <a download={""} href={"/invoice/musician/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-            <div>
-              <a href={"/invoice/rental/"}>{"Rental invoice"}</a>
-              <a download={""} href={"/invoice/rental/blank-template.docx"}>{"Blank DOCX"}</a>
-            </div>
-          </div>
-        </details>
+        </details>)}
       </div>
     </section>
     <section className={"priority"} id={"receipt-example"}>

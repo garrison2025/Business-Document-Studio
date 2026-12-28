@@ -79,9 +79,10 @@ try{
   if(r.path==="/invoice-templates/pdf/")for(const paper of ["letter","a4"])for(const kind of ["fillable","printable","example"])files.push([kind+"-"+paper+".pdf",kind,"public-"+kind+"-"+paper+".pdf"]);
   for(const [filename,type,artifact] of files){
    const href=r.path+filename,download='a[download][href="'+href+'"]';
-   // This sample has a hero shortcut and the original link in the sample-size section.
+   // Exercise both the first-screen download and its in-context counterpart.
    // All other download URLs still have exactly one link on their tool page.
-   const scopes=href==="/invoice-templates/pdf/example-letter.pdf"?[".hero .receipt-actions","#pdf-examples"]:[""];
+   const wordShortcut=["P10","P14","P75"].includes(r.id)&&filename==="blank-template.docx";
+   const scopes=wordShortcut?[".hero .receipt-actions",".priority"]:href==="/invoice-templates/pdf/example-letter.pdf"?[".hero .receipt-actions","#pdf-examples"]:[""];
    assert.equal(await page.locator(download).count(),scopes.length,"Unexpected download link count: "+href);
    for(const [i,scope] of scopes.entries()){
     const selector=(scope?scope+" ":"")+download,location=scope?" via "+scope:"",label=href+location;

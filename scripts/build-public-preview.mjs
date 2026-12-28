@@ -1,7 +1,9 @@
+import industryGroups from "../ui-a7s/src/bds/industry-groups.json" with {type:"json"};
 import {buildFinalFour,finalFour} from "../src/public/final-four-pages.mjs";
 import {featuredTemplates} from "../src/public/template-catalog-html.mjs";
 import {intentContent,specialistExample} from "../src/config/intent-content.mjs";
-import {plannedLinks} from "../src/config/planned-links.mjs";
+import {industryIntros} from "../src/config/industry-intros.mjs";
+import {relatedPages} from "../src/config/planned-links.mjs";
 import {makeExampleInvoicePdf} from "../src/preview/example-invoice-pdf.mjs";
 import {focusedIndustryPaths,focusedIndustryContent} from "../src/config/focused-industry-content.mjs";
 import {coreDocumentPaths} from "../src/config/core-document-content.mjs";
@@ -33,7 +35,7 @@ const directoryDescriptions={
  "/estimate/painting/":"Build a painting estimate from net wall area. Price all planned coats, separate preparation costs and list exclusions. Download a blank Word template.",
  "/estimate/auto-repair/":"Prepare an auto repair estimate with a diagnostic fee, proposed parts and labor, and a separate approval step for work that depends on inspection."
 };
-function describe(r){const x=industryRoutes.find(i=>i.path===r.path);if(x){const p=profiles[x.industry];const kind=x.kind;return {name:p.name+" "+kind,source:"industry.html",preset:r.path,description:directoryDescriptions[r.path]??(focusedIndustryContent[r.path]?.description||intentContent[r.path]?.description||"Create "+kind+" documents for "+p.name.toLowerCase()+" work with "+p.fields.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+". Itemize "+p.charges.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+"."),guide:scopedIndustryGuidance[r.path]??industryGuidance[x.industry],fields:p.fields.map(a=>a[1]),charges:p.charges.map(a=>a[1]+" ("+a[2]+")"),notice:kind==="invoice"?"Draft invoice; no payment is recorded.":kind==="estimate"?"Estimate only; state assumptions and exclusions.":"Proposed quotation; customer acceptance is not recorded."};}const a=corePages[r.path];if(!a)throw Error("Missing page content "+r.path);return {name:a[0],source:a[1],preset:a[2],description:a[3],guide:a[4],fields:[],charges:[],notice:"Development preview; verify the document before use."};}
+function describe(r){const x=industryRoutes.find(i=>i.path===r.path);if(x){const p=profiles[x.industry];const kind=x.kind;return {name:p.name+" "+kind,source:"industry.html",preset:r.path,description:industryIntros[r.id]??directoryDescriptions[r.path]??(focusedIndustryContent[r.path]?.description||intentContent[r.path]?.description||"Create "+kind+" documents for "+p.name.toLowerCase()+" work with "+p.fields.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+". Itemize "+p.charges.slice(0,2).map(a=>a[1].toLowerCase()).join(" and ")+"."),guide:scopedIndustryGuidance[r.path]??industryGuidance[x.industry],fields:p.fields.map(a=>a[1]),charges:p.charges.map(a=>a[1]+" ("+a[2]+")"),notice:kind==="invoice"?"Draft invoice; no payment is recorded.":kind==="estimate"?"Estimate only; state assumptions and exclusions.":"Proposed quotation; customer acceptance is not recorded."};}const a=corePages[r.path];if(!a)throw Error("Missing page content "+r.path);return {name:a[0],source:a[1],preset:a[2],description:a[3],guide:a[4],fields:[],charges:[],notice:"Development preview; verify the document before use."};}
 const pages=routes.map(r=>({...r,...describe(r),group:group(r)}));
 if(pages.length!==80||new Set(pages.map(x=>x.path)).size!==80)throw Error("Invalid frozen route count");
 // The specialized pages build their own workspaces. Only the public directory
@@ -47,7 +49,7 @@ const specializedCards={
 const directoryPages=[...pages,...finalFour.map(([id,path,,name])=>{
  const [description,aliases]=specializedCards[id];
  const spanish=path.startsWith("/es/");
- return {name,path,description,aliases,spanish,group:spanish?"En español":"Business documents"};
+ return {id,name,path,description,aliases,spanish,group:spanish?"En español":"Business documents"};
 })];
 const groupId=g=>g==="En español"?"espanol":g.toLowerCase().replaceAll(" ","-");
 const groupLabel=g=>g==="En español"?'<bdi lang="es-US">En español</bdi>':g;
@@ -59,7 +61,7 @@ const shell=(title,desc,body)=>'<!doctype html><html lang="en"><head><meta chars
 // Visible breadcrumbs are the source of the structured markup; no executable script.
 const breadcrumb=p=>'<nav class="crumb" aria-label="Breadcrumb"><ol itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/"><span itemprop="name">All tools</span></a><meta itemprop="position" content="1"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem"><a itemprop="item" href="/#'+esc(groupId(p.group))+'"><span itemprop="name">'+esc(p.group)+'</span></a><meta itemprop="position" content="2"></li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem" aria-current="page"><span itemprop="name">'+esc(p.name)+'</span><meta itemprop="position" content="3"></li></ol></nav>';
 const tile=p=>'<a class="tool" href="'+esc(p.path)+'"'+(p.spanish?' lang="es-US"':'')+(p.aliases?' data-search="'+esc(p.aliases)+'"':'')+'><strong>'+esc(p.name)+'</strong><span>'+esc(p.description)+'</span></a>';
-const related=p=>{const required=plannedLinks(p.path,pages.map(x=>x.path)),fallback=pages.filter(x=>x.path!==p.path&&x.group===p.group&&!required.includes(x.path)).map(x=>x.path);return [...required,...fallback.slice(0,Math.max(0,5-required.length))].map(path=>pages.find(x=>x.path===path));};
+const related=p=>relatedPages(p,directoryPages);
 await rm(root,{recursive:true,force:true});await mkdir(root,{recursive:true});
 await copyFile("src/public/site.css",root+"/site.css");
 await writeFile(root+"/_headers","/*\n  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n");
@@ -102,7 +104,7 @@ for(const p of pages){
   const formats=[["PDF","/invoice-templates/pdf/","/invoice-templates/pdf/printable-letter.pdf","Print blank PDF","Blank printable US Letter; separate fillable A4 and Letter options."],["Word","/invoice-templates/word/","/invoice-templates/word/invoice-classic.docx","Download Classic DOCX","Twelve original editable layouts; manual amounts."],["Excel","/invoice-templates/excel/","/invoice-templates/excel/invoice-template.xlsx","Download formula XLSX","Five USD item rows; formula limits apply."],["Google Docs","/invoice-templates/google-docs/","/invoice-templates/google-docs/blank-template.docx","Download importable DOCX","Import into Docs yourself; not a native shared Google document."],["Google Sheets","/invoice-templates/google-sheets/","/invoice-templates/google-sheets/invoice-template.xlsx","Download importable XLSX","Import and verify formulas; not a native shared Sheet."]];
   const formatsHTML='<section class="group directory-formats" id="by-format"><h2>Browse invoice templates by file format</h2><div class="tools">'+formats.map(([name,path,file,label,desc])=>'<article class="tool"><h3><a href="'+path+'">'+name+'</a></h3><p>'+desc+'</p><a class="secondary" download href="'+file+'">'+label+'</a><a href="'+path+'">View all '+name+' options</a></article>').join("")+'</div></section>';
   const industries=pages.filter(x=>x.group==="Industry invoices");
-  const serviceGroups=[["Construction & trades",["contractor","construction","electrical","handyman","hvac","painting","plumbing","roofing"]],["Home & property services",["appliance-repair","cleaning","landscaping","lawn-care","moving-company","pest-control","tree-service","pressure-washing","property-management"]],["Vehicles, freight & trade",["auto-repair","car-rental","towing","trucking","commercial-invoice"]],["Professional, technical & creative services",["consulting","freelance","graphic-design","hourly","photography","videography","web-development","staffing-agency","bookkeeper","law-firm","computer-repair","interior-design"]],["Care, hospitality, events & rentals",["catering","daycare","dj","hotel","musician","rental","event-planner","veterinarian"]]];
+  const serviceGroups=industryGroups.map(({label,slugs})=>[label,slugs]);
   const seen=serviceGroups.flatMap(x=>x[1]);if(seen.length!==industries.length||new Set(seen).size!==industries.length||!industries.every(x=>seen.includes(x.path.split("/")[2])))throw Error("Incomplete industry directory");
   const industryHTML='<section class="group" id="by-industry"><h2>Browse invoice templates by industry</h2><p>Choose the industry for its own blank Word file, original example, fields and local generator. Download the blank file without entering personal details.</p><div class="industry-directory">'+serviceGroups.map(([name,slugs])=>'<details><summary>'+esc(name)+' <span>'+slugs.length+'</span></summary><div class="directory-list">'+slugs.map(slug=>{const x=industries.find(v=>v.path==="/invoice/"+slug+"/");return '<div><a href="'+esc(x.path)+'">'+esc(x.name)+'</a><a download href="'+esc(x.path+"blank-template.docx")+'">Blank DOCX</a></div>'}).join("")+'</div></details>').join("")+'</div></section>';
   catalogHTML=featuredTemplates(new Set(pages.map(page=>page.path)),origin);
@@ -147,6 +149,7 @@ for(const p of pages){
  const exampleLinks=exampleLink
   ?'<a class="secondary" href="#'+exampleLink.id+'">'+esc(exampleLink.primary)+'</a><a class="secondary" href="#receipt-example">'+esc(exampleLink.other)+'</a>'
   :'<a class="secondary" href="#receipt-example">View example</a>';
+ const wordShortcut=({P10:"Download rent receipt (Word)",P14:"Download DOCX for Google Docs",P75:"Download commercial invoice (Word)"})[p.id];
  const receiptActions=fastEntry?'<div class="receipt-actions"><a class="secondary" href="#blank-word">Blank Word template</a>'+(hasPdf?'<a class="secondary" href="#blank-pdf">Printable PDF templates</a>':"")+(hasExcel?'<a class="secondary" href="#blank-excel">Excel template</a>':"")+exampleLinks+'</div>':"";
  if(fastEntry&&!primaryCarpet)extraHTML=extraHTML.replace('<section class="priority">','<section class="priority" id="receipt-example">');
  if(fastEntry)extraHTML=extraHTML.replace('<h2>Download a blank Word template</h2>','<h2 id="blank-word">Download a blank Word template</h2>').replace('<h2>Download a blank '+esc(p.name)+' PDF template</h2>','<h2 id="blank-pdf">Download a blank '+esc(p.name)+' PDF template</h2>').replace('download href="'+esc(p.path+"blank-template.xlsx")+'"','id="blank-excel" download href="'+esc(p.path+"blank-template.xlsx")+'"');
@@ -157,10 +160,12 @@ for(const p of pages){
   ?'<div class="receipt-actions"><a class="primary" download href="/invoice-templates/pdf/example-letter.pdf">Download sample PDF (US Letter)</a><a class="secondary" href="#pdf-examples">See both sample sizes</a><a class="secondary" href="#blank-pdf-invoices">Blank and fillable PDFs</a>'+privateLink+'</div>'
    :p.path==="/invoice-templates/google-sheets/"
   ?'<div class="receipt-actions"><a class="primary" id="formula-workbook-download" download href="/invoice-templates/google-sheets/invoice-template.xlsx">Download formula XLSX</a>'+privateLink+'</div>'
-  :privateLink+receiptActions;
+  :wordShortcut?'<div class="receipt-actions"><a class="primary" download href="'+esc(p.path+'blank-template.docx')+'">'+wordShortcut+'</a>'+privateLink.replace('class="primary"','class="secondary"')+receiptActions.replace('<div class="receipt-actions">','').replace('Blank Word template',p.id==="P14"?"Import instructions":"Word template guide")
+ :privateLink+receiptActions;
  const pageDescription=extra?.pageDescription??intentContent[p.path]?.pageDescription??p.description;
- const body=breadcrumb(p)+'<section class="hero'+(catalogHTML?' bds-catalog-intro':'')+'"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(extra?.title||task?.title||title)+'</h1><p>'+esc(pageDescription)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section>'+catalogHTML+'<div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
- await writeFile(out+"/index.html",shell(extra?.title||task?.title||title,pageDescription,body));
+ const heading=p.id==="P75"?"Commercial Invoice Template for Word & Online Generator":extra?.title||task?.title||title;
+ const body=breadcrumb(p)+'<section class="hero'+(catalogHTML?' bds-catalog-intro':'')+'"><p class="eyebrow">'+esc(p.group.toUpperCase())+'</p><h1>'+esc(heading)+'</h1><p>'+esc(pageDescription)+'</p>'+heroActions+'<p class="small">Development preview. Opens the isolated workspace. No document data is passed in the link.</p></section>'+catalogHTML+'<div class="details"><section><h2>How to use this tool</h2><p>'+esc(p.guide)+'</p><p>'+esc(p.notice)+'</p></section>'+fields+charges+'</div>'+extraHTML+'<section class="group"><h2>Related tools</h2><div class="tools">'+related(p).map(tile).join("")+'</div></section>';
+ await writeFile(out+"/index.html",shell(heading,pageDescription,body));
  if(p.source){
   const dir=priv+p.path;await mkdir(dir,{recursive:true});let h=await readFile(priv+"/"+p.source,"utf8");
   const prefix="../".repeat(p.path.split("/").filter(Boolean).length);
