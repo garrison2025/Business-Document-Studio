@@ -17,13 +17,16 @@ const {rows} = read(process.argv[2])
 assert.equal(rows.length, 917)
 for (const {keyword,path} of rows) add(keyword,path)
 for (const route of routes) add(route.primaryIntent,route.path)
+// V15 added these routes separately from the original 917-row report.
+const expanded = read('scripts/expanded-search-cases.json')
+for (const [path,queries] of Object.entries(expanded)) for (const query of queries) add(query,path)
 const additional = {
-  '/invoice/law-firm/': ['attorney billing template','attorney invoice','lawyer invoice template','legal billing template'],
+  '/invoice/law-firm/': ['attorney invoice','lawyer invoice template','legal billing template'],
   '/invoice/contractor/': ['subcontractor invoice','subcontractor'],
   '/invoice/auto-repair/': ['mechanic','mechanic invoice'],
   '/invoice/cleaning/': ['window cleaning invoice'],
   '/invoice/web-development/': ['software development invoice','software developer invoice template'],
-  '/bill-of-lading-generator/': ['bill of lading','bill of lading form','bill of lading template','short form bill of lading','bill of lading template excel','bill of lading template word','bill of lading pdf','bill of lading excel template','bill of lading short form','bol'],
+  '/bill-of-lading-generator/': ['bill of lading','bill of lading template word','bill of lading pdf','bill of lading excel template','bill of lading short form','bol'],
 }
 for (const [path,queries] of Object.entries(additional)) for (const query of queries) add(query,path)
 const data = Object.fromEntries(Object.entries(index).map(([path,keys])=>[path,[...keys].sort().join(' ')]))

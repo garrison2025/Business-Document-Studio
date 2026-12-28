@@ -17,7 +17,9 @@ import {chromium} from "playwright";
 const root=resolve("dist/site");
 import {routes as allRoutes} from "./evidence-routes.mjs";
 const routes=allRoutes.slice(0,80);
+const expandedSearch=JSON.parse(await readFile("scripts/expanded-search-cases.json","utf8"));
 const searchCases=[
+ ...Object.entries(expandedSearch).flatMap(([path,queries])=>queries.map(query=>[query,path])),
  ...allRoutes.map(r=>[r.primaryIntent,r.path]),
  ["receipt maker","/receipt-generator/"],["quotation maker","/quote-generator/"],
  ["hourly invoice template","/invoice/hourly/"],["mechanic invoice","/invoice/auto-repair/"],

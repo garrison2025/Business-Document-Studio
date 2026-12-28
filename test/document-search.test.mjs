@@ -26,3 +26,17 @@ test('industry aliases, punctuation, Word designs and freight variants', () => {
     ['no-such-document-xyz',undefined],['',undefined]
   ]) assert.equal(destination(query),path,query)
 })
+
+test('V15 industry, Spanish and freight queries resolve to their assigned pages', () => {
+  const cases = JSON.parse(readFileSync('scripts/expanded-search-cases.json','utf8'))
+  const routes = JSON.parse(readFileSync('src/config/routes.json','utf8'))
+  const added = routes.filter(r => /^P(7[1-9]|8[0-4])$/.test(r.id))
+  assert.deepEqual(Object.keys(cases).sort(),added.map(r => r.path).sort())
+  const terms = Object.values(cases).flat()
+  assert.equal(new Set(terms).size,terms.length)
+  assert.ok(terms.length >= 46)
+  for (const [path,queries] of Object.entries(cases)) {
+    assert.ok(queries.length > 0,path)
+    for (const query of queries) assert.equal(destination(query),path,query)
+  }
+})
