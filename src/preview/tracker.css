@@ -15,3 +15,14 @@
 
 #detailTitle{scroll-margin-block:5rem 1rem}
 #detailTitle:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.collect-actions,.age-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.collect-actions a{color:var(--accent);font-weight:600;text-decoration:underline;cursor:pointer}
+.age-row button{flex:1 1 120px;min-height:64px;font-variant-numeric:tabular-nums}
+.age-row button[aria-pressed=true]{background:var(--accent);color:white}
+#clients,#aging,#reminders{overflow-wrap:anywhere;scroll-margin-top:90px}
+#clients label,#clients select{min-width:0;max-width:100%}
+#clients table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#clients td,#clients th{text-align:left;border-bottom:1px solid var(--line);padding:7px}
+#statementView{overflow:auto}#statementView table{min-width:520px}
+#reminders textarea{width:100%;height:auto;min-height:160px}
+.invoice-row input[type=checkbox]{width:18px;height:18px;margin-right:8px}

@@ -1,3 +1,5 @@
+import {returning} from "./returning.mjs";
+let extraTools;
 import {mountQuoteReview} from "./quote-review.mjs";
 import {parseFullBackup} from './core/freight-workspace-backup.mjs';
 import {requireStableRowGeneration,openExistingCompatibleWorkspace,R51_INCOMPATIBLE_WORKSPACE,workspaceDatabase} from "./core/r51-storage-compat.mjs";
@@ -202,7 +204,7 @@ stableApplyButton.onclick=async()=>{
  finally{allocationReviewBusy=false;render();if(canMoveStableQuote())stableRowChoice.focus({preventScroll:true});else if(!stableReviewButton.hidden)stableReviewButton.focus({preventScroll:true});}
 };
 const status=s=>{delete $("status").dataset.initial;$("status").textContent=s}, precision=c=>c==="JPY"?0:c==="KWD"?3:2;
-function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
+function field(label,key,value){const l=document.createElement("label");l.textContent=label;const i=document.createElement("input");i.dataset.key=key;if(key==="description")i.setAttribute("list","suggestions");i.value=value;i.maxLength=key==="description"?500:25;if(key!=="description")i.inputMode="decimal";l.append(i);return l}
 function addLine(d={description:"",quantity:"1",price:"0",taxRate:"0"}){
  if($("items").children.length>=1000)return;const r=document.createElement("div");r.className="item";
  if(stableAllocationMode)r.dataset.allocationLineId=d.id??("row-"+crypto.randomUUID());
@@ -274,7 +276,7 @@ function syncPaperLanguage(paper,d){
  for(const [i,th] of [...paper.querySelectorAll("thead th")].entries())if(heads[i])th.textContent=es&&i===3?"Importe":fileLabel(d,heads[i]);
 }
 function render(){syncStyleOptions($("kind").value);const d=current=read(),img=$("pvLogo");syncDeskKind(d.kind);img.hidden=!logo;if(logo){const url="data:image/png;base64,"+logo;if(img.getAttribute("src")!==url)img.src=url}else img.removeAttribute("src");const paper=$("paper");paper.className="paper "+d.style;syncPaperLanguage(paper,d);
- if(d.kind==="invoice"&&isAdvancedStyle(d.style))paper.dataset.invoiceDesign=d.style;else delete paper.dataset.invoiceDesign;for(const [id,v] of [["pvKind",fileLabel(d,d.kind.toUpperCase())],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;for(const [id,v] of [["pvBusinessDetails",[d.businessAddress,d.businessContact].filter(Boolean).join("\n")],["pvCustomerDetails",[d.customerAddress,d.customerContact].filter(Boolean).join("\n")],["pvPurchaseOrder",d.purchaseOrderNumber?(d.language==="es-US"?"Orden de compra / referencia: ":"PO / ref: ")+d.purchaseOrderNumber:""]]){$(id).textContent=v;$(id).hidden=!v;}$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [(l.description||"Item")+(l.discountPercent!==undefined||l.lineDiscount!==undefined?(d.language==="es-US"?" · descuento ":" · discount ")+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+" ("+snapshot.line_discounts[i]+")":""),l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Line discounts",snapshot.line_discount_total],["Document discount",snapshot.document_discount],["Shipping",snapshot.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=fileLabel(d,label);dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=monetaryInputMessage(d,e)}for(const id of ["print","pdf","docx","xlsx","documentZip"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo;$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||!formulaCompatible(d);$("xlsxFormula").title=d.lines.some(l=>l.lineDiscount!==undefined||l.discountPercent!==undefined)?"Line discounts: use Excel snapshot. Editable formulas do not support this mode.":"Editable formulas with allocated document discount; numeric range limits apply.";$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;syncLinkedIssuePreflight();updateDocumentControls();scheduleAutosave()}
+ if(d.kind==="invoice"&&isAdvancedStyle(d.style))paper.dataset.invoiceDesign=d.style;else delete paper.dataset.invoiceDesign;for(const [id,v] of [["pvKind",fileLabel(d,d.kind.toUpperCase())],["pvBusiness",d.business||"Your business"],["pvCustomer",d.customer||"Customer name"],["pvNumber",d.number],["pvDate",d.issueDate+" · "+d.dueDate],["pvNotes",d.notes],["dueLabel",d.kind==="invoice"?"Due date":"Valid until"]])$(id).textContent=v;for(const [id,v] of [["pvBusinessDetails",[d.businessAddress,d.businessContact].filter(Boolean).join("\n")],["pvCustomerDetails",[d.customerAddress,d.customerContact].filter(Boolean).join("\n")],["pvPurchaseOrder",d.purchaseOrderNumber?(d.language==="es-US"?"Orden de compra / referencia: ":"PO / ref: ")+d.purchaseOrderNumber:""]]){$(id).textContent=v;$(id).hidden=!v;}$("pvExample").hidden=!example;$("pvItems").replaceChildren();$("totals").replaceChildren();try{snapshot=calc(d);$("error").textContent="";d.lines.forEach((l,i)=>{const tr=document.createElement("tr");for(const v of [(l.description||"Item")+(l.discountPercent!==undefined||l.lineDiscount!==undefined?(d.language==="es-US"?" · descuento ":" · discount ")+(l.discountPercent!==undefined?l.discountPercent+"%":d.currency+" "+l.lineDiscount)+" ("+snapshot.line_discounts[i]+")":""),l.quantity,l.price,snapshot.gross[i]]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("pvItems").append(tr)});for(const [label,v] of [["Subtotal",snapshot.subtotal],["Line discounts",snapshot.line_discount_total],["Document discount",snapshot.document_discount],["Shipping",snapshot.shipping],[d.inclusive?"Tax included":"Tax",snapshot.tax],["Total",snapshot.total]]){const r=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=fileLabel(d,label);dd.textContent=d.currency+" "+v;r.append(dt,dd);$("totals").append(r)}}catch(e){snapshot=null;$("error").textContent=monetaryInputMessage(d,e)}for(const id of ["print","pdf","docx","xlsx","documentZip"])$(id).disabled=!snapshot||example||!!activeDocument?.voidInfo;$("xlsxFormula").disabled=!snapshot||example||!!activeDocument?.voidInfo||!formulaCompatible(d);$("xlsxFormula").title=d.lines.some(l=>l.lineDiscount!==undefined||l.discountPercent!==undefined)?"Line discounts: use Excel snapshot. Editable formulas do not support this mode.":"Editable formulas with allocated document discount; numeric range limits apply.";$("issue").disabled=!snapshot||example||d.kind!=="invoice"||activeDocument?.status==="issued"||documentBusy;syncLinkedIssuePreflight();updateDocumentControls();extraTools?.check(d,snapshot);scheduleAutosave()}
 function blank(){return {kind:"invoice",currency:"USD",style:"classic",business:"",customer:"",number:"",issueDate:today(),dueDate:dueDate({date:today(),net_days:30}),discount:"0",shipping:"0",shippingRate:"0",notes:"",inclusive:false,example:false,lines:[{description:"",quantity:"1",price:"0",taxRate:"0"}]}}
 // Compare raw form values so invalid or partial inputs are protected too.
 let formBaseline;
@@ -320,7 +322,7 @@ async function withQuickAction(label,fn){
  quickBusy=true;
  try{await fn()}catch(e){status(label+" failed: "+e.message)}finally{quickBusy=false}
 }
-function ready(){render();if(!snapshot||example||activeDocument?.voidInfo)return false;if(!current.business.trim()||!current.customer.trim()||!current.number.trim()||current.lines.some(l=>!l.description.trim())){const alert=$("error");alert.textContent="Enter both parties, a document number and every line description.";alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"});return false}return true}
+function ready(){render();if($("issues")?.childElementCount)$("checks").open=true;if(!snapshot||example||activeDocument?.voidInfo)return false;if(!current.business.trim()||!current.customer.trim()||!current.number.trim()||current.lines.some(l=>!l.description.trim())){const alert=$("error");alert.textContent="Enter both parties, a document number and every line description.";alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"});return false}return true}
 function download(bytes,type,ext){const url=URL.createObjectURL(new Blob([bytes],{type})),a=document.createElement("a");a.href=url;a.download=(current.number.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,60)||"document")+"."+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);status("File generated locally. Check your downloads.")}
 $("sample").onclick=()=>{if(activeDocument){status("Start a new document before loading an example.");return}if(example){if(!formChanged()||confirm("Clear the example and your edits?"))apply(blank());return}if((formChanged()||current.business||current.customer||current.notes||current.number||current.lines.some(l=>l.description))&&!confirm("Replace the current form with an example? The saved draft will not change."))return;apply({...blank(),example:true,style:"modern",business:"Northstar Services (example)",customer:"Example customer",number:"EXAMPLE-001",notes:"Illustrative example only.",lines:[{description:"Labor",quantity:"4",price:"80",taxRate:"0"},{description:"Materials",quantity:"1",price:"125",taxRate:"8"}]})};
 $("add").onclick=()=>{addLine();render()};document.addEventListener("input",e=>{if(e.target.matches("input,textarea,select"))render()});document.addEventListener("change",e=>{if(e.target.matches("select,input[type=checkbox]"))render()});$("theme").onclick=async()=>{
@@ -574,7 +576,7 @@ async function documentAction(fn,feedback=docMessage){if(documentBusy)return;doc
 $("documentPanel").addEventListener("toggle",()=>{if($("documentPanel").open)documentAction(refreshDocuments)});
 $("saveDocument").onclick=()=>documentAction(async()=>{
  const saved=await manualSave.run(()=>saveDocument(read(),activeDocument));
- openDocument(saved);
+ openDocument(saved);extraTools?.queue();
  try{await refreshDocuments()}catch{docMessage("Document saved on this device, but the library list could not refresh.");return}
  docMessage("Document saved on this device.");status("Document saved in the local library.");
 });
@@ -627,7 +629,10 @@ function downloadWorkspaceBackup(raw,filename){
  return (raw.startsWith('{"type":"bds-workspace-with-freight"')?" Includes freight drafts and history. Older BDS readers cannot restore this combined file.":"")+(linkedCleaningQuoteBackup(raw)?" This version 5 file needs a workspace with linked cleaning quotes enabled. Keep your earlier backups.":"")+(blob.size>10*1024*1024?" This file needs a BDS version that supports workspace backups larger than 10 MiB. Keep any earlier backups.":"");
 }
 $("exportDocumentBackup").onclick=()=>documentAction(async()=>{
- const raw=await exportDocumentBackup(today()),parsed=parseFullBackup(raw,today()),compatibility=downloadWorkspaceBackup(raw,"document-library-backup.json");
+ const raw=await exportDocumentBackup(today()),parsed=parseFullBackup(raw,today());
+ $("backupHealth").open=true;
+ const compatibility=downloadWorkspaceBackup(raw,"document-library-backup.json");
+ extraTools.health(raw,true).catch(()=>{$("health").textContent="Download started. Backup timestamp unavailable."});
  docMessage("Backup exported: "+(parsed.freight.length?parsed.freight.length+" freight drafts with history, ":"")+parsed.documents.length+" documents, "+parsed.invoices.length+" tracker invoices, "+parsed.operations.length+" operations, "+parsed.library.length+" shortcuts, "+(parsed.quickDraft?"one quick draft":"no quick draft")+(parsed.settings?", and the saved "+parsed.settings.theme+" theme (version "+String(JSON.parse(raw).payload?.business.schemaVersion??JSON.parse(raw).schemaVersion)+")":"")+". Store it securely."+compatibility+(parsed.detached?" Some tracker invoices have no saved source document.":""));
 });
 $("downloadFreightRecovery").onclick=()=>documentAction(async()=>{const raw=await previousFreightWorkspaceBackup();if(!raw)throw Error("No last freight-inclusive pre-import snapshot is saved yet.");downloadWorkspaceBackup(raw,"workspace-before-freight-import.json");docMessage("Last freight-inclusive pre-import snapshot exported. An older client may have made a newer, financial-only snapshot. Keep this file securely.");});
@@ -729,7 +734,7 @@ async function runAutosave(){
  $("autoSaveStatus").textContent="Saving locally...";
  try{
   const r=await saveDocument(input,before);
-  activeDocument=r;
+  activeDocument=r;extraTools?.queue();
   try{await refreshDocuments()}catch(e){/* saved snapshot is still authoritative */}
   $("autoSaveStatus").textContent="Automatically saved revision "+r.revision+".";
  }catch(e){
@@ -1017,3 +1022,16 @@ if($("my-documents")){
  window.addEventListener("hashchange",revealLibrary);
  revealLibrary();
 }
+
+extraTools=returning({
+ today,read,active:()=>activeDocument,dirty:()=>documentBusy||quickBusy||hasProposedNoteEdits()||(activeDocument?docDirty():formChanged()),
+ append:addLine,openDraft:openDocument,render,refresh:refreshDocuments,
+ saveLine:async line=>{if(example)throw Error("Clear the example first.");await addCatalog(line,$("currency").value);await refreshLibrary()}
+});
+if(location.hash==="#new-customer"){
+ try{
+  const party=JSON.parse(sessionStorage.getItem("bds:new-customer"));
+  if(party){apply({...blank(),business:party.business,customer:party.customer,currency:party.currency},true);sessionStorage.removeItem("bds:new-customer")}
+ }catch{status("Could not load customer. Select a customer in the local library.")}
+}
+extraTools.start(()=>snapshot);

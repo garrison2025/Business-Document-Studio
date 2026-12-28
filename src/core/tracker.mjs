@@ -60,3 +60,4 @@ function creditRows(record,eventId,asOf){
  return {rows:[["Document","Credit note"],["Credit note reference",v.number],["Ledger event ID",v.id],["Invoice",v.invoiceNumber],["Issued by",v.business],["Customer",v.customer],["Credit date",v.date],["Reason",v.reason],["Original invoice total",v.currency+" "+v.originalTotal],["Original credit",v.currency+" "+v.amount],["Credit reversals recorded",v.currency+" "+v.reversedAmount],["Net credit",v.currency+" "+v.netCredit],["Current outstanding",v.currency+" "+v.outstanding]],items:[],notes:"",notice:"Credit adjustment and current ledger snapshot as of "+asOf+". Not a receipt or proof of cash refund. Reprinting does not apply another credit."};
 }
 export {createTrackedInvoice,addTrackedEvent,trackerSummary,receiptFor,creditFor,receiptRows,creditRows,voidTrackedInvoice,validateVoidInfo};
+export {minor,fmt,dp};

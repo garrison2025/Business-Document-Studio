@@ -97,3 +97,10 @@ main{padding-bottom:40px}
 #resumeSaved{font-weight:700;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:560px){#quickResume button{flex:1 1 110px;font-size:14px}#quickResume #separateDraft{flex-basis:100%}}
 @media print{#quickResume:not([hidden]){display:none}}
+.repeat-tools{margin-block:12px;min-width:0;overflow-wrap:anywhere}
+.repeat-tools details,.repeat-tools label,.repeat-tools p{margin:10px 0}
+.repeat-tools summary,.repeat-tools a{cursor:pointer;color:var(--accent);font-weight:650}
+.repeat-tools select{max-width:100%;width:100%;min-width:0}
+.repeat-tools select[multiple]{height:auto;min-height:95px}
+.repeat-tools button{margin:4px}
+@media print{.repeat-tools{display:none!important}}
