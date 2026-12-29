@@ -106,7 +106,7 @@ function makeBlankInvoicePdf({paper="letter",interactive=true}={}){
  lab("notes","Notes / payment terms",M,584,C,77,210,true);
  txt("Amounts and taxes are manual entries; no automatic calculations.",M,688,9);
  txt(interactive?"Save a local copy after filling. Check the print preview.":"Fill by hand or use the separate fillable version.",M,702,9);
- txt("Document Studio | Blank invoice",M,H-26,9);
+ txt("Invoice Builder Kit | Blank invoice",M,H-26,9);
  const objs=[null,null,null,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",null,null];
  const refs=[];
  for(const w of widgets){

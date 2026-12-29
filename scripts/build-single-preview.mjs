@@ -1,3 +1,4 @@
+import {identify,email,previous,origin as official} from "./site-identity.mjs";
 import {editorialAudit} from "./editorial-audit.mjs";
 import {fieldNotes} from "../src/config/field-notes.mjs";
 import {illustrate} from "./industry-sheets.mjs";
@@ -100,7 +101,7 @@ try{
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html")&&!f.startsWith(privateStage+"/"))){
   let h=await read(f);
   h=h.replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/i,"");
-  const footer=h.includes('lang="es-US"')?supportFooter()
+  const footer=/<html\b[^>]*lang="es-US"/i.test(h)?supportFooter()
    .replace("Browser-local tools","Herramientas locales").replace("Site information","Información del sitio")
    .replace(">About<",">Acerca de<").replace(">Privacy<",">Privacidad<").replace(">Terms of use<",">Condiciones<")
    .replace(">Help<",">Ayuda<").replace(">Contact<",">Contacto<"):supportFooter();
@@ -118,7 +119,8 @@ try{
  const root=resolve(stage),origin="https://preview.invalid";
  const composers=new Set(["/workspace/","/workspace/invoice-generator/","/workspace/quote-generator/","/workspace/estimate-generator/"]);
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html"))){
-  const p="/"+relative(stage,f).replace(/(^|\/)index\.html$/,"$1"),html=await read(f);
+  const p="/"+relative(stage,f).replace(/(^|\/)index\.html$/,"$1"),html=identify(await read(f),p);
+  await writeFile(f,html);
   assert.match(html,/<meta name="robots" content="noindex,nofollow">/,p);
   // Check the final served DOM contract, after every engine and A7s transform.
   const scripts=(html.match(/<script\b[^>]*\bsrc="\/workspace\/studio\.mjs"/g)||[]).length;
@@ -130,6 +132,9 @@ try{
    assert.match(html,/<button\b[^>]*id="downloadFreightRecovery"[^>]*type="button"[^>]*>[^<]+<\/button>/,p+" usable recovery button");
   }
   for(const m of html.matchAll(/\b(?:href|src|action)="([^"]+)"/g)){
+   if(p==="/contact/"&&m[1]==="mailto:"+email)continue;
+   if(p==="/help/"&&[previous+"/workspace/",official+"/workspace/"].includes(m[1]))continue;
+   if(m[1]===official+p && html.includes('<link rel="canonical" href="'+m[1]+'">'))continue;
    const u=new URL(m[1],origin+p);
    if(p==="/contact/"&&["https://github.com/garrison2025/Business-Document-Studio","https://github.com/garrison2025/Business-Document-Studio/issues/new"].includes(m[1]))continue;
    if(m[0].startsWith('href=') && m[1]===fieldNotes[p]?.source && u.protocol==="https:" && html.includes('<a href="'+m[1]+'" rel="noreferrer">'))continue;

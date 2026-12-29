@@ -15,7 +15,7 @@ const use = [
 ]
 export function WorkspaceRail({ active }: { active?: Desk | 'library' }) {
   return <aside className="bds-studio-rail" aria-label="Studio navigation">
-    <a href="/" className="bds-studio-brand"><span aria-hidden="true">B</span><strong>Document<br />Studio</strong></a>
+    <a href="/" className="bds-studio-brand"><span aria-hidden="true">I</span><strong>Invoice<br />Builder Kit</strong></a>
     <nav aria-label="Create documents">
       <h2>Create</h2>
       {create.map(({key,label,href,mark}) => <a href={href} key={key} data-desk-kind={key} aria-current={active === key ? 'page' : undefined}><i aria-hidden="true">{mark}</i>{label}</a>)}

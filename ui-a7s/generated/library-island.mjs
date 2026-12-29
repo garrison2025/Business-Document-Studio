@@ -8525,11 +8525,11 @@ function S({ active: e }) {
 				className: "bds-studio-brand",
 				children: [/* @__PURE__ */ (0, v.jsx)("span", {
 					"aria-hidden": "true",
-					children: "B"
+					children: "I"
 				}), /* @__PURE__ */ (0, v.jsxs)("strong", { children: [
-					"Document",
+					"Invoice",
 					/* @__PURE__ */ (0, v.jsx)("br", {}),
-					"Studio"
+					"Builder Kit"
 				] })]
 			}),
 			/* @__PURE__ */ (0, v.jsxs)("nav", {

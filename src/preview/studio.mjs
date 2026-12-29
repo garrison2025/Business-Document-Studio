@@ -649,8 +649,8 @@ function backupImportMessage(text){
  }
 }
 function describeReadOrPreviewError(error){
- if(error instanceof SyntaxError)return Error("This backup could not be read as JSON. No saved data changed. Choose an intact library backup exported by Business Document Studio.");
- if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Business Document Studio library JSON within the record limit (versions 1 through 4, or version 5 after enabling linked cleaning quotes). No saved data changed.");
+ if(error instanceof SyntaxError)return Error("This backup could not be read as JSON. No saved data changed. Choose an intact library backup exported by Invoice Builder Kit.");
+ if(error?.message==="Unsupported document backup format or record count")return Error("This is not a supported library backup. Choose a Invoice Builder Kit library JSON within the record limit (versions 1 through 4, or version 5 after enabling linked cleaning quotes). No saved data changed.");
  return restoreStorageError(error);
 }
 $("importDocumentBackup").onclick=()=>$("documentBackupFile").click();

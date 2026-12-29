@@ -12,7 +12,7 @@ export function mountCleaningQuoteActivation(host,{date,usable,change}){
  panel.id="r51Activation";panel.className="wide";panel.hidden=true;
  panel.innerHTML=`
  <h3 id="r51ActivationTitle">Enable linked cleaning quotes on this browser</h3>
- <p id="r51ActivationHelp">Save work in other Business Document Studio tabs and close them yourself. Prepare a complete recovery file, download it, then select the same file to verify it. Older BDS tabs cannot save after the storage upgrade. This does not send, accept or pay a quote.</p>
+ <p id="r51ActivationHelp">Save work in other Invoice Builder Kit tabs and close them yourself. Prepare a complete recovery file, download it, then select the same file to verify it. Older Invoice Builder Kit tabs cannot save after the storage upgrade. This does not send, accept or pay a quote.</p>
  <div class="libraryButtons">
   <button id="r51Prepare" type="button">Prepare complete recovery backup</button>
   <button id="r51Download" type="button" hidden>Download complete recovery backup</button>
@@ -71,11 +71,11 @@ export function mountCleaningQuoteActivation(host,{date,usable,change}){
   const f=el("File").files[0];if(!f)return;
   assertDocumentBackupSize(f.size);
   verified=await verifyDownloadedCleaningQuoteRecovery(prepared,await f.text(),date());
-  say("Ready. Save any work in older BDS tabs and close those tabs. Upgrading here still does not create a quote.",true);
+  say("Ready. Save any work in older Invoice Builder Kit tabs and close those tabs. Upgrading here still does not create a quote.",true);
  });
  el("Enable").onclick=()=>run(async()=>{
   if(!verified||!usable())throw Error("Save the estimate and verify a fresh recovery file.");
-  if(!window.confirm("Enable linked cleaning quotes after the verified recovery file is saved? Older BDS tabs must be closed by you. No quote, invoice or payment will be created now."))return;
+  if(!window.confirm("Enable linked cleaning quotes after the verified recovery file is saved? Older Invoice Builder Kit tabs must be closed by you. No quote, invoice or payment will be created now."))return;
   const check=verified;verified=undefined;controller=new AbortController();controls();
   say("Checking saved workspace data. No quote is being created.");
   try{
