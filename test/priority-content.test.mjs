@@ -9,8 +9,8 @@ test("additional core pages have real task-specific fictional samples and blank 
  assert.equal(row("/credit-note/","Remaining creditable amount"),"700.00");
  assert.equal(row("/sales-receipt/","Amount received"),"USD 66.00");
  assert.equal(priorityDocument("/delivery-note/",true).items[1].at(-1),"1");
- assert.deepEqual(priorityDocument("/purchase-order/",true).totals.at(-1),["Total","USD 125.00"]);
- assert.deepEqual(priorityDocument("/proforma-invoice/",true).totals.at(-1),["Total","USD 125.00"]);
+ assert.deepEqual(priorityDocument("/purchase-order/",true).totals.at(-1),["Total","USD 274.00"]);
+ assert.deepEqual(priorityDocument("/proforma-invoice/",true).totals.at(-1),["Total","USD 258.00"]);
  for(const path of ["/cash-receipt/","/credit-note/","/sales-receipt/","/delivery-note/","/purchase-order/","/proforma-invoice/"]){const d=priorityDocument(path);assert.ok(d.rows.slice(1).every(r=>r[1]===""));assert.ok(d.totals.every(r=>r[1]===""));}
 });
 
@@ -91,4 +91,28 @@ test("painting invoice and estimate distinguish completed charges from measured 
  assert.match(priorityContent[invoice].faq[0][0],/double the billable area/);
  assert.match(priorityContent[estimate].faq[0][0],/both proposed lines use 480 sq ft/);
  for(const p of [invoice,estimate])assert.ok(priorityDocument(p).items.slice(1).every(row=>row.every(v=>v==="")));
+});
+
+test("dispatch, seller offer and buyer order use separate records and parties",()=>{
+ const docs=["delivery-note","proforma-invoice","purchase-order"].map(slug=>priorityDocument("/"+slug+"/",true));
+ const rows=docs.map(d=>Object.fromEntries(d.rows));
+ assert.equal(new Set(rows.map(x=>x.Number)).size,3);
+ assert.equal(rows[0].Reference,"PO-883");
+ assert.deepEqual(docs[0].items[1].slice(1),["10","3","6","1"]);
+ assert.equal(rows[2].Supplier,"Example Bin Supply");
+ assert.notEqual(rows[2].Supplier,rows[2].Buyer);
+ assert.equal(Object.fromEntries(docs[1].totals).Shipping,"18");
+ assert.equal(docs[2].items.length,3);
+});
+
+test("sales discount and imported document example reconcile separately",()=>{
+ const receipt=priorityDocument("/sales-receipt/",true);
+ assert.equal(receipt.items.length,3);
+ const fields=Object.fromEntries(receipt.rows);
+ assert.deepEqual([fields.Subtotal,fields.Discount,fields.Tax,fields["Sale total"]],["70.00","10","6.00","66.00"]);
+ const path="/invoice-templates/google-docs/",doc=priorityDocument(path,true);
+ assert.match(doc.rows[2][1],/Suite 410/);
+ assert.equal(doc.totals.at(-1)[1],"USD 165.00");
+ assert.equal(doc.items[1][1]*doc.items[1][2],165);
+ assert.ok(priorityDocument(path).rows.slice(1).every(([key,v])=>v===(key==="Currency"?"USD":"")));
 });

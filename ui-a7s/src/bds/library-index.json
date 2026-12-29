@@ -1164,15 +1164,15 @@
       "rows": [
         [
           "Number",
-          "EXAMPLE-012"
+          "DN-204"
         ],
         [
           "From / sender",
-          "Example business"
+          "Example Produce Depot"
         ],
         [
           "To / recipient",
-          "Example customer"
+          "Community Kitchen"
         ]
       ],
       "total": ""
@@ -1582,18 +1582,18 @@
       "rows": [
         [
           "Business",
-          "Example Studio (fictional)"
+          "Example Sign Studio"
         ],
         [
           "Bill to",
-          "Example Client (fictional)"
+          "West Gallery, Exhibition Services, North Building, Suite 410"
         ],
         [
           "Invoice number",
-          "EXAMPLE-001"
+          "DOC-410"
         ]
       ],
-      "total": "USD 125.00"
+      "total": "USD 165.00"
     }
   },
   {
@@ -2846,18 +2846,18 @@
       "rows": [
         [
           "Number",
-          "EXAMPLE-012"
+          "PF-318"
         ],
         [
           "From / sender",
-          "Example business"
+          "Example Print Shop"
         ],
         [
           "To / recipient",
-          "Example customer"
+          "Paper Studio"
         ]
       ],
-      "total": "USD 125.00"
+      "total": "USD 258.00"
     }
   },
   {
@@ -2925,31 +2925,26 @@
       "rows": [
         [
           "Number",
-          "EXAMPLE-012"
+          "PO-427"
         ],
         [
           "Buyer",
-          "Example business"
+          "Example Library Facilities"
         ],
         [
           "Supplier",
-          "Example customer"
+          "Example Bin Supply"
         ]
       ],
-      "total": "USD 125.00"
+      "total": "USD 274.00"
     }
   },
   {
     "charges": [
       [
-        "Equipment rental",
-        "6 asset-day × 45",
-        "270.00"
-      ],
-      [
-        "Delivery",
-        "1 trip × 55",
-        "55.00"
+        "December rent",
+        "1 period × 1200",
+        "1200.00"
       ]
     ],
     "id": "invoice-rental",
@@ -2976,18 +2971,18 @@
       "rows": [
         [
           "Number",
-          "EXAMPLE-RENTAL-INVOICE"
+          "EXAMPLE-SPECIALIST"
         ],
         [
           "From",
-          "Example Rental business"
+          "Example business"
         ],
         [
           "To",
           "Example customer"
         ]
       ],
-      "total": "USD 325.00"
+      "total": "USD 1200.00"
     }
   },
   {
@@ -3103,15 +3098,15 @@
       "rows": [
         [
           "Number",
-          "EXAMPLE-011"
+          "EXAMPLE-ART-11"
         ],
         [
           "Received by",
-          "Example business"
+          "Example Art Counter"
         ],
         [
           "Received from",
-          "Example customer"
+          "Walk-in customer"
         ]
       ],
       "total": ""

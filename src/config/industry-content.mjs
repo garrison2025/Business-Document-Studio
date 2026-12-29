@@ -80,8 +80,8 @@ const routeSamples={
   invoice:"Enter the visit date and pet code. Separate services from goods so the owner can see which quantities were supplied.",
   rule:"The $80 visit is charged once. Two $30 packs bring the invoice to $140 before any confirmed payment.",
   check:"Check the quantity actually handed over and exclude proposed visits. This billing record provides no diagnosis or insurance filing.",
-  question:"Can the owner use the invoice as a payment receipt?",
-  answer:"An unpaid invoice only lists charges. Record the amount actually received and issue a separate receipt for that amount, especially when the balance is only partly paid."
+  question:"How do I split two supply packs between pets on the same account?",
+  answer:"If one pack went to PET-42 and the other to PET-58, label each $30 pack with its pet code. Keep the $80 visit only on V-09 for PET-42. The owner can reconcile $110 and $30 to the same $140 total. Issue a receipt only for money received."
  },
  "/invoice/computer-repair/":{
   guide:"Link a device code to the repair ticket without entering passwords, recovery keys or private file names. Copy only agreed coverage into the warranty field.",
@@ -108,13 +108,13 @@ const routeSamples={
  "/invoice/pressure-washing/":{
   guide:"Invoice the area actually washed. Compare it with the estimate and note any surface the crew skipped before calculating the final charge.",
   fields:{"site":"Example courtyard","area":"500","surface":"Concrete","scope":"Completed courtyard wash"},
-  scope:"Completed courtyard wash with separately agreed equipment.",
+  scope:"The courtyard measured 600 sq ft. Stacked planters blocked 100 sq ft, leaving 500 sq ft washed. Surface cleaner hire was agreed separately.",
   lines:[{"category":"wash","description":"Completed concrete wash","quantity":"1","price":"0.30","taxRate":"0","source":"profile"},{"category":"equipment","description":"Surface cleaner rental","quantity":"1","price":"50","taxRate":"0","source":"manual"}],
   invoice:"Enter the service address, finished surface and measured square footage. Use the area quantity on the wash line.",
   rule:"At $0.30 per square foot, 500 square feet costs $150. A separately approved $50 equipment fee brings the bill to $200.",
   check:"Do not carry the estimate total into the invoice as another charge. Exclude equipment already built into the area rate.",
-  question:"What if part of a driveway was inaccessible?",
-  answer:"Use the completed area for area-based billing. For example, if 100 of 600 square feet were blocked, enter 500 and explain the excluded section in the scope."
+  question:"Why does the courtyard invoice show 500 sq ft instead of 600?",
+  answer:"The crew left the planters in place. Subtract their 100 sq ft footprint before entering the completed area. At $0.30 per sq ft that reduces the washing charge by $30. The agreed equipment fee stays at $50."
  },
  "/invoice/interior-design/":{
   guide:"Tie the phase fee to a room and a delivered milestone. Keep purchases traceable to supplier references so a client can reconcile them against a procurement schedule.",

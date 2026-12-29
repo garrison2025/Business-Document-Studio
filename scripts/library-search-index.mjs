@@ -35,7 +35,7 @@ export async function makeLibraryIndex(site, workspaceRoot=resolve(site,"workspa
   const shipped=await readdir(siteFile(path))
   const files=shipped.filter(f=>knownAssets.test(f)&&!f.startsWith('example-')).sort()
   if(!files.length||(!priorityContent[path]&&!formats.has(path)))continue
-  const item=byRoute.get(path), doc=path==='/estimate/cleaning/'?specialistExample(path):priorityContent[path]?priorityDocument(path,true):null
+  const item=byRoute.get(path), doc=['/estimate/cleaning/','/invoice/rental/'].includes(path)?specialistExample(path):priorityContent[path]?priorityDocument(path,true):null
   const title=item?.title||formats.get(path)||doc.rows[0][1]
   const downloads=files.map(file=>({label:fileLabel(file),href:path+file}))
   const editor='/workspace'+path

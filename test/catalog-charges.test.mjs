@@ -10,7 +10,7 @@ test('Industry catalog amounts and charge rows match the main worked examples',(
  assert.equal(new Set(catalog.map(x=>x.title.toLowerCase())).size,catalog.length);
  for(const {path} of industryRoutes){
   const entry=catalog.find(x=>x.example===path);
-  const doc=path==='/estimate/cleaning/'?specialistExample(path):priorityDocument(path,true);
+  const doc=['/estimate/cleaning/','/invoice/rental/'].includes(path)?specialistExample(path):priorityDocument(path,true);
   assert.equal(entry.sample.total,doc.totals.find(r=>r[0]==='Total')[1],path);
   assert.deepEqual(entry.charges,doc.items.slice(1).map(([name,qty,unit,price,,gross])=>[name,qty+' '+unit+' × '+price,gross]),path);
   assert.equal(entry.editor,'/workspace'+path);

@@ -27,3 +27,33 @@ Reconciled the bookshop example with its material and labor rows. Billing 1,100 
 ### /quote/roofing/
 
 The workshop offer includes one haul-away and excludes gutters. Recalculated $2,520 + $1,980 + $180 = $4,680. The decision is whether to request a separate option before accepting. This differs from verifying installed labor on the bookshop invoice.
+
+## December 29 follow-up on the 20 flagged pages
+
+The scenarios below use fictional agreements and prices. The evidence for calculations is the generated document, workbook or editor. The public search comparisons below inform the choice of task. They do not measure US rankings or approve indexing.
+
+### Document roles and file formats
+
+* P03. PO-883 is the order reference. DN-204 identifies just this dispatch. The remaining quantity is 10 − 3 − 6 = 1, with no prices on the slip.
+* P06. Compared the [ITA pro forma overview](https://www.trade.gov/pro-forma-invoice) with the available validity and shipping fields. The print shop's proposed courier total is $258. Pickup would need a revised offer for $240.
+* P07. Check the buyer and supplier separately in the purchase editor. The receiving dock expects eight bins and two extra lids. Their agreed $274 includes delivery.
+* P11. Two products, one store discount and the fictional tax reconcile with the card amount. The sales receipt requires full payment.
+* P12. The live directory and fallback use a technician's choice among paper, calculating workbook and long descriptions. The universal blank Word file stays accessible.
+* P14. Use the blank DOCX table to test a long billing address and a wrapped line description. Preview the final row with the $165 total. The file is an import, unlike [native copy offers](https://billsato.com/invoice-template/google-docs/).
+* P15. Consulted [Google's workbook guidance](https://support.google.com/docs/answer/9331167). Recalculated the shipped XLSX with Aspose.Cells. B8 = 2 then 3, C8 = 35, E8 and G18 both returned 70 then 105. This checks the source file only.
+* P43. A [rental template comparison](https://www.hellobonsai.com/invoice-template/rental) and the existing lease and asset examples indicate two distinct calculations. The first example, diagram and catalog now show the one-period $1,200 lease. The six asset-days and delivery example remains separately linked.
+* P45. The unqualified historical sample was concentrated on two print suppliers. The printed [carbonless form](https://www.printit4less.com/product/towing-invoice-form/) serves a physical purchase. With online and PDF qualifiers, [Ohillo](https://ohillo.com/invoice-generator/towing/), [FreshBooks](https://www.freshbooks.com/invoice-templates/towing) and [Billsato](https://billsato.com/invoice-template/towing/) surface the digital task. Keep one digital page, explain plain paper and check dispatch and storage against the $207 example.
+* P81. Change only the quantity in the workshop example. Two at 19.99 with 8.25% added yield 43.28. P82 owns industry comparisons. Existing download URLs stay available.
+
+### Work records and billing decisions
+
+* P18. Waived diagnostic fee leaves $140 labor and a $95 pump. An applied payment is a separate event.
+* P25. Eight hours, materials and equipment produce $895. Send percentage completion to P23 before starting a draft.
+* P27. Venue sound equipment removes the $75 hire in a separately priced booking.
+* P29. An alternative $500 editorial contract earns $200 at first draft and $300 on final delivery. The hours are already covered.
+* P31. Combining a one-hour and two-hour repair under a per-visit minimum avoids an extra $65.
+* P40. November 25 is an included inspection. Three earlier chargeable treatments and the initial inspection total $275.
+* P48. An approved vertical cut adds editing time only. Two hours at $75 leave filming and hire unchanged.
+* P58. Review access before pricing. A 120 sq ft obstruction changes the driveway estimate from $325 to $283 if treatment remains unchanged.
+* P76. A second pet receiving one pack affects the allocation only. $110 and $30 still reconcile to $140.
+* P79. Record actual courtyard coverage. The blocked planter area reduces wash labor by $30, leaving $150 plus $50 equipment.

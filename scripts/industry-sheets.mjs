@@ -37,7 +37,7 @@ export async function illustrate(stage){
   const cards=[];
   const label=priorityDocument(path,true).rows[0][1];
   for(const filled of [false,true]){
-   const doc=filled&&path==='/estimate/cleaning/'?specialistExample(path):priorityDocument(path,filled);
+   const doc=filled&&['/estimate/cleaning/','/invoice/rental/'].includes(path)?specialistExample(path):priorityDocument(path,filled);
    const slug=path.split('/').filter(Boolean).reverse().join('-');
    const name=slug+(filled?'-example':'-blank')+'.svg';
    const image=sheet(doc,filled);
@@ -46,7 +46,7 @@ export async function illustrate(stage){
    const title=filled?'Worked example':'Blank form';
    cards.push('<a href="'+path+name+'"><img width="900" height="'+height+'" loading="lazy" src="'+path+name+'" alt="'+escape(doc.rows[0][1])+' — '+title+'"><span>'+title+' ↗</span></a>');
   }
-  const marker='<section class="priority"';
+  const marker=path==='/invoice/rental/'?'<section class="group specialist-example"':'<section class="priority"';
   if(!html.includes(marker))throw Error(path+' missing sample');
   const panel='<section class="sheet-pair" id="form-previews"><h2>'+escape(label)+' sample and blank form</h2><p><a href="#blank-word">Editable Word template</a> · <a href="/workspace'+path+'">Open editor</a></p><div>'+cards.join('')+'</div></section>';
   await writeFile(file,html.replace(marker,()=>panel+marker));

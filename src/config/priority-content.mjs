@@ -158,9 +158,9 @@ export const priorityContent={
     "title": "Invoice template for Google Docs",
     "template": true,
     "steps": [
-      "Download the blank DOCX invoice from this page.",
+      "Download the DOCX. Before editing, note the original page count and where the totals sit relative to the last item.",
       "Upload it to Google Drive and open it using Google Docs. Save your own editable copy.",
-      "Replace the blank fields, adjust the item rows and verify totals and pagination before issuing."
+      "In Bill to, try “West Gallery, Exhibition Services, North Building, Suite 410”. Let the text wrap inside the cell. In the print preview, check that the last item and its $165 total still fit together. If the total moves alone to a new page, remove unused item rows and check again."
     ],
     "faq": [
       [
@@ -307,7 +307,18 @@ export function priorityDocument(path,example=false){
  if(receiptContent[path])return receiptDocument(path,example);
  if(additionalContent[path])return additionalDocument(path,example);
  if(industryContent[path])return industryContentDocument(path,example);
- if(p.template)return templateRows("classic",example);
+ if(p.template){
+  const doc=templateRows("classic",example);
+  if(example&&path==="/invoice-templates/google-docs/"){
+   doc.rows[1][1]="Example Sign Studio";
+   doc.rows[2][1]="West Gallery, Exhibition Services, North Building, Suite 410";
+   doc.rows[3][1]="DOC-410";
+   doc.items=[doc.items[0],["Exhibition labels with mounting strips and large-print captions","3","55.00","0","165.00"]];
+   doc.totals[0][1]="165.00";
+   doc.totals.at(-1)[1]="USD 165.00";
+  }
+  return doc;
+ }
  const rows=[["Document",p.title.replace(/ template and generator| maker and blank template| template and estimate maker| and quote template| and itemized invoice template/g,"")],...p.fields.map((field,i)=>[field,example?p.example[i]:""])];
  let items=[],totals=[];
  if(p.charges){items=[["Description","Qty","Unit price","Tax %","Gross"]];if(example){const gross=p.charges.map(r=>invoice({lines:[[r[1],r[2],"0"]]}).total);const result=invoice({lines:p.charges.map(r=>r.slice(1))});items.push(...p.charges.map((r,i)=>[...r,gross[i]]));totals=[["Subtotal",result.subtotal],["Tax",result.tax],["Total","USD "+result.total]];}else{items.push(...Array.from({length:5},()=>["","","","",""]));totals=[["Subtotal",""],["Tax",""],["Total",""]];}}

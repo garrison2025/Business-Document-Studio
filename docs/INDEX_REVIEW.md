@@ -1,10 +1,10 @@
 # Public page review
 
-The preview contains 84 public tools and their 84 private counterparts. The home and workspace landing pages bring the live audit to 170 HTML responses. The current approval list is empty. Preserve the noindex response header on this host.
+The preview contains 86 public tools and their 86 private counterparts. The home and workspace landing pages bring the live audit to 174 HTML responses. The current approval list is empty. Preserve the noindex response header on this host.
 
 ## Build evidence
 
-After npm run build, run node scripts/audit-deployed-pages.mjs for local checks and add --live for read-only verification against the preview. Read artifacts/release/page-review.json outside the public output. Each record includes its primary intent, visible heading, title, description, terms needing editorial review, and download paths. The original 917 candidate rows describe the first 70 pages only. Preserve the separate industry and US Spanish research and freight evidence for the other 14. Unique strings alone cannot establish independent search intent.
+After npm run build, run node scripts/audit-deployed-pages.mjs for local checks and add --live for read-only verification against the preview. Read artifacts/release/page-review.json outside the public output. Each record includes its primary intent, visible heading, title, description, terms needing editorial review, and download paths. The original 917 candidate rows describe the first 70 pages only. Preserve the separate industry and US Spanish research and freight and receivables evidence for the other 16. Unique strings alone cannot establish independent search intent.
 
 ## Current editorial decisions
 
@@ -25,7 +25,7 @@ Production rollout still requires review of live headers, workspace data migrati
 
 ## 2026-12-28 public search review
 
-The [sample file](page-research/web-samples-20261228.json) records the primary query for each of the 84 routes and ten distinct result paths per query. The preflight compares all 3,486 route pairs and attaches matching paths to each page in the private evidence report. The retrieval service did not establish device, Google US rank or authority scores. The original 26 historical samples remain separately labeled. No page is cleared for indexing by this check.
+The [sample file](page-research/web-samples-20261228.json) records the primary query for each of the 84 routes and ten distinct result paths per query. The [receivables supplement](page-research/receivables-samples.json) adds two more queries. The preflight compares all 3,655 route pairs and attaches matching paths to each page in the private evidence report. The retrieval service did not establish device, Google US rank or authority scores. The original 26 historical samples remain separately labeled. No page is cleared for indexing by this check.
 
 | Routes | Observed overlap | Editorial decision for preview |
 | --- | --- | --- |

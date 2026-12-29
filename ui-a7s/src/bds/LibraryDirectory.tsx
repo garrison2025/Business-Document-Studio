@@ -84,80 +84,11 @@ export function LibraryDirectory() {
     </section>
     <section className={"priority"} id={"receipt-example"}>
       <div className={"sample"}>
-        <p className={"eyebrow"}>{"FICTIONAL EXAMPLE"}</p>
-        <h2>{"INVOICE"}</h2>
-        <dl>
-          <div>
-            <dt>{"Business"}</dt>
-            <dd>{"Example Studio (fictional)"}</dd>
-          </div>
-          <div>
-            <dt>{"Bill to"}</dt>
-            <dd>{"Example Client (fictional)"}</dd>
-          </div>
-          <div>
-            <dt>{"Invoice number"}</dt>
-            <dd>{"EXAMPLE-001"}</dd>
-          </div>
-          <div>
-            <dt>{"Issue date"}</dt>
-            <dd>{"2026-12-01"}</dd>
-          </div>
-          <div>
-            <dt>{"Due date"}</dt>
-            <dd>{"2026-12-31"}</dd>
-          </div>
-          <div>
-            <dt>{"Currency"}</dt>
-            <dd>{"USD"}</dd>
-          </div>
-        </dl>
-        <table>
-          <thead>
-            <tr>
-              <th scope={"col"}>{"Description"}</th>
-              <th scope={"col"}>{"Qty"}</th>
-              <th scope={"col"}>{"Unit price"}</th>
-              <th scope={"col"}>{"Tax %"}</th>
-              <th scope={"col"}>{"Gross"}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>{"Illustrative service"}</td>
-              <td>{"2"}</td>
-              <td>{"50.00"}</td>
-              <td>{"0"}</td>
-              <td>{"100.00"}</td>
-            </tr>
-            <tr>
-              <td>{"Illustrative materials"}</td>
-              <td>{"1"}</td>
-              <td>{"25.00"}</td>
-              <td>{"0"}</td>
-              <td>{"25.00"}</td>
-            </tr>
-          </tbody>
-        </table>
-        <dl>
-          <div>
-            <dt>{"Subtotal"}</dt>
-            <dd>{"125.00"}</dd>
-          </div>
-          <div>
-            <dt>{"Discount"}</dt>
-            <dd>{"0.00"}</dd>
-          </div>
-          <div>
-            <dt>{"Tax"}</dt>
-            <dd>{"0.00"}</dd>
-          </div>
-          <div>
-            <dt>{"Total"}</dt>
-            <dd>{"USD 125.00"}</dd>
-          </div>
-        </dl>
-        <p className={"small"}>{"FICTIONAL EXAMPLE - NOT A REAL INVOICE"}</p>
+        <p className="eyebrow">FICTIONAL EXAMPLE</p>
+        <h2>Which file would a repair shop use?</h2>
+        <p>A technician takes a blank <a href="/invoice-templates/pdf/">PDF</a> to a job without a laptop.</p>
+        <p>Back at the desk, the shop can calculate parts and labor in the <a href="/invoice-templates/excel/">Excel workbook</a>.</p>
+        <p>For a long repair description with an agreed price, pick an <a href="/invoice-templates/word/">editable Word layout</a>.</p>
       </div>
       <div className={"sample"}>
         <h2 id={"blank-word"}>{"Download a blank Word template"}</h2>
