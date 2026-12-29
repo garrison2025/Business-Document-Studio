@@ -9,16 +9,18 @@ const pairs=[
  ["P81",prefix,"es-US","/invoice-generator/",[catalog,receipt],["uiLanguage","word","xlsx","print"]],
  ["P82",catalog,"es-US","/invoice-templates/",[prefix,receipt],["sector","format"]],
  ["P83",receipt,"es-US","/receipt-generator/",[prefix,"/invoice-tracker/"],["source","word","print"]],
- ["P84",bol,"en","/delivery-note/",["/invoice/commercial-invoice/"],["cargoLines","saveDraft","docx","xlsx","pdf","print"]]
+ ["P84",bol,"en","/delivery-note/",["/invoice/commercial-invoice/"],["cargoLines","saveDraft","docx","xlsx","pdf","print"]],
+ ["P85","/statement-of-account-template/","en","/invoice-tracker/",["/accounts-receivable-aging-report/"],["source","start","end","opening","pdf","excel"]],
+ ["P86","/accounts-receivable-aging-report/","en","/invoice-tracker/",["/statement-of-account-template/"],["source","file","end","bars","pdf","excel"]]
 ];
-const plannedIntents=["generador de facturas gratis","plantillas de facturas","generador de recibos de pago","bill of lading generator"];
+const plannedIntents=["generador de facturas gratis","plantillas de facturas","generador de recibos de pago","bill of lading generator","statement of account template","accounts receivable aging report"];
 const normalizeIntent=s=>s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const tool=(root,path)=>readFile(join(root,path,"index.html"),"utf8");
 const anchor=(html,path)=>[...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>/g)].some(m=>m[1]===path);
 const expectedFiles=[
  ["blank-letter.pdf","blank-a4.pdf","blank-template.docx","blank-template.xlsx","example-letter.pdf","example-a4.pdf","example-template.docx","example-template.xlsx"],
  ["blank-letter.pdf","blank-a4.pdf","blank-template.docx","blank-template.xlsx",...["taller","limpieza","diseno"].flatMap(k=>[k+"-carta.pdf",k+"-a4.pdf",k+".docx",k+".xlsx"])],
- [],["blank-letter.pdf","blank-template.docx","blank-template.xlsx","example-letter.pdf","example-template.docx","example-template.xlsx"]
+ [],["blank-letter.pdf","blank-template.docx","blank-template.xlsx","example-letter.pdf","example-template.docx","example-template.xlsx"],["statement-template.xlsx","example.pdf","example.xlsx"],["invoice-register.xlsx","example.pdf","example.xlsx"]
 ];
 const hash=s=>createHash("sha256").update(s).digest("hex");
 const attr=(html,field)=>[...html.matchAll(/<link\b[^>]*>/g)].filter(m=>m[0].includes('rel="'+field+'"')).map(m=>m[0]);
@@ -73,6 +75,6 @@ export async function auditFinalRoutes(base,rows,priorTitles,{preview="dist/publ
   if(id==="P83")assert.ok(landing.includes("USD 125.00")&&landing.includes("2026-12-19"),id);
   for(const match of landing.matchAll(/(?:href|src)="(\/[^"#]*)(?:#[^"]*)?"/g))assert.ok((await stat(join(preview,match[1],match[1].endsWith("/")?"index.html":""))).isFile(),match[1]);
  }
- assert.deepEqual([en,es,titles.size],[81,3,84],"81 English + 3 US Spanish + 84 unique public titles");
- console.log("84 distinct route pairs: 81 EN, 3 es-US; original 80 kept, four real editor entries, 3 reciprocal language pairs, 30 exact public download files, noindex verified.");
+ assert.deepEqual([en,es,titles.size],[83,3,86],"83 English + 3 US Spanish + 86 unique public titles");
+ console.log("86 distinct route pairs: 83 EN, 3 es-US; original 80 kept, six specialized entries, 3 reciprocal language pairs, 36 exact public download files, noindex verified.");
 }

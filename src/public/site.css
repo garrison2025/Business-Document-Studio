@@ -74,3 +74,4 @@ h2{font-size:clamp(20px,2vw,24px);line-height:1.28;letter-spacing:-.015em;overfl
 :focus-visible{outline:3px solid #0e766e;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .bol-example .bol-document-preview{display:block;max-width:100%;height:auto;margin-inline:auto}
+.report-links{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:18px 0}.report-scroll{overflow:auto;max-width:100%}.report-scroll table{min-width:520px;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.report-scroll td,.report-scroll th{padding:12px;text-align:left;border-bottom:1px solid #c9d5cd}.report-scroll th{background:#e8f0ea;color:#173c30}.report-example{min-width:0}

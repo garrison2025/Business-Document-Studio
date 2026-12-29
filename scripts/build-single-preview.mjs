@@ -139,5 +139,5 @@ try{
  await rename(stage,output);
  // Release checks run before the separate preview build. Keep the manifest outside the published site.
  await cp(join(scratch,"dist/page-routing-audit.json"),"dist/page-routing-audit.json");
- console.log("Business Document Studio production build (indexing off): 84 public and 84 workspace routes. Cloudflare Pages static output; deployment not performed.");
+ console.log("Business Document Studio production build (indexing off): 86 public and 86 workspace routes. Cloudflare Pages static output; deployment not performed.");
 }finally{await rm(scratch,{recursive:true,force:true})}

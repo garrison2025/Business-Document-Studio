@@ -8033,7 +8033,7 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 	"/invoice-calculator/": "usx574-1ps2i94",
 	"/invoice-due-date-calculator/": "197vrm1-12t7yw5 1gg7doy-rjsr8g",
 	"/markup-calculator/": "tvl0fb-19oqyjt",
-	"/invoice-tracker/": "12j904d-1a5wegb 14q7fv7-prfmkz 15fu68e-1ocwe4c 1b1hk2t-1t530gv 1fk1ls1-1vdmxaj 1k48c3y-18coyvw 1k52f99-nami7r 1tajc5b-fisep5 1vqp1y3-oa0ior 51d39e-177sszc 60pwuk-yn3vg 9oq6fw-9865pa c4lyz-eb696z hx5cxk-maqtla jbferl-1u5s1yz kbtib0-yra4we mjpyer-itptmz uj664i-jxskvw v99msv-bxbq1j",
+	"/invoice-tracker/": "12j904d-1a5wegb 14q7fv7-prfmkz 15fu68e-1ocwe4c 1b1hk2t-1t530gv 1fk1ls1-1vdmxaj 1k48c3y-18coyvw 1tajc5b-fisep5 1vqp1y3-oa0ior 2op0jw-1dtxlx0 60pwuk-yn3vg 84rvqz-fsbq5f 9oq6fw-9865pa c4lyz-eb696z hx5cxk-maqtla l713pr-1knkv6x mjpyer-itptmz udzg2-1hppryu uj664i-jxskvw v99msv-bxbq1j",
 	"/invoice/staffing-agency/": "1t82mcp-1768db5 5nxwb0-nekqpi ctyx0d-1jd26vp",
 	"/invoice/property-management/": "1d42nl8-194611c 1n34jqm-1bimkgg 1pu5pop-14o5ufn",
 	"/invoice/bookkeeper/": "1tlxjl9-pzdjxx l14il6-9imp6e y5n8ae-1aedcoy",
@@ -8047,7 +8047,9 @@ var e = (e, t) => () => (t || (e((t = { exports: {} }).exports, t, t.exports), e
 	"/es/generador-de-facturas/": "1n4azqi-1jlm21k",
 	"/es/plantillas-de-facturas/": "1l461vd-lm1onx",
 	"/es/generador-de-recibos/": "1v5oows-swwb7i sli3u2-gpc49o",
-	"/bill-of-lading-generator/": "101hp9c-kwvx8e 10575fl-6xb0m5 13qq3nf-1x5tzih 15apg10-16d33k8 18y3r5x-ofjrah 1cd73m5-w98ctl 1f6nyrm-rso3rw 1i6au82-6c6bgy 1pfm9h6-u6khhm 1s57vpr-8lk9c5 1uni1je-1swcyt4 2lzvkm-og9uoc 3dlss4-1osvu5m a9z3c1-1j0rahb bt0uis-y9kbbi cmxwl6-1ur9q5m kv5h2u-1g5fbdq r2psvq-vjx4r4 r7r6wr-aqi9fv ymckk6-375k10 ztzak6-1kp29zk"
+	"/bill-of-lading-generator/": "101hp9c-kwvx8e 10575fl-6xb0m5 13qq3nf-1x5tzih 15apg10-16d33k8 18y3r5x-ofjrah 1cd73m5-w98ctl 1f6nyrm-rso3rw 1i6au82-6c6bgy 1pfm9h6-u6khhm 1s57vpr-8lk9c5 1uni1je-1swcyt4 2lzvkm-og9uoc 3dlss4-1osvu5m a9z3c1-1j0rahb bt0uis-y9kbbi cmxwl6-1ur9q5m kv5h2u-1g5fbdq r2psvq-vjx4r4 r7r6wr-aqi9fv ymckk6-375k10 ztzak6-1kp29zk",
+	"/statement-of-account-template/": "1421wci-1rkfqv2 17em53t-7x50zz 1fakzj8-wh5y4c 1k52f99-nami7r 51d39e-177sszc",
+	"/accounts-receivable-aging-report/": "1ani0j3-1ilex7 1cft9j8-1b4xi4o jbferl-1u5s1yz kbtib0-yra4we mxj3sm-1uxzol0 osc8o0-fqehz8 yuqo9-1hvh1j1"
 };
 // src/bds/document-search.mjs
 function u(e) {

@@ -74,17 +74,33 @@
     "free bill of lading form, template & generator"
   ],
   "/invoice-tracker/": [
-    "customer statement generator",
-    "statement of account template",
-    "accounts receivable aging report",
-    "invoice aging calculator",
     "overdue invoice reminder generator",
     "payment reminder email generator",
     "client payment tracker",
-    "bulk invoice generator"
+    "bulk invoice generator",
+    "client payment tracker excel",
+    "how to track payments from clients",
+    "bulk invoice generator from excel",
+    "free bulk invoice generator"
   ],
   "/invoice-generator/": [
     "recurring invoice generator",
     "invoice checklist"
+  ],
+  "/statement-of-account-template/": [
+    "customer statement generator",
+    "statement of account template",
+    "sample statement of account template",
+    "statement of account template excel",
+    "customer statement of account template"
+  ],
+  "/accounts-receivable-aging-report/": [
+    "accounts receivable aging report",
+    "invoice aging calculator",
+    "accounts receivable aging report sample",
+    "what is an accounts receivable aging report",
+    "account receivable aging report",
+    "how do i read an accounts receivable aging report",
+    "what is accounts receivable aging report"
   ]
 }

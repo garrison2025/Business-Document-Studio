@@ -758,5 +758,25 @@
     "serpSample": false,
     "implemented": true,
     "renderer": "specialized"
+  },
+  {
+    "id": "P85",
+    "path": "/statement-of-account-template/",
+    "primaryIntent": "statement of account template",
+    "indexPlan": "hold",
+    "indexable": false,
+    "serpSample": false,
+    "implemented": true,
+    "renderer": "specialized"
+  },
+  {
+    "id": "P86",
+    "path": "/accounts-receivable-aging-report/",
+    "primaryIntent": "accounts receivable aging report",
+    "indexPlan": "hold",
+    "indexable": false,
+    "serpSample": false,
+    "implemented": true,
+    "renderer": "specialized"
   }
 ]

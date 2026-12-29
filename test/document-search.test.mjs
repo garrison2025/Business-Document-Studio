@@ -31,7 +31,7 @@ test('V15 industry, Spanish, freight and billing queries resolve to their assign
   const cases = JSON.parse(readFileSync('scripts/expanded-search-cases.json','utf8'))
   const routes = JSON.parse(readFileSync('src/config/routes.json','utf8'))
   const added = routes.filter(r => /^P(7[1-9]|8[0-4])$/.test(r.id))
-  assert.deepEqual(Object.keys(cases).sort(),[...added.map(r => r.path),'/invoice-generator/','/invoice-tracker/'].sort())
+  assert.deepEqual(Object.keys(cases).sort(),[...added.map(r => r.path),'/invoice-generator/','/invoice-tracker/','/statement-of-account-template/','/accounts-receivable-aging-report/'].sort())
   const terms = Object.values(cases).flat()
   assert.equal(new Set(terms).size,terms.length)
   assert.ok(added.flatMap(r=>cases[r.path]).length >= 46)
