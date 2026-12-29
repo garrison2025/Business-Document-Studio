@@ -1,3 +1,4 @@
+import {identify,origin as official} from "./site-identity.mjs";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {readFile,stat} from "node:fs/promises";
@@ -26,8 +27,8 @@ const hash=s=>createHash("sha256").update(s).digest("hex");
 const attr=(html,field)=>[...html.matchAll(/<link\b[^>]*>/g)].filter(m=>m[0].includes('rel="'+field+'"')).map(m=>m[0]);
 const noindex=(s,label)=>assert.match(s,/<meta name="robots" content="noindex,nofollow">/,label);
 function locales(html,path,en,es){
- assert.deepEqual(attr(html,"canonical"),['<link rel="canonical" href="'+path+'">'],path+" self canonical");
- assert.deepEqual(attr(html,"alternate").sort(),['<link rel="alternate" hreflang="en-US" href="'+en+'">','<link rel="alternate" hreflang="es-US" href="'+es+'">'].sort(),path+" complete reciprocal alternates");
+ assert.deepEqual(attr(html,"canonical"),['<link rel="canonical" href="'+official+path+'">'],path+" self canonical");
+ assert.deepEqual(attr(html,"alternate").sort(),['<link rel="alternate" hreflang="en-US" href="'+official+en+'">','<link rel="alternate" hreflang="es-US" href="'+official+es+'">'].sort(),path+" complete reciprocal alternates");
 }
 export async function auditFinalRoutes(base,rows,priorTitles,{preview="dist/public-preview",priv="dist/private-preview",site="dist/site"}={}){
  assert.equal(hash(base.map(r=>r.id+" "+r.path).join("\n")),"6d500a97b82a17f0c33b88b8bca47554eb85fe743577ec5691017b1bec66dee4","changed frozen P01–P80 identity/URLs");
@@ -55,14 +56,15 @@ export async function auditFinalRoutes(base,rows,priorTitles,{preview="dist/publ
   for(const p of links)assert.ok(anchor(landing,p)&&anchor(prod,p),id+" required related link "+p);
   const title=landing.match(/<title>([^<]+)<\/title>/)?.[1],description=landing.match(/<meta name="description" content="([^"]+)"/)?.[1];assert.ok(title&&description,id+" metadata");assert.ok(!titles.has(title),id+" unique title");titles.add(title);
   for(const h of [landing,prod]){
-   assert.ok(h.includes('<title>'+title+'</title>')&&h.includes('property="og:title" content="'+title+'"')&&h.includes('property="og:description" content="'+description+'"'),id+" social metadata");
+   const expected=h===prod?identify(title,path):title;
+   assert.ok(h.includes('<title>'+expected+'</title>')&&h.includes('property="og:title" content="'+expected+'"')&&h.includes('property="og:description" content="'+description+'"'),id+" social metadata");
    assert.doesNotMatch(h,/<(?:form|input|textarea|iframe)\b/i,id+" no public private inputs");
   }
   assert.doesNotMatch(landing,/<script\b/i,id+" static fixture");const scripts=[...prod.matchAll(/<script\b[^>]*>[\s\S]*?<\/script>/gi)].map(m=>m[0]);
   assert.deepEqual(scripts,id==="P82"?['<script type="module" src="/es-catalog-filter.mjs"></script>']:[],id+" no unapproved public scripts");
   for(const prop of controls)assert.ok(work.includes('id="'+prop+'"')&&prodWork.includes('id="'+prop+'"'),id+" required control "+prop);
   if(lang==="es-US"){es++;locales(prod,path,parent,path);locales(english,parent,parent,path);}
-  else{en++;assert.deepEqual(attr(prod,"alternate"),[],id);assert.deepEqual(attr(prod,"canonical"),['<link rel="canonical" href="'+path+'">']);}
+  else{en++;assert.deepEqual(attr(prod,"alternate"),[],id);assert.deepEqual(attr(prod,"canonical"),['<link rel="canonical" href="'+official+path+'">']);}
   const anchors=h=>[...h.matchAll(/<a\b(?=[^>]*\bdownload(?:\s|=|>))[^>]*\bhref="([^"]+)"[^>]*>/g)].map(m=>m[1]).sort();
   for(const h of [landing,prod])assert.deepEqual(anchors(h),expectedFiles[i].map(f=>path+f).sort(),id+" exact public download set");
   for(const file of expectedFiles[i]){

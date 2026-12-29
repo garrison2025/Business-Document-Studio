@@ -1,3 +1,4 @@
+import {publishIndex} from "./publish-index.mjs";
 import {identify,email,previous,origin as official} from "./site-identity.mjs";
 import {editorialAudit} from "./editorial-audit.mjs";
 import {fieldNotes} from "../src/config/field-notes.mjs";
@@ -120,6 +121,9 @@ try{
  const composers=new Set(["/workspace/","/workspace/invoice-generator/","/workspace/quote-generator/","/workspace/estimate-generator/"]);
  for(const f of (await files(stage)).filter(f=>f.endsWith(".html"))){
   const p="/"+relative(stage,f).replace(/(^|\/)index\.html$/,"$1"),html=identify(await read(f),p);
+  if(!p.startsWith("/workspace/")&&p!=="/404.html"){
+   assert.deepEqual(html.match(/<link rel="canonical"[^>]*>/g),['<link rel="canonical" href="'+official+p+'">'],p);
+  }
   await writeFile(f,html);
   assert.match(html,/<meta name="robots" content="noindex,nofollow">/,p);
   // Check the final served DOM contract, after every engine and A7s transform.
@@ -135,6 +139,10 @@ try{
    if(p==="/contact/"&&m[1]==="mailto:"+email)continue;
    if(p==="/help/"&&[previous+"/workspace/",official+"/workspace/"].includes(m[1]))continue;
    if(m[1]===official+p && html.includes('<link rel="canonical" href="'+m[1]+'">'))continue;
+   if(m[1].startsWith(official+"/")&&["en-US","es-US"].some(lang=>html.includes('hreflang="'+lang+'" href="'+m[1]+'"'))){
+    assert.ok((await stat(join(stage,new URL(m[1]).pathname,"index.html"))).isFile());
+    continue;
+   }
    const u=new URL(m[1],origin+p);
    if(p==="/contact/"&&["https://github.com/garrison2025/Business-Document-Studio","https://github.com/garrison2025/Business-Document-Studio/issues/new"].includes(m[1]))continue;
    if(m[0].startsWith('href=') && m[1]===fieldNotes[p]?.source && u.protocol==="https:" && html.includes('<a href="'+m[1]+'" rel="noreferrer">'))continue;
@@ -144,9 +152,11 @@ try{
   }
  }
  await editorialAudit(stage);
+ const release=process.env.IBK_RELEASE==="1"||(process.env.CF_PAGES==="1"&&process.env.CF_PAGES_BRANCH==="main");
+ if(release)await publishIndex(stage);
  await rm(output,{recursive:true,force:true});
  await rename(stage,output);
  // Release checks run before the separate preview build. Keep the manifest outside the published site.
  await cp(join(scratch,"dist/page-routing-audit.json"),"dist/page-routing-audit.json");
- console.log("Business Document Studio production build (indexing off): 86 public and 86 workspace routes. Cloudflare Pages static output; deployment not performed.");
+ console.log("Invoice Builder Kit build (indexing "+(release?"87 public pages":"off")+"): 86 public and 86 workspace routes. Cloudflare Pages static output; deployment not performed.");
 }finally{await rm(scratch,{recursive:true,force:true})}

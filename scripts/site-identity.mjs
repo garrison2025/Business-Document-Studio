@@ -24,7 +24,9 @@ export function identify(html,path){
  }
  if(!path.startsWith("/workspace/")&&path!=="/404.html"){
   const url=origin+path;
-  page=page.replace("</head>",'<link rel="canonical" href="'+url+'"><meta property="og:url" content="'+url+'"></head>');
+  page=page.replace(/<link rel="canonical"[^>]*>/g,"")
+   .replace(/(<link rel="alternate" hreflang="[^"]+" href=")\//g,"$1"+origin+"/")
+   .replace("</head>",'<link rel="canonical" href="'+url+'"><meta property="og:url" content="'+url+'"></head>');
  }
  return page;
 }
