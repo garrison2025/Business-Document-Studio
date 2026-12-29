@@ -1,3 +1,4 @@
+import {fieldNotes} from "./field-notes.mjs";
 import {intentContent} from "./intent-content.mjs";
 import {remainingSamples} from "./industry-content-remaining.mjs";
 import {profiles,industryRoutes} from "../core/industry-config.mjs";
@@ -400,13 +401,15 @@ const sampleFor=r=>routeSamples[r.path]??samples[r.industry];
 
 const legacy=new Set(["/invoice/auto-repair/","/invoice/contractor/","/invoice/cleaning/"]);
 const routes=industryRoutes.filter(r=>!legacy.has(r.path)&&sampleFor(r));
-const kindInfo={invoice:{label:"invoice",date:"Due date",final:"Review the invoice, download the document and record actual payments in the tracker only after issuance."},estimate:{label:"estimate",date:"Valid until",final:"Review assumptions and validity before sharing. Save an estimate and convert it only to an available linked document; it is not a bill."},quote:{label:"quote",date:"Valid until",final:"Review the proposed terms, then record actual issuance and customer acceptance separately in the local library. No acceptance is implied by export."}};
+const kindInfo={invoice:{date:"Due date"},estimate:{date:"Valid until"},quote:{date:"Valid until"}};
 const capital=s=>s[0].toUpperCase()+s.slice(1);
 function title(r){const name=profiles[r.industry].name;return r.path==="/invoice/construction/"?"Construction invoice sample and progress billing template":r.path==="/quote/landscaping/"?"Landscaping quotation template and quote maker":capital(name)+" "+r.kind+" template and generator"}
 export const industryContent=Object.fromEntries(routes.map(r=>{
- const s=sampleFor(r),name=profiles[r.industry].name,kind=r.kind,k=kindInfo[kind],links=industryRoutes.filter(x=>x.industry===r.industry&&x.path!==r.path).map(x=>[capital(name)+" "+x.kind,x.path]);links.push([kind==="invoice"?"Invoice tracker":kind==="estimate"?"Estimate maker":"Quotation maker",kind==="invoice"?"/invoice-tracker/":kind==="estimate"?"/estimate-generator/":"/quote-generator/"]);
- const faq=[[s.question,s.answer],[kind==="invoice"?"What should I check before issuing this invoice?":kind==="estimate"?"What should I check before sharing this estimate?":"What should be included in the proposed quotation?",s[kind]+" "+s.check],[capital(name)+" "+kind+" in Word: what can I edit?","The blank DOCX includes the industry fields, editable line-item rows and totals. Complete the relevant fields and calculate and verify amounts before issuing. Use the local editor for automatic calculations."]];
- const focused=intentContent[r.path];return [r.path,focused?{title:focused.title,steps:[...focused.steps,k.final],faq:[...focused.faq,...faq],links:[...new Map([...links,...focused.links].map(x=>[x[1],x])).values()]}:{title:title(r),steps:[s[kind],s.rule+" "+s.check,k.final],faq,links}];
+ const s=sampleFor(r),name=profiles[r.industry].name,kind=r.kind,links=industryRoutes.filter(x=>x.industry===r.industry&&x.path!==r.path).map(x=>[capital(name)+" "+x.kind,x.path]);links.push([kind==="invoice"?"Invoice tracker":kind==="estimate"?"Estimate maker":"Quotation maker",kind==="invoice"?"/invoice-tracker/":kind==="estimate"?"/estimate-generator/":"/quote-generator/"]);
+ const faq=[[s.question,s.answer]];
+ const focused=intentContent[r.path];
+ if(focused)return [r.path,{title:focused.title,steps:focused.steps,faq:[...focused.faq,...faq],links:[...new Map([...links,...focused.links].map(x=>[x[1],x])).values()]}];
+ return [r.path,{title:title(r),steps:[s[kind],s.rule,s.check],faq,links,...fieldNotes[r.path]}];
 }));
 function inputFor(r){
  const s=sampleFor(r);const mode=r.path==="/invoice/construction/"?"progress":"items";

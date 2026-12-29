@@ -1,3 +1,5 @@
+import {editorialAudit} from "./editorial-audit.mjs";
+import {fieldNotes} from "../src/config/field-notes.mjs";
 import {illustrate} from "./industry-sheets.mjs";
 import {linkFinalFour,finalFour} from "../src/public/final-four-pages.mjs";
 import {readStableRecoveryAssets,stageStableRecoveryBridge} from "./build-stable-recovery-bridge.mjs";
@@ -130,11 +132,13 @@ try{
   for(const m of html.matchAll(/\b(?:href|src|action)="([^"]+)"/g)){
    const u=new URL(m[1],origin+p);
    if(p==="/contact/"&&["https://github.com/garrison2025/Business-Document-Studio","https://github.com/garrison2025/Business-Document-Studio/issues/new"].includes(m[1]))continue;
+   if(m[0].startsWith('href=') && m[1]===fieldNotes[p]?.source && u.protocol==="https:" && html.includes('<a href="'+m[1]+'" rel="noreferrer">'))continue;
    assert.equal(u.origin,origin,p+" unsupported origin");
    const dest=resolve(root,"."+u.pathname+(u.pathname.endsWith("/")?"index.html":""));
    assert.ok(dest.startsWith(root+"/")&&(await stat(dest)).isFile(),p+" broken target "+u.pathname);
   }
  }
+ await editorialAudit(stage);
  await rm(output,{recursive:true,force:true});
  await rename(stage,output);
  // Release checks run before the separate preview build. Keep the manifest outside the published site.

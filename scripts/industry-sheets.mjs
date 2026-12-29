@@ -48,7 +48,7 @@ export async function illustrate(stage){
   }
   const marker='<section class="priority"';
   if(!html.includes(marker))throw Error(path+' missing sample');
-  const panel='<section class="sheet-pair" id="form-previews"><h2>'+escape(label)+' sample and blank form</h2><p>Open either field guide to enlarge it. <a href="#blank-word">Get the editable Word template</a> or <a href="/workspace'+path+'">create your own online</a>.</p><div>'+cards.join('')+'</div></section>';
+  const panel='<section class="sheet-pair" id="form-previews"><h2>'+escape(label)+' sample and blank form</h2><p><a href="#blank-word">Editable Word template</a> · <a href="/workspace'+path+'">Open editor</a></p><div>'+cards.join('')+'</div></section>';
   await writeFile(file,html.replace(marker,()=>panel+marker));
  }
 }

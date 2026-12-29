@@ -21,7 +21,7 @@ test("auto repair estimate separates pending inspection and conditional repairs 
  ]);
  assert.deepEqual(estimate.totals.at(-1),["Total","USD 355.00"]);
  assert.match(estimate.notice,/FICTIONAL EXAMPLE.*Not an invoice/);
- assert.match(priorityContent[estimatePath].steps.join(" "),/inspection is \$95; proposed labor and pads add \$260 only if later approved/);
+ assert.match(priorityContent[estimatePath].steps.join(" "),/inspection is \$95.*1.25 hours at \$112.*\$120 for the pad set.*Only add this \$260 repair.*if the driver approves/);
  assert.match(priorityContent[estimatePath].steps.join(" "),/Valid until.*not a payment deadline/);
  assert.match(priorityContent[estimatePath].steps.join(" "),/does not obtain approval/);
  assert.equal(row(invoice,"Due date"),"2026-12-31");
