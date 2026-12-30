@@ -1,3 +1,4 @@
+import {checkBillingReview} from "./check-billing-review.mjs";
 import {checkReports} from "./check-reports.mjs";
 import {checkBillingPortability} from "./check-billing-portability.mjs";
 import {checkQuickReplacement} from "./check-quick-replacement.mjs";
@@ -53,6 +54,7 @@ let browser;
 try{
  browser=await chromium.launch(process.env.BDS_CHROMIUM_PATH?{executablePath:process.env.BDS_CHROMIUM_PATH}:{});
  await checkBillingPortability(browser,base);
+ await checkBillingReview(browser,base);
  await checkReports(browser,base);
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"}),p=await ctx.newPage();
  const bad=[],errors=[],external=[],post=[],leaked=[];

@@ -1,3 +1,4 @@
+import {assertDocumentBackupSize} from "./core/document-backup.mjs";
 import {days,nextDate} from "./core/receivables.mjs";
 import {newDocument} from "./core/documents.mjs";
 import {tx,listDocuments,exportDocumentBackup} from "./document-store.mjs";
@@ -23,7 +24,7 @@ async function digest(raw){
 export function returning({today,read,active,dirty,append,openDraft,saveLine,render,refresh}){
  const section=document.createElement("section");
  section.className="panel repeat-tools";
- section.innerHTML='<details id="checks"><summary id="checkCount">Before sending</summary><ul id="issues"></ul></details><details id="recurring"><summary id="repeatCount">Recurring invoices</summary><p>Open a saved invoice to schedule drafts. Review each one before issuing. This device only.</p><label>Repeat from issue date<select id="frequency"><option value="weekly">Weekly</option><option selected value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></label><button type="button" id="plan">Schedule invoice</button><div id="plans"></div><p id="planStatus" role="status"></p></details><details id="backupHealth"><summary id="health">Local backup</summary><p id="inventory"></p><button type="button" id="backupNow">Export library backup</button><p>Moving computers? Save edits first. Store the JSON file securely. On the new device open Local document library → Import library backup, review the counts, then verify your documents and balances before clearing this device. Recurring reminders move with this backup. Stop the schedule on the old device to avoid duplicate drafts. Keep separate company profile backups.</p></details><a id="customersLink">Customer accounts &amp; statements</a>';
+ section.innerHTML='<details id="checks"><summary id="checkCount">Before sending</summary><ul id="issues"></ul></details><details id="recurring"><summary id="repeatCount">Recurring invoices</summary><p>Open a saved invoice to schedule drafts. Review each one before issuing. This device only.</p><label>Repeat from issue date<select id="frequency"><option value="weekly">Weekly</option><option selected value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></label><button type="button" id="plan">Schedule invoice</button><div id="plans"></div><p id="planStatus" role="status"></p></details><details id="backupHealth"><summary id="health">Local backup</summary><p id="inventory"></p><button type="button" id="backupNow">Export library backup</button><label>Verify a saved backup<input type="file" id="verifyBackup" accept=".json,application/json"></label><p id="verification" role="status">Select the saved JSON file to compare it with this workspace. Verification never imports data.</p><p>Moving computers? Save edits first. Store the JSON file securely. On the new device open Local document library → Import library backup, review the counts, then verify your documents and balances before clearing this device. Recurring reminders move with this backup. Stop the schedule on the old device to avoid duplicate drafts. Keep separate company profile backups.</p></details><a id="customersLink">Customer accounts &amp; statements</a>';
  $("documentPanel").parentElement.before(section);
  $("customersLink").href=new URL("./tracker.html#clients",import.meta.url);
  if(location.hash==="#backupHealth"){$("backupHealth").open=true;section.scrollIntoView()}
@@ -75,18 +76,19 @@ export function returning({today,read,active,dirty,append,openDraft,saveLine,ren
    index.replaceChildren(...d.lines.map((l,i)=>new Option((i+1)+" · "+(l.description||"Unnamed"),i)));index.selectedIndex=Math.max(0,Math.min(old,index.length-1));
   }
   $("addMany").disabled=$("add").disabled||d.example;$("saveAny").disabled=d.example;
-  const warnings=[];
+  const warnings=[],risks=[];
+  function review(text){warnings.push(text);risks.push(text)}
   if(!d.business.trim()||!d.customer.trim())warnings.push("Add business and customer names.");
   if(!d.number.trim())warnings.push("Enter a document number.");
-  else if(d.kind==="invoice"&&[...invoices,...rows.filter(r=>r.kind==="invoice"&&r.id!==active()?.id).map(r=>r.document)].some(r=>(!r.id||r.id!==active()?.trackerId)&&norm(r.business)===norm(d.business)&&norm(r.number)===norm(d.number)))warnings.push("Invoice number already used by this business.");
-  if(!d.issueDate||!d.dueDate||d.dueDate<d.issueDate)warnings.push("Check issue and due dates.");
-  if(!snapshot||!Number(snapshot.total))warnings.push("Review the zero or invalid total.");
+  else if(d.kind==="invoice"&&[...invoices,...rows.filter(r=>r.kind==="invoice"&&r.id!==active()?.id).map(r=>r.document)].some(r=>(!r.id||r.id!==active()?.trackerId)&&norm(r.business)===norm(d.business)&&norm(r.number)===norm(d.number)))review("Invoice number already used by this business.");
+  if(!d.issueDate||!d.dueDate||d.dueDate<d.issueDate)review("Check issue and due dates.");
+  if(!snapshot||!Number(snapshot.total))review("Review the zero or invalid total.");
   if(d.lines.some(l=>!l.description.trim()))warnings.push("Complete every line description.");
-  if(d.kind==="invoice"&&!/pay|bank|transfer|ach\b|cash|check\b|wire|card|remit/i.test(d.notes))warnings.push("Check payment instructions in Notes.");
+  if(d.kind==="invoice"&&!/\b(?:pay|payable|payment(?:s)?\s+(?:by|via|to)|bank\s+(?:transfer|details|account)|transfer|ach|cash|check|cheque|wire|card|remit|paypal|venmo|zelle)\b/i.test(d.notes))warnings.push("Check payment instructions in Notes.");
   if(d.example||/\b(example|sample)\b/i.test([d.business,d.customer,d.number,d.notes,...d.lines.map(l=>l.description)].join(" ")))warnings.push("Remove example details.");
   $("checkCount").textContent="Before sending · "+(warnings.length?warnings.length+" to review":"Checks passed");
   $("issues").replaceChildren(...warnings.map(s=>{const li=document.createElement("li");li.textContent=s;return li}));
-  return warnings;
+  return risks;
  }
  async function plans(){
   const rules=await schedules("readonly",(r,d,t,q,save,done)=>done(r));
@@ -140,13 +142,40 @@ export function returning({today,read,active,dirty,append,openDraft,saveLine,ren
    });
   });return "Scheduled. Generate a draft when it becomes due.";
  });
- async function health(raw,marked=false){
+ let healthVersion=0;
+ $("verifyBackup").onchange=async event=>{
+  const file=event.target.files[0];
+  if(!file)return;
+  event.target.value="";
+  event.target.disabled=true;
+  const status=$("verification");
+  try{
+   assertDocumentBackupSize(file.size);
+   const saved=await file.text();
+   const current=await exportDocumentBackup(today());
+   if(saved!==current){
+    status.textContent="This file does not match the current workspace. Export a new library backup and select that file. Nothing was imported.";
+    return;
+   }
+   parseFullBackup(saved,today());
+   localStorage.setItem("bds:backup-status",JSON.stringify({verified:true,time:Date.now(),hash:await digest(saved)}));
+   status.textContent="Verified against your saved workspace. Keep the file in a safe place.";
+  }catch{
+   status.textContent="Unable to verify this file. Keep your data here and try again with the original JSON download.";
+  }finally{
+   event.target.disabled=false;
+   queue();
+  }
+ };
+ async function health(raw){
+  const generation=++healthVersion;
   const parsed=parseFullBackup(raw,today()),hash=await digest(raw);
   const info=[parsed.documents.length+" documents",(parsed.schedules?.length||0)+" schedules",parsed.invoices.length+" invoices",parsed.operations.length+" operations",parsed.library.length+" saved entries",parsed.freight.length+" freight drafts",Number(!!parsed.quickDraft)+" quick draft",size(raw)].join(" · ");
+  if(generation!==healthVersion)return;
   $("inventory").textContent=preview.textContent=info;
-  if(marked)localStorage.setItem("bds:backup-status",JSON.stringify({time:Date.now(),hash}));
+
   const last=JSON.parse(localStorage.getItem("bds:backup-status")||"null");
-  $("health").textContent="Last backup download · "+(last?new Date(last.time).toLocaleString()+(last.hash!==hash?" · Unbacked changes":"")+(Date.now()-last.time>30*86400000?" · Backup overdue":""):"Never · Back up saved data");
+  $("health").textContent="Last verified backup · "+(last?.verified===true?new Date(last.time).toLocaleString()+(last.hash!==hash?" · Unbacked changes":"")+(Date.now()-last.time>30*86400000?" · Backup overdue":""):"Never · Back up saved data");
  }
  let timer;
  async function sync(){

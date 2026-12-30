@@ -5,7 +5,7 @@ const LIMIT=2*1024*1024,EXPANDED=5*1024*1024;
 const allowed=new Set(["[Content_Types].xml","_rels/.rels","docProps/app.xml","docProps/core.xml","docProps/custom.xml","xl/workbook.xml","xl/_rels/workbook.xml.rels","xl/styles.xml","xl/theme/theme1.xml","xl/sharedStrings.xml","xl/worksheets/sheet1.xml"]);
 function makeTrackerRegister(records){
  if(records.length>1000)throw Error("This register supports up to 1000 invoices. Use a JSON backup for larger registers.");
- const definitions=["Status","BDS transaction count"],header=csvFields.map(([,v])=>v).concat(definitions);
+ const definitions=["Status","Transaction count"],header=csvFields.map(([,v])=>v).concat(definitions);
  const parts={
   "[Content_Types].xml":'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+MIME+".main+xml"+'"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
   "_rels/.rels":'<Relationships xmlns="'+PACK+'"><Relationship Id="rId1" Type="'+REL+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',

@@ -39,6 +39,18 @@ function render(){
   return (!q||[r.number,r.business,r.customer].some(v=>v.toLowerCase().includes(q)))&&(!c||r.currency===c)&&(!m||r.issueDate.startsWith(m))&&(!f||(f==="overdue"?s.overdue:s.state===f));
  });
  const visible=tools.update(records,base);
+ // All filters, including aging buckets, pass through here before the next write.
+ if(selected!==null&&!visible.some(r=>r.id===selected)){
+  selected=null;
+  clearLedgerDraft();
+  hideReceipt();
+  $("detail").hidden=true;
+  $("detailTitle").textContent=$("detailBalance").textContent=$("mailText").value="";
+  $("events").replaceChildren();
+  $("openMail").removeAttribute("href");
+  tools.resetReminder();
+  message("The selected invoice is outside these results. Open a ledger to record a transaction.");
+ }
  $("scope").textContent=(visible.length===records.length?"All invoices":"Filtered invoices")+" · "+visible.length+" of "+records.length+" · Totals exclude voids.";
 
  const summary=$("summary");summary.replaceChildren();

@@ -33,13 +33,13 @@ function analyzeTrackerCsv(parsed,mapping,existing,asOf){
  const indices=csvFields.map(([key])=>mapping[key]);
  if(indices.some(i=>!Number.isInteger(i)||i<0||i>=parsed.header.length)||new Set(indices).size!==indices.length)throw Error("Choose a distinct column for every required field.");
  const known=new Set(existing.map(invoiceKey)),valid=[],issues=[],header=parsed.header.map(normalize);
- const index=key=>header.indexOf(key),status=index("status"),transactions=index("bds transaction count");
- const encoding=index("bds text encoding");
+ const index=key=>header.indexOf(key),status=index("status"),transactions=header.flatMap((field,i)=>["transaction count","bds transaction count"].includes(field)?[i]:[]);
+ const encoding=index("text encoding")>=0?index("text encoding"):index("bds text encoding");
  for(const {row,line} of parsed.rows){
   try{
    if(row.length!==parsed.header.length)throw Error("Column count does not match the header.");
    if(status>=0&&normalize(row[status])!=="issued")throw Error("Only already-issued invoices may be imported.");
-   if(transactions>=0&&row[transactions].trim()!=="0")throw Error("This invoice contains transactions. Use JSON backup to preserve them.");
+   if(transactions.some(i=>row[i].trim()!=="0"))throw Error("This invoice contains transactions. Use JSON backup to preserve them.");
    const tagged=encoding>=0&&row[encoding]==="apostrophe-v1";
    const candidate={kind:"invoice",confirmed:true};
    for(const [[key],i] of csvFields.map((entry,k)=>[entry,indices[k]])){
@@ -55,7 +55,7 @@ function analyzeTrackerCsv(parsed,mapping,existing,asOf){
  return {valid,issues};
 }
 function writeTrackerCsv(invoices){
- const header=csvFields.map(([,v])=>v).concat("Status","BDS transaction count","BDS text encoding");
+ const header=csvFields.map(([,v])=>v).concat("Status","Transaction count","Text encoding");
  const protectedText=s=>/^[\p{White_Space}\p{Cf}\p{Cc}]*[=+@\-]|^[\t\r\n']/u.test(s.normalize("NFKC"))?"'"+s:s;
  const quote=s=>'"'+String(s).replaceAll('"','""')+'"';
  return "\uFEFF"+[header.map(quote).join(","),...invoices.map(r=>csvFields.map(([k])=>k==="total"&&/^\d+(?:\.\d+)?$/.test(r[k])?r[k]:quote(["number","business","customer"].includes(k)?protectedText(r[k]):r[k])).concat(quote(r.status),String(r.events.length),quote("apostrophe-v1")).join(","))].join("\r\n")+"\r\n";

@@ -13,3 +13,25 @@
 @media(max-width:420px){
  .stationery-header .stationery-brand>span{font-size:27px}
 }
+
+/* Keep short form controls legible without widening the editor on phones. */
+@media screen and (max-width:760px){
+ html body :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=button],[type=submit]),select,textarea){
+  font-size:16px!important;min-width:0;max-width:100%;box-sizing:border-box
+ }
+ html body :is(select,input[type=date],input[type=search]){min-height:44px}
+ html[data-d1=editor] body .desk-controls .toolbar{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px
+ }
+ .desk-controls .toolbar label{min-width:0}
+ .desk-controls .toolbar label:has(#style){grid-column:1/-1}
+ .desk-controls .toolbar select{width:100%}
+ .desk-primary-wrap .desk-save-state{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+ #backupHealth :is(label,p),#verification{overflow-wrap:anywhere;line-height:1.5}
+ #detailTitle{overflow-wrap:anywhere}
+}
+@media screen{
+ #detail:not([hidden]) #detailTitle{padding:10px 12px;border-left:4px solid #9d080c;background:#f8ede3}
+ #verification{font-size:14px;line-height:1.5}
+ #verifyBackup{display:block;width:100%;margin-top:6px}
+}

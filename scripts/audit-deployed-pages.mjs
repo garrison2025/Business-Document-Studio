@@ -2,10 +2,8 @@ import {routes} from './evidence-routes.mjs';
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-import {execFile} from 'node:child_process';
-import {promisify} from 'node:util';
 import {industryRoutes} from '../src/core/industry-config.mjs';
-const run=promisify(execFile),root='dist/site',records=[],downloads=new Set();
+const root='dist/site',records=[],downloads=new Set();
 const paths=['/','/workspace/',...routes.flatMap(r=>[r.path,'/workspace'+r.path])];
 const read=p=>readFile(join(root,p,'index.html'),'utf8');
 const directory=(await read("/invoice-templates/")).match(/<section[^>]*id="by-industry"[^>]*>([\s\S]*?)<\/section>/)?.[1];
@@ -40,8 +38,8 @@ for(const path of paths){
  const industry=industryRoutes.find(r=>r.path===path);
  if(industry){
   const images=[...html.matchAll(/src="([^"]+\.svg)"/g)].map(m=>m[1]);
-  assert.equal(images.length,2,path);
-  for(const src of images){
+  assert.ok(images.includes("/ibk.svg"),path);assert.equal(images.filter(src=>src!=="/ibk.svg").length,2,path);
+  for(const src of images.filter(src=>src!=="/ibk.svg")){
    const image=await readFile(join(root,src),'utf8');
    assert.match(image,/<svg /);assert.doesNotMatch(image,/<script|<foreignObject|href=/i);
    if(src.endsWith('-example.svg'))assert.match(image,/FICTIONAL DATA/);
@@ -68,24 +66,4 @@ for(const path of downloads){
 await mkdir('artifacts/release',{recursive:true});
 await writeFile('artifacts/release/page-review.json',JSON.stringify(records,null,2));
 console.log(paths.length,'entries,',seen.size,'unique primary intents,',downloads.size,'distinct downloads checked.');
-if(process.argv.includes('--live')){
- const failures=[],queue=[...paths];
- async function worker(){
-  while(queue.length){
-   const path=queue.shift();
-   try{
-    const {stdout}=await run('curl',['--disable','-fsS','--retry','2','--connect-timeout','8','--max-time','25','-D','-','https://business-document-studio.pages.dev'+path],{maxBuffer:4000000});
-    const split=stdout.search(/<!doctype html/i);
-    assert.ok(split>0);
-    const headers=stdout.slice(0,split);
-    assert.match(headers,/^HTTP\/\S+ 200\b/im);
-    assert.match(headers,/^x-robots-tag: noindex, nofollow/im);
-    assert.match(headers,/^content-security-policy: .*connect-src 'none'/im);
-    assert.equal(stdout.slice(split).match(/<title>(.*?)<\/title>/)?.[1],(await read(path)).match(/<title>(.*?)<\/title>/)?.[1]);
-   }catch(e){failures.push([path,e.message.slice(0,200)])}
-  }
- }
- await Promise.all(Array.from({length:5},worker));
- assert.deepEqual(failures,[]);
- console.log('Live response policy and page titles matched for all',paths.length,'entries.');
-}
+if(process.argv.includes('--live'))await import('./audit-live-domain.mjs');

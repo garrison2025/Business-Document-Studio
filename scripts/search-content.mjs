@@ -72,6 +72,13 @@ const titles = {
  "/invoice/interior-design/":"Interior Design Invoice Template"
 };
 const descriptions = {
+ "/invoice/construction/":"Create a construction invoice for progress billing. Show prior draws, approved changes and retainage, or download a blank Word or PDF form.",
+ "/invoice/contractor/":"Itemize contractor labor, materials and subcontracted work. Check deposit terms and prepare a Word or PDF invoice for the next project phase.",
+ "/invoice/electrical/":"Prepare an electrician invoice with labor, equipment, circuit details and permit fees. Download a blank template or enter the work online.",
+ "/invoice/rental/":"Invoice equipment rentals by asset and billable day. Check early returns and keep refundable deposits separate from rental charges.",
+ "/invoice/towing/":"Build a towing invoice with pickup and destination, loaded miles, hook-up fees and storage days. Review an example or get a blank form.",
+ "/invoice/web-development/":"Bill a website project by sprint, milestone or hour. Document acceptance, change requests and the first paid maintenance period.",
+ "/estimate/cleaning/":"Estimate carpet cleaning by square foot. Compare room measurements and optional stain treatments before sharing a quote with the customer.",
  "/":"Create invoices, quotes, estimates and receipts without signing up. Download editable templates and track payments locally in your browser.",
  "/invoice-generator/":"Make an itemized invoice with discounts, tax and shipping. Export PDF, Word or Excel without an account, then track payments on this device.",
  "/invoice-templates/":"Compare invoice designs by trade and file format. Preview a completed example, choose a blank template or start an invoice in your browser.",
@@ -122,11 +129,32 @@ const notes = {
   'The USD workbook has five item rows. Keep the formula cells intact and check the print area before sharing. For longer lists, use the <a href="/invoice-generator/">online invoice editor</a>.'
  ]
 };
+const fieldChecks={
+ "/invoice/roofing/":["Where does the waste allowance belong?","On a 1,500 sq ft roof, a 10% material allowance buys 1,650 sq ft of coverage. If installation is priced on measured area, keep labor at 1,500 sq ft. Check whether the materials row already includes waste before adding extra bundles."],
+ "/invoice/landscaping/":["Separate installation from seasonal visits","A planting job might include the first watering. List the plants and installation on this invoice, then identify the first separately billable maintenance visit by date. Use a <a href=\"/invoice/lawn-care/\">lawn care invoice</a> for the ongoing mowing schedule."],
+ "/invoice/trucking/":["How much detention can I bill?","A driver checks in at 9 a.m. and leaves at 12:30 p.m. With two free hours and billing by the half hour, the charge is 1.5 hours. At $60 per hour that adds $90. Match both times to the load reference on the <a href=\"/bill-of-lading-generator/\">bill of lading</a> and list fuel separately."],
+ "/invoice/cleaning/":["What changes when a visit is skipped?","For a weekly contract billed per completed visit, show the three dates actually serviced in a four-visit month. If the customer approved carpet cleaning once, enter its area once. Keep any agreed cancellation fee on its own line."],
+ "/invoice/contractor/":["How do I show an installment already paid?","For a $3,000 job billed in full, a confirmed $900 deposit leaves $2,100 due. Reference the deposit receipt and apply the payment once. If the first $900 was invoiced separately, reconcile that invoice before you bill the next phase."],
+ "/invoice/photography/":["Does the package include editing?","If a package covers 20 edited images and the client orders 26, bill only the six extra edits. At $15 each that adds $90. Describe any separate usage license by channel, territory and term so the client can distinguish it from the editing fee."],
+ "/invoice/construction/":["Reconciling this draw with earlier billing","Suppose completed work totals $18,000 and prior gross billings total $12,000. This draw starts at $6,000 before retainage. Compare the earlier invoices with the draw schedule. A late payment on a previous draw belongs in the <a href=\"/invoice-tracker/\">tracker</a>."],
+ "/invoice/rental/":["What happens when equipment returns early?","For two lifts rented at $90 per day, record each return separately. If one is billable for two days and the other for three, the five lift-days total $450. Keep the return tickets with the invoice."],
+ "/invoice/web-development/":["Where does maintenance start?","Use the acceptance date to close the launch milestone. If the build includes 30 days of support, state the first paid maintenance period explicitly. Put approved changes outside that scope on separate rows with ticket references."],
+ "/invoice/towing/":["Which miles belong on the towing invoice?","When the agreed rate covers only loaded miles, use the distance from pickup to drop-off. A six-mile approach followed by a 14-mile tow produces 14 billable miles. Show any agreed call-out fee separately."],
+ "/invoice/electrical/":["Matching a permit fee to the work order","Pair each permit reference with its service address. If two circuit repairs share a single $75 permit, enter the fee once. Show the labor and materials for each repair independently."],
+ "/estimate/cleaning/":["How much carpet is in scope?","Sketch the rooms before pricing. A 12 × 15 ft room and a 10 × 12 ft room total 300 sq ft. Mark any excluded closets, stairs and area rugs on the estimate so the crew can confirm the same scope on arrival."]
+};
+
 export function editCopy(page,path){
  const title=titles[path]?.replaceAll("&","&amp;");
  if(title)page=page.replace(/<title>[^<]*<\/title>/,"<title>"+title+" | Invoice Builder Kit</title>")
   .replace(/<meta property="og:title" content="[^"]*">/,'<meta property="og:title" content="'+title+'">');
  if(descriptions[path])page=page.replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*"/g,(_,prefix)=>prefix+descriptions[path]+'"');
+ if(fieldChecks[path]){
+  const [heading,copy]=fieldChecks[path];
+  const marker='<h2>How to use this tool</h2>';
+  if(!page.includes(marker))throw Error("Missing field guide "+path);
+  page=page.replace(marker,()=>'<h2>'+heading+'</h2><p>'+copy+'</p>');
+ }
  if(notes[path]){
   const [heading,first,second]=notes[path];
   const block=/<div class="details"><section><h2>How to use this tool<\/h2>.*?<\/section>/;

@@ -134,7 +134,7 @@ export function collections({$,el,today,render,message}){
   body.oninput=link;stage.onchange=fill;fill();
   $("copyMail").onclick=async()=>{try{await navigator.clipboard.writeText(body.value);$("copied").textContent="Copied"}catch{body.select();$("copied").textContent="Press Ctrl+C or Cmd+C"}};
  }
- return {reset,update,checkbox,reminder};
+ return {reset,update,checkbox,reminder,resetReminder(){previous=null}};
 }
 
 export function bulkInvoices(rows,description){

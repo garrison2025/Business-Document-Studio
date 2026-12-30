@@ -21,3 +21,11 @@ test("CSV snapshots neutralize formula-like text and keep numeric cells and know
  const blocked=parseTrackerCsv(writeTrackerCsv([{...rows[0],events:[{}]}]));
  assert.match(analyzeTrackerCsv(blocked,guessedMapping(blocked.header),[],date).issues[0].message,/transactions/);
 });
+test("legacy and mixed transaction headers cannot bypass the JSON backup requirement",()=>{
+ for(const [fields,values,accepted] of [["BDS transaction count","0",true],["BDS transaction count","1",false],["Transaction count,BDS transaction count","0,1",false],["BDS transaction count,Transaction count","0,1",false]]){
+  const data=parseTrackerCsv(header+","+fields+"\nClient,12.50,Shop,"+date+","+date+",USD,I1,"+values);
+  const result=analyzeTrackerCsv(data,guessedMapping(data.header),[],date);
+  assert.equal(result.valid.length,Number(accepted));
+  if(!accepted)assert.match(result.issues[0].message,/transactions/);
+ }
+});
