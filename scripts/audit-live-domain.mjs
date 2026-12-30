@@ -40,6 +40,8 @@ async function checkPage(path,isPublic){
   const value=expected.match(pattern)?.[0];
   assert.ok(value&&html.includes(value),"Missing or stale "+pattern);
  }
+ const headings=source=>source.match(/<h[123]\b[^>]*>.*?<\/h[123]>/gs)||[];
+ assert.deepEqual(headings(html),headings(expected),"Stale published headings at "+path);
  assert.ok(html.includes('src="/ibk.svg"'));
 }
 const routes=JSON.parse(await readFile("src/config/routes.json","utf8"));

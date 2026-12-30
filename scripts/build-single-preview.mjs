@@ -152,9 +152,9 @@ try{
    assert.ok(dest.startsWith(root+"/")&&(await stat(dest)).isFile(),p+" broken target "+u.pathname);
   }
  }
- await editorialAudit(stage);
  const release=process.env.IBK_RELEASE==="1"||(process.env.CF_PAGES==="1"&&process.env.CF_PAGES_BRANCH==="main");
  if(release)await publishIndex(stage);
+ await editorialAudit(stage);
  await rm(output,{recursive:true,force:true});
  await rename(stage,output);
  // Release checks run before the separate preview build. Keep the manifest outside the published site.

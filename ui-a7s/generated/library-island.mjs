@@ -8158,9 +8158,9 @@ function b() {
 			/* @__PURE__ */ (0, v.jsx)("div", {
 				className: "details",
 				children: /* @__PURE__ */ (0, v.jsxs)("section", { children: [
-					/* @__PURE__ */ (0, v.jsx)("h2", { children: "How to use this tool" }),
+					/* @__PURE__ */ (0, v.jsx)("h2", { children: "Start with a clean copy" }),
 					/* @__PURE__ */ (0, v.jsx)("p", { children: "Choose a document design, then select the file format. No registration or personal details are required." }),
-					/* @__PURE__ */ (0, v.jsx)("p", { children: "Verify the document before use." })
+					/* @__PURE__ */ (0, v.jsx)("p", { children: "Keep an untouched blank copy. Open the separate preview to see sample names and prices without adding them to the file you send." })
 				] })
 			}),
 			/* @__PURE__ */ (0, v.jsxs)("nav", {
@@ -8187,111 +8187,115 @@ function b() {
 			/* @__PURE__ */ (0, v.jsxs)("section", {
 				className: "group directory-formats",
 				id: "by-format",
-				children: [/* @__PURE__ */ (0, v.jsx)("h2", { children: "Browse invoice templates by file format" }), /* @__PURE__ */ (0, v.jsxs)("div", {
-					className: "tools",
-					children: [
-						/* @__PURE__ */ (0, v.jsxs)("article", {
-							className: "tool",
-							children: [
-								/* @__PURE__ */ (0, v.jsx)("h3", { children: /* @__PURE__ */ (0, v.jsx)("a", {
-									href: "/invoice-templates/pdf/",
-									children: "PDF"
-								}) }),
-								/* @__PURE__ */ (0, v.jsx)("p", { children: "Blank printable US Letter; separate fillable A4 and Letter options." }),
-								/* @__PURE__ */ (0, v.jsx)("a", {
-									className: "secondary",
-									download: "",
-									href: "/invoice-templates/pdf/printable-letter.pdf",
-									children: "Print blank PDF"
-								}),
-								/* @__PURE__ */ (0, v.jsx)("a", {
-									href: "/invoice-templates/pdf/",
-									children: "View all PDF options"
-								})
-							]
-						}),
-						/* @__PURE__ */ (0, v.jsxs)("article", {
-							className: "tool",
-							children: [
-								/* @__PURE__ */ (0, v.jsx)("h3", { children: /* @__PURE__ */ (0, v.jsx)("a", {
-									href: "/invoice-templates/word/",
-									children: "Word"
-								}) }),
-								/* @__PURE__ */ (0, v.jsx)("p", { children: "Twelve original editable layouts; manual amounts." }),
-								/* @__PURE__ */ (0, v.jsx)("a", {
-									className: "secondary",
-									download: "",
-									href: "/invoice-templates/word/invoice-classic.docx",
-									children: "Download Classic DOCX"
-								}),
-								/* @__PURE__ */ (0, v.jsx)("a", {
-									href: "/invoice-templates/word/",
-									children: "View all Word options"
-								})
-							]
-						}),
-						/* @__PURE__ */ (0, v.jsxs)("article", {
-							className: "tool",
-							children: [
-								/* @__PURE__ */ (0, v.jsx)("h3", { children: /* @__PURE__ */ (0, v.jsx)("a", {
-									href: "/invoice-templates/excel/",
-									children: "Excel"
-								}) }),
-								/* @__PURE__ */ (0, v.jsx)("p", { children: "Five USD item rows; formula limits apply." }),
-								/* @__PURE__ */ (0, v.jsx)("a", {
-									className: "secondary",
-									download: "",
-									href: "/invoice-templates/excel/invoice-template.xlsx",
-									children: "Download formula XLSX"
-								}),
-								/* @__PURE__ */ (0, v.jsx)("a", {
-									href: "/invoice-templates/excel/",
-									children: "View all Excel options"
-								})
-							]
-						}),
-						/* @__PURE__ */ (0, v.jsxs)("article", {
-							className: "tool",
-							children: [
-								/* @__PURE__ */ (0, v.jsx)("h3", { children: /* @__PURE__ */ (0, v.jsx)("a", {
-									href: "/invoice-templates/google-docs/",
-									children: "Google Docs"
-								}) }),
-								/* @__PURE__ */ (0, v.jsx)("p", { children: "Import into Docs yourself; not a native shared Google document." }),
-								/* @__PURE__ */ (0, v.jsx)("a", {
-									className: "secondary",
-									download: "",
-									href: "/invoice-templates/google-docs/blank-template.docx",
-									children: "Download importable DOCX"
-								}),
-								/* @__PURE__ */ (0, v.jsx)("a", {
-									href: "/invoice-templates/google-docs/",
-									children: "View all Google Docs options"
-								})
-							]
-						}),
-						/* @__PURE__ */ (0, v.jsxs)("article", {
-							className: "tool",
-							children: [
-								/* @__PURE__ */ (0, v.jsx)("h3", { children: /* @__PURE__ */ (0, v.jsx)("a", {
-									href: "/invoice-templates/google-sheets/",
-									children: "Google Sheets"
-								}) }),
-								/* @__PURE__ */ (0, v.jsx)("p", { children: "Import and verify formulas; not a native shared Sheet." }),
-								/* @__PURE__ */ (0, v.jsx)("a", {
-									className: "secondary",
-									download: "",
-									href: "/invoice-templates/google-sheets/invoice-template.xlsx",
-									children: "Download importable XLSX"
-								}),
-								/* @__PURE__ */ (0, v.jsx)("a", {
-									href: "/invoice-templates/google-sheets/",
-									children: "View all Google Sheets options"
-								})
-							]
-						})
-					]
-				})]
+				children: [
+					/* @__PURE__ */ (0, v.jsx)("h2", { children: "Compare invoicing templates by file format" }),
+					/* @__PURE__ */ (0, v.jsx)("p", { children: "For a fixed copy, send a PDF. If you adjust quantities every month, keep an Excel master and export a fresh PDF after checking the total. For a one-off letter with a long scope of work, start with Word." }),
+					/* @__PURE__ */ (0, v.jsxs)("div", {
+						className: "tools",
+						children: [
+							/* @__PURE__ */ (0, v.jsxs)("article", {
+								className: "tool",
+								children: [
+									/* @__PURE__ */ (0, v.jsx)("h3", { children: /* @__PURE__ */ (0, v.jsx)("a", {
+										href: "/invoice-templates/pdf/",
+										children: "PDF"
+									}) }),
+									/* @__PURE__ */ (0, v.jsx)("p", { children: "Blank printable US Letter; separate fillable A4 and Letter options." }),
+									/* @__PURE__ */ (0, v.jsx)("a", {
+										className: "secondary",
+										download: "",
+										href: "/invoice-templates/pdf/printable-letter.pdf",
+										children: "Print blank PDF"
+									}),
+									/* @__PURE__ */ (0, v.jsx)("a", {
+										href: "/invoice-templates/pdf/",
+										children: "View all PDF options"
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, v.jsxs)("article", {
+								className: "tool",
+								children: [
+									/* @__PURE__ */ (0, v.jsx)("h3", { children: /* @__PURE__ */ (0, v.jsx)("a", {
+										href: "/invoice-templates/word/",
+										children: "Word"
+									}) }),
+									/* @__PURE__ */ (0, v.jsx)("p", { children: "Twelve original editable layouts; manual amounts." }),
+									/* @__PURE__ */ (0, v.jsx)("a", {
+										className: "secondary",
+										download: "",
+										href: "/invoice-templates/word/invoice-classic.docx",
+										children: "Download Classic DOCX"
+									}),
+									/* @__PURE__ */ (0, v.jsx)("a", {
+										href: "/invoice-templates/word/",
+										children: "View all Word options"
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, v.jsxs)("article", {
+								className: "tool",
+								children: [
+									/* @__PURE__ */ (0, v.jsx)("h3", { children: /* @__PURE__ */ (0, v.jsx)("a", {
+										href: "/invoice-templates/excel/",
+										children: "Excel"
+									}) }),
+									/* @__PURE__ */ (0, v.jsx)("p", { children: "Five USD item rows; formula limits apply." }),
+									/* @__PURE__ */ (0, v.jsx)("a", {
+										className: "secondary",
+										download: "",
+										href: "/invoice-templates/excel/invoice-template.xlsx",
+										children: "Download formula XLSX"
+									}),
+									/* @__PURE__ */ (0, v.jsx)("a", {
+										href: "/invoice-templates/excel/",
+										children: "View all Excel options"
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, v.jsxs)("article", {
+								className: "tool",
+								children: [
+									/* @__PURE__ */ (0, v.jsx)("h3", { children: /* @__PURE__ */ (0, v.jsx)("a", {
+										href: "/invoice-templates/google-docs/",
+										children: "Google Docs"
+									}) }),
+									/* @__PURE__ */ (0, v.jsx)("p", { children: "Import into Docs yourself; not a native shared Google document." }),
+									/* @__PURE__ */ (0, v.jsx)("a", {
+										className: "secondary",
+										download: "",
+										href: "/invoice-templates/google-docs/blank-template.docx",
+										children: "Download importable DOCX"
+									}),
+									/* @__PURE__ */ (0, v.jsx)("a", {
+										href: "/invoice-templates/google-docs/",
+										children: "View all Google Docs options"
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, v.jsxs)("article", {
+								className: "tool",
+								children: [
+									/* @__PURE__ */ (0, v.jsx)("h3", { children: /* @__PURE__ */ (0, v.jsx)("a", {
+										href: "/invoice-templates/google-sheets/",
+										children: "Google Sheets"
+									}) }),
+									/* @__PURE__ */ (0, v.jsx)("p", { children: "Import and verify formulas; not a native shared Sheet." }),
+									/* @__PURE__ */ (0, v.jsx)("a", {
+										className: "secondary",
+										download: "",
+										href: "/invoice-templates/google-sheets/invoice-template.xlsx",
+										children: "Download importable XLSX"
+									}),
+									/* @__PURE__ */ (0, v.jsx)("a", {
+										href: "/invoice-templates/google-sheets/",
+										children: "View all Google Sheets options"
+									})
+								]
+							})
+						]
+					})
+				]
 			}),
 			/* @__PURE__ */ (0, v.jsxs)("section", {
 				className: "group",
@@ -8376,7 +8380,7 @@ function b() {
 						}),
 						/* @__PURE__ */ (0, v.jsx)("h2", {
 							className: "section-space",
-							children: "How to complete the document"
+							children: "Find the file that fits the job"
 						}),
 						/* @__PURE__ */ (0, v.jsxs)("ol", { children: [
 							/* @__PURE__ */ (0, v.jsx)("li", { children: "Browse five file formats or expand one of five industry groups to choose a template that fits your work." }),
@@ -8389,7 +8393,7 @@ function b() {
 			/* @__PURE__ */ (0, v.jsxs)("section", {
 				className: "questions",
 				children: [
-					/* @__PURE__ */ (0, v.jsx)("h2", { children: "Common questions" }),
+					/* @__PURE__ */ (0, v.jsx)("h2", { children: "Which template fits your workflow?" }),
 					/* @__PURE__ */ (0, v.jsxs)("details", { children: [/* @__PURE__ */ (0, v.jsx)("summary", { children: "Which file format should I choose?" }), /* @__PURE__ */ (0, v.jsx)("p", { children: "DOCX is intended for text editing, XLSX for formula-based calculations, and PDF for printing. Google Docs and Sheets use compatible imported files." })] }),
 					/* @__PURE__ */ (0, v.jsxs)("details", { children: [/* @__PURE__ */ (0, v.jsx)("summary", { children: "Can I customize the invoice template?" }), /* @__PURE__ */ (0, v.jsx)("p", { children: "The DOCX has editable fields and rows. The gallery also has different preview and Word designs." })] }),
 					/* @__PURE__ */ (0, v.jsxs)("details", { children: [/* @__PURE__ */ (0, v.jsx)("summary", { children: "Are the sample invoice details real?" }), /* @__PURE__ */ (0, v.jsx)("p", { children: "No. Examples are fictional and must not be issued as actual commercial documents." })] }),

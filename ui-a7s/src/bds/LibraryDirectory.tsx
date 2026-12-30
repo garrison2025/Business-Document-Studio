@@ -7,9 +7,9 @@ export function LibraryDirectory() {
   return <div className="bds-directory-rest">
     <div className={"details"}>
       <section>
-        <h2>{"How to use this tool"}</h2>
+        <h2>{"Start with a clean copy"}</h2>
         <p>{"Choose a document design, then select the file format. No registration or personal details are required."}</p>
-        <p>{"Verify the document before use."}</p>
+        <p>{"Keep an untouched blank copy. Open the separate preview to see sample names and prices without adding them to the file you send."}</p>
       </section>
     </div>
     <nav className={"directory-jump"} aria-label={"Template categories"}>
@@ -18,7 +18,8 @@ export function LibraryDirectory() {
       <a className={"secondary"} href={"/invoice-templates/word/"}>{"12 Word designs"}</a>
     </nav>
     <section className={"group directory-formats"} id={"by-format"}>
-      <h2>{"Browse invoice templates by file format"}</h2>
+      <h2>{"Compare invoicing templates by file format"}</h2>
+      <p>For a fixed copy, send a PDF. If you adjust quantities every month, keep an Excel master and export a fresh PDF after checking the total. For a one-off letter with a long scope of work, start with Word.</p>
       <div className={"tools"}>
         <article className={"tool"}>
           <h3>
@@ -94,7 +95,7 @@ export function LibraryDirectory() {
         <h2 id={"blank-word"}>{"Download a blank Word template"}</h2>
         <p>{"Editable DOCX with blank fields. No account or personal data required."}</p>
         <a className={"primary"} download={""} href={"/invoice-templates/blank-template.docx"}>{"Download blank Word"}</a>
-        <h2 className={"section-space"}>{"How to complete the document"}</h2>
+        <h2 className={"section-space"}>{"Find the file that fits the job"}</h2>
         <ol>
           <li>{"Browse five file formats or expand one of five industry groups to choose a template that fits your work."}</li>
           <li>{"Download a blank file or open the template gallery to select from twelve designs and five format pages."}</li>
@@ -103,7 +104,7 @@ export function LibraryDirectory() {
       </div>
     </section>
     <section className={"questions"}>
-      <h2>{"Common questions"}</h2>
+      <h2>{"Which template fits your workflow?"}</h2>
       <details>
         <summary>{"Which file format should I choose?"}</summary>
         <p>{"DOCX is intended for text editing, XLSX for formula-based calculations, and PDF for printing. Google Docs and Sheets use compatible imported files."}</p>

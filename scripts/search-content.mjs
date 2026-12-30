@@ -1,3 +1,4 @@
+import {readerGuide} from "./reader-guides.mjs";
 // Public search titles. Each tool retains its more detailed on-page heading.
 const titles = {
  "/":"Free Invoicing Tools & Templates",
@@ -163,5 +164,5 @@ export function editCopy(page,path){
  }
  if(path==="/accounts-receivable-aging-report/")page=page.replace("Of $1,400 outstanding, $800 is overdue.","Of $1,400 outstanding, $800 is overdue. That is 57.1% of the open balance ($800 ÷ $1,400). The $350 and $450 belong in different buckets because their due dates differ.");
  if(path==="/statement-of-account-template/")page=page.replace("When should I send a customer statement?</h2>",'What if the opening balance is wrong?</h2><p>Compare the first line with the closing balance on the previous statement. If the entire $300 comes from one unpaid February invoice, adding that invoice again in March would overstate the $700 balance by $300.</p><h2>When should I send a customer statement?</h2>');
- return page;
+ return readerGuide(page,path);
 }
