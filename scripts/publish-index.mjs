@@ -1,3 +1,4 @@
+import {describePage} from "./search-graph.mjs";
 import assert from "node:assert/strict";
 import {readFile,writeFile} from "node:fs/promises";
 import {join} from "node:path";
@@ -9,12 +10,20 @@ export async function publishIndex(stage){
  assert.deepEqual(routes.map(r=>r.id),Array.from({length:86},(_,i)=>"P"+String(i+1).padStart(2,"0")));
  const paths=["/",...routes.map(r=>r.path)];
  assert.equal(new Set(paths).size,87);
- const entries=[];
+ const entries=[],titles=new Set(),descriptions=new Set();
  for(const path of paths){
   assert.match(path,/^\/(?:[a-z0-9-]+\/)*$/);
   assert.ok(!path.startsWith("/workspace/"));
   const file=join(stage,path,"index.html");
-  const page=(await readFile(file,"utf8")).replace('<meta name="robots" content="noindex,nofollow">','<meta name="robots" content="index,follow">');
+  const raw=(await readFile(file,"utf8")).replace('<meta name="robots" content="noindex,nofollow">','<meta name="robots" content="index,follow">');
+  const {page,name,description}=describePage(raw,path);
+  assert.ok(!titles.has(name)&&!descriptions.has(description),path+" duplicate metadata");
+  titles.add(name);
+  descriptions.add(description);
+  for(const [,target] of page.matchAll(/<a\b[^>]*\bhref="(\/[^"#?]*\/)"/g)){
+   if(!target.startsWith("/workspace/")&&!["/about/","/privacy/","/terms/","/help/","/contact/"].includes(target))
+    assert.ok(paths.includes(target),path+" broken link "+target);
+  }
   assert.deepEqual(page.match(/<meta name="robots"[^>]*>/g),['<meta name="robots" content="index,follow">']);
   assert.ok(page.includes('<link rel="canonical" href="'+origin+path+'">'));
   await writeFile(file,page);
