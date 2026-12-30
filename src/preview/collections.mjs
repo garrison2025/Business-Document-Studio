@@ -20,7 +20,7 @@ async function pixels(d){
  try{const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
  const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0);return {width,height,rgba:ctx.getImageData(0,0,width,height).data}}finally{img.close()}
 }
-export function collections({$,el,today,render,message}){
+export function collections({$,el,today,render,message,verifyLedger}){
  const editor=new URL("./index.html",import.meta.url);
  $("backupLink").href=editor+"#backupHealth";
  let bucket=null,all=[],visible=[],docs=[],parties=[],report,chosen=new Set();
@@ -126,13 +126,26 @@ export function collections({$,el,today,render,message}){
   const key=JSON.stringify([r.id,r.revision,s.due,today()]);
   if(previous===key)return;previous=key;
   stage.selectedIndex=s.overdue?1:0;
-  function link(){$("openMail").href="mailto:?subject="+encodeURIComponent(stage.value+" · "+r.number)+"&body="+encodeURIComponent(body.value);$("copied").textContent=""}
+  if($("reminders").hidden){
+   body.value="";$("copied").textContent="";
+   $("copyMail").onclick=$("openMail").onclick=stage.onchange=null;
+   return;
+  }
+  async function current(){
+   if(await verifyLedger(r)&&previous===key&&!$("reminders").hidden)return true;
+   message("Reminder paused. Refresh and review the latest balance before trying again.",true);
+   return false;
+  }
+  $("openMail").onclick=async()=>{
+   if(await current())location.href="mailto:?subject="+encodeURIComponent(stage.value+" · "+r.number)+"&body="+encodeURIComponent(body.value);
+  };
+  function link(){$("copied").textContent=""}
   function fill(){
    const request=["A quick reminder about your upcoming payment.","Could you check on this outstanding invoice?","Please confirm when we can expect payment.","This is our final reminder. Please pay the balance or contact us to resolve it today."][stage.selectedIndex];
    body.value=["Hello "+r.customer+",","",request,"Invoice "+r.number+" · "+r.currency+" "+s.due+" outstanding · Due "+r.dueDate,"","If you have already paid, please send the payment reference.","Thank you,",r.business].join("\n");link();
   }
   body.oninput=link;stage.onchange=fill;fill();
-  $("copyMail").onclick=async()=>{try{await navigator.clipboard.writeText(body.value);$("copied").textContent="Copied"}catch{body.select();$("copied").textContent="Press Ctrl+C or Cmd+C"}};
+  $("copyMail").onclick=async()=>{if(!await current())return;try{await navigator.clipboard.writeText(body.value);$("copied").textContent="Copied"}catch{body.select();$("copied").textContent="Press Ctrl+C or Cmd+C"}};
  }
  return {reset,update,checkbox,reminder,resetReminder(){previous=null}};
 }

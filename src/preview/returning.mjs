@@ -8,6 +8,12 @@ import {parseFullBackup} from "./core/freight-workspace-backup.mjs";
 import {requireStableRowGeneration} from "./core/r51-storage-compat.mjs";
 const $=id=>document.getElementById(id);
 import {scheduleKey as key} from "./core/freight-workspace-backup.mjs";
+function hasPaymentInstructions(notes){
+ // "Check the address" and "business card design" are not payment methods.
+ const methods=/\b(?:ach|paypal|venmo|zelle|cash app|bank (?:transfer|details|account)|wire transfer|credit card|debit card|checks? payable|cheques? payable)\b/i;
+ const instructions=/\b(?:pay(?:able)? (?:by|via|to|at|online|in|within|using)|payments? (?:by|via|to|at|due|link)|remit (?:to|by|via|payment)|(?:send|mail) (?:a |your )?(?:check|cheque|payment)|(?:checks?|cheques?|cards?|cash) (?:accepted|only)|(?:accept|accepts) (?:checks?|cheques?|cards?|cash))\b/i;
+ return methods.test(notes)||instructions.test(notes)||/^(?:check|cheque|cash|wire|card)[.!]?$/i.test(notes.trim());
+}
 function schedules(mode,work){
  return tx(["workspace","documents"],mode,(t,q,done)=>{
   const store=t.objectStore("workspace"),docs=t.objectStore("documents");
@@ -84,7 +90,7 @@ export function returning({today,read,active,dirty,append,openDraft,saveLine,ren
   if(!d.issueDate||!d.dueDate||d.dueDate<d.issueDate)review("Check issue and due dates.");
   if(!snapshot||!Number(snapshot.total))review("Review the zero or invalid total.");
   if(d.lines.some(l=>!l.description.trim()))warnings.push("Complete every line description.");
-  if(d.kind==="invoice"&&!/\b(?:pay|payable|payment(?:s)?\s+(?:by|via|to)|bank\s+(?:transfer|details|account)|transfer|ach|cash|check|cheque|wire|card|remit|paypal|venmo|zelle)\b/i.test(d.notes))warnings.push("Check payment instructions in Notes.");
+  if(d.kind==="invoice"&&!hasPaymentInstructions(d.notes))warnings.push("Check payment instructions in Notes.");
   if(d.example||/\b(example|sample)\b/i.test([d.business,d.customer,d.number,d.notes,...d.lines.map(l=>l.description)].join(" ")))warnings.push("Remove example details.");
   $("checkCount").textContent="Before sending · "+(warnings.length?warnings.length+" to review":"Checks passed");
   $("issues").replaceChildren(...warnings.map(s=>{const li=document.createElement("li");li.textContent=s;return li}));
@@ -104,7 +110,7 @@ export function returning({today,read,active,dirty,append,openDraft,saveLine,ren
     if(dirty())throw Error("Save your edits first.");
     const draft=await schedules("readwrite",(rules,docs,t,q,save)=>{
      const current=rules.find(x=>x.id===rule.id);
-     if(!current||next(current)!==date||date>today())throw Error("Schedule changed. Refresh before generating.");
+     if(!current||current.stopped||current.frequency!==rule.frequency||current.anchor!==rule.anchor||current.period!==rule.period||next(current)!==date||date>today())throw Error("Schedule changed. Refresh before generating.");
      q(docs.get(rule.id),source=>{
       if(!source||source.revision!==r.revision||source.voidInfo||source.industryInput||source.status==="void")throw Error("Source changed or unavailable. Reload to review.");
       const d=source.document;
@@ -122,7 +128,7 @@ export function returning({today,read,active,dirty,append,openDraft,saveLine,ren
   $("repeatCount").textContent="Recurring invoices"+(due?" · "+due+" ready to draft":"");
   if(due)$("recurring").open=true;
  }
- async function run(fn){try{$("planStatus").textContent=await fn();await sync()}catch(e){$("planStatus").textContent=e.message}}
+ async function run(fn){try{$("planStatus").textContent=await fn();await sync()}catch(e){$("planStatus").textContent=e.message;await sync()}}
  $("plan").onclick=()=>run(async()=>{
   const r=active();
   if(!r||dirty()||r.kind!=="invoice"||r.voidInfo||r.workOrderId||r.advancePayment||!r.document.customer.trim())throw Error("Open a saved, unchanged invoice with a customer and no linked deposit or work order.");

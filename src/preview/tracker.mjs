@@ -31,7 +31,7 @@ function revealLedgerHeading(title,nonPointer){
  }
  title.scrollIntoView({block:"nearest"});
 }
-const tools=collections({$,el,today,render,message});
+const tools=collections({$,el,today,render,message,verifyLedger});
 function render(){
  const base=records.filter(r=>{
   const q=$("search").value.trim().toLowerCase(),f=$("filter").value,c=$("currencyFilter").value,m=$("issueMonth").value;
@@ -47,7 +47,7 @@ function render(){
   $("detail").hidden=true;
   $("detailTitle").textContent=$("detailBalance").textContent=$("mailText").value="";
   $("events").replaceChildren();
-  $("openMail").removeAttribute("href");
+
   tools.resetReminder();
   message("The selected invoice is outside these results. Open a ledger to record a transaction.");
  }
@@ -84,7 +84,38 @@ function backupInfo(){
  const raw=JSON.stringify(records);
  $("ledgerBackup").textContent="Tracker JSON only · "+records.length+" invoices · "+new Blob([raw]).size.toLocaleString()+" bytes before formatting. Use full backup to move your library.";
 }
-async function load(){try{records=await allInvoices();backupInfo();render()}catch(e){message(e.message,true)}}
+// Only signal invalidation. Invoice details stay in IndexedDB.
+let channel,readVersion=0;
+try{channel=new BroadcastChannel("ibk-ledger");channel.onmessage=()=>load(true)}catch{}
+async function publishChange(){
+ channel?.postMessage("changed");
+ await load();
+}
+async function load(background=false){
+ const version=++readVersion;
+ try{
+  const fresh=await allInvoices();
+  if(version!==readVersion)return false;
+  if(background&&JSON.stringify(fresh)===JSON.stringify(records))return true;
+  const before=records.find(x=>x.id===selected),after=fresh.find(x=>x.id===selected);
+  if(before&&before.revision!==after?.revision){
+   hideReceipt();
+   $("confirmed").checked=$("voidConfirmed").checked=false;
+   if(background)message("Ledger updated. Review the new balance before continuing.");
+  }
+  const original=$("original").value;
+  records=fresh;backupInfo();render();
+  if(background&&original&&after?.id===selected)$("original").value=original;
+  return true;
+ }catch(e){message(e.message,true);return false}
+}
+async function verifyLedger(row){
+ if(!await load(true))return false;
+ return selected===row.id&&records.some(r=>r.id===row.id&&r.revision===row.revision);
+}
+window.addEventListener("focus",()=>load(true));
+window.addEventListener("pageshow",event=>{if(event.persisted)load(true)});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(true)});
 for(const id of ["search","filter","currencyFilter","issueMonth"])$(id).addEventListener(id==="search"?"input":"change",tools.reset);
 $("refresh").onclick=()=>{hideReceipt();load()};$("eventKind").onchange=originalChoices;$("printReceipt").onclick=()=>window.print();
 function reviewText(value,limit){
@@ -122,14 +153,14 @@ $("record").onclick=async()=>{
   // is open must still reject instead of applying this approval to a different ledger.
   await recordEvent(r.id,r.revision,event,asOf);
   $("amount").value="";$("confirmed").checked=false;$("reference").value="";$("creditReason").value="";
-  hideReceipt();await load();message("Transaction recorded locally.");
+  hideReceipt();await publishChange();message("Transaction recorded locally.");
  }catch(e){message(e.message,true);const alert=$("trackerError");alert.tabIndex=-1;alert.focus({preventScroll:true});alert.scrollIntoView({block:"center"})}
  finally{b.disabled=false;busy=false}
 };
 $("backup").onclick=async()=>{try{const fresh=await allInvoices(),blob=new Blob([JSON.stringify({schemaVersion:1,exportedAt:new Date().toISOString(),invoices:fresh},null,2)],{type:"application/json"});
  const url=URL.createObjectURL(blob);const a=el("a");a.href=url;a.download="invoice-tracker-backup.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);message("Export generated. Store it securely.")}catch(e){message(e.message,true)}};
 $("restoreBackup").onclick=()=>$("backupFile").click();
-$("backupFile").onchange=async()=>{const file=$("backupFile").files[0];$("backupFile").value="";if(!file)return;const b=$("restoreBackup");b.disabled=true;try{if(file.size>10*1024*1024)throw Error("Backup exceeds 10 MB");const raw=await file.text(),rows=parseBackup(raw,today());if(!rows.length)throw Error("Backup contains no invoices");if(!confirm("Import "+rows.length+" validated invoices? Existing records are not overwritten. Conflicts abort the entire import."))return;const count=await importBackup(raw,today());hideReceipt();selected=null;await load();message("Imported "+count+" invoices.")}catch(e){message(e.message,true)}finally{b.disabled=false}};
+$("backupFile").onchange=async()=>{const file=$("backupFile").files[0];$("backupFile").value="";if(!file)return;const b=$("restoreBackup");b.disabled=true;try{if(file.size>10*1024*1024)throw Error("Backup exceeds 10 MB");const raw=await file.text(),rows=parseBackup(raw,today());if(!rows.length)throw Error("Backup contains no invoices");if(!confirm("Import "+rows.length+" validated invoices? Existing records are not overwritten. Conflicts abort the entire import."))return;const count=await importBackup(raw,today());hideReceipt();selected=null;await publishChange();message("Imported "+count+" invoices.")}catch(e){message(e.message,true)}finally{b.disabled=false}};
 $("eventDate").value=today();$("eventDate").max=today();load();
 
 $("voidDate").value=today();$("voidDate").max=today();
@@ -138,7 +169,7 @@ $("voidInvoice").onclick=async()=>{
  if(!$("voidConfirmed").checked){message("Confirm the actual cancellation first.",true);return}
  if(!confirm("Void this invoice permanently? Its original number and document are retained. No payments or credits are removed."))return;
  busy=true;$("voidInvoice").disabled=true;
- try{await voidInvoice(r.id,r.revision,{date:$("voidDate").value,by:$("voidBy").value,reason:$("voidReason").value},today());$("voidConfirmed").checked=false;$("voidBy").value="";$("voidReason").value="";hideReceipt();await load();message("Invoice voided locally. Original record retained.")}
+ try{await voidInvoice(r.id,r.revision,{date:$("voidDate").value,by:$("voidBy").value,reason:$("voidReason").value},today());$("voidConfirmed").checked=false;$("voidBy").value="";$("voidReason").value="";hideReceipt();await publishChange();message("Invoice voided locally. Original record retained.")}
  catch(e){message(e.message,true)}finally{busy=false;$("voidInvoice").disabled=false}
 };
 for(const [id,format] of [["receiptWord","docx"],["receiptExcel","xlsx"]])$(id).onclick=()=>{if(!shownDocument)return;try{downloadStructured(shownDocument.data,shownDocument.number,format);message("Ledger document generated locally.")}catch(e){message(e.message,true)}};
@@ -193,7 +224,7 @@ $("trackerCsvCommit").onclick=async()=>{
  const valid=csvResult.valid;
  if(!confirm("Import "+valid.length+" already-issued invoices on this device? Rejected rows will be skipped. Nothing existing will be overwritten."))return;
  csvBusy=true;$("trackerCsvCommit").disabled=true;$("trackerCsvInput").disabled=true;$("trackerCsvPreview").disabled=true;
- try{const n=await addCsvInvoices(valid,today());invalidateCsv();await load();csvMessage(n+" issued invoices imported on this device.")}
+ try{const n=await addCsvInvoices(valid,today());invalidateCsv();await publishChange();csvMessage(n+" issued invoices imported on this device.")}
  catch(e){invalidateCsv();csvMessage(e.message)}
  finally{csvBusy=false;$("trackerCsvInput").disabled=false;$("trackerCsvPreview").disabled=!csvParsed}
 };
