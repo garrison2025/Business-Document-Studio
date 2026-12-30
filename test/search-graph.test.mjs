@@ -13,7 +13,7 @@ test("Only homepage defines the brand, public tools reference its ID",()=>{
  assert.equal(brand.name,"Invoice Builder Kit");
  assert.equal(home.isPartOf["@id"],brand["@id"]);
  assert.equal(tool.isPartOf["@id"],brand["@id"]);
- assert.equal(tool.name,"Example & sample");
+ assert.equal(tool.name,"Credit Memo & Credit Note Generator | Invoice Builder Kit");
  assert.equal(tool.url,"https://invoicebuilderkit.com/credit-note/");
 });
 test("Media uses unique local download links and excludes workspace records",()=>{

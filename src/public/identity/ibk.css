@@ -1,0 +1,15 @@
+.stationery-header a.stationery-brand{gap:14px}
+.stationery-brand>span{display:inline-flex;align-items:center;gap:9px}
+.stationery-brand img{display:block;width:40px;height:40px}
+.stationery-header .stationery-brand strong{padding-left:14px}
+.bds-studio-brand>span[aria-hidden],.top .brand .mark[aria-hidden]{
+ background:transparent url(/ibk.svg) center/contain no-repeat;
+ font-size:0;color:transparent;border:0
+}
+@media(max-width:760px){
+ .stationery-brand>span{gap:6px}
+ .stationery-brand img{width:30px;height:30px}
+}
+@media(max-width:420px){
+ .stationery-header .stationery-brand>span{font-size:27px}
+}

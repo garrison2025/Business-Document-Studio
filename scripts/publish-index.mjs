@@ -17,6 +17,7 @@ export async function publishIndex(stage){
   const file=join(stage,path,"index.html");
   const raw=(await readFile(file,"utf8")).replace('<meta name="robots" content="noindex,nofollow">','<meta name="robots" content="index,follow">');
   const {page,name,description}=describePage(raw,path);
+  assert.ok([...name].length<=60,path+" title exceeds 60 characters: "+name);
   assert.ok(!titles.has(name)&&!descriptions.has(description),path+" duplicate metadata");
   titles.add(name);
   descriptions.add(description);

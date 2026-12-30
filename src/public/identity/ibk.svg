@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+  <title>Invoice Builder Kit</title>
+  <rect width="64" height="64" rx="14" fill="#9d080c"/>
+  <path fill="#fffaf0" d="M15 10h25l9 9v35l-6-4-6 4-5-4-6 4-5-4-6 4z"/>
+  <path fill="#d8a29a" d="M39 10v10h10z"/>
+  <path stroke="#9d080c" stroke-width="4" d="M21 20h13M21 27h21"/>
+  <path fill="none" stroke="#9d080c" stroke-width="5" d="m23 37 6 6 12-11"/>
+</svg>

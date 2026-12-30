@@ -16,7 +16,7 @@ export function describePage(html,path){
  const inLanguage=page.match(/<html[^>]* lang="([^"]+)"/)[1];
  const data={"@type":"WebPage","@id":url+"#page",url,name,description,inLanguage,isPartOf:{"@id":siteId}};
  const graph=[data];
- if(path==="/")graph.unshift({"@type":"WebSite","@id":siteId,url,name:"Invoice Builder Kit",inLanguage:["en","es-US"]});
+ if(path==="/")graph.unshift({"@type":"WebSite","@id":siteId,url,name:"Invoice Builder Kit",image:origin+"/ibk.png",inLanguage:["en","es-US"]});
  else assert.match(page,/itemtype="https:\/\/schema.org\/BreadcrumbList"/i);
  // Only describe files explicitly offered for download in the rendered HTML.
  const files=new Map();

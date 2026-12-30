@@ -113,6 +113,7 @@ try{
   await writeFile(join(dest,"index.html"),supportPage(path));
  }
  // Add only the verified, noindex, same-origin recovery package. Existing editors and stored generations are unchanged.
+ for(const asset of await readdir("src/public/identity"))await cp(join("src/public/identity",asset),join(stage,asset),{force:false,errorOnExist:true});
  await stageStableRecoveryBridge(stage,await readStableRecoveryAssets());
  for(const [id,p,parent] of finalFour){
   const html=await read(join(stage,p,"index.html")),back=await read(join(stage,parent,"index.html"));assert.ok(back.includes('href="'+p+'"'),id+" missing final inbound link");assert.ok(html.includes('href="'+workspace+p+'"'),id+" missing workspace");assert.ok((await stat(join(privateStage,p,"index.html"))).isFile(),id+" missing private tool");
